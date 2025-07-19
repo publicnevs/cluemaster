@@ -1,0 +1,17 @@
+pluginManagement {
+    def flutterSdkPath = new Properties().with { props ->
+        file("local.properties").withInputStream { props.load(it) }
+        props.getProperty("flutter.sdk") ?: throw new GradleException("flutter.sdk not set in local.properties")
+    }
+
+    includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
+
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+include ':app'
+rootProject.name = 'clue_master'
