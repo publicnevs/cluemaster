@@ -1,5 +1,5 @@
-# Project Snapshot – 2025-08-16 15:43:20
-- Git rev: `ca34c5f`
+# Project Snapshot – 2025-08-16 21:39:13
+- Git rev: `bd0634a`
 - Export format: one fenced section per file (`path` + content).
 
 ---
@@ -242,6 +242,11 @@ public final class GeneratedPluginRegistrant {
       flutterEngine.getPlugins().add(new fman.ge.smart_auth.SmartAuthPlugin());
     } catch (Exception e) {
       Log.e(TAG, "Error registering plugin smart_auth, fman.ge.smart_auth.SmartAuthPlugin", e);
+    }
+    try {
+      flutterEngine.getPlugins().add(new com.svprdga.torchlight.TorchLightPlugin());
+    } catch (Exception e) {
+      Log.e(TAG, "Error registering plugin torch_light, com.svprdga.torchlight.TorchLightPlugin", e);
     }
     try {
       flutterEngine.getPlugins().add(new com.benjaminabel.vibration.VibrationPlugin());
@@ -808,6 +813,8 @@ You can also do it by opening your Flutter project's Xcode project with `open io
 ## lib/core/services/clue_service.dart
 
 ```
+// lib/core/services/clue_service.dart
+
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -817,16 +824,24 @@ import 'package:archive/archive_io.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 
-// NEUER IMPORT für unser neues Datenmodell
 import '../../data/models/hunt_progress.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/clue.dart';
+import '../../data/models/item.dart'; // WICHTIG: Item-Modell importieren
 
 class ClueService {
   static const String _huntsFileName = 'hunts.json';
   static const String _settingsFileName = 'admin_settings.json';
-  // NEUER DATEINAME für die Statistik-Historie
   static const String _progressHistoryFileName = 'progress_history.json';
+  static const String _ongoingProgressFileName = 'ongoing_progress.json';
+
+  // ============================================================
+  // NEU: Dateiname für die globale Item-Bibliothek
+  // ============================================================
+  static const String _globalItemsFileName = 'global_items.json';
+
+
+  // --- Methoden für Schnitzeljagden ---
 
   Future<List<Hunt>> loadHunts() async {
     final dir = await getApplicationDocumentsDirectory();
@@ -840,8 +855,7 @@ class ClueService {
       final List<dynamic> decodedList = jsonDecode(jsonStr);
       return decodedList.map((json) => Hunt.fromJson(json)).toList();
     } catch (e) {
-      // ignore: avoid_print
-      print("❌ Fehler beim Laden der Schnitzeljagden: $e");
+      debugPrint("❌ Fehler beim Laden der Schnitzeljagden: $e");
       return [];
     }
   }
@@ -852,8 +866,7 @@ class ClueService {
     final List<Map<String, dynamic>> jsonList =
         hunts.map((hunt) => hunt.toJson()).toList();
     await file.writeAsString(jsonEncode(jsonList));
-    // ignore: avoid_print
-    print("💾 Alle Schnitzeljagden gespeichert.");
+    debugPrint("💾 Alle Schnitzeljagden gespeichert.");
   }
 
   Future<void> resetHuntProgress(Hunt hunt) async {
@@ -864,52 +877,112 @@ class ClueService {
       allHunts[huntIndex].clues.forEach((code, clue) {
         clue.solved = false;
         clue.hasBeenViewed = false;
+        clue.viewedTimestamp = null;
       });
+      for (var trigger in allHunts[huntIndex].geofenceTriggers) {
+        trigger.hasBeenTriggered = false;
+      }
       await saveHunts(allHunts);
-      // ignore: avoid_print
-      print("🔄 Fortschritt für '${hunt.name}' zurückgesetzt.");
+      debugPrint("🔄 Fortschritt für '${hunt.name}' zurückgesetzt.");
+    }
+  }
+  
+  // --- Methoden für Spielstände ---
+
+  Future<Map<String, HuntProgress>> loadOngoingProgress() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/$_ongoingProgressFileName');
+    try {
+      if (!await file.exists() || await file.readAsString() == '') {
+        return {};
+      }
+      final jsonStr = await file.readAsString();
+      final Map<String, dynamic> decodedMap = jsonDecode(jsonStr);
+      return decodedMap.map(
+        (key, value) => MapEntry(key, HuntProgress.fromJson(value)),
+      );
+    } catch (e) {
+      debugPrint("❌ Fehler beim Laden der laufenden Spielstände: $e");
+      return {};
     }
   }
 
-  // =======================================================
-  // NEUE METHODEN für die Statistik-Historie
-  // =======================================================
+  Future<void> saveOngoingProgress(Map<String, HuntProgress> allProgress) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/$_ongoingProgressFileName');
+    final Map<String, dynamic> jsonMap = allProgress.map(
+      (key, value) => MapEntry(key, value.toJson()),
+    );
+    await file.writeAsString(jsonEncode(jsonMap));
+    debugPrint("💾 Laufende Spielstände gespeichert.");
+  }
 
-  /// **Speichert einen neuen abgeschlossenen Spielfortschritt in der Historie.**
-  Future<void> saveHuntProgress(HuntProgress progress) async {
-    final allProgress = await loadHuntProgress();
+  // --- Methoden für Statistik-Historie ---
+
+  Future<void> saveHuntProgressToHistory(HuntProgress progress) async {
+    final allProgress = await loadHuntProgressHistory();
     allProgress.add(progress);
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_progressHistoryFileName');
     final List<Map<String, dynamic>> jsonList =
         allProgress.map((p) => p.toJson()).toList();
     await file.writeAsString(jsonEncode(jsonList));
-    // ignore: avoid_print
-    print("🏆 Neuer Erfolg für '${progress.huntName}' in der Ruhmeshalle gespeichert.");
+    debugPrint("🏆 Neuer Erfolg für '${progress.huntName}' in der Ruhmeshalle gespeichert.");
   }
 
-  /// **Lädt die Liste aller bisherigen Spielfortschritte aus der Datei.**
-  Future<List<HuntProgress>> loadHuntProgress() async {
+  Future<List<HuntProgress>> loadHuntProgressHistory() async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_progressHistoryFileName');
     try {
-      if (!await file.exists()) {
-        return [];
-      }
+      if (!await file.exists()) return [];
       final jsonStr = await file.readAsString();
-      if (jsonStr.isEmpty) {
-        return [];
-      }
+      if (jsonStr.isEmpty) return [];
       final List<dynamic> decodedList = jsonDecode(jsonStr);
       return decodedList.map((json) => HuntProgress.fromJson(json)).toList();
     } catch (e) {
-      // ignore: avoid_print
-      print("❌ Fehler beim Laden der Statistik-Historie: $e");
+      debugPrint("❌ Fehler beim Laden der Statistik-Historie: $e");
       return [];
     }
   }
 
+  // ============================================================
+  // NEUE METHODEN: Speichern & Laden der globalen Werkzeugkiste
+  // ============================================================
+
+  /// Lädt die Liste der globalen Items (Werkzeuge & Info-Items).
+  Future<List<Item>> loadGlobalItems() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/$_globalItemsFileName');
+    try {
+      if (!await file.exists()) {
+        // Optional: Hier könnten wir eine leere Datei oder Standard-Items erstellen
+        await file.writeAsString('[]');
+        return [];
+      }
+      final jsonStr = await file.readAsString();
+      final List<dynamic> decodedList = jsonDecode(jsonStr);
+      return decodedList.map((json) => Item.fromJson(json)).toList();
+    } catch (e) {
+      debugPrint("❌ Fehler beim Laden der globalen Items: $e");
+      return [];
+    }
+  }
+
+  /// Speichert die Liste der globalen Items.
+  Future<void> saveGlobalItems(List<Item> items) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/$_globalItemsFileName');
+    final List<Map<String, dynamic>> jsonList =
+        items.map((item) => item.toJson()).toList();
+    await file.writeAsString(jsonEncode(jsonList));
+    debugPrint("💾 Globale Werkzeugkiste gespeichert.");
+  }
+
+
+  // --- Methoden für Import & Export ---
+  
   Future<void> exportHunt(Hunt hunt, BuildContext context) async {
+    // ... (unverändert)
     try {
       final tempDir = await getTemporaryDirectory();
       final archive = Archive();
@@ -928,8 +1001,7 @@ class ClueService {
             mediaFilesToPack.add(file);
             newContent = 'media/${file.path.split('/').last}';
           } else {
-            // ignore: avoid_print
-            print("⚠️ Datei nicht gefunden, wird ignoriert: ${file.path}");
+            debugPrint("⚠️ Datei nicht gefunden, wird ignoriert: ${file.path}");
           }
         }
         
@@ -968,13 +1040,13 @@ class ClueService {
         sharePositionOrigin: box!.localToGlobal(Offset.zero) & box.size,
       );
     } catch (e) {
-      // ignore: avoid_print
-      print("❌ Fehler beim Exportieren der Jagd: $e");
+      debugPrint("❌ Fehler beim Exportieren der Jagd: $e");
       rethrow;
     }
   }
 
   Future<String?> importHunt() async {
+    // ... (unverändert)
     final result = await FilePicker.platform.pickFiles(
       type: FileType.any,
     );
@@ -1039,6 +1111,9 @@ class ClueService {
           briefingText: huntToSave.briefingText,
           briefingImageUrl: huntToSave.briefingImageUrl,
           targetTimeInMinutes: huntToSave.targetTimeInMinutes,
+          items: huntToSave.items,
+          startingItemIds: huntToSave.startingItemIds,
+          geofenceTriggers: huntToSave.geofenceTriggers,
         );
       }
 
@@ -1047,13 +1122,15 @@ class ClueService {
       
       return huntToSave.name;
     } catch (e) {
-      // ignore: avoid_print
-      print("❌ Fehler beim Importieren der Jagd: $e");
+      debugPrint("❌ Fehler beim Importieren der Jagd: $e");
       return "ERROR";
     }
   }
 
+  // --- Methoden für Admin-Passwort ---
+
   Future<String> loadAdminPassword() async {
+    // ... (unverändert)
     try {
       final dir = await getApplicationDocumentsDirectory();
       final file = File('${dir.path}/$_settingsFileName');
@@ -1065,21 +1142,20 @@ class ClueService {
         return 'admin123';
       }
     } catch (e) {
-      // ignore: avoid_print
-      print("❌ Fehler beim Laden des Admin-Passworts: $e");
+      debugPrint("❌ Fehler beim Laden des Admin-Passworts: $e");
       return 'admin123';
     }
   }
 
   Future<void> saveAdminPassword(String password) async {
+    // ... (unverändert)
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_settingsFileName');
     final settings = {'admin_password': password};
     await file.writeAsString(jsonEncode(settings));
-    // ignore: avoid_print 
-    print("🔑 Admin-Passwort aktualisiert.");
+    debugPrint("🔑 Admin-Passwort aktualisiert.");
   }
-}
+}
 ```
 
 ---
@@ -1140,12 +1216,11 @@ class SoundService {
 ```
 // lib/data/models/clue.dart
 
-// SECTION: Enums für Rätsel-Typen und Effekte
 enum RiddleType {
   TEXT,
   MULTIPLE_CHOICE,
   GPS,
-  DECISION, // NEU: Der Typ für Entscheidungs-Rätsel
+  DECISION,
 }
 
 enum ImageEffect {
@@ -1163,22 +1238,22 @@ enum TextEffect {
   MIRROR_WORDS,
 }
 
-// SECTION: Clue Klasse
 class Clue {
-  // --- Kerneigenschaften ---
   final String code;
   bool solved;
   bool hasBeenViewed;
+  
+  // ============================================================
+  // NEU: Zeitstempel für die chronologische Sortierung
+  // ============================================================
+  DateTime? viewedTimestamp;
 
-  // --- HINWEIS (Was der Spieler immer sieht) ---
   final String type;
   final String content;
   final String? description;
   final String? backgroundImagePath;
   final ImageEffect imageEffect;
   final TextEffect textEffect;
-
-  // --- OPTIONALES RÄTSEL ---
   final String? question;
   final RiddleType riddleType;
   final String? answer;
@@ -1188,36 +1263,23 @@ class Clue {
   final double? latitude;
   final double? longitude;
   final double? radius;
-
-  // --- BELOHNUNG & NÄCHSTER SCHRITT ---
   final String? rewardText;
   final String? nextClueCode;
   final bool isFinalClue;
   final bool autoTriggerNextClue;
-  
-  // ============================================================
-  // NEU: Feld für das Entscheidungs-Rätsel
-  // ============================================================
-  /// Speichert die Ziel-Codes für ein Entscheidungs-Rätsel.
-  /// Die Reihenfolge muss der `options`-Liste entsprechen.
   final List<String>? decisionNextClueCodes;
-
-  // --- Inventar-System Felder ---
   final String? rewardItemId;
   final String? requiredItemId;
-
-  // --- Zeitgesteuerte Trigger Felder ---
   final int? timedTriggerAfterSeconds;
   final String? timedTriggerMessage;
   final String? timedTriggerRewardItemId;
   final String? timedTriggerNextClueCode;
 
-
-  // SECTION: Konstruktor
   Clue({
     required this.code,
     this.solved = false,
     this.hasBeenViewed = false,
+    this.viewedTimestamp, // NEU im Konstruktor
     required this.type,
     required this.content,
     this.description,
@@ -1243,23 +1305,23 @@ class Clue {
     this.timedTriggerMessage,
     this.timedTriggerRewardItemId,
     this.timedTriggerNextClueCode,
-    this.decisionNextClueCodes, // NEU im Konstruktor
+    this.decisionNextClueCodes,
   });
 
-  // SECTION: Hilfs-Methoden (Getters)
   bool get isRiddle => question != null && question!.isNotEmpty;
   bool get isGpsRiddle => isRiddle && riddleType == RiddleType.GPS;
   bool get isMultipleChoice => isRiddle && riddleType == RiddleType.MULTIPLE_CHOICE;
-  // NEU: Getter zur einfachen Identifizierung
   bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.DECISION;
 
-
-  // SECTION: JSON-Konvertierung
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
     return Clue(
       code: code,
       solved: json['solved'] ?? false,
       hasBeenViewed: json['hasBeenViewed'] ?? false,
+      // NEU: Liest den Zeitstempel aus der JSON
+      viewedTimestamp: json['viewedTimestamp'] != null
+          ? DateTime.tryParse(json['viewedTimestamp'])
+          : null,
       type: json['type'],
       content: json['content'],
       description: json['description'],
@@ -1280,7 +1342,6 @@ class Clue {
       }),
       answer: json['answer'],
       options: json['options'] != null ? List<String>.from(json['options']) : null,
-      // NEU: Liest die Ziel-Codes aus der JSON
       decisionNextClueCodes: json['decisionNextClueCodes'] != null ? List<String>.from(json['decisionNextClueCodes']) : null,
       hint1: json['hint1'],
       hint2: json['hint2'],
@@ -1304,6 +1365,8 @@ class Clue {
     return {
       'solved': solved,
       'hasBeenViewed': hasBeenViewed,
+      // NEU: Schreibt den Zeitstempel in die JSON
+      if (viewedTimestamp != null) 'viewedTimestamp': viewedTimestamp!.toIso8601String(),
       'type': type,
       'content': content,
       if (description != null) 'description': description,
@@ -1314,7 +1377,6 @@ class Clue {
       'riddleType': riddleType.toString(),
       if (answer != null) 'answer': answer,
       if (options != null) 'options': options,
-      // NEU: Schreibt die Ziel-Codes in die JSON
       if (decisionNextClueCodes != null) 'decisionNextClueCodes': decisionNextClueCodes,
       if (hint1 != null) 'hint1': hint1,
       if (hint2 != null) 'hint2': hint2,
@@ -1333,7 +1395,7 @@ class Clue {
       if (timedTriggerNextClueCode != null) 'timedTriggerNextClueCode': timedTriggerNextClueCode,
     };
   }
-}
+}
 ```
 
 ---
@@ -1345,7 +1407,9 @@ class Clue {
 import 'clue.dart';
 import 'item.dart';
 
-// Die GeofenceTrigger-Klasse bleibt hier unverändert
+// ============================================================
+// NEU: Die Klasse für unsere Geofence-Trigger
+// ============================================================
 class GeofenceTrigger {
   final String id;
   final double latitude;
@@ -1353,7 +1417,7 @@ class GeofenceTrigger {
   final double radius;
   final String message;
   final String? rewardItemId;
-  final String? rewardClueCode;
+  final String? rewardClueCode; // Für zukünftige Features
   bool hasBeenTriggered;
 
   GeofenceTrigger({
@@ -1379,7 +1443,7 @@ class GeofenceTrigger {
       hasBeenTriggered: json['hasBeenTriggered'] ?? false,
     );
   }
-// .
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -1400,13 +1464,12 @@ class Hunt {
   final String? briefingText;
   final String? briefingImageUrl;
   final int? targetTimeInMinutes;
-
-  // ============================================================
-  // KORREKTUR: 'final' wurde hier entfernt, um die Map änderbar zu machen
-  // ============================================================
   Map<String, Item> items;
-
   final List<String> startingItemIds;
+
+  // ============================================================
+  // NEU: Eine Liste für alle Geofence-Trigger dieser Jagd
+  // ============================================================
   final List<GeofenceTrigger> geofenceTriggers;
 
   Hunt({
@@ -1417,7 +1480,7 @@ class Hunt {
     this.targetTimeInMinutes,
     this.items = const {},
     this.startingItemIds = const [],
-    this.geofenceTriggers = const [],
+    this.geofenceTriggers = const [], // NEU im Konstruktor
   });
 
   factory Hunt.fromJson(Map<String, dynamic> json) {
@@ -1441,6 +1504,9 @@ class Hunt {
       startingItemIds: json['startingItemIds'] != null
           ? List<String>.from(json['startingItemIds'])
           : [],
+      // ============================================================
+      // NEU: Liest die Geofence-Trigger aus der JSON-Datei
+      // ============================================================
       geofenceTriggers: json['geofenceTriggers'] != null
           ? (json['geofenceTriggers'] as List)
               .map((triggerJson) => GeofenceTrigger.fromJson(triggerJson))
@@ -1453,12 +1519,16 @@ class Hunt {
     final cluesJson = clues.map(
       (code, clue) => MapEntry(code, clue.toJson()),
     );
-    final geofenceTriggersJson =
-        geofenceTriggers.map((trigger) => trigger.toJson()).toList();
-
+    
     final itemsJson = items.map(
       (id, item) => MapEntry(id, item.toJson()),
     );
+
+    // ============================================================
+    // NEU: Schreibt die Geofence-Trigger in die JSON-Datei
+    // ============================================================
+    final geofenceTriggersJson =
+        geofenceTriggers.map((trigger) => trigger.toJson()).toList();
 
     return {
       'name': name,
@@ -1467,11 +1537,11 @@ class Hunt {
       if (targetTimeInMinutes != null) 'targetTimeInMinutes': targetTimeInMinutes,
       'items': itemsJson,
       'startingItemIds': startingItemIds,
-      'geofenceTriggers': geofenceTriggersJson,
+      'geofenceTriggers': geofenceTriggersJson, // NEU in der JSON
       'clues': cluesJson,
     };
   }
-}
+}
 ```
 
 ---
@@ -1557,42 +1627,31 @@ class HuntProgress {
 ```
 // lib/data/models/item.dart
 
-// Definiert die verschiedenen Arten von Inhalten, die ein Item haben kann.
-// Wir fügen hier schon 'interactive_widget' für die Zukunft hinzu.
+// NEU: Definiert die übergeordnete Kategorie eines Items.
+enum ItemCategory {
+  /// Ein normales, jagd-spezifisches Item (Text, Bild etc.).
+  REGULAR,
+  /// Ein globales Nachschlagewerk (z.B. Morse-Alphabet).
+  INFO,
+  /// Ein globales, interaktives Werkzeug (z.B. Taschenlampe).
+  INTERACTIVE,
+}
+
 enum ItemContentType { text, image, audio, video, interactive_widget }
 
 class Item {
-  // --- KERN-EIGENSCHAFTEN ---
-
-  /// Eindeutige ID, um das Item zu identifizieren (z.B. "morse-code-tabelle").
   final String id;
-
-  /// Der Name, der im Inventar angezeigt wird (z.B. "Morsecode-Tabelle").
   final String name;
-
-  /// Der Pfad zum kleinen Vorschaubild für die Rucksack-Übersicht.
   final String thumbnailPath;
-
-
-  // --- INHALTS-EIGENSCHAFTEN ---
-
-  /// Der Typ des Hauptinhalts (Text, Bild, Audio, Video etc.).
   final ItemContentType contentType;
-
-  /// Der eigentliche Inhalt. Bei Text ist es der Text selbst.
-  /// Bei Medien (Bild, Audio, Video) ist es der Pfad zur Datei.
-  /// Bei interaktiven Widgets ist es eine Kennung (z.B. "caesar_cipher").
   final String content;
-
-
-  // --- STORY & LORE ---
-
-  /// Eine optionale, kurze Beschreibung oder "Flavor Text".
   final String? description;
-
-  /// Optionaler Text, der angezeigt wird, wenn der Spieler das Item "genauer untersucht".
-  /// Perfekt für versteckte Hinweise oder Story-Details.
   final String? examineText;
+
+  // ============================================================
+  // NEU: Die Kategorie des Items
+  // ============================================================
+  final ItemCategory itemCategory;
 
 
   const Item({
@@ -1603,10 +1662,8 @@ class Item {
     required this.content,
     this.description,
     this.examineText,
+    this.itemCategory = ItemCategory.REGULAR, // NEU im Konstruktor
   });
-
-  // --- JSON-KONVERTIERUNG (für die Speicherung) ---
-  // Damit wir die Items in einer Konfigurationsdatei speichern können.
 
   factory Item.fromJson(Map<String, dynamic> json) {
     return Item(
@@ -1615,11 +1672,16 @@ class Item {
       thumbnailPath: json['thumbnailPath'],
       contentType: ItemContentType.values.firstWhere(
         (e) => e.toString() == json['contentType'],
-        orElse: () => ItemContentType.text, // Fallback
+        orElse: () => ItemContentType.text,
       ),
       content: json['content'],
       description: json['description'],
       examineText: json['examineText'],
+      // NEU: Liest die Kategorie aus der JSON, mit REGULAR als Fallback
+      itemCategory: ItemCategory.values.firstWhere(
+        (e) => e.toString() == json['itemCategory'],
+        orElse: () => ItemCategory.REGULAR,
+      ),
     );
   }
 
@@ -1632,9 +1694,11 @@ class Item {
       'content': content,
       'description': description,
       'examineText': examineText,
+      // NEU: Schreibt die Kategorie in die JSON
+      'itemCategory': itemCategory.toString(),
     };
   }
-}
+}
 ```
 
 ---
@@ -1803,6 +1867,7 @@ import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import 'admin_editor_screen.dart';
 import 'admin_item_list_screen.dart';
+import 'admin_geofence_list_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final Hunt hunt;
@@ -1860,6 +1925,42 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       await _saveClueChanges(updatedClues);
     }
   }
+  
+  // ============================================================
+  // NEU: Logik zum Duplizieren einer Station
+  // ============================================================
+  Future<void> _duplicateClue(String codeToDuplicate) async {
+    final originalClue = _currentHunt.clues[codeToDuplicate];
+    if (originalClue == null) return;
+
+    // Finde einen neuen, eindeutigen Code
+    String newCodeBase = '${codeToDuplicate}_COPY';
+    String newCode = newCodeBase;
+    int counter = 1;
+    while (_currentHunt.clues.containsKey(newCode)) {
+      newCode = '${newCodeBase}_$counter';
+      counter++;
+    }
+
+    // Erstelle eine tiefe Kopie des Hinweises
+    final clueJson = originalClue.toJson();
+    final newClue = Clue.fromJson(newCode, clueJson);
+    
+    // Setze den Fortschritt für die Kopie zurück
+    newClue.solved = false;
+    newClue.hasBeenViewed = false;
+    newClue.viewedTimestamp = null;
+
+    final updatedClues = Map<String, Clue>.from(_currentHunt.clues);
+    updatedClues[newCode] = newClue;
+    await _saveClueChanges(updatedClues);
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Station als "$newCode" kopiert.')),
+      );
+    }
+  }
 
   Future<void> _openEditor({String? codeToEdit}) async {
     if (!mounted) return;
@@ -1868,9 +1969,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       MaterialPageRoute(
         builder: (BuildContext context) {
           return AdminEditorScreen(
-            // =======================================================
-            // KORREKTUR HIER: Übergibt die gesamte Jagd an den Editor
-            // =======================================================
             hunt: _currentHunt,
             codeToEdit: codeToEdit,
             existingClue: codeToEdit != null ? _currentHunt.clues[codeToEdit] : null,
@@ -1889,13 +1987,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Future<void> _resetSolvedFlags() async {
+  Future<void> _resetProgress() async {
     final updatedClues = Map<String, Clue>.from(_currentHunt.clues);
     for (var clue in updatedClues.values) {
       clue.solved = false;
       clue.hasBeenViewed = false;
+      clue.viewedTimestamp = null; // Zeitstempel auch zurücksetzen
     }
+    
+    for (var trigger in _currentHunt.geofenceTriggers) {
+      trigger.hasBeenTriggered = false;
+    }
+
     await _saveClueChanges(updatedClues);
+     if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Spielfortschritt wurde zurückgesetzt.'), backgroundColor: Colors.green),
+      );
+    }
   }
 
   Future<void> _navigateToItemLibrary() async {
@@ -1903,6 +2012,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => AdminItemListScreen(hunt: _currentHunt),
+      ),
+    );
+    await _refreshHunt();
+  }
+  
+  Future<void> _navigateToGeofenceTriggers() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdminGeofenceListScreen(hunt: _currentHunt),
       ),
     );
     await _refreshHunt();
@@ -1920,7 +2039,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Fortschritt zurücksetzen',
-            onPressed: _resetSolvedFlags,
+            onPressed: _resetProgress,
           ),
         ],
       ),
@@ -1939,6 +2058,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               subtitle: Text('${_currentHunt.items.length} Items in dieser Jagd'),
               trailing: const Icon(Icons.arrow_forward_ios),
               onTap: _navigateToItemLibrary,
+            ),
+          ),
+           Card(
+            margin: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
+            child: ListTile(
+              leading: const Icon(Icons.location_searching_rounded, color: Colors.cyan),
+              title: const Text('Geofence-Trigger verwalten'),
+              subtitle: Text('${_currentHunt.geofenceTriggers.length} Trigger in dieser Jagd'),
+              trailing: const Icon(Icons.arrow_forward_ios),
+              onTap: _navigateToGeofenceTriggers,
             ),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
@@ -1961,18 +2090,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               itemBuilder: (_, i) {
                 final code = codes[i];
                 final clue = clues[code]!;
-
                 String subtitleText = 'Typ: ${clue.type}';
                 if (clue.isRiddle) {
                   subtitleText += ' (Rätsel)';
                 }
-
                 return ListTile(
                   title: Text(code),
                   subtitle: Text(subtitleText),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // ============================================================
+                      // NEU: Der Duplizieren-Button
+                      // ============================================================
+                      IconButton(
+                        icon: const Icon(Icons.copy_outlined, color: Colors.blueGrey),
+                        tooltip: 'Station kopieren',
+                        onPressed: () => _duplicateClue(code),
+                      ),
                       IconButton(icon: const Icon(Icons.edit_note), onPressed: () => _openEditor(codeToEdit: code)),
                       IconButton(icon: const Icon(Icons.delete_outline, color: Colors.redAccent), onPressed: () => _deleteClue(code)),
                     ],
@@ -1985,7 +2120,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
   }
-}
+}
 ```
 
 ---
@@ -2220,7 +2355,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Standort-Berechtigung wurde verweigert.'),
             backgroundColor: Colors.red,
-          ));
+          ));//..
+          
         }
       }
     } catch (e) {
@@ -2403,9 +2539,768 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
 ```
 
 ---
+## lib/features/admin/admin_geofence_editor_screen.dart
+
+```
+// lib/features/admin/admin_geofence_editor_screen.dart
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:uuid/uuid.dart';
+import '../../data/models/hunt.dart';
+
+class AdminGeofenceEditorScreen extends StatefulWidget {
+  final GeofenceTrigger? existingTrigger;
+  final Hunt hunt;
+  final Function(GeofenceTrigger) onSave;
+  final List<String> existingTriggerIds;
+
+  const AdminGeofenceEditorScreen({
+    super.key,
+    this.existingTrigger,
+    required this.hunt,
+    required this.onSave,
+    required this.existingTriggerIds,
+  });
+
+  @override
+  State<AdminGeofenceEditorScreen> createState() =>
+      _AdminGeofenceEditorScreenState();
+}
+
+class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _uuid = const Uuid();
+
+  late TextEditingController _idController;
+  late TextEditingController _messageController;
+  late TextEditingController _latitudeController;
+  late TextEditingController _longitudeController;
+  late TextEditingController _radiusController;
+  String? _selectedRewardItemId;
+  bool _isFetchingLocation = false;
+
+  bool get _isEditing => widget.existingTrigger != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final trigger = widget.existingTrigger;
+    // Generiert nur eine neue ID, wenn ein neuer Trigger erstellt wird
+    _idController = TextEditingController(text: trigger?.id ?? _uuid.v4().substring(0, 8));
+    _messageController = TextEditingController(text: trigger?.message ?? '');
+    _latitudeController =
+        TextEditingController(text: trigger?.latitude.toString() ?? '');
+    _longitudeController =
+        TextEditingController(text: trigger?.longitude.toString() ?? '');
+    _radiusController =
+        TextEditingController(text: trigger?.radius.toString() ?? '20');
+    _selectedRewardItemId = trigger?.rewardItemId;
+  }
+
+  @override
+  void dispose() {
+    _idController.dispose();
+    _messageController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
+    _radiusController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _getCurrentLocation() async {
+    setState(() => _isFetchingLocation = true);
+    try {
+      var permission = await Permission.location.request();
+      if (permission.isGranted) {
+        Position position = await Geolocator.getCurrentPosition(
+            desiredAccuracy: LocationAccuracy.high);
+        setState(() {
+          _latitudeController.text = position.latitude.toString();
+          _longitudeController.text = position.longitude.toString();
+        });
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Standort-Berechtigung wurde verweigert.'),
+            backgroundColor: Colors.red,
+          ));
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Standort konnte nicht abgerufen werden: $e'),
+          backgroundColor: Colors.red,
+        ));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isFetchingLocation = false);
+      }
+    }
+  }
+
+  void _save() {
+    if (_formKey.currentState!.validate()) {
+      final trigger = GeofenceTrigger(
+        id: _idController.text.trim(),
+        message: _messageController.text.trim(),
+        latitude: double.parse(_latitudeController.text.trim()),
+        longitude: double.parse(_longitudeController.text.trim()),
+        radius: double.parse(_radiusController.text.trim()),
+        rewardItemId: _selectedRewardItemId,
+        hasBeenTriggered: widget.existingTrigger?.hasBeenTriggered ?? false,
+      );
+      widget.onSave(trigger);
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Trigger bearbeiten' : 'Neuer Trigger'),
+        actions: [IconButton(onPressed: _save, icon: const Icon(Icons.save))],
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            // ============================================================
+            // GEÄNDERT: ID-Feld ist jetzt bearbeitbar und wird validiert
+            // ============================================================
+            TextFormField(
+              controller: _idController,
+              decoration: const InputDecoration(
+                labelText: 'Eindeutige ID',
+                hintText: 'z.B. PARK_EINGANG (keine Leerzeichen)',
+              ),
+              validator: (value) {
+                final id = value?.trim() ?? '';
+                if (id.isEmpty) {
+                  return 'Die ID darf nicht leer sein.';
+                }
+                if (id.contains(' ')) {
+                  return 'Die ID darf keine Leerzeichen enthalten.';
+                }
+                // Prüft auf Einzigartigkeit, erlaubt aber die eigene ID bei der Bearbeitung
+                final otherIds = List<String>.from(widget.existingTriggerIds);
+                if (_isEditing) {
+                  otherIds.remove(widget.existingTrigger!.id);
+                }
+                if (otherIds.contains(id)) {
+                  return 'Diese ID wird bereits verwendet.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _messageController,
+              decoration: const InputDecoration(
+                labelText: 'Nachricht für den Spieler',
+                hintText: 'z.B. Du hast eine versteckte Notiz gefunden!',
+                alignLabelWithHint: true,
+              ),
+              maxLines: 4,
+              validator: (v) =>
+                  (v == null || v.isEmpty) ? 'Nachricht ist ein Pflichtfeld.' : null,
+            ),
+            const SizedBox(height: 24),
+            Text('Standort & Radius',
+                style: Theme.of(context).textTheme.titleLarge),
+            const Divider(),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _latitudeController,
+              decoration: const InputDecoration(labelText: 'Breitengrad (Latitude)'),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              validator: (v) =>
+                  (v == null || v.isEmpty || double.tryParse(v) == null)
+                      ? 'Breitengrad erforderlich'
+                      : null,
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _longitudeController,
+              decoration: const InputDecoration(labelText: 'Längengrad (Longitude)'),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              validator: (v) =>
+                  (v == null || v.isEmpty || double.tryParse(v) == null)
+                      ? 'Längengrad erforderlich'
+                      : null,
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _radiusController,
+              decoration: const InputDecoration(
+                  labelText: 'Radius in Metern', hintText: 'z.B. 20'),
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              validator: (v) =>
+                  (v == null || v.isEmpty || int.tryParse(v) == null)
+                      ? 'Radius erforderlich'
+                      : null,
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: _isFetchingLocation
+                  ? const CircularProgressIndicator()
+                  : ElevatedButton.icon(
+                      icon: const Icon(Icons.my_location),
+                      label: const Text('Aktuellen Standort eintragen'),
+                      onPressed: _getCurrentLocation,
+                    ),
+            ),
+            const SizedBox(height: 24),
+            Text('Optionale Belohnung',
+                style: Theme.of(context).textTheme.titleLarge),
+            const Divider(),
+            const SizedBox(height: 16),
+            _buildItemDropdown(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildItemDropdown() {
+    final items = widget.hunt.items.values.toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+
+    final dropdownItems = [
+      const DropdownMenuItem<String>(
+        value: null,
+        child: Text('Kein Item', style: TextStyle(fontStyle: FontStyle.italic)),
+      ),
+      ...items.map((item) {
+        return DropdownMenuItem<String>(
+          value: item.id,
+          child: Text(item.name),
+        );
+      }),
+    ];
+
+    return DropdownButtonFormField<String>(
+      value: _selectedRewardItemId,
+      items: dropdownItems,
+      onChanged: (itemId) {
+        setState(() {
+          _selectedRewardItemId = itemId;
+        });
+      },
+      decoration: const InputDecoration(
+        labelText: 'Belohnungs-Item',
+        hintText: 'Spieler erhält dieses Item, wenn der Trigger auslöst',
+      ),
+    );
+  }
+}
+//Werkzeugkiste
+```
+
+---
+## lib/features/admin/admin_geofence_list_screen.dart
+
+```
+// lib/features/admin/admin_geofence_list_screen.dart
+
+import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
+import '../../core/services/clue_service.dart';
+import '../../data/models/hunt.dart';
+import 'admin_geofence_editor_screen.dart';
+
+class AdminGeofenceListScreen extends StatefulWidget {
+  final Hunt hunt;
+
+  const AdminGeofenceListScreen({super.key, required this.hunt});
+
+  @override
+  State<AdminGeofenceListScreen> createState() =>
+      _AdminGeofenceListScreenState();
+}
+
+class _AdminGeofenceListScreenState extends State<AdminGeofenceListScreen> {
+  final ClueService _clueService = ClueService();
+  late List<GeofenceTrigger> _triggers;
+
+  @override
+  void initState() {
+    super.initState();
+    _triggers = List.from(widget.hunt.geofenceTriggers);
+  }
+
+  Future<void> _saveChanges() async {
+    final allHunts = await _clueService.loadHunts();
+    final index = allHunts.indexWhere((h) => h.name == widget.hunt.name);
+    if (index != -1) {
+      // Erstelle eine neue Hunt-Instanz mit der aktualisierten Trigger-Liste
+      final updatedHunt = Hunt(
+        name: allHunts[index].name,
+        clues: allHunts[index].clues,
+        items: allHunts[index].items,
+        briefingText: allHunts[index].briefingText,
+        briefingImageUrl: allHunts[index].briefingImageUrl,
+        startingItemIds: allHunts[index].startingItemIds,
+        targetTimeInMinutes: allHunts[index].targetTimeInMinutes,
+        geofenceTriggers: _triggers,
+      );
+      allHunts[index] = updatedHunt;
+      await _clueService.saveHunts(allHunts);
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Änderungen gespeichert.'),
+            duration: Duration(seconds: 1)),
+      );
+    }
+  }
+
+  Future<void> _openEditor({GeofenceTrigger? existingTrigger}) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdminGeofenceEditorScreen(
+          existingTrigger: existingTrigger,
+          hunt: widget.hunt,
+          existingTriggerIds: _triggers.map((t) => t.id).toList(),
+          onSave: (newTrigger) {
+            setState(() {
+              final index =
+                  _triggers.indexWhere((t) => t.id == newTrigger.id);
+              if (index != -1) {
+                _triggers[index] = newTrigger;
+              } else {
+                _triggers.add(newTrigger);
+              }
+            });
+            _saveChanges();
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteTrigger(GeofenceTrigger trigger) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Löschen bestätigen'),
+        content: Text(
+            'Trigger "${trigger.id}" wirklich löschen?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Abbrechen')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('LÖSCHEN')),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      setState(() {
+        _triggers.removeWhere((t) => t.id == trigger.id);
+      });
+      await _saveChanges();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Geofence-Trigger'),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        icon: const Icon(Icons.add),
+        label: const Text('Neuer Trigger'),
+        onPressed: () => _openEditor(),
+      ),
+      body: _triggers.isEmpty
+          ? const Center(
+              child: Text(
+                'Noch keine Trigger erstellt.\nEin Trigger löst automatisch eine Nachricht aus, wenn der Spieler einen bestimmten Ort betritt.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18),
+              ),
+            )
+          : ListView.builder(
+              itemCount: _triggers.length,
+              itemBuilder: (context, index) {
+                final trigger = _triggers[index];
+                return ListTile(
+                  leading: const Icon(Icons.location_searching, size: 40),
+                  title: Text('ID: ${trigger.id}'),
+                  subtitle: Text(trigger.message, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit_note),
+                        tooltip: 'Bearbeiten',
+                        onPressed: () => _openEditor(existingTrigger: trigger),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline,
+                            color: Colors.redAccent),
+                        tooltip: 'Löschen',
+                        onPressed: () => _deleteTrigger(trigger),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+```
+
+---
+## lib/features/admin/admin_global_item_editor_screen.dart
+
+```
+// lib/features/admin/admin_global_item_editor_screen.dart
+
+import 'package:flutter/material.dart';
+import '../../data/models/item.dart';
+
+class AdminGlobalItemEditorScreen extends StatefulWidget {
+  final Item? existingItem;
+  final List<String> existingItemIds;
+  final Function(Item) onSave;
+
+  const AdminGlobalItemEditorScreen({
+    super.key,
+    this.existingItem,
+    required this.existingItemIds,
+    required this.onSave,
+  });
+
+  @override
+  State<AdminGlobalItemEditorScreen> createState() =>
+      _AdminGlobalItemEditorScreenState();
+}
+
+class _AdminGlobalItemEditorScreenState
+    extends State<AdminGlobalItemEditorScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  late TextEditingController _idController;
+  late TextEditingController _nameController;
+  late TextEditingController _descriptionController;
+  late TextEditingController _contentController;
+  late ItemCategory _selectedCategory;
+
+  bool get _isEditing => widget.existingItem != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.existingItem;
+    _idController = TextEditingController(text: item?.id ?? '');
+    _nameController = TextEditingController(text: item?.name ?? '');
+    _descriptionController =
+        TextEditingController(text: item?.description ?? '');
+    _contentController = TextEditingController(text: item?.content ?? '');
+    _selectedCategory = item?.itemCategory ?? ItemCategory.INFO;
+  }
+
+  @override
+  void dispose() {
+    _idController.dispose();
+    _nameController.dispose();
+    _descriptionController.dispose();
+    _contentController.dispose();
+    super.dispose();
+  }
+
+  void _submitForm() {
+    if (_formKey.currentState!.validate()) {
+      final newItem = Item(
+        id: _idController.text.trim(),
+        name: _nameController.text.trim(),
+        thumbnailPath: 'assets/items/placeholder.png', // Platzhalter
+        contentType: _selectedCategory == ItemCategory.INTERACTIVE
+            ? ItemContentType.interactive_widget
+            : ItemContentType.text,
+        content: _contentController.text.trim(),
+        description: _descriptionController.text.trim(),
+        itemCategory: _selectedCategory,
+      );
+
+      widget.onSave(newItem);
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Werkzeug bearbeiten' : 'Neues Werkzeug'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.save),
+            onPressed: _submitForm,
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextFormField(
+                controller: _idController,
+                decoration: const InputDecoration(
+                  labelText: 'Eindeutige ID',
+                  hintText: 'z.B. morse_alphabet (keine Leerzeichen)',
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Die ID darf nicht leer sein.';
+                  }
+                  if (value.contains(' ')) {
+                    return 'Die ID darf keine Leerzeichen enthalten.';
+                  }
+                  if (!_isEditing &&
+                      widget.existingItemIds.contains(value.trim())) {
+                    return 'Diese ID wird bereits verwendet.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Anzeigename',
+                  hintText: 'z.B. Morse-Alphabet',
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Der Name darf nicht leer sein.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<ItemCategory>(
+                value: _selectedCategory,
+                items: const [
+                  DropdownMenuItem(
+                      value: ItemCategory.INFO,
+                      child: Text('Info-Item (Nachschlagewerk)')),
+                  DropdownMenuItem(
+                      value: ItemCategory.INTERACTIVE,
+                      child: Text('Interaktives Werkzeug')),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      _selectedCategory = value;
+                    });
+                  }
+                },
+                decoration: const InputDecoration(labelText: 'Typ des Werkzeugs'),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _contentController,
+                decoration: InputDecoration(
+                  labelText: _selectedCategory == ItemCategory.INTERACTIVE
+                      ? 'Widget-Kennung'
+                      : 'Inhalt (Text)',
+                  hintText: _selectedCategory == ItemCategory.INTERACTIVE
+                      ? 'z.B. taschenlampe'
+                      : 'Hier den Text für das Nachschlagewerk eingeben.',
+                ),
+                maxLines: _selectedCategory == ItemCategory.INTERACTIVE ? 1 : 5,
+                validator: (v) =>
+                    (v == null || v.isEmpty) ? 'Dieses Feld ist Pflicht.' : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _descriptionController,
+                decoration: const InputDecoration(
+                  labelText: 'Beschreibung',
+                  hintText: 'z.B. Ein Standard-Alphabet zur Morsetelegrafie.',
+                ),
+                maxLines: 2,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
+
+---
+## lib/features/admin/admin_global_item_list_screen.dart
+
+```
+// lib/features/admin/admin_global_item_list_screen.dart
+
+import 'package:flutter/material.dart';
+import '../../core/services/clue_service.dart';
+import '../../data/models/item.dart';
+import 'admin_global_item_editor_screen.dart';
+
+class AdminGlobalItemListScreen extends StatefulWidget {
+  const AdminGlobalItemListScreen({super.key});
+
+  @override
+  State<AdminGlobalItemListScreen> createState() =>
+      _AdminGlobalItemListScreenState();
+}
+
+class _AdminGlobalItemListScreenState extends State<AdminGlobalItemListScreen> {
+  final ClueService _clueService = ClueService();
+  List<Item> _globalItems = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadItems();
+  }
+
+  Future<void> _loadItems() async {
+    setState(() => _isLoading = true);
+    final items = await _clueService.loadGlobalItems();
+    if (mounted) {
+      setState(() {
+        _globalItems = items;
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _openEditor({Item? existingItem}) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdminGlobalItemEditorScreen(
+          existingItem: existingItem,
+          existingItemIds: _globalItems.map((i) => i.id).toList(),
+          onSave: (newItem) async {
+            setState(() {
+              final index =
+                  _globalItems.indexWhere((item) => item.id == newItem.id);
+              if (index != -1) {
+                _globalItems[index] = newItem;
+              } else {
+                _globalItems.add(newItem);
+              }
+            });
+            await _clueService.saveGlobalItems(_globalItems);
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteItem(Item item) async {
+    final confirm = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+              title: const Text('Löschen bestätigen'),
+              content: Text(
+                  'Werkzeug "${item.name}" wirklich löschen? Es wird aus allen Jagden entfernt, die es als Belohnung nutzen.'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Abbrechen')),
+                TextButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('LÖSCHEN')),
+              ],
+            ));
+
+    if (confirm == true) {
+      setState(() {
+        _globalItems.removeWhere((i) => i.id == item.id);
+      });
+      await _clueService.saveGlobalItems(_globalItems);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Globale Werkzeugkiste'),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        icon: const Icon(Icons.add),
+        label: const Text('Neues Werkzeug'),
+        onPressed: () => _openEditor(),
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _globalItems.isEmpty
+              ? const Center(
+                  child: Text(
+                    'Noch keine globalen Werkzeuge oder Info-Items erstellt.',
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              : ListView.builder(
+                  itemCount: _globalItems.length,
+                  itemBuilder: (context, index) {
+                    final item = _globalItems[index];
+                    return ListTile(
+                      leading: Icon(
+                          item.itemCategory == ItemCategory.INTERACTIVE
+                              ? Icons.construction
+                              : Icons.info_outline,
+                          size: 40),
+                      title: Text(item.name),
+                      subtitle: Text('ID: ${item.id}'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.edit_note),
+                            onPressed: () => _openEditor(existingItem: item),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline,
+                                color: Colors.redAccent),
+                            onPressed: () => _deleteItem(item),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+    );
+  }
+}
+```
+
+---
 ## lib/features/admin/admin_hunt_list_screen.dart
 
 ```
+// lib/features/admin/admin_hunt_list_screen.dart
+
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import '../../core/services/clue_service.dart';
@@ -2413,6 +3308,7 @@ import '../../data/models/hunt.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
 import 'admin_hunt_settings_screen.dart';
+import 'admin_global_item_list_screen.dart'; // NEUER IMPORT
 
 class AdminHuntListScreen extends StatefulWidget {
   const AdminHuntListScreen({super.key});
@@ -2544,27 +3440,27 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // =======================================================
-    // KORRIGIERTER TEIL: `WillPopScope` wurde hinzugefügt
-    // =======================================================
     return WillPopScope(
       onWillPop: () async {
-        // Sende das `true`-Signal an den HuntSelectionScreen zurück.
         Navigator.of(context).pop(true);
-        // Verhindere das Standard-Zurück-Verhalten, da wir es manuell auslösen.
         return false;
       },
       child: Scaffold(
         appBar: AppBar(
           title: const AutoSizeText(
-            'Meine Schnitzeljagden',
+            'Admin-Zentrale',
             maxLines: 1,
           ),
           actions: [
             IconButton(
-              icon: const Icon(Icons.file_download),
-              tooltip: 'Jagd importieren',
-              onPressed: _importHunt,
+              icon: const Icon(Icons.construction_outlined),
+              tooltip: 'Globale Werkzeugkiste',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AdminGlobalItemListScreen()),
+                );
+              },
             ),
             IconButton(
               icon: const Icon(Icons.lock_outline),
@@ -2579,47 +3475,80 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
             ),
           ],
         ),
-        body: _hunts.isEmpty
-            ? const Center(
-                child: Text(
-                    'Keine Schnitzeljagden gefunden. Erstelle oder importiere eine neue!'),
-              )
-            : ListView.builder(
-                itemCount: _hunts.length,
-                itemBuilder: (context, index) {
-                  final hunt = _hunts[index];
-                  return ListTile(
-                    title: Text(hunt.name),
-                    subtitle: Text('${hunt.clues.length} Stationen'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.share, color: Colors.blue),
-                          tooltip: 'Jagd teilen/exportieren',
-                          onPressed: () => _exportHuntWithFeedback(hunt),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.settings),
-                          tooltip: 'Jagd-Einstellungen (Name, Briefing)',
-                          onPressed: () => _navigateToHuntSettings(hunt),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.edit),
-                          tooltip: 'Stationen bearbeiten',
-                          onPressed: () => _navigateToDashboard(hunt),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                          tooltip: 'Jagd löschen',
-                          onPressed: () => _deleteHunt(hunt),
-                        ),
-                      ],
-                    ),
-                    onTap: () => _navigateToDashboard(hunt),
-                  );
-                },
+        body: Column(
+          children: [
+            // ============================================================
+            // NEU: Karte für Import/Export
+            // ============================================================
+            Card(
+              margin: const EdgeInsets.all(8.0),
+              child: ListTile(
+                leading: const Icon(Icons.import_export, color: Colors.cyan),
+                title: const Text('Schnitzeljagd importieren'),
+                subtitle: const Text('Eine .cluemaster-Datei laden'),
+                trailing: const Icon(Icons.arrow_forward_ios),
+                onTap: _importHunt,
               ),
+            ),
+            const Divider(height: 1, indent: 16, endIndent: 16),
+             Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.explore_outlined),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Meine Schnitzeljagden',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: _hunts.isEmpty
+                  ? const Center(
+                      child: Text(
+                          'Keine Schnitzeljagden gefunden. Erstelle eine neue!'),
+                    )
+                  : ListView.builder(
+                      itemCount: _hunts.length,
+                      itemBuilder: (context, index) {
+                        final hunt = _hunts[index];
+                        return ListTile(
+                          title: Text(hunt.name),
+                          subtitle: Text('${hunt.clues.length} Stationen'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.share, color: Colors.blue),
+                                tooltip: 'Jagd teilen/exportieren',
+                                onPressed: () => _exportHuntWithFeedback(hunt),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.settings),
+                                tooltip: 'Jagd-Einstellungen (Name, Briefing)',
+                                onPressed: () => _navigateToHuntSettings(hunt),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.edit),
+                                tooltip: 'Stationen bearbeiten',
+                                onPressed: () => _navigateToDashboard(hunt),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete, color: Colors.red),
+                                tooltip: 'Jagd löschen',
+                                onPressed: () => _deleteHunt(hunt),
+                              ),
+                            ],
+                          ),
+                          onTap: () => _navigateToDashboard(hunt),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _navigateToHuntSettings(null),
           label: const Text('Neue Jagd'),
@@ -2628,7 +3557,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
       ), 
     );
   }
-}
+}
 ```
 
 ---
@@ -4084,6 +5013,7 @@ class ClueRiddleSection extends StatelessWidget {
     );
   }
 }
+// This widget provides a section for editing the riddle details of a clue in a scavenger hunt.
 ```
 
 ---
@@ -4147,6 +5077,10 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
     if (_hasAccess && !widget.clue.hasBeenViewed) {
       widget.clue.hasBeenViewed = true;
+      // ============================================================
+      // WICHTIG: Setzt den Zeitstempel beim ersten Betrachten
+      // ============================================================
+      widget.clue.viewedTimestamp = DateTime.now();
       _saveHuntProgressInHuntFile(widget.clue);
     }
 
@@ -4276,18 +5210,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
   
-  // ============================================================
-  // NEU: Logik für die Entscheidung
-  // ============================================================
-  /// Behandelt die Auswahl einer Entscheidung, löst das Rätsel und navigiert weiter.
   Future<void> _makeDecision(int choiceIndex) async {
     if (!mounted || _isSolved) return;
 
-    // Eine Entscheidung zu treffen, gilt als das Lösen des Rätsels.
     Vibration.vibrate(duration: 50);
     _soundService.playSound(SoundEffect.buttonClick);
     
-    // Führe die Standard-Aktionen beim Lösen aus (z.B. Item-Belohnung geben)
     _awardItemReward();
 
     widget.clue.solved = true;
@@ -4299,13 +5227,11 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       });
     }
 
-    // Finde den passenden nächsten Code basierend auf der getroffenen Wahl.
     String? nextCode;
     if (widget.clue.decisionNextClueCodes != null && widget.clue.decisionNextClueCodes!.length > choiceIndex) {
       nextCode = widget.clue.decisionNextClueCodes![choiceIndex];
     }
     
-    // Gehe zurück zum HomeScreen und übergebe den neuen Code für die Animation.
     if (mounted) {
       Navigator.of(context).pop(nextCode);
     }
@@ -4352,7 +5278,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     final bool hasNextCode = _isSolved && (widget.clue.nextClueCode?.isNotEmpty ?? false);
     final String buttonText = hasNextCode ? 'Zur nächsten Station' : 'Nächsten Code eingeben';
     
-    // Der "Weiter"-Button am Ende wird bei Entscheidungs-Rätseln nicht angezeigt.
     final bool showPrimaryButton = !widget.clue.isDecisionRiddle && (!widget.clue.isRiddle || _isSolved);
 
     return SafeArea(
@@ -4461,9 +5386,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         return _buildGpsRiddlePrompt();
       case RiddleType.MULTIPLE_CHOICE:
         return _buildTextualRiddleWidget(isMultipleChoice: true);
-      // ============================================================
-      // NEU: Behandelt den neuen Rätseltyp
-      // ============================================================
       case RiddleType.DECISION:
         return _buildDecisionRiddleWidget();
       case RiddleType.TEXT:
@@ -4472,9 +5394,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 
-  // ============================================================
-  // NEU: Widget zum Anzeigen der Entscheidungs-Buttons
-  // ============================================================
   Widget _buildDecisionRiddleWidget() {
     return Column(
       children: [
@@ -4485,7 +5404,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 24),
-        // Erzeugt für jede definierte Option einen Button
         ...List.generate(widget.clue.options?.length ?? 0, (index) {
           return Container(
             width: double.infinity,
@@ -4615,7 +5533,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       ),
     ); 
   }
-}
+}
 ```
 
 ---
@@ -4651,7 +5569,14 @@ class _ClueListScreenState extends State<ClueListScreen> {
     final viewedEntries = widget.hunt.clues.entries
         .where((entry) => entry.value.hasBeenViewed)
         .toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
+      // =======================================================
+      // NEUE SORTIERUNG: Nach Zeitstempel statt nach Code
+      // =======================================================
+      ..sort((a, b) {
+        final timeA = a.value.viewedTimestamp ?? DateTime(1970); // Fallback für alte Daten
+        final timeB = b.value.viewedTimestamp ?? DateTime(1970);
+        return timeA.compareTo(timeB);
+      });
 
     return Scaffold(
       appBar: AppBar(title: const Text('Missions-Logbuch')),
@@ -4692,9 +5617,6 @@ class _ClueListScreenState extends State<ClueListScreen> {
                         leadingIcon = Icons.extension_outlined;
                       }
 
-                      // =======================================================
-                      // NEUE LOGIK FÜR DEN UNTERTITEL
-                      // =======================================================
                       Widget subtitleWidget;
                       final originalSubtitleText = Text(
                         clue.question ?? clue.description ?? clue.content,
@@ -4721,7 +5643,6 @@ class _ClueListScreenState extends State<ClueListScreen> {
                       } else {
                         subtitleWidget = originalSubtitleText;
                       }
-                      // =======================================================
 
                       return ListTile(
                         leading: Icon(
@@ -4729,7 +5650,7 @@ class _ClueListScreenState extends State<ClueListScreen> {
                           color: clue.solved ? Colors.greenAccent : Colors.white,
                         ),
                         title: Text('Code: $code'),
-                        subtitle: subtitleWidget, // Hier das neue Widget einfügen
+                        subtitle: subtitleWidget,
                         trailing: clue.solved
                             ? const Icon(Icons.check_circle,
                                 color: Colors.greenAccent)
@@ -4752,9 +5673,6 @@ class _ClueListScreenState extends State<ClueListScreen> {
                     },
                   ),
                 ),
-                // =======================================================
-                // NEU: BUTTON AM ENDE DER LISTE
-                // =======================================================
                 Padding(
                   padding: const EdgeInsets.all(16.0),
                   child: ElevatedButton.icon(
@@ -4773,7 +5691,7 @@ class _ClueListScreenState extends State<ClueListScreen> {
             ),
     );
   }
-}
+}
 ```
 
 ---
@@ -5036,7 +5954,7 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
     super.dispose();
   }
 
-  void _calculateAndSaveScore() {
+  void _calculateAndSaveScore() async {
     double score = 100.0;
     List<String> deductions = [];
 
@@ -5075,7 +5993,15 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
       _confettiController.play();
     }
 
-    _clueService.saveHuntProgress(widget.progress);
+    // Speichere den Erfolg in der Statistik-Historie
+    await _clueService.saveHuntProgressToHistory(widget.progress);
+    
+    // ============================================================
+    // NEU: Lösche den jetzt abgeschlossenen, laufenden Spielstand
+    // ============================================================
+    final ongoingProgress = await _clueService.loadOngoingProgress();
+    ongoingProgress.remove(widget.hunt.name);
+    await _clueService.saveOngoingProgress(ongoingProgress);
   }
 
   String _formatDuration(Duration duration) {
@@ -5141,10 +6067,6 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
                       _buildStatRow(
                         icon: Icons.flag_outlined,
                         label: 'Zielzeit',
-                        // =======================================================
-                        // HIER IST DIE ÄNDERUNG
-                        // Wandelt die Minuten in eine Duration um und formatiert sie.
-                        // =======================================================
                         value: _formatDuration(Duration(minutes: widget.hunt.targetTimeInMinutes!)),
                       ),
                     ],
@@ -5229,7 +6151,7 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
       ],
     );
   }
-}
+}
 ```
 
 ---
@@ -5414,7 +6336,6 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
 // lib/features/clue/statistics_screen.dart
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../core/services/clue_service.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
@@ -5433,14 +6354,15 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   @override
   void initState() {
     super.initState();
-    // Lade beide Datenquellen gleichzeitig, um Wartezeiten zu optimieren
     _dataFuture = Future.wait([
-      _clueService.loadHuntProgress(),
+      // =======================================================
+      // KORREKTUR: Methode umbenannt
+      // =======================================================
+      _clueService.loadHuntProgressHistory(),
       _clueService.loadHunts(),
     ]);
   }
 
-  // Hilfsfunktion zur Formatierung der Dauer in HH:mm:ss
   String _formatDuration(Duration duration) {
     String twoDigits(int n) => n.toString().padLeft(2, '0');
     final hours = twoDigits(duration.inHours);
@@ -5484,7 +6406,6 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             );
           }
 
-          // Gruppiere die Erfolge nach dem Namen der Jagd
           final Map<String, List<HuntProgress>> groupedProgress = {};
           for (var progress in progressHistory) {
             groupedProgress.putIfAbsent(progress.huntName, () => []).add(progress);
@@ -5496,13 +6417,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               final huntName = entry.key;
               final progresses = entry.value;
 
-              // Finde die beste Leistung (kürzeste Zeit) für diese Jagd
               progresses.sort((a, b) => a.duration.compareTo(b.duration));
               final bestProgress = progresses.first;
               
               final Hunt? huntData = allHunts.firstWhere(
                 (h) => h.name == huntName,
-                orElse: () => Hunt(name: huntName), // Fallback, falls Jagd gelöscht wurde
+                orElse: () => Hunt(name: huntName),
               );
 
               return Card(
@@ -5569,7 +6489,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       ],
     );
   }
-}
+}
 ```
 
 ---
@@ -5717,6 +6637,8 @@ class _BriefingScreenState extends State<BriefingScreen> {
 ## lib/features/home/home_screen.dart
 
 ```
+// lib/features/home/home_screen.dart
+
 import 'dart:async';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:clue_master/core/services/sound_service.dart';
@@ -5729,7 +6651,7 @@ import 'package:pinput/pinput.dart';
 import 'package:vibration/vibration.dart';
 
 import '../../core/services/clue_service.dart';
-//import '../../data/models/clue.dart';
+import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
 import '../clue/clue_detail_screen.dart';
@@ -5747,9 +6669,6 @@ class UpperCaseTextFormatter extends TextInputFormatter {
 }
 
 class HomeScreen extends StatefulWidget {
-  // =======================================================
-  // DIESE ZEILE IST DER GRUND FÜR DIE FEHLER. HIER WIRD SIE HINZUGEFÜGT.
-  // =======================================================
   static const String routeName = '/home_screen';
 
   final Hunt hunt;
@@ -5795,7 +6714,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
     if (_huntProgress.startTime != null) {
       _startStopwatch();
-      _startDistanceTracking();
+      _startDistanceAndGeofenceTracking();
     }
 
     if (widget.codeToAnimate != null && widget.codeToAnimate!.isNotEmpty) {
@@ -5868,26 +6787,29 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     _stopwatchTimer?.cancel();
   }
 
-  Future<void> _startDistanceTracking() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      debugPrint('Standortdienste sind deaktiviert.');
-      return;
+  Future<void> _saveCurrentState() async {
+    final allHunts = await _clueService.loadHunts();
+    final index = allHunts.indexWhere((h) => h.name == _currentHunt.name);
+    if (index != -1) {
+      allHunts[index] = _currentHunt;
+      await _clueService.saveHunts(allHunts);
     }
+
+    final allProgress = await _clueService.loadOngoingProgress();
+    allProgress[_huntProgress.huntName] = _huntProgress;
+    await _clueService.saveOngoingProgress(allProgress);
+  }
+
+  Future<void> _startDistanceAndGeofenceTracking() async {
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) return;
 
     LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        debugPrint('Standortberechtigung wurde verweigert.');
-        return;
-      }
+      if (permission == LocationPermission.denied) return;
     }
-
-    if (permission == LocationPermission.deniedForever) {
-      debugPrint('Standortberechtigung wurde permanent verweigert.');
-      return;
-    }
+    if (permission == LocationPermission.deniedForever) return;
 
     const locationSettings = LocationSettings(
       accuracy: LocationAccuracy.high,
@@ -5898,21 +6820,87 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         (Position position) {
       if (!mounted) return;
 
-      setState(() {
-        if (_lastPosition != null) {
-          final distance = Geolocator.distanceBetween(
-            _lastPosition!.latitude,
-            _lastPosition!.longitude,
-            position.latitude,
-            position.longitude,
-          );
-          _huntProgress.distanceWalkedInMeters += distance;
-        }
-        _lastPosition = position;
-      });
-    }, onError: (error) {
-      debugPrint('Fehler bei der Standortabfrage: $error');
+      if (_lastPosition != null) {
+        final distance = Geolocator.distanceBetween(
+          _lastPosition!.latitude, _lastPosition!.longitude,
+          position.latitude, position.longitude,
+        );
+        _huntProgress.distanceWalkedInMeters += distance;
+      }
+      _lastPosition = position;
+      
+      _checkGeofenceTriggers(position);
+      _saveCurrentState();
     });
+  }
+
+  Future<void> _checkGeofenceTriggers(Position currentPosition) async {
+    bool triggerFired = false;
+    for (var trigger in _currentHunt.geofenceTriggers) {
+      if (!trigger.hasBeenTriggered) {
+        final distance = Geolocator.distanceBetween(
+          currentPosition.latitude, currentPosition.longitude,
+          trigger.latitude, trigger.longitude,
+        );
+
+        if (distance <= trigger.radius) {
+          trigger.hasBeenTriggered = true;
+          triggerFired = true;
+
+          _soundService.playSound(SoundEffect.clueUnlocked);
+          Vibration.vibrate(duration: 300);
+
+          // ============================================================
+          // NEU: Erstelle einen "getarnten" Hinweis für das Logbuch
+          // ============================================================
+          final triggerClue = Clue(
+            code: trigger.id, // Die ID wird zum "Code"
+            type: 'text',
+            content: trigger.message,
+            description: 'Automatischer Hinweis (Geofence)',
+            hasBeenViewed: true,
+            solved: true, // Gilt als sofort gelöst
+            viewedTimestamp: DateTime.now(),
+          );
+          // Füge den getarnten Hinweis zur Jagd hinzu
+          _currentHunt.clues[trigger.id] = triggerClue;
+          // ============================================================
+
+          String? rewardMessage;
+          if (trigger.rewardItemId != null) {
+            if (_huntProgress.collectedItemIds.add(trigger.rewardItemId!)) {
+               final item = _currentHunt.items[trigger.rewardItemId!];
+               final itemName = item?.name ?? 'unbekanntes Item';
+               rewardMessage = 'Gegenstand erhalten: $itemName';
+            }
+          }
+
+          if (mounted) {
+            showDialog(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('Nachricht entdeckt!'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(trigger.message),
+                    if (rewardMessage != null) ...[
+                      const SizedBox(height: 16),
+                      Text(rewardMessage, style: TextStyle(color: Colors.amber[200], fontStyle: FontStyle.italic)),
+                    ]
+                  ],
+                ),
+                actions: [ TextButton( onPressed: () => Navigator.of(context).pop(), child: const Text('OK'),), ],
+              ),
+            );
+          }
+        }
+      }
+    }
+    if (triggerFired) {
+      await _saveCurrentState();
+    }
   }
 
   void _startCodeAnimation(String code) {
@@ -5928,19 +6916,14 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         timer.cancel();
         return;
       }
-
       if (charIndex < code.length) {
         _soundService.playSound(SoundEffect.buttonClick);
-        setState(() {
-          _codeController.text += code[charIndex];
-        });
+        setState(() => _codeController.text += code[charIndex]);
         charIndex++;
       } else {
         timer.cancel();
         Future.delayed(const Duration(milliseconds: 1500), () {
-          if (mounted) {
-            _processCode(code);
-          }
+          if (mounted) _processCode(code);
         });
       }
     });
@@ -5955,16 +6938,12 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   Future<void> _processCode(String code) async {
     if (!_isBusy) {
-      setState(() {
-        _isBusy = true;
-      });
+      setState(() => _isBusy = true);
     }
 
     final input = code.trim();
     if (input.isEmpty) {
-      setState(() {
-        _isBusy = false;
-      });
+      setState(() => _isBusy = false);
       return;
     }
 
@@ -5975,7 +6954,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         setState(() {
           _huntProgress.startTime = DateTime.now();
           _startStopwatch();
-          _startDistanceTracking();
+          _startDistanceAndGeofenceTracking();
         });
       }
 
@@ -5988,6 +6967,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       if (!mounted) return;
 
       _stopStopwatch();
+      await _saveCurrentState();
 
       final nextCodeFromClue = await Navigator.push<String>(
         context,
@@ -6017,21 +6997,15 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                 content: Text('Nächster Code freigeschaltet: $nextCodeToProcess')),
           );
           _codeFocusNode.requestFocus();
-          setState(() {
-            _isBusy = false;
-          });
+          setState(() => _isBusy = false);
         }
       } else {
         _codeFocusNode.requestFocus();
-        setState(() {
-          _isBusy = false;
-        });
+        setState(() => _isBusy = false);
       }
     } else {
-      setState(() {
-        _huntProgress.failedAttempts++;
-      });
-
+      _huntProgress.failedAttempts++;
+      await _saveCurrentState();
       _soundService.playSound(SoundEffect.failure);
       Vibration.vibrate(pattern: [0, 200, 100, 200]);
       setState(() {
@@ -6144,13 +7118,15 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       ),
     );
   }
-}
+}
 ```
 
 ---
 ## lib/features/home/hunt_selection_screen.dart
 
 ```
+// lib/features/home/hunt_selection_screen.dart
+
 // ignore_for_file: use_build_context_synchronously
 
 import 'package:auto_size_text/auto_size_text.dart';
@@ -6161,8 +7137,8 @@ import '../../data/models/hunt.dart';
 import 'home_screen.dart';
 import '../admin/admin_login_screen.dart';
 import 'briefing_screen.dart';
-import 'package:clue_master/features/clue/statistics_screen.dart';
-import 'package:clue_master/features/shared/about_screen.dart';
+import '../clue/statistics_screen.dart';
+import '../shared/about_screen.dart';
 
 class HuntSelectionScreen extends StatefulWidget {
   const HuntSelectionScreen({super.key});
@@ -6174,55 +7150,69 @@ class HuntSelectionScreen extends StatefulWidget {
 class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
   final ClueService _clueService = ClueService();
   List<Hunt> _hunts = [];
+  
+  // ============================================================
+  // NEU: Speichert die laufenden Spielstände
+  // ============================================================
+  Map<String, HuntProgress> _ongoingProgress = {};
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadHunts();
+    _loadData();
   }
 
-  Future<void> _loadHunts() async {
+  Future<void> _loadData() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
+    // Lade beides: die Jagden und die laufenden Spielstände
     final loadedHunts = await _clueService.loadHunts();
+    final loadedProgress = await _clueService.loadOngoingProgress();
     if (mounted) {
       setState(() {
         _hunts = loadedHunts;
+        _ongoingProgress = loadedProgress;
         _isLoading = false;
       });
     }
   }
 
-  void _navigateToGame(Hunt hunt) async {
+  // ============================================================
+  // ANGEPASST: Nimmt jetzt einen HuntProgress entgegen
+  // ============================================================
+  void _navigateToGame(Hunt hunt, HuntProgress progress) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
         settings: const RouteSettings(name: HomeScreen.routeName),
         builder: (_) {
+          // Das Briefing wird nur beim allerersten Start gezeigt
           if (hunt.briefingText != null &&
-              hunt.briefingText!.trim().isNotEmpty) {
+              hunt.briefingText!.trim().isNotEmpty &&
+              progress.startTime == null) {
             return BriefingScreen(hunt: hunt);
           } else {
-            final huntProgress = HuntProgress(
-              huntName: hunt.name,
-              collectedItemIds: Set<String>.from(hunt.startingItemIds),
-            );
             return HomeScreen(
               hunt: hunt,
-              huntProgress: huntProgress,
+              huntProgress: progress,
             );
           }
         },
       ),
     );
-    _loadHunts();
+    // Lade die Daten neu, falls sich der Fortschritt geändert hat
+    _loadData();
   }
 
+  // ============================================================
+  // KOMPLETT ÜBERARBEITET: Die Kernlogik für das Fortsetzen
+  // ============================================================
   void _selectHunt(Hunt hunt) async {
-    final hasProgress = hunt.clues.values.any((clue) => clue.hasBeenViewed);
+    // Prüft, ob ein gespeicherter Spielstand für diese Jagd existiert
+    final savedProgress = _ongoingProgress[hunt.name];
 
-    if (hasProgress) {
+    if (savedProgress != null) {
       final choice = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
@@ -6243,15 +7233,31 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
       );
 
       if (choice == 'reset') {
+        // Entferne den alten Spielstand
+        _ongoingProgress.remove(hunt.name);
+        await _clueService.saveOngoingProgress(_ongoingProgress);
+        // Setze die Hinweise in der Jagd-Datei zurück
         await _clueService.resetHuntProgress(hunt);
         final allHunts = await _clueService.loadHunts();
         final freshHunt = allHunts.firstWhere((h) => h.name == hunt.name);
-        _navigateToGame(freshHunt);
+        // Erstelle einen komplett neuen, leeren Fortschritt
+        final newProgress = HuntProgress(
+          huntName: freshHunt.name,
+          collectedItemIds: Set<String>.from(freshHunt.startingItemIds),
+        );
+        _navigateToGame(freshHunt, newProgress);
+
       } else if (choice == 'continue') {
-        _navigateToGame(hunt);
+        // Lade den gespeicherten Fortschritt und starte das Spiel
+        _navigateToGame(hunt, savedProgress);
       }
     } else {
-      _navigateToGame(hunt);
+      // Kein Fortschritt vorhanden, starte ein neues Spiel
+      final newProgress = HuntProgress(
+        huntName: hunt.name,
+        collectedItemIds: Set<String>.from(hunt.startingItemIds),
+      );
+      _navigateToGame(hunt, newProgress);
     }
   }
 
@@ -6275,7 +7281,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
             content: Text('Die Jagd "$result" wurde erfolgreich importiert.'),
             backgroundColor: Colors.green),
       );
-      _loadHunts();
+      _loadData();
     }
   }
 
@@ -6286,7 +7292,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     );
 
     if (refreshIsNeeded == true && mounted) {
-      _loadHunts();
+      _loadData();
     }
   }
 
@@ -6303,7 +7309,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
             icon: const Icon(Icons.refresh),
             tooltip: 'Liste neu laden',
             onPressed: () {
-              _loadHunts();
+              _loadData();
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('Liste wurde aktualisiert.'),
@@ -6371,7 +7377,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
       ),
     );
   }
-}
+}
 ```
 
 ---
@@ -6480,7 +7486,7 @@ import 'package:flutter/material.dart';
 import '../../data/models/hunt_progress.dart';
 import '../../data/models/item.dart';
 import '../../data/models/hunt.dart';
-import 'item_detail_screen.dart'; // NEU: Import für den Detail-Screen
+import 'item_detail_screen.dart';
 
 class InventoryScreen extends StatelessWidget {
   final Hunt hunt;
@@ -6494,12 +7500,23 @@ class InventoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // ============================================================
+    // NEU: Lädt jetzt auch die globalen Items
+    // ============================================================
     final List<Item> collectedItems = huntProgress.collectedItemIds
-        .map((itemId) => hunt.items[itemId]) 
+        .map((itemId) {
+          // Prüfe zuerst, ob es ein jagd-spezifisches Item ist
+          if (hunt.items.containsKey(itemId)) {
+            return hunt.items[itemId];
+          }
+          // Ansonsten wird es ein globales Item sein (diese müssen wir später noch laden)
+          // Fürs Erste gehen wir davon aus, dass die ID in hunt.items existiert.
+          return hunt.items[itemId];
+        })
         .where((item) => item != null)
         .cast<Item>()
         .toList();
-    // Sortieren für eine konsistente Anzeige
+
     collectedItems.sort((a, b) => a.name.compareTo(b.name));
 
     return Scaffold(
@@ -6558,9 +7575,6 @@ class InventoryScreen extends StatelessWidget {
   Widget _buildItemTile(BuildContext context, Item item) {
     return GestureDetector(
       onTap: () {
-        // ============================================================
-        // GEÄNDERT: Öffnet jetzt den echten Detail-Screen
-        // ============================================================
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -6579,7 +7593,6 @@ class InventoryScreen extends StatelessWidget {
                 color: Colors.black.withOpacity(0.3),
                 child: Padding(
                   padding: const EdgeInsets.all(8.0),
-                  // Später wird hier Image.asset(item.thumbnailPath) stehen.
                   child: Icon(Icons.inventory_2_outlined, size: 40, color: Colors.amber[200]),
                 ),
               ),
@@ -6599,7 +7612,7 @@ class InventoryScreen extends StatelessWidget {
       ),
     );
   }
-}
+}
 ```
 
 ---
@@ -6610,9 +7623,12 @@ class InventoryScreen extends StatelessWidget {
 
 import 'package:flutter/material.dart';
 import '../../data/models/item.dart';
-import '../../data/models/clue.dart'; // NEU & WICHTIG: Import für Clue, ImageEffect etc.
+import '../../data/models/clue.dart';
 import '../shared/media_widgets.dart';
-
+import '../shared/widgets/flashlight_widget.dart';
+import '../shared/widgets/info_item_widgets.dart';
+import '../shared/widgets/caesar_cipher_widget.dart'; // NEUER IMPORT
+//
 class ItemDetailScreen extends StatelessWidget {
   final Item item;
 
@@ -6629,13 +7645,10 @@ class ItemDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Sektion 1: Der Hauptinhalt des Items (Bild, Video, etc.)
             Center(
               child: _buildMediaWidgetForItem(item),
             ),
             const SizedBox(height: 24),
-
-            // Sektion 2: Die Beschreibung
             if (item.description != null && item.description!.isNotEmpty) ...[
               _buildSectionHeader(context, 'Beschreibung'),
               const SizedBox(height: 8),
@@ -6645,8 +7658,6 @@ class ItemDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 24),
             ],
-
-            // Sektion 3: Der "Untersuchen"-Text für versteckte Hinweise
             if (item.examineText != null && item.examineText!.isNotEmpty) ...[
               _buildSectionHeader(context, 'Bei genauerer Betrachtung...'),
               const SizedBox(height: 8),
@@ -6675,7 +7686,6 @@ class ItemDetailScreen extends StatelessWidget {
     );
   }
 
-  /// Baut eine formatierte Überschrift für eine Sektion.
   Widget _buildSectionHeader(BuildContext context, String title) {
     return Text(
       title,
@@ -6686,22 +7696,39 @@ class ItemDetailScreen extends StatelessWidget {
     );
   }
 
-  /// Diese Methode ist eine Kopie der Logik aus `media_widgets.dart`,
-  /// aber speziell für `Item`-Objekte angepasst.
   Widget _buildMediaWidgetForItem(Item item) {
-    String clueTypeString = item.contentType.toString().split('.').last;
-
-    final dummyClue = Clue(
-      code: 'dummy',
-      type: clueTypeString,
-      content: item.content,
-      imageEffect: ImageEffect.NONE,
-      textEffect: TextEffect.NONE,
-    );
-
-    return buildMediaWidgetForClue(clue: dummyClue);
+    switch (item.itemCategory) {
+      case ItemCategory.INTERACTIVE:
+        switch (item.content) {
+          case 'taschenlampe':
+            return const FlashlightWidget();
+          // ============================================================
+          // NEU: Erkennt die Caesar-Scheibe
+          // ============================================================
+          case 'caesar_cipher':
+            return const CaesarCipherWidget();
+          default:
+            return Text('Unbekanntes interaktives Widget: ${item.content}');
+        }
+      case ItemCategory.INFO:
+        switch (item.id) {
+          case 'morse_alphabet':
+            return const MorseAlphabetWidget();
+          default:
+            return Text('Unbekanntes Info-Item: ${item.id}');
+        }
+      case ItemCategory.REGULAR:
+      default:
+        String clueTypeString = item.contentType.toString().split('.').last;
+        final dummyClue = Clue(
+          code: 'dummy',
+          type: clueTypeString,
+          content: item.content,
+        );
+        return buildMediaWidgetForClue(clue: dummyClue);
+    }
   }
-}
+}
 ```
 
 ---
@@ -6768,9 +7795,6 @@ import 'package:clue_master/core/services/sound_service.dart';
 import 'package:clue_master/features/admin/admin_login_screen.dart';
 import 'package:flutter/material.dart';
 
-// =======================================================
-// NEU & WICHTIG: Dieser Import wird hinzugefügt
-// =======================================================
 import 'package:clue_master/features/home/home_screen.dart'; 
 import 'package:clue_master/features/clue/clue_list_screen.dart';
 
@@ -6898,9 +7922,21 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
         soundService.playSound(SoundEffect.buttonClick);
         if (value == 'code_entry') {
           // =======================================================
-          // HIER IST DIE ENDGÜLTIGE KORREKTUR
+          // HIER IST DIE NEUE, ROBUSTE LOGIK
+          // Wir entfernen alle Spiel-Bildschirme und starten den
+          // HomeScreen sauber neu.
           // =======================================================
-          Navigator.of(context).popUntil(ModalRoute.withName(HomeScreen.routeName));
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(
+              settings: const RouteSettings(name: HomeScreen.routeName),
+              builder: (context) => HomeScreen(
+                hunt: hunt,
+                huntProgress: huntProgress,
+              ),
+            ),
+            (Route<dynamic> route) => route.isFirst,
+          );
         } else if (value == 'list') {
           Navigator.push(
             context,
@@ -6947,10 +7983,9 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-
   @override
   Size get preferredSize => const Size.fromHeight(80.0);
-}
+}
 ```
 
 ---
@@ -6959,6 +7994,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
 ```
 // lib/features/shared/media_widgets.dart
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -6969,14 +8005,11 @@ import 'package:image/image.dart' as img;
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
 
-// HINWEIS: Diese Datei ist jetzt die zentrale Anlaufstelle für alle
-// Widgets, die Medieninhalte wie Text, Bilder, Audio und Video anzeigen.
-
 Widget buildMediaWidgetForClue({required Clue clue}) {
   Widget mediaWidget;
   switch (clue.type) {
     case 'text':
-      mediaWidget = _buildTextWidgetWithEffect(clue.content, clue.textEffect);
+      mediaWidget = MorseCodeWidget(text: clue.content, effect: clue.textEffect);
       break;
     case 'image':
       final image = clue.content.startsWith('file://')
@@ -7038,31 +8071,27 @@ Widget buildMediaWidgetForClue({required Clue clue}) {
   );
 }
 
-Widget _buildTextWidgetWithEffect(String content, TextEffect effect) {
-  switch (effect) {
-    case TextEffect.MORSE_CODE:
-      return MorseCodeWidget(text: content);
-    case TextEffect.REVERSE:
-      return Text(content.split('').reversed.join(''),
-          style: const TextStyle(fontSize: 18), textAlign: TextAlign.center);
-    case TextEffect.NO_VOWELS:
-      return Text(content.replaceAll(RegExp(r'[aeiouAEIOU]'), ''),
-          style: const TextStyle(fontSize: 18), textAlign: TextAlign.center);
-    case TextEffect.MIRROR_WORDS:
-      final mirrored =
-          content.split(' ').map((word) => word.split('').reversed.join('')).join(' ');
-      return Text(mirrored,
-          style: const TextStyle(fontSize: 18), textAlign: TextAlign.center);
-    case TextEffect.NONE:
-    default:
-      return Text(content,
-          style: const TextStyle(fontSize: 18), textAlign: TextAlign.center);
-  }
+// ============================================================
+// STARK ÜBERARBEITET: MorseCodeWidget ist jetzt interaktiv
+// ============================================================
+class MorseCodeWidget extends StatefulWidget {
+  final String text;
+  final TextEffect effect;
+
+  const MorseCodeWidget({
+    super.key,
+    required this.text,
+    this.effect = TextEffect.NONE,
+  });
+
+  @override
+  State<MorseCodeWidget> createState() => _MorseCodeWidgetState();
 }
 
-class MorseCodeWidget extends StatelessWidget {
-  final String text;
-  const MorseCodeWidget({super.key, required this.text});
+class _MorseCodeWidgetState extends State<MorseCodeWidget> {
+  final AudioPlayer _dotPlayer = AudioPlayer();
+  final AudioPlayer _dashPlayer = AudioPlayer();
+  bool _isPlaying = false;
 
   static const Map<String, String> _morseCodeMap = {
     'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.',
@@ -7074,6 +8103,36 @@ class MorseCodeWidget extends StatelessWidget {
     '9': '----.', '0': '-----', ' ': '/'
   };
 
+  @override
+  void initState() {
+    super.initState();
+    _dotPlayer.setAsset('assets/audio/dot.mp3');
+    _dashPlayer.setAsset('assets/audio/dash.mp3');
+  }
+
+  @override
+  void dispose() {
+    _dotPlayer.dispose();
+    _dashPlayer.dispose();
+    super.dispose();
+  }
+
+  String _applyEffect(String content, TextEffect effect) {
+    switch (effect) {
+      case TextEffect.MORSE_CODE:
+        return _toMorseCode(content);
+      case TextEffect.REVERSE:
+        return content.split('').reversed.join('');
+      case TextEffect.NO_VOWELS:
+        return content.replaceAll(RegExp(r'[aeiouAEIOU]'), '');
+      case TextEffect.MIRROR_WORDS:
+        return content.split(' ').map((word) => word.split('').reversed.join('')).join(' ');
+      case TextEffect.NONE:
+      default:
+        return content;
+    }
+  }
+
   String _toMorseCode(String input) {
     return input
         .toUpperCase()
@@ -7082,30 +8141,67 @@ class MorseCodeWidget extends StatelessWidget {
         .join(' ');
   }
 
+  Future<void> _playMorseSequence() async {
+    if (_isPlaying) return;
+    setState(() => _isPlaying = true);
+
+    final morseString = _toMorseCode(widget.text);
+
+    for (final char in morseString.split('')) {
+      if (!mounted) break;
+      switch (char) {
+        case '.':
+          await _dotPlayer.seek(Duration.zero);
+          await _dotPlayer.play();
+          await Future.delayed(const Duration(milliseconds: 200));
+          break;
+        case '-':
+          await _dashPlayer.seek(Duration.zero);
+          await _dashPlayer.play();
+          await Future.delayed(const Duration(milliseconds: 400));
+          break;
+        case ' ':
+          await Future.delayed(const Duration(milliseconds: 200));
+          break;
+        case '/':
+          await Future.delayed(const Duration(milliseconds: 400));
+          break;
+      }
+    }
+    if (mounted) {
+      setState(() => _isPlaying = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final displayText = _applyEffect(widget.text, widget.effect);
+    final isMorse = widget.effect == TextEffect.MORSE_CODE;
+
     return Column(
       children: [
         Text(
-          _toMorseCode(text),
-          style: const TextStyle(fontSize: 24, fontFamily: 'SpecialElite'),
+          displayText,
+          style: TextStyle(
+            fontSize: isMorse ? 24 : 18,
+            fontFamily: isMorse ? 'SpecialElite' : null,
+          ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 16),
-        IconButton(
-          icon: const Icon(Icons.volume_up_outlined, size: 40),
-          onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text(
-                  'Akustische Morsecode-Wiedergabe ist noch in Entwicklung.'),
-            ));
-          },
-        ),
+        if (isMorse) ...[
+          const SizedBox(height: 16),
+          IconButton(
+            icon: Icon(_isPlaying ? Icons.stop_circle_outlined : Icons.play_circle_outline, size: 40),
+            color: Colors.amber,
+            onPressed: _isPlaying ? null : _playMorseSequence,
+          ),
+        ]
       ],
     );
   }
 }
 
+// ... (Rest der Datei: ImagePuzzleWidget, AudioPlayerWidget, VideoPlayerWidget bleiben unverändert)
 class ImagePuzzleWidget extends StatefulWidget {
   final String imagePath;
   const ImagePuzzleWidget({super.key, required this.imagePath});
@@ -7373,7 +8469,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       ],
     );
   }
-}
+}
 ```
 
 ---
@@ -7423,6 +8519,504 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
     );
   }
 }
+```
+
+---
+## lib/features/shared/widgets/caesar_cipher_widget.dart
+
+```
+// lib/features/shared/widgets/caesar_cipher_widget.dart
+
+import 'package:flutter/material.dart';
+
+class CaesarCipherWidget extends StatefulWidget {
+  const CaesarCipherWidget({super.key});
+
+  @override
+  State<CaesarCipherWidget> createState() => _CaesarCipherWidgetState();
+}
+
+class _CaesarCipherWidgetState extends State<CaesarCipherWidget> {
+  final _textController = TextEditingController();
+  int _shift = 3; // Standard-Verschiebung
+  String _outputText = '';
+  bool _isEncrypting = true; // Modus: Verschlüsseln oder Entschlüsseln
+
+  final String _alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+  void _updateOutput() {
+    final inputText = _textController.text.toUpperCase();
+    String result = '';
+    final shift = _isEncrypting ? _shift : -_shift;
+
+    for (int i = 0; i < inputText.length; i++) {
+      final char = inputText[i];
+      final index = _alphabet.indexOf(char);
+      if (index != -1) {
+        final newIndex = (index + shift) % 26;
+        result += _alphabet[newIndex];
+      } else {
+        result += char; // Zeichen, die nicht im Alphabet sind, bleiben unverändert
+      }
+    }
+    setState(() {
+      _outputText = result;
+    });
+  }
+
+  void _changeShift(int delta) {
+    setState(() {
+      _shift = (_shift + delta) % 26;
+      if (_shift < 0) _shift += 26;
+      _updateOutput();
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _textController.addListener(_updateOutput);
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Column(
+        children: [
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.sync_lock_outlined, color: Colors.amber),
+              SizedBox(width: 8),
+              Text(
+                'Caesar-Verschlüsselung',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const Divider(height: 24),
+          _buildShiftSelector(),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _textController,
+            decoration: InputDecoration(
+              labelText: _isEncrypting ? 'Klartext eingeben' : 'Geheimtext eingeben',
+              hintText: '...',
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Icon(Icons.arrow_downward_rounded),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.3),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              _outputText.isEmpty ? '...' : _outputText,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 2),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildShiftSelector() {
+    return Column(
+      children: [
+        Text('Verschiebung: $_shift', style: const TextStyle(fontSize: 16)),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.remove_circle_outline),
+              onPressed: () => _changeShift(-1),
+            ),
+            Expanded(
+              child: Slider(
+                value: _shift.toDouble(),
+                min: 0,
+                max: 25,
+                divisions: 25,
+                label: _shift.toString(),
+                onChanged: (value) {
+                  setState(() {
+                    _shift = value.toInt();
+                    _updateOutput();
+                  });
+                },
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.add_circle_outline),
+              onPressed: () => _changeShift(1),
+            ),
+          ],
+        ),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: true, label: Text('Verschlüsseln')),
+            ButtonSegment(value: false, label: Text('Entschlüsseln')),
+          ],
+          selected: {_isEncrypting},
+          onSelectionChanged: (newSelection) {
+            setState(() {
+              _isEncrypting = newSelection.first;
+              _updateOutput();
+            });
+          },
+        ),
+      ],
+    );
+  }
+}
+```
+
+---
+## lib/features/shared/widgets/flashlight_widget.dart
+
+```
+// lib/features/shared/widgets/flashlight_widget.dart
+
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:torch_light/torch_light.dart';
+
+class FlashlightWidget extends StatefulWidget {
+  const FlashlightWidget({super.key});
+
+  @override
+  State<FlashlightWidget> createState() => _FlashlightWidgetState();
+}
+
+class _FlashlightWidgetState extends State<FlashlightWidget> {
+  bool _isFlashOn = false;
+  double _batteryLevel = 1.0; // 1.0 = 100%
+  Timer? _batteryDrainTimer;
+  bool _isTorchAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkTorchAvailability();
+  }
+
+  Future<void> _checkTorchAvailability() async {
+    try {
+      final isAvailable = await TorchLight.isTorchAvailable();
+      if (mounted) {
+        setState(() {
+          _isTorchAvailable = isAvailable;
+        });
+      }
+    } on Exception catch (_) {
+      _showErrorDialog('Taschenlampe konnte nicht initialisiert werden.');
+    }
+  }
+
+  void _toggleFlashlight() {
+    if (!_isTorchAvailable) {
+      _showErrorDialog('Auf diesem Gerät ist keine Taschenlampe verfügbar.');
+      return;
+    }
+
+    if (_batteryLevel <= 0 && !_isFlashOn) {
+      _showErrorDialog('Die Batterie der Taschenlampe ist leer!');
+      return;
+    }
+
+    setState(() {
+      _isFlashOn = !_isFlashOn;
+      if (_isFlashOn) {
+        _turnFlashOn();
+        _startBatteryDrain();
+      } else {
+        _turnFlashOff();
+        _stopBatteryDrain();
+      }
+    });
+  }
+
+  void _turnFlashOn() {
+    try {
+      TorchLight.enableTorch();
+    } on Exception catch (_) {
+      _showErrorDialog('Taschenlampe konnte nicht aktiviert werden.');
+      setState(() => _isFlashOn = false);
+    }
+  }
+
+  void _turnFlashOff() {
+    try {
+      TorchLight.disableTorch();
+    } on Exception catch (_) {
+      // Fehler beim Ausschalten ist weniger kritisch
+    }
+  }
+
+  void _startBatteryDrain() {
+    _batteryDrainTimer?.cancel();
+    // Batterie hält ca. 5 Minuten (300 Sekunden)
+    _batteryDrainTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      if (mounted) {
+        setState(() {
+          _batteryLevel -= 0.01; // 1% pro 3 Sekunden
+          if (_batteryLevel <= 0) {
+            _batteryLevel = 0;
+            _isFlashOn = false;
+            _turnFlashOff();
+            timer.cancel();
+          }
+        });
+      }
+    });
+  }
+
+  void _stopBatteryDrain() {
+    _batteryDrainTimer?.cancel();
+  }
+
+  void _showErrorDialog(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _turnFlashOff();
+    _batteryDrainTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.grey[900],
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            _isFlashOn ? Icons.flashlight_on_rounded : Icons.flashlight_off_rounded,
+            size: 100,
+            color: _isFlashOn ? Colors.yellow[400] : Colors.grey[600],
+          ),
+          const SizedBox(height: 24),
+          ElevatedButton(
+            onPressed: _toggleFlashlight,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _isFlashOn ? Colors.grey[800] : Colors.amber,
+              foregroundColor: _isFlashOn ? Colors.white : Colors.black,
+              minimumSize: const Size(200, 60),
+              shape: const StadiumBorder(),
+            ),
+            child: Text(
+              _isFlashOn ? 'AUSSCHALTEN' : 'EINSCHALTEN',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ),
+          const SizedBox(height: 32),
+          _buildBatteryIndicator(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBatteryIndicator() {
+    return Column(
+      children: [
+        Text(
+          'Batterie: ${(_batteryLevel * 100).toStringAsFixed(0)}%',
+          style: const TextStyle(color: Colors.white70),
+        ),
+        const SizedBox(height: 8),
+        LinearProgressIndicator(
+          value: _batteryLevel,
+          backgroundColor: Colors.grey[800],
+          valueColor: AlwaysStoppedAnimation<Color>(
+            _batteryLevel > 0.5
+                ? Colors.greenAccent
+                : _batteryLevel > 0.2
+                    ? Colors.orangeAccent
+                    : Colors.redAccent,
+          ),
+          minHeight: 10,
+        ),
+      ],
+    );
+  }
+}
+```
+
+---
+## lib/features/shared/widgets/info_item_widgets.dart
+
+```
+// lib/features/shared/widgets/info_item_widgets.dart
+
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+
+class MorseAlphabetWidget extends StatefulWidget {
+  const MorseAlphabetWidget({super.key});
+
+  @override
+  State<MorseAlphabetWidget> createState() => _MorseAlphabetWidgetState();
+}
+
+class _MorseAlphabetWidgetState extends State<MorseAlphabetWidget> {
+  final _textController = TextEditingController();
+  final _dotPlayer = AudioPlayer();
+  final _dashPlayer = AudioPlayer();
+  bool _isPlaying = false;
+  String _translatedMorse = '';
+
+  static const Map<String, String> _morseCodeMap = {
+    'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.',
+    'G': '--.', 'H': '....', 'I': '..', 'J': '.---', 'K': '-.-', 'L': '.-..',
+    'M': '--', 'N': '-.', 'O': '---', 'P': '.--.', 'Q': '--.-', 'R': '.-.',
+    'S': '...', 'T': '-', 'U': '..-', 'V': '...-', 'W': '.--', 'X': '-..-',
+    'Y': '-.--', 'Z': '--..', '0': '-----', '1': '.----', '2': '..---',
+    '3': '...--', '4': '....-', '5': '.....', '6': '-....', '7': '--...',
+    '8': '---..', '9': '----.'
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _dotPlayer.setAsset('assets/audio/dot.mp3');
+    _dashPlayer.setAsset('assets/audio/dash.mp3');
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    _dotPlayer.dispose();
+    _dashPlayer.dispose();
+    super.dispose();
+  }
+
+  String _toMorseCode(String input) {
+    return input
+        .toUpperCase()
+        .replaceAll(RegExp(r'[^A-Z0-9 ]'), '') // Nur Buchstaben, Zahlen, Leerzeichen
+        .split('')
+        .map((char) => _morseCodeMap[char] ?? '')
+        .join(' ');
+  }
+
+  Future<void> _translateAndPlay() async {
+    if (_isPlaying || _textController.text.isEmpty) return;
+    
+    final morseString = _toMorseCode(_textController.text);
+    setState(() {
+      _isPlaying = true;
+      _translatedMorse = morseString;
+    });
+
+    for (final char in morseString.split('')) {
+      if (!mounted) break;
+      switch (char) {
+        case '.':
+          await _dotPlayer.seek(Duration.zero);
+          await _dotPlayer.play();
+          await Future.delayed(const Duration(milliseconds: 200));
+          break;
+        case '-':
+          await _dashPlayer.seek(Duration.zero);
+          await _dashPlayer.play();
+          await Future.delayed(const Duration(milliseconds: 400));
+          break;
+        case ' ':
+          await Future.delayed(const Duration(milliseconds: 200));
+          break;
+      }
+    }
+    if (mounted) {
+      setState(() => _isPlaying = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Column(
+        children: [
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.translate, color: Colors.amber),
+              SizedBox(width: 8),
+              Text(
+                'Morse-Code Übersetzer',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const Divider(height: 24),
+          TextField(
+            controller: _textController,
+            decoration: const InputDecoration(
+              labelText: 'Text eingeben',
+              hintText: 'z.B. SOS',
+            ),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: _isPlaying ? null : _translateAndPlay,
+            icon: Icon(_isPlaying ? Icons.stop : Icons.play_arrow),
+            label: const Text('Übersetzen & Abspielen'),
+          ),
+          if (_translatedMorse.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text(
+              'Morse-Code:',
+              style: TextStyle(color: Colors.amber[200]),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _translatedMorse,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 22,
+                fontFamily: 'SpecialElite',
+                letterSpacing: 2,
+              ),
+            ),
+          ]
+        ],
+      ),
+    );
+  }
+}
 ```
 
 ---
@@ -7893,7 +9487,7 @@ dependencies:
   pinput: ^4.0.0
   vibration: ^3.1.3 # Deine stabile Version
   auto_size_text: ^3.0.0
-
+  torch_light: ^1.0.0
   # Pakete für das Teilen
   archive: ^3.4.9
   share_plus: ^7.2.2

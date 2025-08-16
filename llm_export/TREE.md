@@ -1,10 +1,10 @@
-# Project Tree – 2025-08-16 15:43:20
-- Git rev: `ca34c5f`
+# Project Tree – 2025-08-16 21:39:12
+- Git rev: `bd0634a`
 
 ## .
 - analysis_options.yaml (1448 B)
 - mission_evaluation_screen.dart (0 B)
-- pubspec.yaml (1370 B)
+- pubspec.yaml (1391 B)
 - README.md (4692 B)
 
 ## android
@@ -24,7 +24,7 @@
 - android/app/src/main/AndroidManifest.xml (2561 B)
 
 ## android\app\src\main\java\io\flutter\plugins
-- android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java (4587 B)
+- android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java (4818 B)
 
 ## android\app\src\main\kotlin\com\example\clue_master
 - android/app/src/main/kotlin/com/example/clue_master/MainActivity.kt (130 B)
@@ -65,20 +65,24 @@
 - lib/main.dart (1989 B)
 
 ## lib\core\services
-- lib/core/services/clue_service.dart (9978 B)
+- lib/core/services/clue_service.dart (12875 B)
 - lib/core/services/sound_service.dart (1269 B)
 
 ## lib\data\models
-- lib/data/models/clue.dart (6842 B)
-- lib/data/models/hunt.dart (3942 B)
+- lib/data/models/clue.dart (6490 B)
+- lib/data/models/hunt.dart (4523 B)
 - lib/data/models/hunt_progress.dart (2394 B)
-- lib/data/models/item.dart (2399 B)
+- lib/data/models/item.dart (2198 B)
 
 ## lib\features\admin
 - lib/features/admin/admin_change_password_screen.dart (5694 B)
-- lib/features/admin/admin_dashboard_screen.dart (6412 B)
-- lib/features/admin/admin_editor_screen.dart (17173 B)
-- lib/features/admin/admin_hunt_list_screen.dart (7626 B)
+- lib/features/admin/admin_dashboard_screen.dart (9124 B)
+- lib/features/admin/admin_editor_screen.dart (17189 B)
+- lib/features/admin/admin_geofence_editor_screen.dart (9641 B)
+- lib/features/admin/admin_geofence_list_screen.dart (5311 B)
+- lib/features/admin/admin_global_item_editor_screen.dart (6336 B)
+- lib/features/admin/admin_global_item_list_screen.dart (4726 B)
+- lib/features/admin/admin_hunt_list_screen.dart (9103 B)
 - lib/features/admin/admin_hunt_settings_screen.dart (9792 B)
 - lib/features/admin/admin_item_editor_screen.dart (11067 B)
 - lib/features/admin/admin_item_list_screen.dart (5420 B)
@@ -87,31 +91,36 @@
 ## lib\features\admin\widgets
 - lib/features/admin/widgets/clue_basic_info_section.dart (2852 B)
 - lib/features/admin/widgets/clue_content_section.dart (5789 B)
-- lib/features/admin/widgets/clue_riddle_section.dart (15457 B)
+- lib/features/admin/widgets/clue_riddle_section.dart (15552 B)
 
 ## lib\features\clue
-- lib/features/clue/clue_detail_screen.dart (17196 B)
-- lib/features/clue/clue_list_screen.dart (6335 B)
+- lib/features/clue/clue_detail_screen.dart (16353 B)
+- lib/features/clue/clue_list_screen.dart (6175 B)
 - lib/features/clue/gps_navigation_screen.dart (7575 B)
-- lib/features/clue/mission_evaluation_screen.dart (8487 B)
+- lib/features/clue/mission_evaluation_screen.dart (8651 B)
 - lib/features/clue/mission_success_screen.dart (8562 B)
-- lib/features/clue/statistics_screen.dart (6125 B)
+- lib/features/clue/statistics_screen.dart (5961 B)
 
 ## lib\features\home
 - lib/features/home/briefing_screen.dart (4463 B)
-- lib/features/home/home_screen.dart (12569 B)
-- lib/features/home/hunt_selection_screen.dart (7108 B)
+- lib/features/home/home_screen.dart (15248 B)
+- lib/features/home/hunt_selection_screen.dart (8755 B)
 - lib/features/home/splash_screen.dart (2868 B)
 
 ## lib\features\inventory
-- lib/features/inventory/inventory_screen.dart (4039 B)
-- lib/features/inventory/item_detail_screen.dart (3223 B)
+- lib/features/inventory/inventory_screen.dart (4230 B)
+- lib/features/inventory/item_detail_screen.dart (3780 B)
 
 ## lib\features\shared
 - lib/features/shared/about_screen.dart (1453 B)
-- lib/features/shared/game_header.dart (6252 B)
-- lib/features/shared/media_widgets.dart (13263 B)
+- lib/features/shared/game_header.dart (6491 B)
+- lib/features/shared/media_widgets.dart (14791 B)
 - lib/features/shared/qr_scanner_screen.dart (1535 B)
+
+## lib\features\shared\widgets
+- lib/features/shared/widgets/caesar_cipher_widget.dart (4914 B)
+- lib/features/shared/widgets/flashlight_widget.dart (4789 B)
+- lib/features/shared/widgets/info_item_widgets.dart (4566 B)
 
 ## linux
 - linux/CMakeLists.txt (4889 B)
