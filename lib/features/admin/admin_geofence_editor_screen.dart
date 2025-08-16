@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
-import '../../data/models/hunt.dart';
+import 'package:clue_master/data/models/hunt.dart';
+
+import 'widgets/item_selector_field.dart';
 
 class AdminGeofenceEditorScreen extends StatefulWidget {
   final GeofenceTrigger? existingTrigger;
@@ -22,8 +24,7 @@ class AdminGeofenceEditorScreen extends StatefulWidget {
   });
 
   @override
-  State<AdminGeofenceEditorScreen> createState() =>
-      _AdminGeofenceEditorScreenState();
+  State<AdminGeofenceEditorScreen> createState() => _AdminGeofenceEditorScreenState();
 }
 
 class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
@@ -35,6 +36,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   late TextEditingController _latitudeController;
   late TextEditingController _longitudeController;
   late TextEditingController _radiusController;
+
   String? _selectedRewardItemId;
   bool _isFetchingLocation = false;
 
@@ -43,17 +45,13 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   @override
   void initState() {
     super.initState();
-    final trigger = widget.existingTrigger;
-    // Generiert nur eine neue ID, wenn ein neuer Trigger erstellt wird
-    _idController = TextEditingController(text: trigger?.id ?? _uuid.v4().substring(0, 8));
-    _messageController = TextEditingController(text: trigger?.message ?? '');
-    _latitudeController =
-        TextEditingController(text: trigger?.latitude.toString() ?? '');
-    _longitudeController =
-        TextEditingController(text: trigger?.longitude.toString() ?? '');
-    _radiusController =
-        TextEditingController(text: trigger?.radius.toString() ?? '20');
-    _selectedRewardItemId = trigger?.rewardItemId;
+    final t = widget.existingTrigger;
+    _idController = TextEditingController(text: t?.id ?? _uuid.v4().substring(0, 8));
+    _messageController = TextEditingController(text: t?.message ?? '');
+    _latitudeController = TextEditingController(text: t?.latitude.toString() ?? '');
+    _longitudeController = TextEditingController(text: t?.longitude.toString() ?? '');
+    _radiusController = TextEditingController(text: t?.radius.toString() ?? '20');
+    _selectedRewardItemId = t?.rewardItemId;
   }
 
   @override
@@ -69,50 +67,45 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   Future<void> _getCurrentLocation() async {
     setState(() => _isFetchingLocation = true);
     try {
-      var permission = await Permission.location.request();
+      final permission = await Permission.location.request();
       if (permission.isGranted) {
-        Position position = await Geolocator.getCurrentPosition(
-            desiredAccuracy: LocationAccuracy.high);
+        final pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
         setState(() {
-          _latitudeController.text = position.latitude.toString();
-          _longitudeController.text = position.longitude.toString();
+          _latitudeController.text = pos.latitude.toString();
+          _longitudeController.text = pos.longitude.toString();
         });
       } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Standort-Berechtigung wurde verweigert.'),
-            backgroundColor: Colors.red,
-          ));
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Standort konnte nicht abgerufen werden: $e'),
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Standort-Berechtigung wurde verweigert.'),
           backgroundColor: Colors.red,
         ));
       }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Standort konnte nicht abgerufen werden: $e'),
+        backgroundColor: Colors.red,
+      ));
     } finally {
-      if (mounted) {
-        setState(() => _isFetchingLocation = false);
-      }
+      if (mounted) setState(() => _isFetchingLocation = false);
     }
   }
 
   void _save() {
-    if (_formKey.currentState!.validate()) {
-      final trigger = GeofenceTrigger(
-        id: _idController.text.trim(),
-        message: _messageController.text.trim(),
-        latitude: double.parse(_latitudeController.text.trim()),
-        longitude: double.parse(_longitudeController.text.trim()),
-        radius: double.parse(_radiusController.text.trim()),
-        rewardItemId: _selectedRewardItemId,
-        hasBeenTriggered: widget.existingTrigger?.hasBeenTriggered ?? false,
-      );
-      widget.onSave(trigger);
-      Navigator.pop(context);
-    }
+    if (!_formKey.currentState!.validate()) return;
+
+    final trigger = GeofenceTrigger(
+      id: _idController.text.trim(),
+      message: _messageController.text.trim(),
+      latitude: double.parse(_latitudeController.text.trim()),
+      longitude: double.parse(_longitudeController.text.trim()),
+      radius: double.parse(_radiusController.text.trim()),
+      rewardItemId: _selectedRewardItemId, // nur ID setzen
+      hasBeenTriggered: widget.existingTrigger?.hasBeenTriggered ?? false,
+    );
+    widget.onSave(trigger);
+    Navigator.pop(context);
   }
 
   @override
@@ -127,136 +120,99 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // ============================================================
-            // GEÄNDERT: ID-Feld ist jetzt bearbeitbar und wird validiert
-            // ============================================================
+            // ID
             TextFormField(
               controller: _idController,
               decoration: const InputDecoration(
                 labelText: 'Eindeutige ID',
-                hintText: 'z.B. PARK_EINGANG (keine Leerzeichen)',
+                hintText: 'z. B. PARK_EINGANG (keine Leerzeichen)',
               ),
               validator: (value) {
                 final id = value?.trim() ?? '';
-                if (id.isEmpty) {
-                  return 'Die ID darf nicht leer sein.';
-                }
-                if (id.contains(' ')) {
-                  return 'Die ID darf keine Leerzeichen enthalten.';
-                }
-                // Prüft auf Einzigartigkeit, erlaubt aber die eigene ID bei der Bearbeitung
-                final otherIds = List<String>.from(widget.existingTriggerIds);
+                if (id.isEmpty) return 'Die ID darf nicht leer sein.';
+                if (id.contains(' ')) return 'Die ID darf keine Leerzeichen enthalten.';
+                final others = List<String>.from(widget.existingTriggerIds);
                 if (_isEditing) {
-                  otherIds.remove(widget.existingTrigger!.id);
+                  others.remove(widget.existingTrigger!.id);
                 }
-                if (otherIds.contains(id)) {
-                  return 'Diese ID wird bereits verwendet.';
-                }
+                if (others.contains(id)) return 'Diese ID wird bereits verwendet.';
                 return null;
               },
             ),
             const SizedBox(height: 16),
+
+            // Nachricht
             TextFormField(
               controller: _messageController,
               decoration: const InputDecoration(
                 labelText: 'Nachricht für den Spieler',
-                hintText: 'z.B. Du hast eine versteckte Notiz gefunden!',
-                alignLabelWithHint: true,
+                hintText: 'z. B. Du hast eine versteckte Notiz gefunden!',
               ),
-              maxLines: 4,
-              validator: (v) =>
-                  (v == null || v.isEmpty) ? 'Nachricht ist ein Pflichtfeld.' : null,
+              maxLines: 3,
+              validator: (v) => (v == null || v.trim().isEmpty) ? 'Bitte eine Nachricht angeben.' : null,
             ),
-            const SizedBox(height: 24),
-            Text('Standort & Radius',
-                style: Theme.of(context).textTheme.titleLarge),
-            const Divider(),
             const SizedBox(height: 16),
-            TextFormField(
-              controller: _latitudeController,
-              decoration: const InputDecoration(labelText: 'Breitengrad (Latitude)'),
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              validator: (v) =>
-                  (v == null || v.isEmpty || double.tryParse(v) == null)
-                      ? 'Breitengrad erforderlich'
-                      : null,
+
+            // Koordinaten + Radius
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _latitudeController,
+                    decoration: const InputDecoration(labelText: 'Breite (Lat)'),
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: _longitudeController,
+                    decoration: const InputDecoration(labelText: 'Länge (Lon)'),
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _longitudeController,
-              decoration: const InputDecoration(labelText: 'Längengrad (Longitude)'),
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              validator: (v) =>
-                  (v == null || v.isEmpty || double.tryParse(v) == null)
-                      ? 'Längengrad erforderlich'
-                      : null,
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextFormField(
               controller: _radiusController,
-              decoration: const InputDecoration(
-                  labelText: 'Radius in Metern', hintText: 'z.B. 20'),
+              decoration: const InputDecoration(labelText: 'Radius (m)'),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              validator: (v) =>
-                  (v == null || v.isEmpty || int.tryParse(v) == null)
-                      ? 'Radius erforderlich'
-                      : null,
+              validator: (v) {
+                final txt = v?.trim() ?? '';
+                if (txt.isEmpty) return 'Bitte Radius angeben.';
+                final r = int.tryParse(txt);
+                if (r == null || r <= 0) return 'Radius muss > 0 sein.';
+                return null;
+              },
             ),
-            const SizedBox(height: 16),
-            Center(
-              child: _isFetchingLocation
-                  ? const CircularProgressIndicator()
-                  : ElevatedButton.icon(
-                      icon: const Icon(Icons.my_location),
-                      label: const Text('Aktuellen Standort eintragen'),
-                      onPressed: _getCurrentLocation,
-                    ),
+            const SizedBox(height: 12),
+
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ElevatedButton.icon(
+                onPressed: _isFetchingLocation ? null : _getCurrentLocation,
+                icon: const Icon(Icons.my_location),
+                label: Text(_isFetchingLocation ? 'ermittle Standort…' : 'Aktuellen Standort eintragen'),
+              ),
             ),
+
             const SizedBox(height: 24),
-            Text('Optionale Belohnung',
-                style: Theme.of(context).textTheme.titleLarge),
+            Text('Optionale Belohnung', style: Theme.of(context).textTheme.titleLarge),
             const Divider(),
-            const SizedBox(height: 16),
-            _buildItemDropdown(),
+            const SizedBox(height: 8),
+
+            ItemSelectorField(
+              hunt: widget.hunt,
+              label: 'Belohnungs-Gegenstand',
+              value: _selectedRewardItemId,
+              onChanged: (id) => setState(() => _selectedRewardItemId = id),
+              noneText: '— kein Item —',
+            ),
           ],
         ),
       ),
     );
   }
-
-  Widget _buildItemDropdown() {
-    final items = widget.hunt.items.values.toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
-
-    final dropdownItems = [
-      const DropdownMenuItem<String>(
-        value: null,
-        child: Text('Kein Item', style: TextStyle(fontStyle: FontStyle.italic)),
-      ),
-      ...items.map((item) {
-        return DropdownMenuItem<String>(
-          value: item.id,
-          child: Text(item.name),
-        );
-      }),
-    ];
-
-    return DropdownButtonFormField<String>(
-      value: _selectedRewardItemId,
-      items: dropdownItems,
-      onChanged: (itemId) {
-        setState(() {
-          _selectedRewardItemId = itemId;
-        });
-      },
-      decoration: const InputDecoration(
-        labelText: 'Belohnungs-Item',
-        hintText: 'Spieler erhält dieses Item, wenn der Trigger auslöst',
-      ),
-    );
-  }
 }
-//Werkzeugkiste

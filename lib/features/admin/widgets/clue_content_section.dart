@@ -72,7 +72,10 @@ class ClueContentSection extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             _buildTextEffectField(),
-            TextFormField(controller: descriptionController, decoration: const InputDecoration(labelText: 'Beschreibung (optional)')),
+            TextFormField(
+              controller: descriptionController,
+              decoration: const InputDecoration(labelText: 'Beschreibung (optional)'),
+            ),
           ]
         else
           ...[
@@ -83,23 +86,38 @@ class ClueContentSection extends StatelessWidget {
               validator: (v) => (v == null || v.trim().isEmpty) ? 'Datei erforderlich' : null,
             ),
             const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              if (type == 'image' || type == 'video') ...[
-                ElevatedButton.icon(icon: const Icon(Icons.photo_library), label: const Text('Galerie'), onPressed: () => onPickMedia(ImageSource.gallery)),
-                ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: const Text('Kamera'), onPressed: () => onPickMedia(ImageSource.camera)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                if (type == 'image' || type == 'video') ...[
+                  ElevatedButton.icon(
+                    icon: const Icon(Icons.photo_library),
+                    label: const Text('Galerie'),
+                    onPressed: () => onPickMedia(ImageSource.gallery),
+                  ),
+                  ElevatedButton.icon(
+                    icon: const Icon(Icons.camera_alt),
+                    label: const Text('Kamera'),
+                    onPressed: () => onPickMedia(ImageSource.camera),
+                  ),
+                ],
+                if (type == 'audio')
+                  ElevatedButton.icon(
+                    icon: Icon(isRecording ? Icons.stop : Icons.mic),
+                    label: Text(isRecording ? 'Stopp' : 'Aufnehmen'),
+                    onPressed: onToggleRecording,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isRecording ? Colors.red : null,
+                    ),
+                  ),
               ],
-              if (type == 'audio')
-                ElevatedButton.icon(
-                  icon: Icon(isRecording ? Icons.stop : Icons.mic),
-                  label: Text(isRecording ? 'Stopp' : 'Aufnehmen'),
-                  onPressed: onToggleRecording,
-                  style: ElevatedButton.styleFrom(backgroundColor: isRecording ? Colors.red : null),
-                ),
-            ]),
+            ),
             const SizedBox(height: 8),
-            if (type == 'image')
-              _buildImageEffectField(),
-            TextFormField(controller: descriptionController, decoration: const InputDecoration(labelText: 'Beschreibung (optional)')),
+            if (type == 'image') _buildImageEffectField(),
+            TextFormField(
+              controller: descriptionController,
+              decoration: const InputDecoration(labelText: 'Beschreibung (optional)'),
+            ),
           ]
       ],
     );
