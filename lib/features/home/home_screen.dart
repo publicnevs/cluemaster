@@ -7,6 +7,7 @@ import 'package:clue_master/features/shared/game_header.dart';
 import 'package:clue_master/features/shared/qr_scanner_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown/flutter_markdown.dart'; // NEUER IMPORT
 import 'package:geolocator/geolocator.dart';
 import 'package:pinput/pinput.dart';
 import 'package:vibration/vibration.dart';
@@ -211,28 +212,23 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           _soundService.playSound(SoundEffect.clueUnlocked);
           Vibration.vibrate(duration: 300);
 
-          // ============================================================
-          // NEU: Erstelle einen "getarnten" Hinweis für das Logbuch
-          // ============================================================
           final triggerClue = Clue(
-            code: trigger.id, // Die ID wird zum "Code"
+            code: trigger.id,
             type: 'text',
             content: trigger.message,
             description: 'Automatischer Hinweis (Geofence)',
             hasBeenViewed: true,
-            solved: true, // Gilt als sofort gelöst
+            solved: true,
             viewedTimestamp: DateTime.now(),
           );
-          // Füge den getarnten Hinweis zur Jagd hinzu
           _currentHunt.clues[trigger.id] = triggerClue;
-          // ============================================================
 
           String? rewardMessage;
           if (trigger.rewardItemId != null) {
             if (_huntProgress.collectedItemIds.add(trigger.rewardItemId!)) {
                final item = _currentHunt.items[trigger.rewardItemId!];
                final itemName = item?.name ?? 'unbekanntes Item';
-               rewardMessage = 'Gegenstand erhalten: $itemName';
+               rewardMessage = 'Gegenstand erhalten: **$itemName**';
             }
           }
 
@@ -241,16 +237,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               context: context,
               builder: (context) => AlertDialog(
                 title: const Text('Nachricht entdeckt!'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(trigger.message),
-                    if (rewardMessage != null) ...[
-                      const SizedBox(height: 16),
-                      Text(rewardMessage, style: TextStyle(color: Colors.amber[200], fontStyle: FontStyle.italic)),
-                    ]
-                  ],
+                content: SingleChildScrollView(
+                  // GEÄNDERT: Markdown anstelle von Column
+                  child: MarkdownBody(
+                    data: trigger.message + (rewardMessage != null ? '\n\n$rewardMessage' : ''),
+                  ),
                 ),
                 actions: [ TextButton( onPressed: () => Navigator.of(context).pop(), child: const Text('OK'),), ],
               ),

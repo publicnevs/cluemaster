@@ -232,14 +232,34 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                   ),
                 )
               : ListView.builder(
+                  padding: const EdgeInsets.all(8.0),
                   itemCount: _hunts.length,
                   itemBuilder: (context, index) {
                     final hunt = _hunts[index];
-                    return ListTile(
-                      title: Text(hunt.name),
-                      subtitle: Text('${hunt.clues.length} Stationen'),
-                      trailing: const Icon(Icons.play_arrow),
-                      onTap: () => _selectHunt(hunt),
+                    final hasProgress = _ongoingProgress.containsKey(hunt.name);
+
+                    return Card(
+                      margin: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      elevation: 2,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                            vertical: 10, horizontal: 16),
+                        leading: CircleAvatar(
+                          backgroundColor: hasProgress
+                              ? Colors.amber.withOpacity(0.2)
+                              : Colors.grey.withOpacity(0.2),
+                          child: Icon(
+                            hasProgress ? Icons.play_arrow : Icons.arrow_forward,
+                            color: hasProgress ? Colors.amber : Colors.white,
+                          ),
+                        ),
+                        title: Text(hunt.name),
+                        subtitle: Text(hasProgress
+                            ? "Mission fortsetzen"
+                            : "Neue Mission starten"),
+                        onTap: () => _selectHunt(hunt),
+                      ),
                     );
                   },
                 ),

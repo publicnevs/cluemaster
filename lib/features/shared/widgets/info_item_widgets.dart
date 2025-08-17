@@ -4,29 +4,90 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
-class MorseAlphabetWidget extends StatefulWidget {
+// Die Map ist jetzt eine globale Konstante, damit beide Widgets darauf zugreifen können
+const Map<String, String> morseCodeMap = {
+  'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.',
+  'G': '--.', 'H': '....', 'I': '..', 'J': '.---', 'K': '-.-', 'L': '.-..',
+  'M': '--', 'N': '-.', 'O': '---', 'P': '.--.', 'Q': '--.-', 'R': '.-.',
+  'S': '...', 'T': '-', 'U': '..-', 'V': '...-', 'W': '.--', 'X': '-..-',
+  'Y': '-.--', 'Z': '--..', '0': '-----', '1': '.----', '2': '..---',
+  '3': '...--', '4': '....-', '5': '.....', '6': '-....', '7': '--...',
+  '8': '---..', '9': '----.'
+};
+
+/// NEU: Zeigt das Morse-Alphabet als statische Referenztabelle an.
+class MorseAlphabetWidget extends StatelessWidget {
   const MorseAlphabetWidget({super.key});
 
   @override
-  State<MorseAlphabetWidget> createState() => _MorseAlphabetWidgetState();
+  Widget build(BuildContext context) {
+    // Sortiert die Einträge für eine bessere Übersicht
+    final sortedEntries = morseCodeMap.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Column(
+        children: [
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.translate, color: Colors.amber),
+              SizedBox(width: 8),
+              Text(
+                'Morse-Alphabet',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const Divider(height: 24),
+          // Wrap sorgt dafür, dass die Elemente automatisch umbrechen
+          Wrap(
+            spacing: 12.0,
+            runSpacing: 8.0,
+            alignment: WrapAlignment.center,
+            children: sortedEntries.map((entry) {
+              return Chip(
+                backgroundColor: Colors.black.withOpacity(0.3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                label: Text(
+                  '${entry.key}  =  ${entry.value}',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontFamily: 'SpecialElite',
+                    letterSpacing: 1.5,
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _MorseAlphabetWidgetState extends State<MorseAlphabetWidget> {
+
+/// Umbenannt: Enthält die alte Logik zum Übersetzen und Abspielen.
+/// Wird derzeit nicht verwendet, kann aber später für einen "Sender" reaktiviert werden.
+class MorseTranslatorWidget extends StatefulWidget {
+  const MorseTranslatorWidget({super.key});
+
+  @override
+  State<MorseTranslatorWidget> createState() => _MorseTranslatorWidgetState();
+}
+
+class _MorseTranslatorWidgetState extends State<MorseTranslatorWidget> {
   final _textController = TextEditingController();
   final _dotPlayer = AudioPlayer();
   final _dashPlayer = AudioPlayer();
   bool _isPlaying = false;
   String _translatedMorse = '';
-
-  static const Map<String, String> _morseCodeMap = {
-    'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.',
-    'G': '--.', 'H': '....', 'I': '..', 'J': '.---', 'K': '-.-', 'L': '.-..',
-    'M': '--', 'N': '-.', 'O': '---', 'P': '.--.', 'Q': '--.-', 'R': '.-.',
-    'S': '...', 'T': '-', 'U': '..-', 'V': '...-', 'W': '.--', 'X': '-..-',
-    'Y': '-.--', 'Z': '--..', '0': '-----', '1': '.----', '2': '..---',
-    '3': '...--', '4': '....-', '5': '.....', '6': '-....', '7': '--...',
-    '8': '---..', '9': '----.'
-  };
 
   @override
   void initState() {
@@ -48,7 +109,7 @@ class _MorseAlphabetWidgetState extends State<MorseAlphabetWidget> {
         .toUpperCase()
         .replaceAll(RegExp(r'[^A-Z0-9 ]'), '') // Nur Buchstaben, Zahlen, Leerzeichen
         .split('')
-        .map((char) => _morseCodeMap[char] ?? '')
+        .map((char) => morseCodeMap[char] ?? '')
         .join(' ');
   }
 

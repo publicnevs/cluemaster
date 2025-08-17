@@ -11,10 +11,12 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/services/clue_service.dart';
 import '../../data/models/clue.dart';
+import '../../data/models/item.dart';
 import 'widgets/clue_basic_info_section.dart';
 import 'widgets/clue_content_section.dart';
-import 'widgets/clue_riddle_section.dart'; // NEUER IMPORT
+import 'widgets/clue_riddle_section.dart';
 
 class AdminEditorScreen extends StatefulWidget {
   final Hunt hunt;
@@ -40,8 +42,13 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   final _formKey = GlobalKey<FormState>();
   final _imagePicker = ImagePicker();
   final _audioRecorder = AudioRecorder();
-  final _uuid = Uuid();
+  final _uuid = const Uuid();
+  final _clueService = ClueService();
   bool _isRecording = false;
+
+  // NEU: Liste für alle verfügbaren Items (lokal + global)
+  List<Item> _allItems = [];
+  bool _isLoadingItems = true;
 
   // --- Basis-Controller ---
   final _codeController = TextEditingController();
@@ -87,6 +94,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   @override
   void initState() {
     super.initState();
+    _loadAllItems(); // NEU: Lade alle Items
     if (widget.existingClue != null) {
       final clue = widget.existingClue!;
       _codeController.text = clue.code;
@@ -134,6 +142,26 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
           }
         }
       }
+    }
+  }
+
+  // NEU: Methode zum Laden und Kombinieren der Items
+  Future<void> _loadAllItems() async {
+    setState(() => _isLoadingItems = true);
+    final globalItems = await _clueService.loadGlobalItems();
+    final huntItems = widget.hunt.items.values.toList();
+    
+    // Kombinieren und Duplikate vermeiden (falls eine ID global und lokal existiert)
+    final allItemsMap = { for (var item in huntItems) item.id : item };
+    for (var gItem in globalItems) {
+      allItemsMap.putIfAbsent(gItem.id, () => gItem);
+    }
+
+    if (mounted) {
+      setState(() {
+        _allItems = allItemsMap.values.toList();
+        _isLoadingItems = false;
+      });
     }
   }
 
@@ -226,8 +254,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Standort-Berechtigung wurde verweigert.'),
             backgroundColor: Colors.red,
-          ));//..
-          
+          ));
         }
       }
     } catch (e) {
@@ -279,7 +306,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   Future<void> _saveMediaFile(String originalPath, String originalName, TextEditingController controller) async {
     final dir = await getApplicationDocumentsDirectory();
     final fileName = '${DateTime.now().millisecondsSinceEpoch}_$originalName';
-    final newPath = '${dir.path}/$fileName';
+    final newPath = path.join(dir.path, fileName);
     await File(originalPath).copy(newPath);
     if (mounted) {
       setState(() {
@@ -325,85 +352,87 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         title: Text(widget.codeToEdit != null ? 'Station bearbeiten' : 'Neue Station'),
         actions: [IconButton(onPressed: _save, icon: const Icon(Icons.save))],
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            ClueBasicInfoSection(
-              codeController: _codeController,
-              codeToEdit: widget.codeToEdit,
-              existingCodes: widget.existingCodes,
-              selectedRequiredItemId: _selectedRequiredItemId,
-              hunt: widget.hunt,
-              onRequiredItemChanged: (itemId) {
-                setState(() {
-                  _selectedRequiredItemId = itemId;
-                });
-              },
-            ),
-            const Divider(height: 40, thickness: 1),
-            ClueContentSection(
-              type: _type,
-              onTypeChanged: (value) => setState(() {
-                _type = value!;
-                _contentController.clear();
-              }),
-              contentController: _contentController,
-              descriptionController: _descriptionController,
-              imageEffect: _imageEffect,
-              onImageEffectChanged: (value) => setState(() => _imageEffect = value!),
-              textEffect: _textEffect,
-              onTextEffectChanged: (value) => setState(() => _textEffect = value!),
-              isRecording: _isRecording,
-              onPickMedia: _pickMedia,
-              onToggleRecording: _toggleRecording,
-            ),
-            const Divider(height: 40, thickness: 1),
-            CheckboxListTile(
-              title: const Text('Optionales Rätsel hinzufügen'),
-              subtitle: const Text('Der Spieler muss nach dem Inhalt eine Aufgabe lösen.'),
-              value: _isRiddle,
-              onChanged: (value) => setState(() => _isRiddle = value ?? false),
-              controlAffinity: ListTileControlAffinity.leading,
-            ),
-            if (_isRiddle)
-              ClueRiddleSection(
-                questionController: _questionController,
-                answerController: _answerController,
-                hint1Controller: _hint1Controller,
-                hint2Controller: _hint2Controller,
-                option1Controller: _option1Controller,
-                option2Controller: _option2Controller,
-                option3Controller: _option3Controller,
-                option4Controller: _option4Controller,
-                decisionCode1Controller: _decisionCode1Controller,
-                decisionCode2Controller: _decisionCode2Controller,
-                decisionCode3Controller: _decisionCode3Controller,
-                decisionCode4Controller: _decisionCode4Controller,
-                latitudeController: _latitudeController,
-                longitudeController: _longitudeController,
-                radiusController: _radiusController,
-                rewardTextController: _rewardTextController,
-                nextClueCodeController: _nextClueCodeController,
-                riddleType: _riddleType,
-                isFetchingLocation: _isFetchingLocation,
-                backgroundImagePath: _backgroundImagePath,
-                selectedRewardItemId: _selectedRewardItemId,
-                isFinalClue: _isFinalClue,
-                autoTriggerNextClue: _autoTriggerNextClue,
-                hunt: widget.hunt,
-                onRiddleTypeChanged: (value) => setState(() => _riddleType = value!),
-                onGetCurrentLocation: _getCurrentLocation,
-                onPickGpsBackgroundImage: _pickGpsBackgroundImage,
-                onRemoveGpsBackgroundImage: () => setState(() => _backgroundImagePath = null),
-                onRewardItemChanged: (itemId) => setState(() => _selectedRewardItemId = itemId),
-                onFinalClueChanged: (value) => setState(() => _isFinalClue = value ?? false),
-                onAutoTriggerChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
+      body: _isLoadingItems
+          ? const Center(child: CircularProgressIndicator())
+          : Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  ClueBasicInfoSection(
+                    codeController: _codeController,
+                    codeToEdit: widget.codeToEdit,
+                    existingCodes: widget.existingCodes,
+                    selectedRequiredItemId: _selectedRequiredItemId,
+                    availableItems: _allItems, // GEÄNDERT: Übergibt die kombinierte Liste
+                    onRequiredItemChanged: (itemId) {
+                      setState(() {
+                        _selectedRequiredItemId = itemId;
+                      });
+                    },
+                  ),
+                  const Divider(height: 40, thickness: 1),
+                  ClueContentSection(
+                    type: _type,
+                    onTypeChanged: (value) => setState(() {
+                      _type = value!;
+                      _contentController.clear();
+                    }),
+                    contentController: _contentController,
+                    descriptionController: _descriptionController,
+                    imageEffect: _imageEffect,
+                    onImageEffectChanged: (value) => setState(() => _imageEffect = value!),
+                    textEffect: _textEffect,
+                    onTextEffectChanged: (value) => setState(() => _textEffect = value!),
+                    isRecording: _isRecording,
+                    onPickMedia: _pickMedia,
+                    onToggleRecording: _toggleRecording,
+                  ),
+                  const Divider(height: 40, thickness: 1),
+                  CheckboxListTile(
+                    title: const Text('Optionales Rätsel hinzufügen'),
+                    subtitle: const Text('Der Spieler muss nach dem Inhalt eine Aufgabe lösen.'),
+                    value: _isRiddle,
+                    onChanged: (value) => setState(() => _isRiddle = value ?? false),
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                  if (_isRiddle)
+                    ClueRiddleSection(
+                      questionController: _questionController,
+                      answerController: _answerController,
+                      hint1Controller: _hint1Controller,
+                      hint2Controller: _hint2Controller,
+                      option1Controller: _option1Controller,
+                      option2Controller: _option2Controller,
+                      option3Controller: _option3Controller,
+                      option4Controller: _option4Controller,
+                      decisionCode1Controller: _decisionCode1Controller,
+                      decisionCode2Controller: _decisionCode2Controller,
+                      decisionCode3Controller: _decisionCode3Controller,
+                      decisionCode4Controller: _decisionCode4Controller,
+                      latitudeController: _latitudeController,
+                      longitudeController: _longitudeController,
+                      radiusController: _radiusController,
+                      rewardTextController: _rewardTextController,
+                      nextClueCodeController: _nextClueCodeController,
+                      riddleType: _riddleType,
+                      isFetchingLocation: _isFetchingLocation,
+                      backgroundImagePath: _backgroundImagePath,
+                      selectedRewardItemId: _selectedRewardItemId,
+                      isFinalClue: _isFinalClue,
+                      autoTriggerNextClue: _autoTriggerNextClue,
+                      availableItems: _allItems, // GEÄNDERT: Übergibt die kombinierte Liste
+                      onRiddleTypeChanged: (value) => setState(() => _riddleType = value!),
+                      onGetCurrentLocation: _getCurrentLocation,
+                      onPickGpsBackgroundImage: _pickGpsBackgroundImage,
+                      onRemoveGpsBackgroundImage: () => setState(() => _backgroundImagePath = null),
+                      onRewardItemChanged: (itemId) => setState(() => _selectedRewardItemId = itemId),
+                      onFinalClueChanged: (value) => setState(() => _isFinalClue = value ?? false),
+                      onAutoTriggerChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
+                    ),
+                ],
               ),
-          ],
-        ),
-      ),
+            ),
     );
   }
 }

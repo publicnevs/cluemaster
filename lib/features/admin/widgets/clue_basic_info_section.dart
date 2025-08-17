@@ -1,14 +1,14 @@
 // lib/features/admin/widgets/clue_basic_info_section.dart
 
 import 'package:flutter/material.dart';
-import '../../../data/models/hunt.dart';
+import '../../../data/models/item.dart';
 
 class ClueBasicInfoSection extends StatelessWidget {
   final TextEditingController codeController;
   final String? codeToEdit;
   final List<String> existingCodes;
   final String? selectedRequiredItemId;
-  final Hunt hunt;
+  final List<Item> availableItems; // GEÄNDERT: Nimmt jetzt direkt die Item-Liste
   final Function(String?) onRequiredItemChanged;
 
   const ClueBasicInfoSection({
@@ -17,7 +17,7 @@ class ClueBasicInfoSection extends StatelessWidget {
     this.codeToEdit,
     required this.existingCodes,
     this.selectedRequiredItemId,
-    required this.hunt,
+    required this.availableItems, // GEÄNDERT
     required this.onRequiredItemChanged,
   });
 
@@ -63,7 +63,8 @@ class ClueBasicInfoSection extends StatelessWidget {
     required String? currentValue,
     required ValueChanged<String?> onChanged,
   }) {
-    final items = hunt.items.values.toList()
+    // GEÄNDERT: Verwendet die übergebene Liste
+    final items = List<Item>.from(availableItems)
       ..sort((a, b) => a.name.compareTo(b.name));
 
     final dropdownItems = [
@@ -79,8 +80,11 @@ class ClueBasicInfoSection extends StatelessWidget {
       }),
     ];
 
+    // Stellt sicher, dass der aktuell ausgewählte Wert auch in der Liste existiert.
+    final finalValue = items.any((item) => item.id == currentValue) ? currentValue : null;
+
     return DropdownButtonFormField<String>(
-      value: currentValue,
+      value: finalValue,
       items: dropdownItems,
       onChanged: onChanged,
       decoration: InputDecoration(

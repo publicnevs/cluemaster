@@ -18,7 +18,8 @@ dependencies:
 
   # NEU: Paket für Bildbearbeitung (Puzzle-Effekt)
   image: ^4.2.0
-
+    # NEU: Paket für Text-Formatierung (Fett, Kursiv etc.)
+  flutter_markdown: ^0.7.3
   path_provider: ^2.1.0
   cupertino_icons: ^1.0.0
   image_picker: ^1.0.0

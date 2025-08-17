@@ -5,6 +5,7 @@ import 'package:clue_master/features/clue/gps_navigation_screen.dart';
 import 'package:clue_master/features/shared/game_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown/flutter_markdown.dart'; // NEUER IMPORT
 import 'package:vibration/vibration.dart';
 import 'package:clue_master/features/clue/mission_evaluation_screen.dart';
 
@@ -55,9 +56,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
     if (_hasAccess && !widget.clue.hasBeenViewed) {
       widget.clue.hasBeenViewed = true;
-      // ============================================================
-      // WICHTIG: Setzt den Zeitstempel beim ersten Betrachten
-      // ============================================================
       widget.clue.viewedTimestamp = DateTime.now();
       _saveHuntProgressInHuntFile(widget.clue);
     }
@@ -238,6 +236,41 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 
+  // ============================================================
+  // NEUE METHODE: Dialog für manuelle Hinweis-Anforderung
+  // ============================================================
+  Future<void> _showHintConfirmationDialog(int hintLevel) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hinweis anfordern?'),
+        content: const Text(
+            'Bist du sicher? Das Anfordern von Hinweisen führt zu Punktabzug in der Endauswertung.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Ja, Hinweis anzeigen'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      setState(() {
+        widget.huntProgress.hintsUsed++;
+        if (hintLevel == 1) {
+          _hint1Triggered = true;
+        } else if (hintLevel == 2) {
+          _hint2Triggered = true;
+        }
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -347,10 +380,13 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             Icon(Icons.check_circle_outline,
                 color: Colors.greenAccent.withOpacity(0.8), size: 40),
             const SizedBox(height: 12),
-            Text(
-              widget.clue.rewardText ?? 'Gut gemacht!',
-              style: const TextStyle(fontSize: 18),
-              textAlign: TextAlign.center,
+            // GEÄNDERT: Markdown für Formatierung
+            MarkdownBody(
+              data: widget.clue.rewardText ?? 'Gut gemacht!',
+              styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
+                  .copyWith(
+                      p: const TextStyle(fontSize: 18),
+                      textAlign: WrapAlignment.center),
             ),
           ],
         ),
@@ -375,11 +411,14 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Widget _buildDecisionRiddleWidget() {
     return Column(
       children: [
-        Text(
-          widget.clue.question!,
-          style: const TextStyle(
-              fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-          textAlign: TextAlign.center,
+        // GEÄNDERT: Markdown für Formatierung
+        MarkdownBody(
+          data: widget.clue.question!,
+          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+            p: const TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+            textAlign: WrapAlignment.center,
+          ),
         ),
         const SizedBox(height: 24),
         ...List.generate(widget.clue.options?.length ?? 0, (index) {
@@ -399,11 +438,14 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Widget _buildGpsRiddlePrompt() {
     return Column(
       children: [
-        Text(
-          widget.clue.question!,
-          style: const TextStyle(
-              fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-          textAlign: TextAlign.center,
+        // GEÄNDERT: Markdown für Formatierung
+        MarkdownBody(
+          data: widget.clue.question!,
+          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+            p: const TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+            textAlign: WrapAlignment.center,
+          ),
         ),
         const SizedBox(height: 24),
         ElevatedButton.icon(
@@ -420,22 +462,16 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildTextualRiddleWidget({required bool isMultipleChoice}) {
-    if (_localFailedAttempts >= 2 && widget.clue.hint1 != null && !_hint1Triggered) {
-      widget.huntProgress.hintsUsed++;
-      _hint1Triggered = true;
-    }
-    if (_localFailedAttempts >= 4 && widget.clue.hint2 != null && !_hint2Triggered) {
-      widget.huntProgress.hintsUsed++;
-      _hint2Triggered = true;
-    }
-
     return Column(
       children: [
-        Text(
-          widget.clue.question!,
-          style: const TextStyle(
-              fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-          textAlign: TextAlign.center,
+        // GEÄNDERT: Markdown für Formatierung
+        MarkdownBody(
+          data: widget.clue.question!,
+          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+            p: const TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+            textAlign: WrapAlignment.center,
+          ),
         ),
         const SizedBox(height: 16),
         isMultipleChoice
@@ -447,10 +483,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             child: Text(_errorMessage!,
                 style: const TextStyle(color: Colors.redAccent, fontSize: 16)),
           ),
-        if (_localFailedAttempts >= 2 && widget.clue.hint1 != null)
-          _buildHintCard(1, widget.clue.hint1!),
-        if (_localFailedAttempts >= 4 && widget.clue.hint2 != null)
-          _buildHintCard(2, widget.clue.hint2!),
+        // GEÄNDERT: Ruft die neue Methode für den Hinweis-Bereich auf
+        _buildHintSection(),
       ],
     );
   }
@@ -505,10 +539,49 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           children: [
             const Icon(Icons.lightbulb_outline, color: Colors.amber),
             const SizedBox(width: 12),
-            Expanded(child: Text("Hilfe $level: $hintText")),
+            // GEÄNDERT: Markdown für Formatierung im Hinweis
+            Expanded(child: MarkdownBody(data: "Hilfe $level: $hintText")),
           ],
         ),
       ),
     ); 
+  }
+
+  // ============================================================
+  // NEUES WIDGET: Baut den gesamten Hinweis-Bereich auf
+  // ============================================================
+  Widget _buildHintSection() {
+    return Column(
+      children: [
+        if (_hint1Triggered && widget.clue.hint1 != null)
+          _buildHintCard(1, widget.clue.hint1!),
+        
+        if (_hint2Triggered && widget.clue.hint2 != null)
+          _buildHintCard(2, widget.clue.hint2!),
+
+        if (_localFailedAttempts >= 4 && !_hint2Triggered && widget.clue.hint2 != null)
+          _buildHintRequestButton(2)
+        else if (_localFailedAttempts >= 2 && !_hint1Triggered && widget.clue.hint1 != null)
+          _buildHintRequestButton(1),
+      ],
+    );
+  }
+
+  // ============================================================
+  // NEUES WIDGET: Baut den Anforderungs-Button
+  // ============================================================
+  Widget _buildHintRequestButton(int hintLevel) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 24.0),
+      child: OutlinedButton.icon(
+        icon: const Icon(Icons.lightbulb_outline),
+        label: Text('Hinweis $hintLevel anfordern'),
+        onPressed: () => _showHintConfirmationDialog(hintLevel),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.amber,
+          side: BorderSide(color: Colors.amber.withOpacity(0.5)),
+        ),
+      ),
+    );
   }
 }

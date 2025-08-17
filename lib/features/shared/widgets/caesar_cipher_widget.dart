@@ -20,14 +20,15 @@ class _CaesarCipherWidgetState extends State<CaesarCipherWidget> {
   void _updateOutput() {
     final inputText = _textController.text.toUpperCase();
     String result = '';
-    final shift = _isEncrypting ? _shift : -_shift;
+    final currentShift = _isEncrypting ? _shift : -_shift;
 
     for (int i = 0; i < inputText.length; i++) {
       final char = inputText[i];
       final index = _alphabet.indexOf(char);
       if (index != -1) {
-        final newIndex = (index + shift) % 26;
-        result += _alphabet[newIndex];
+        // Modulo-Operation, die auch negative Ergebnisse korrekt behandelt
+        final newIndex = (index + currentShift) % 26;
+        result += _alphabet[newIndex < 0 ? newIndex + 26 : newIndex];
       } else {
         result += char; // Zeichen, die nicht im Alphabet sind, bleiben unverändert
       }
@@ -39,8 +40,9 @@ class _CaesarCipherWidgetState extends State<CaesarCipherWidget> {
 
   void _changeShift(int delta) {
     setState(() {
-      _shift = (_shift + delta) % 26;
-      if (_shift < 0) _shift += 26;
+      _shift = (_shift + delta);
+      if (_shift > 25) _shift = 0;
+      if (_shift < 0) _shift = 25;
       _updateOutput();
     });
   }
@@ -82,6 +84,8 @@ class _CaesarCipherWidgetState extends State<CaesarCipherWidget> {
           const Divider(height: 24),
           _buildShiftSelector(),
           const SizedBox(height: 16),
+          _buildAlphabetVisualizer(), // NEU: Visuelle Hilfe
+          const SizedBox(height: 16),
           TextField(
             controller: _textController,
             decoration: InputDecoration(
@@ -104,6 +108,35 @@ class _CaesarCipherWidgetState extends State<CaesarCipherWidget> {
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 2),
               textAlign: TextAlign.center,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // NEUE Methode für die visuelle Hilfe
+  Widget _buildAlphabetVisualizer() {
+    final shiftedAlphabet = _alphabet.substring(_shift) + _alphabet.substring(0, _shift);
+    const displayLength = 15;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "Original:    ${_alphabet.substring(0, displayLength)}...",
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "Verschoben:  ${shiftedAlphabet.substring(0, displayLength)}...",
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Colors.amber, fontWeight: FontWeight.bold),
           ),
         ],
       ),

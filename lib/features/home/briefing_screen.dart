@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart'; // NEUER IMPORT
 import 'package:vibration/vibration.dart';
 import '../../core/services/sound_service.dart';
 import '../../data/models/hunt.dart';
@@ -103,13 +104,16 @@ class _BriefingScreenState extends State<BriefingScreen> {
                   Expanded(
                     flex: 5,
                     child: SingleChildScrollView(
-                      child: Text(
-                        widget.hunt.briefingText ?? 'Kein Briefing verfügbar.',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          color: Colors.white,
-                          height: 1.5,
+                      // GEÄNDERT: Markdown anstelle von Text
+                      child: MarkdownBody(
+                        data: widget.hunt.briefingText ?? 'Kein Briefing verfügbar.',
+                        styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+                          p: const TextStyle(
+                            fontSize: 20,
+                            color: Colors.white,
+                            height: 1.5,
+                          ),
+                          textAlign: WrapAlignment.center,
                         ),
                       ),
                     ),

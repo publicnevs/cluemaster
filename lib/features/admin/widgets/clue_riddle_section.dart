@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../data/models/clue.dart';
-import '../../../data/models/hunt.dart';
+import '../../../data/models/item.dart';
 
 class ClueRiddleSection extends StatelessWidget {
   // Controllers
@@ -33,7 +33,7 @@ class ClueRiddleSection extends StatelessWidget {
   final String? selectedRewardItemId;
   final bool isFinalClue;
   final bool autoTriggerNextClue;
-  final Hunt hunt;
+  final List<Item> availableItems; // GEÄNDERT
 
   // Callbacks
   final Function(RiddleType?) onRiddleTypeChanged;
@@ -69,7 +69,7 @@ class ClueRiddleSection extends StatelessWidget {
     this.selectedRewardItemId,
     required this.isFinalClue,
     required this.autoTriggerNextClue,
-    required this.hunt,
+    required this.availableItems, // GEÄNDERT
     required this.onRiddleTypeChanged,
     required this.onGetCurrentLocation,
     required this.onPickGpsBackgroundImage,
@@ -351,7 +351,8 @@ class ClueRiddleSection extends StatelessWidget {
     required String? currentValue,
     required ValueChanged<String?> onChanged,
   }) {
-    final items = hunt.items.values.toList()
+    // GEÄNDERT: Verwendet die übergebene Liste
+    final items = List<Item>.from(availableItems)
       ..sort((a, b) => a.name.compareTo(b.name));
 
     final dropdownItems = [
@@ -367,8 +368,11 @@ class ClueRiddleSection extends StatelessWidget {
       }),
     ];
 
+    // Stellt sicher, dass der aktuell ausgewählte Wert auch in der Liste existiert.
+    final finalValue = items.any((item) => item.id == currentValue) ? currentValue : null;
+
     return DropdownButtonFormField<String>(
-      value: currentValue,
+      value: finalValue,
       items: dropdownItems,
       onChanged: onChanged,
       decoration: InputDecoration(
@@ -385,4 +389,3 @@ class ClueRiddleSection extends StatelessWidget {
     );
   }
 }
-// This widget provides a section for editing the riddle details of a clue in a scavenger hunt.

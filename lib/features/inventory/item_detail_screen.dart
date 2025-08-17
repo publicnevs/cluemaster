@@ -1,13 +1,13 @@
 // lib/features/inventory/item_detail_screen.dart
 
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../data/models/item.dart';
-import '../../data/models/clue.dart';
 import '../shared/media_widgets.dart';
 import '../shared/widgets/flashlight_widget.dart';
 import '../shared/widgets/info_item_widgets.dart';
-import '../shared/widgets/caesar_cipher_widget.dart'; // NEUER IMPORT
-//
+import '../shared/widgets/caesar_cipher_widget.dart';
+
 class ItemDetailScreen extends StatelessWidget {
   final Item item;
 
@@ -75,15 +75,13 @@ class ItemDetailScreen extends StatelessWidget {
     );
   }
 
+  // FINALE KORREKTUR: Baut alle Widgets direkt, ohne Dummy-Clue
   Widget _buildMediaWidgetForItem(Item item) {
     switch (item.itemCategory) {
       case ItemCategory.INTERACTIVE:
         switch (item.content) {
           case 'taschenlampe':
             return const FlashlightWidget();
-          // ============================================================
-          // NEU: Erkennt die Caesar-Scheibe
-          // ============================================================
           case 'caesar_cipher':
             return const CaesarCipherWidget();
           default:
@@ -98,13 +96,24 @@ class ItemDetailScreen extends StatelessWidget {
         }
       case ItemCategory.REGULAR:
       default:
-        String clueTypeString = item.contentType.toString().split('.').last;
-        final dummyClue = Clue(
-          code: 'dummy',
-          type: clueTypeString,
-          content: item.content,
-        );
-        return buildMediaWidgetForClue(clue: dummyClue);
+        // Baut das Widget direkt basierend auf dem Item-Typ
+        switch (item.contentType) {
+          case ItemContentType.text:
+            return Text(item.content, style: const TextStyle(fontSize: 18), textAlign: TextAlign.center);
+          
+          // HIER WAR DER FEHLER - JETZT KORRIGIERT:
+          case ItemContentType.image:
+            return item.content.startsWith('file://')
+                ? Image.file(File(item.content.replaceFirst('file://', '')))
+                : Image.asset(item.content);
+          
+          case ItemContentType.audio:
+            return AudioPlayerWidget(path: item.content);
+          case ItemContentType.video:
+            return VideoPlayerWidget(path: item.content);
+          default:
+            return Text('Unbekannter Item-Inhaltstyp: ${item.contentType}');
+        }
     }
   }
 }
