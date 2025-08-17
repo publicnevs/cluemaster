@@ -38,6 +38,7 @@ dependencies:
   # Pakete für das Teilen
   archive: ^3.4.9
   share_plus: ^7.2.2
+  flutter_svg: ^2.0.10+1
 
   # Paket für den Import
   file_picker: ^10.2.0

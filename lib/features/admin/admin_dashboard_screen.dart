@@ -7,7 +7,7 @@ import '../../data/models/hunt.dart';
 import 'admin_editor_screen.dart';
 import 'admin_item_list_screen.dart';
 import 'admin_geofence_list_screen.dart';
-import 'admin_flow_screen.dart'; // <— NEU: für den Flow-/Ablauf-Screen
+import 'admin_flow_screen.dart'; // NEUER IMPORT
 
 class AdminDashboardScreen extends StatefulWidget {
   final Hunt hunt;
@@ -32,7 +32,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final allHunts = await _clueService.loadHunts();
     if (mounted) {
       setState(() {
-        _currentHunt = allHunts.firstWhere((h) => h.name == widget.hunt.name);
+        _currentHunt = allHunts.firstWhere((h) => h.name == widget.hunt.name, orElse: () => _currentHunt);
       });
     }
   }
@@ -65,15 +65,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       await _saveClueChanges(updatedClues);
     }
   }
-
-  // ============================================================
-  // NEU: Logik zum Duplizieren einer Station
-  // ============================================================
+  
   Future<void> _duplicateClue(String codeToDuplicate) async {
     final originalClue = _currentHunt.clues[codeToDuplicate];
     if (originalClue == null) return;
 
-    // Finde einen neuen, eindeutigen Code
     String newCodeBase = '${codeToDuplicate}_COPY';
     String newCode = newCodeBase;
     int counter = 1;
@@ -82,11 +78,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       counter++;
     }
 
-    // Erstelle eine tiefe Kopie des Hinweises
     final clueJson = originalClue.toJson();
     final newClue = Clue.fromJson(newCode, clueJson);
-
-    // Setze den Fortschritt für die Kopie zurück
+    
     newClue.solved = false;
     newClue.hasBeenViewed = false;
     newClue.viewedTimestamp = null;
@@ -124,7 +118,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           );
         },
       ),
-    );
+    ).then((_) {
+      // Nach der Rückkehr vom Editor die Daten neu laden,
+      // falls Änderungen im Flow-Screen gemacht wurden.
+      _refreshHunt();
+    });
   }
 
   Future<void> _resetProgress() async {
@@ -132,15 +130,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     for (var clue in updatedClues.values) {
       clue.solved = false;
       clue.hasBeenViewed = false;
-      clue.viewedTimestamp = null; // Zeitstempel auch zurücksetzen
+      clue.viewedTimestamp = null;
     }
-
+    
     for (var trigger in _currentHunt.geofenceTriggers) {
       trigger.hasBeenTriggered = false;
     }
 
     await _saveClueChanges(updatedClues);
-    if (mounted) {
+     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Spielfortschritt wurde zurückgesetzt.'), backgroundColor: Colors.green),
       );
@@ -156,7 +154,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
     await _refreshHunt();
   }
-
+  
   Future<void> _navigateToGeofenceTriggers() async {
     await Navigator.push(
       context,
@@ -164,18 +162,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         builder: (_) => AdminGeofenceListScreen(hunt: _currentHunt),
       ),
     );
-    await _refreshHunt();
-  }
-
-  // NEU: Navigation zum Flow-/Ablauf-Screen
-  Future<void> _navigateToFlow() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AdminFlowScreen(hunt: _currentHunt),
-      ),
-    );
-    // Falls im Flow-Screen Änderungen passieren, kannst du hier optional _refreshHunt() rufen:
     await _refreshHunt();
   }
 
@@ -202,21 +188,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       body: Column(
         children: [
-          // =========================
-          // NEU: Flow-/Ablauf-Karte
-          // =========================
+          // HIER WURDE DIE NEUE CARD EINGEFÜGT
           Card(
             margin: const EdgeInsets.all(8.0),
             child: ListTile(
               leading: const Icon(Icons.alt_route, color: Colors.teal),
               title: const Text('Flow / Ablauf ansehen'),
-              subtitle: const Text('Start → Stationen mit Verzweigungen'),
+              subtitle: const Text('Visuelle Abfolge der Stationen'),
               trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: _navigateToFlow,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => AdminFlowScreen(hunt: _currentHunt)),
+                ).then((_) => _refreshHunt()); // Daten neu laden, falls etwas im Flow-Editor geändert wurde
+              },
             ),
           ),
-
-          // Bestehende Item-Bibliothek
           Card(
             margin: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
             child: ListTile(
@@ -227,9 +214,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               onTap: _navigateToItemLibrary,
             ),
           ),
-
-          // Geofence-Trigger
-          Card(
+           Card(
             margin: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
             child: ListTile(
               leading: const Icon(Icons.location_searching_rounded, color: Colors.cyan),
@@ -239,9 +224,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               onTap: _navigateToGeofenceTriggers,
             ),
           ),
-
           const Divider(height: 1, indent: 16, endIndent: 16),
-
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Row(
@@ -255,7 +238,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ],
             ),
           ),
-
           Expanded(
             child: ListView.builder(
               itemCount: codes.length,
@@ -272,22 +254,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Duplizieren
                       IconButton(
                         icon: const Icon(Icons.copy_outlined, color: Colors.blueGrey),
                         tooltip: 'Station kopieren',
                         onPressed: () => _duplicateClue(code),
                       ),
-                      // Bearbeiten
-                      IconButton(
-                        icon: const Icon(Icons.edit_note),
-                        onPressed: () => _openEditor(codeToEdit: code),
-                      ),
-                      // Löschen
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                        onPressed: () => _deleteClue(code),
-                      ),
+                      IconButton(icon: const Icon(Icons.edit_note), onPressed: () => _openEditor(codeToEdit: code)),
+                      IconButton(icon: const Icon(Icons.delete_outline, color: Colors.redAccent), onPressed: () => _deleteClue(code)),
                     ],
                   ),
                 );

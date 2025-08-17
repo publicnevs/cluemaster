@@ -7,7 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../core/services/clue_service.dart';
 import '../../data/models/hunt.dart';
-import '../../data/models/item.dart'; // NEU: Item-Modell importieren
+import '../../data/models/item.dart';
 
 class AdminHuntSettingsScreen extends StatefulWidget {
   final Hunt? hunt;
@@ -34,9 +34,10 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   late TextEditingController _targetTimeController;
   String? _briefingImagePath;
 
-  // ============================================================
-  // NEU: State für die ausgewählten Start-Items
-  // ============================================================
+  // REV2: State für alle verfügbaren Items und Ladezustand
+  List<Item> _allAvailableItems = [];
+  bool _isLoadingItems = true;
+
   late Set<String> _selectedStartItemIds;
 
   @override
@@ -49,9 +50,34 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
       text: widget.hunt?.targetTimeInMinutes?.toString() ?? '',
     );
     _briefingImagePath = widget.hunt?.briefingImageUrl;
-
-    // NEU: Initialisiert das Set mit den bereits vorhandenen Start-Items
     _selectedStartItemIds = Set<String>.from(widget.hunt?.startingItemIds ?? []);
+
+    // REV2: Lade alle Items beim Start
+    _loadAllItems();
+  }
+
+  // REV2: Neue Methode zum Laden und Kombinieren aller Items
+  Future<void> _loadAllItems() async {
+    setState(() => _isLoadingItems = true);
+    
+    final globalItems = await _clueService.loadGlobalItems();
+    final huntItems = widget.hunt?.items.values.toList() ?? [];
+
+    // Kombinieren und Duplikate via Map vermeiden
+    final allItemsMap = { for (var item in huntItems) item.id : item };
+    for (var gItem in globalItems) {
+      allItemsMap.putIfAbsent(gItem.id, () => gItem);
+    }
+    
+    final combinedList = allItemsMap.values.toList();
+    combinedList.sort((a, b) => a.name.compareTo(b.name));
+
+    if (mounted) {
+      setState(() {
+        _allAvailableItems = combinedList;
+        _isLoadingItems = false;
+      });
+    }
   }
 
   @override
@@ -91,11 +117,9 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         briefingImageUrl: _briefingImagePath,
         targetTimeInMinutes: targetTime,
         clues: widget.hunt?.clues ?? {},
-        // ============================================================
-        // NEU: Speichert die Item-Daten mit ab
-        // ============================================================
-        items: widget.hunt?.items ?? {}, // Behält die Item-Bibliothek bei
-        startingItemIds: _selectedStartItemIds.toList(), // Speichert die Auswahl
+        items: widget.hunt?.items ?? {},
+        startingItemIds: _selectedStartItemIds.toList(),
+        geofenceTriggers: widget.hunt?.geofenceTriggers ?? [],
       );
 
       if (widget.hunt == null) {
@@ -116,10 +140,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Hole alle verfügbaren Items für die Checkliste
-    final allAvailableItems = widget.hunt?.items.values.toList() ?? [];
-    allAvailableItems.sort((a,b) => a.name.compareTo(b.name));
-
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.hunt == null
@@ -168,42 +188,53 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
             
-            // ============================================================
-            // NEU: Sektion für die Start-Ausrüstung
-            // ============================================================
             const SizedBox(height: 24),
             Text('Start-Ausrüstung', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            if (allAvailableItems.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16.0),
-                child: Text('Du musst zuerst Items in der Item-Bibliothek anlegen, um sie hier auswählen zu können.', textAlign: TextAlign.center),
-              )
-            else
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Column(
-                    children: allAvailableItems.map((item) {
-                      return CheckboxListTile(
-                        title: Text(item.name),
-                        subtitle: Text(item.id, style: const TextStyle(color: Colors.grey)),
-                        value: _selectedStartItemIds.contains(item.id),
-                        onChanged: (bool? value) {
-                          setState(() {
-                            if (value == true) {
-                              _selectedStartItemIds.add(item.id);
-                            } else {
-                              _selectedStartItemIds.remove(item.id);
-                            }
-                          });
-                        },
-                      );
-                    }).toList(),
+            _isLoadingItems
+              ? const Center(child: Padding(padding: EdgeInsets.all(16.0), child: CircularProgressIndicator()))
+              : _allAvailableItems.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16.0),
+                    child: Text('Du musst zuerst Items in der Item-Bibliothek oder der globalen Werkzeugkiste anlegen, um sie hier auswählen zu können.', textAlign: TextAlign.center),
+                  )
+                : Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Column(
+                        children: _allAvailableItems.map((item) {
+                          // REV2: Prüfen, ob das Item global ist
+                          final isGlobal = item.itemCategory == ItemCategory.INFO || item.itemCategory == ItemCategory.INTERACTIVE;
+                          
+                          return CheckboxListTile(
+                            title: Row(
+                              children: [
+                                Text(item.name),
+                                if (isGlobal) ...[
+                                  const SizedBox(width: 8),
+                                  const Icon(Icons.public, size: 16, color: Colors.cyan),
+                                ]
+                              ],
+                            ),
+                            subtitle: Text(
+                              isGlobal ? 'ID: ${item.id} (Global)' : 'ID: ${item.id}', 
+                              style: const TextStyle(color: Colors.grey)
+                            ),
+                            value: _selectedStartItemIds.contains(item.id),
+                            onChanged: (bool? value) {
+                              setState(() {
+                                if (value == true) {
+                                  _selectedStartItemIds.add(item.id);
+                                } else {
+                                  _selectedStartItemIds.remove(item.id);
+                                }
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            // ============================================================
             
             const SizedBox(height: 24),
             Text('Optionales Missions-Briefing', style: Theme.of(context).textTheme.titleLarge),

@@ -1,12 +1,14 @@
 // lib/features/inventory/inventory_screen.dart
 
 import 'package:flutter/material.dart';
+import '../../core/services/clue_service.dart';
 import '../../data/models/hunt_progress.dart';
 import '../../data/models/item.dart';
 import '../../data/models/hunt.dart';
 import 'item_detail_screen.dart';
 
-class InventoryScreen extends StatelessWidget {
+// WICHTIG: In ein StatefulWidget umgewandelt, um Daten laden zu können.
+class InventoryScreen extends StatefulWidget {
   final Hunt hunt;
   final HuntProgress huntProgress;
 
@@ -17,21 +19,53 @@ class InventoryScreen extends StatelessWidget {
   });
 
   @override
+  State<InventoryScreen> createState() => _InventoryScreenState();
+}
+
+class _InventoryScreenState extends State<InventoryScreen> {
+  final ClueService _clueService = ClueService();
+  
+  // Speichert ALLE Items (lokal + global)
+  Map<String, Item> _allCollectableItems = {}; 
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAllItems();
+  }
+
+  // KORREKTUR: Diese Methode lädt jetzt BEIDE Item-Listen und kombiniert sie.
+  Future<void> _loadAllItems() async {
+    setState(() => _isLoading = true);
+
+    // 1. Lade die globalen Items
+    final globalItems = await _clueService.loadGlobalItems();
+    
+    // 2. Nimm die Items aus der aktuellen Jagd
+    final huntItems = widget.hunt.items;
+
+    // 3. Kombiniere beide Listen in einer Map.
+    // Die Map verhindert Duplikate, falls eine ID in beiden Listen vorkommen sollte.
+    final allItemsMap = Map<String, Item>.from(huntItems);
+    for (var gItem in globalItems) {
+      allItemsMap.putIfAbsent(gItem.id, () => gItem);
+    }
+
+    if (mounted) {
+      setState(() {
+        _allCollectableItems = allItemsMap;
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // ============================================================
-    // NEU: Lädt jetzt auch die globalen Items
-    // ============================================================
-    final List<Item> collectedItems = huntProgress.collectedItemIds
-        .map((itemId) {
-          // Prüfe zuerst, ob es ein jagd-spezifisches Item ist
-          if (hunt.items.containsKey(itemId)) {
-            return hunt.items[itemId];
-          }
-          // Ansonsten wird es ein globales Item sein (diese müssen wir später noch laden)
-          // Fürs Erste gehen wir davon aus, dass die ID in hunt.items existiert.
-          return hunt.items[itemId];
-        })
-        .where((item) => item != null)
+    // KORREKTUR: Baut die Liste der gesammelten Items aus der kombinierten Map.
+    final List<Item> collectedItems = widget.huntProgress.collectedItemIds
+        .map((itemId) => _allCollectableItems[itemId]) // Sucht in der kombinierten Map
+        .where((item) => item != null) // Filtert ungültige IDs heraus
         .cast<Item>()
         .toList();
 
@@ -41,9 +75,11 @@ class InventoryScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Rucksack / Inventar'),
       ),
-      body: collectedItems.isEmpty
-          ? _buildEmptyState()
-          : _buildItemGrid(context, collectedItems),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : collectedItems.isEmpty
+              ? _buildEmptyState()
+              : _buildItemGrid(context, collectedItems),
     );
   }
 
@@ -91,6 +127,8 @@ class InventoryScreen extends StatelessWidget {
   }
 
   Widget _buildItemTile(BuildContext context, Item item) {
+    final isGlobal = item.itemCategory != ItemCategory.REGULAR;
+
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -111,7 +149,12 @@ class InventoryScreen extends StatelessWidget {
                 color: Colors.black.withOpacity(0.3),
                 child: Padding(
                   padding: const EdgeInsets.all(8.0),
-                  child: Icon(Icons.inventory_2_outlined, size: 40, color: Colors.amber[200]),
+                  // KORREKTUR: Zeigt ein passendes Icon für Werkzeuge
+                  child: Icon(
+                    isGlobal ? Icons.construction : Icons.inventory_2_outlined,
+                    size: 40,
+                    color: Colors.amber[200],
+                  ),
                 ),
               ),
             ),

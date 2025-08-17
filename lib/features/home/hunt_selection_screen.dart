@@ -5,6 +5,8 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:flutter/material.dart';
+// import 'package:flutter_svg/flutter_svg.dart'; // Nicht mehr benötigt
+
 import '../../core/services/clue_service.dart';
 import '../../data/models/hunt.dart';
 import 'home_screen.dart';
@@ -23,10 +25,6 @@ class HuntSelectionScreen extends StatefulWidget {
 class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
   final ClueService _clueService = ClueService();
   List<Hunt> _hunts = [];
-  
-  // ============================================================
-  // NEU: Speichert die laufenden Spielstände
-  // ============================================================
   Map<String, HuntProgress> _ongoingProgress = {};
   bool _isLoading = true;
 
@@ -39,7 +37,6 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
   Future<void> _loadData() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
-    // Lade beides: die Jagden und die laufenden Spielstände
     final loadedHunts = await _clueService.loadHunts();
     final loadedProgress = await _clueService.loadOngoingProgress();
     if (mounted) {
@@ -51,16 +48,12 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     }
   }
 
-  // ============================================================
-  // ANGEPASST: Nimmt jetzt einen HuntProgress entgegen
-  // ============================================================
   void _navigateToGame(Hunt hunt, HuntProgress progress) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
         settings: const RouteSettings(name: HomeScreen.routeName),
         builder: (_) {
-          // Das Briefing wird nur beim allerersten Start gezeigt
           if (hunt.briefingText != null &&
               hunt.briefingText!.trim().isNotEmpty &&
               progress.startTime == null) {
@@ -74,15 +67,10 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         },
       ),
     );
-    // Lade die Daten neu, falls sich der Fortschritt geändert hat
     _loadData();
   }
 
-  // ============================================================
-  // KOMPLETT ÜBERARBEITET: Die Kernlogik für das Fortsetzen
-  // ============================================================
   void _selectHunt(Hunt hunt) async {
-    // Prüft, ob ein gespeicherter Spielstand für diese Jagd existiert
     final savedProgress = _ongoingProgress[hunt.name];
 
     if (savedProgress != null) {
@@ -106,14 +94,11 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
       );
 
       if (choice == 'reset') {
-        // Entferne den alten Spielstand
         _ongoingProgress.remove(hunt.name);
         await _clueService.saveOngoingProgress(_ongoingProgress);
-        // Setze die Hinweise in der Jagd-Datei zurück
         await _clueService.resetHuntProgress(hunt);
         final allHunts = await _clueService.loadHunts();
         final freshHunt = allHunts.firstWhere((h) => h.name == hunt.name);
-        // Erstelle einen komplett neuen, leeren Fortschritt
         final newProgress = HuntProgress(
           huntName: freshHunt.name,
           collectedItemIds: Set<String>.from(freshHunt.startingItemIds),
@@ -121,11 +106,9 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         _navigateToGame(freshHunt, newProgress);
 
       } else if (choice == 'continue') {
-        // Lade den gespeicherten Fortschritt und starte das Spiel
         _navigateToGame(hunt, savedProgress);
       }
     } else {
-      // Kein Fortschritt vorhanden, starte ein neues Spiel
       final newProgress = HuntProgress(
         huntName: hunt.name,
         collectedItemIds: Set<String>.from(hunt.startingItemIds),
@@ -174,8 +157,9 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const AutoSizeText(
-          'Schnitzeljagd auswählen',
+          'MISSIONS',
           maxLines: 1,
+          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 2),
         ),
         actions: [
           IconButton(
@@ -225,7 +209,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(16.0),
                     child: Text(
-                      'Keine Schnitzeljagden verfügbar. Bitte importiere eine .cluemaster Datei.',
+                      'Keine Missionen verfügbar. Bitte importiere eine .cluemaster Datei.',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
@@ -239,25 +223,27 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                     final hasProgress = _ongoingProgress.containsKey(hunt.name);
 
                     return Card(
-                      margin: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
-                      elevation: 2,
+                      clipBehavior: Clip.antiAlias,
+                      margin: const EdgeInsets.symmetric(vertical: 6.0),
                       child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                            vertical: 10, horizontal: 16),
                         leading: CircleAvatar(
-                          backgroundColor: hasProgress
-                              ? Colors.amber.withOpacity(0.2)
-                              : Colors.grey.withOpacity(0.2),
-                          child: Icon(
-                            hasProgress ? Icons.play_arrow : Icons.arrow_forward,
-                            color: hasProgress ? Colors.amber : Colors.white,
+                          backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                          child: Text(
+                            '${index + 1}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
                           ),
                         ),
-                        title: Text(hunt.name),
-                        subtitle: Text(hasProgress
-                            ? "Mission fortsetzen"
-                            : "Neue Mission starten"),
+                        title: Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text('${hunt.clues.length} Stationen'),
+                        // REV1 KORRIGIERT: Verwendung von Material Icons statt SVG
+                        trailing: Icon(
+                          hasProgress ? Icons.replay_circle_filled_outlined : Icons.rocket_launch_outlined,
+                          color: hasProgress ? Colors.greenAccent : Colors.amber,
+                          size: 32,
+                        ),
                         onTap: () => _selectHunt(hunt),
                       ),
                     );
@@ -265,7 +251,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                 ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _importHunt,
-        label: const Text('Jagd importieren'),
+        label: const Text('Mission importieren'),
         icon: const Icon(Icons.file_download),
       ),
     );
