@@ -7,7 +7,7 @@ import '../../data/models/hunt.dart';
 import 'admin_editor_screen.dart';
 import 'admin_item_list_screen.dart';
 import 'admin_geofence_list_screen.dart';
-import 'admin_flow_screen.dart'; // NEUER IMPORT
+import 'admin_flow_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final Hunt hunt;
@@ -96,9 +96,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
+  // KORREKTUR: Diese Methode wartet jetzt auf ein Ergebnis vom Editor
+  // und verarbeitet es dann sicher.
   Future<void> _openEditor({String? codeToEdit}) async {
     if (!mounted) return;
-    await Navigator.push(
+
+    final result = await Navigator.push<Map<String, Clue>>(
       context,
       MaterialPageRoute(
         builder: (BuildContext context) {
@@ -107,22 +110,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             codeToEdit: codeToEdit,
             existingClue: codeToEdit != null ? _currentHunt.clues[codeToEdit] : null,
             existingCodes: _currentHunt.clues.keys.toList(),
-            onSave: (updatedMap) async {
-              final updatedClues = Map<String, Clue>.from(_currentHunt.clues);
-              if (codeToEdit != null && updatedMap.keys.first != codeToEdit) {
-                updatedClues.remove(codeToEdit);
-              }
-              updatedClues.addAll(updatedMap);
-              await _saveClueChanges(updatedClues);
-            },
           );
         },
       ),
-    ).then((_) {
-      // Nach der Rückkehr vom Editor die Daten neu laden,
-      // falls Änderungen im Flow-Screen gemacht wurden.
-      _refreshHunt();
-    });
+    );
+
+    // Wenn der Editor Daten zurückgibt (d.h. es wurde gespeichert),
+    // werden die Änderungen hier verarbeitet.
+    if (result != null) {
+      final updatedMap = result;
+      final updatedClues = Map<String, Clue>.from(_currentHunt.clues);
+      
+      if (codeToEdit != null && updatedMap.keys.first != codeToEdit) {
+        updatedClues.remove(codeToEdit);
+      }
+      
+      updatedClues.addAll(updatedMap);
+      await _saveClueChanges(updatedClues);
+    }
   }
 
   Future<void> _resetProgress() async {
@@ -188,7 +193,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       body: Column(
         children: [
-          // HIER WURDE DIE NEUE CARD EINGEFÜGT
           Card(
             margin: const EdgeInsets.all(8.0),
             child: ListTile(
@@ -200,7 +204,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => AdminFlowScreen(hunt: _currentHunt)),
-                ).then((_) => _refreshHunt()); // Daten neu laden, falls etwas im Flow-Editor geändert wurde
+                ).then((_) => _refreshHunt());
               },
             ),
           ),

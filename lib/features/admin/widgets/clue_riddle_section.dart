@@ -10,6 +10,7 @@ class ClueRiddleSection extends StatelessWidget {
   // Controllers
   final TextEditingController questionController;
   final TextEditingController answerController;
+  final TextEditingController patternAnswerController; // NEU
   final TextEditingController hint1Controller;
   final TextEditingController hint2Controller;
   final TextEditingController option1Controller;
@@ -33,7 +34,7 @@ class ClueRiddleSection extends StatelessWidget {
   final String? selectedRewardItemId;
   final bool isFinalClue;
   final bool autoTriggerNextClue;
-  final List<Item> availableItems; // GEÄNDERT
+  final List<Item> availableItems;
 
   // Callbacks
   final Function(RiddleType?) onRiddleTypeChanged;
@@ -48,6 +49,7 @@ class ClueRiddleSection extends StatelessWidget {
     super.key,
     required this.questionController,
     required this.answerController,
+    required this.patternAnswerController, // NEU
     required this.hint1Controller,
     required this.hint2Controller,
     required this.option1Controller,
@@ -69,7 +71,7 @@ class ClueRiddleSection extends StatelessWidget {
     this.selectedRewardItemId,
     required this.isFinalClue,
     required this.autoTriggerNextClue,
-    required this.availableItems, // GEÄNDERT
+    required this.availableItems,
     required this.onRiddleTypeChanged,
     required this.onGetCurrentLocation,
     required this.onPickGpsBackgroundImage,
@@ -89,7 +91,7 @@ class ClueRiddleSection extends StatelessWidget {
           _buildSectionHeader(context, 'Rätsel-Details'),
           TextFormField(
             controller: questionController,
-            decoration: const InputDecoration(labelText: 'Aufgabenstellung / Frage', hintText: 'z.B. Welchen Weg schlägst du ein?'),
+            decoration: const InputDecoration(labelText: 'Aufgabenstellung / Frage', hintText: 'z.B. Verbinde die magischen Siegel.'),
             validator: (v) => (v == null || v.isEmpty) ? 'Aufgabenstellung erforderlich' : null,
           ),
           const SizedBox(height: 16),
@@ -100,6 +102,7 @@ class ClueRiddleSection extends StatelessWidget {
               DropdownMenuItem(value: RiddleType.MULTIPLE_CHOICE, child: Text('Multiple-Choice')),
               DropdownMenuItem(value: RiddleType.DECISION, child: Text('Entscheidung (Verzweigung)')),
               DropdownMenuItem(value: RiddleType.GPS, child: Text('GPS-Ort finden')),
+              DropdownMenuItem(value: RiddleType.PATTERN_TRACE, child: Text('Muster verbinden')), // NEU
             ],
             onChanged: onRiddleTypeChanged,
             decoration: const InputDecoration(labelText: 'Art des Rätsels'),
@@ -109,6 +112,8 @@ class ClueRiddleSection extends StatelessWidget {
             _buildGpsRiddleFields(context)
           else if (riddleType == RiddleType.DECISION)
             _buildDecisionRiddleFields(context)
+          else if (riddleType == RiddleType.PATTERN_TRACE) // NEU
+            _buildPatternTraceRiddleFields(context)
           else
             _buildTextRiddleFields(context),
           const Divider(height: 40, thickness: 1),
@@ -166,6 +171,36 @@ class ClueRiddleSection extends StatelessWidget {
     );
   }
 
+  // NEU: Widget für die Admin-Eingabe des Musters
+  Widget _buildPatternTraceRiddleFields(BuildContext context) {
+    return Column(
+      children: [
+        TextFormField(
+          controller: patternAnswerController,
+          decoration: const InputDecoration(
+            labelText: 'Korrekte Muster-Sequenz',
+            hintText: 'z.B. 1-3-5-4 (Zahlen 1-9, mit Bindestrich)',
+          ),
+          validator: (v) {
+            if (v == null || v.isEmpty) return 'Muster erforderlich.';
+            // Einfache Validierung für das Format
+            final pattern = RegExp(r'^[1-9](-[1-9])*$');
+            if (!pattern.hasMatch(v)) {
+              return 'Ungültiges Format. Nur Zahlen 1-9 mit Bindestrich.';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 16),
+        _buildSectionHeader(context, 'Gestaffelte Hilfe (Optional)'),
+        TextFormField(controller: hint1Controller, decoration: const InputDecoration(labelText: 'Hilfe nach 2 Fehlversuchen')),
+        const SizedBox(height: 8),
+        TextFormField(controller: hint2Controller, decoration: const InputDecoration(labelText: 'Hilfe nach 4 Fehlversuchen')),
+      ],
+    );
+  }
+
+  // ... (Rest der Widgets: _buildGpsRiddleFields, _buildDecisionRiddleFields etc. bleiben unverändert) ...
   Widget _buildGpsRiddleFields(BuildContext context) {
     return Column(
       children: [
@@ -351,7 +386,6 @@ class ClueRiddleSection extends StatelessWidget {
     required String? currentValue,
     required ValueChanged<String?> onChanged,
   }) {
-    // GEÄNDERT: Verwendet die übergebene Liste
     final items = List<Item>.from(availableItems)
       ..sort((a, b) => a.name.compareTo(b.name));
 
@@ -368,7 +402,6 @@ class ClueRiddleSection extends StatelessWidget {
       }),
     ];
 
-    // Stellt sicher, dass der aktuell ausgewählte Wert auch in der Liste existiert.
     final finalValue = items.any((item) => item.id == currentValue) ? currentValue : null;
 
     return DropdownButtonFormField<String>(

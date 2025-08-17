@@ -3,9 +3,10 @@
 import 'dart:async';
 import 'package:clue_master/features/clue/gps_navigation_screen.dart';
 import 'package:clue_master/features/shared/game_header.dart';
+import 'package:clue_master/features/shared/widgets/pattern_trace_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart'; // NEUER IMPORT
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:vibration/vibration.dart';
 import 'package:clue_master/features/clue/mission_evaluation_screen.dart';
 
@@ -14,6 +15,7 @@ import '../../core/services/sound_service.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
+import '../../data/models/item.dart';
 import '../shared/media_widgets.dart';
 
 class ClueDetailScreen extends StatefulWidget {
@@ -38,12 +40,19 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   final _scrollController = ScrollController();
   final _soundService = SoundService();
 
+  Map<String, Item> _allAvailableItems = {};
+
   bool _isSolved = false;
   String? _errorMessage;
   bool _contentVisible = false;
-  int _localFailedAttempts = 0;
+  int _localFailedAttempts = 0; // Bleibt für die Statistik erhalten
+  
+  // GEÄNDERT: Logik für zeitbasierte Hinweise
   bool _hint1Triggered = false;
   bool _hint2Triggered = false;
+  Timer? _hint2Timer;
+  bool _isHint2ButtonVisible = false;
+
   Timer? _stopwatchTimer;
   Duration _elapsedDuration = Duration.zero;
   bool _hasAccess = false;
@@ -51,6 +60,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _loadAllItems();
     _checkAccess();
     _isSolved = widget.clue.solved;
 
@@ -73,7 +83,22 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _scrollController.dispose();
     _soundService.dispose();
     _stopwatchTimer?.cancel();
+    _hint2Timer?.cancel(); // GEÄNDERT: Timer für Hinweis 2 aufräumen
     super.dispose();
+  }
+
+  Future<void> _loadAllItems() async {
+    final globalItems = await _clueService.loadGlobalItems();
+    final huntItems = widget.hunt.items;
+    final allItemsMap = Map<String, Item>.from(huntItems);
+    for (var gItem in globalItems) {
+      allItemsMap.putIfAbsent(gItem.id, () => gItem);
+    }
+    if (mounted) {
+      setState(() {
+        _allAvailableItems = allItemsMap;
+      });
+    }
   }
 
   void _checkAccess() {
@@ -110,11 +135,17 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 
-  void _checkAnswer({String? userAnswer}) async {
-    final correctAnswer = widget.clue.answer?.trim().toLowerCase();
-    final providedAnswer = (userAnswer ?? _answerController.text).trim().toLowerCase();
+  void _checkAnswer({String? userAnswer, bool? isPatternCorrect}) async {
+    bool isCorrect = false;
+    if (isPatternCorrect != null) {
+      isCorrect = isPatternCorrect;
+    } else {
+      final correctAnswer = widget.clue.answer?.trim().toLowerCase();
+      final providedAnswer = (userAnswer ?? _answerController.text).trim().toLowerCase();
+      isCorrect = (correctAnswer == providedAnswer);
+    }
 
-    if (correctAnswer == providedAnswer) {
+    if (isCorrect) {
       await _solveRiddle();
     } else {
       Vibration.vibrate(pattern: [0, 200, 100, 200]);
@@ -217,7 +248,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     final rewardItemId = widget.clue.rewardItemId;
     if (rewardItemId != null && rewardItemId.isNotEmpty) {
       if (widget.huntProgress.collectedItemIds.add(rewardItemId)) {
-        final item = widget.hunt.items[rewardItemId];
+        final item = _allAvailableItems[rewardItemId];
         final itemName = item?.name ?? 'unbekannter Gegenstand';
         
         ScaffoldMessenger.of(context).showSnackBar(
@@ -236,9 +267,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 
-  // ============================================================
-  // NEUE METHODE: Dialog für manuelle Hinweis-Anforderung
-  // ============================================================
+  // GEÄNDERT: Logik für zeitbasierte Hinweise
   Future<void> _showHintConfirmationDialog(int hintLevel) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -264,6 +293,16 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         widget.huntProgress.hintsUsed++;
         if (hintLevel == 1) {
           _hint1Triggered = true;
+          // Wenn Hinweis 2 existiert, starte den 30-Sekunden-Timer dafür
+          if (widget.clue.hint2 != null) {
+            _hint2Timer = Timer(const Duration(seconds: 30), () {
+              if (mounted) {
+                setState(() {
+                  _isHint2ButtonVisible = true;
+                });
+              }
+            });
+          }
         } else if (hintLevel == 2) {
           _hint2Triggered = true;
         }
@@ -370,7 +409,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildRewardWidget() {
-     return Card(
+   return Card(
       color: Colors.green.withOpacity(0.2),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -380,7 +419,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             Icon(Icons.check_circle_outline,
                 color: Colors.greenAccent.withOpacity(0.8), size: 40),
             const SizedBox(height: 12),
-            // GEÄNDERT: Markdown für Formatierung
             MarkdownBody(
               data: widget.clue.rewardText ?? 'Gut gemacht!',
               styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
@@ -402,16 +440,46 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         return _buildTextualRiddleWidget(isMultipleChoice: true);
       case RiddleType.DECISION:
         return _buildDecisionRiddleWidget();
+      case RiddleType.PATTERN_TRACE:
+        return _buildPatternTraceRiddleWidget();
       case RiddleType.TEXT:
       default:
         return _buildTextualRiddleWidget(isMultipleChoice: false);
     }
   }
 
+  Widget _buildPatternTraceRiddleWidget() {
+    return Column(
+      children: [
+        MarkdownBody(
+          data: widget.clue.question!,
+          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+            p: const TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+            textAlign: WrapAlignment.center,
+          ),
+        ),
+        const SizedBox(height: 24),
+        PatternTraceWidget(
+          correctPattern: widget.clue.patternAnswer!,
+          onPatternSubmitted: (isCorrect) {
+            _checkAnswer(isPatternCorrect: isCorrect);
+          },
+        ),
+        if (_errorMessage != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 16.0),
+            child: Text(_errorMessage!,
+                style: const TextStyle(color: Colors.redAccent, fontSize: 16)),
+          ),
+        _buildHintSection(),
+      ],
+    );
+  }
+
   Widget _buildDecisionRiddleWidget() {
     return Column(
       children: [
-        // GEÄNDERT: Markdown für Formatierung
         MarkdownBody(
           data: widget.clue.question!,
           styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
@@ -438,7 +506,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Widget _buildGpsRiddlePrompt() {
     return Column(
       children: [
-        // GEÄNDERT: Markdown für Formatierung
         MarkdownBody(
           data: widget.clue.question!,
           styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
@@ -464,7 +531,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Widget _buildTextualRiddleWidget({required bool isMultipleChoice}) {
     return Column(
       children: [
-        // GEÄNDERT: Markdown für Formatierung
         MarkdownBody(
           data: widget.clue.question!,
           styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
@@ -483,14 +549,13 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             child: Text(_errorMessage!,
                 style: const TextStyle(color: Colors.redAccent, fontSize: 16)),
           ),
-        // GEÄNDERT: Ruft die neue Methode für den Hinweis-Bereich auf
         _buildHintSection(),
       ],
     );
   }
 
   Widget _buildMultipleChoiceOptions() {
-     return Column(
+   return Column(
       children: (widget.clue.options ?? []).map((option) {
         return Container(
           width: double.infinity,
@@ -505,7 +570,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildTextAnswerField() {
-     return Row(
+   return Row(
       children: [
         Expanded(
           child: TextField(
@@ -530,7 +595,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildHintCard(int level, String hintText) {
-     return Card(
+   return Card(
       margin: const EdgeInsets.only(top: 24),
       color: Colors.amber.withOpacity(0.2),
       child: Padding(
@@ -539,7 +604,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           children: [
             const Icon(Icons.lightbulb_outline, color: Colors.amber),
             const SizedBox(width: 12),
-            // GEÄNDERT: Markdown für Formatierung im Hinweis
             Expanded(child: MarkdownBody(data: "Hilfe $level: $hintText")),
           ],
         ),
@@ -547,29 +611,29 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     ); 
   }
 
-  // ============================================================
-  // NEUES WIDGET: Baut den gesamten Hinweis-Bereich auf
-  // ============================================================
+  // GEÄNDERT: Komplette Logik für die Anzeige der Hinweis-Buttons
   Widget _buildHintSection() {
     return Column(
       children: [
+        // Zeigt den bereits aufgedeckten Hinweis 1 an
         if (_hint1Triggered && widget.clue.hint1 != null)
           _buildHintCard(1, widget.clue.hint1!),
         
+        // Zeigt den bereits aufgedeckten Hinweis 2 an
         if (_hint2Triggered && widget.clue.hint2 != null)
           _buildHintCard(2, widget.clue.hint2!),
 
-        if (_localFailedAttempts >= 4 && !_hint2Triggered && widget.clue.hint2 != null)
-          _buildHintRequestButton(2)
-        else if (_localFailedAttempts >= 2 && !_hint1Triggered && widget.clue.hint1 != null)
+        // Zeigt den Button für Hinweis 1 an, wenn er existiert und noch nicht angefordert wurde
+        if (widget.clue.hint1 != null && !_hint1Triggered)
           _buildHintRequestButton(1),
+
+        // Zeigt den Button für Hinweis 2 an, wenn er sichtbar ist und noch nicht angefordert wurde
+        if (_isHint2ButtonVisible && !_hint2Triggered)
+          _buildHintRequestButton(2),
       ],
     );
   }
 
-  // ============================================================
-  // NEUES WIDGET: Baut den Anforderungs-Button
-  // ============================================================
   Widget _buildHintRequestButton(int hintLevel) {
     return Padding(
       padding: const EdgeInsets.only(top: 24.0),

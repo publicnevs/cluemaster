@@ -5,6 +5,7 @@ enum RiddleType {
   MULTIPLE_CHOICE,
   GPS,
   DECISION,
+  PATTERN_TRACE, // NEU: Der Rätseltyp für das Muster-Rätsel
 }
 
 enum ImageEffect {
@@ -26,10 +27,6 @@ class Clue {
   final String code;
   bool solved;
   bool hasBeenViewed;
-  
-  // ============================================================
-  // NEU: Zeitstempel für die chronologische Sortierung
-  // ============================================================
   DateTime? viewedTimestamp;
 
   final String type;
@@ -41,6 +38,7 @@ class Clue {
   final String? question;
   final RiddleType riddleType;
   final String? answer;
+  final String? patternAnswer; // NEU: Feld für die Muster-Antwort
   final List<String>? options;
   final String? hint1;
   final String? hint2;
@@ -63,7 +61,7 @@ class Clue {
     required this.code,
     this.solved = false,
     this.hasBeenViewed = false,
-    this.viewedTimestamp, // NEU im Konstruktor
+    this.viewedTimestamp,
     required this.type,
     required this.content,
     this.description,
@@ -73,6 +71,7 @@ class Clue {
     this.question,
     this.riddleType = RiddleType.TEXT,
     this.answer,
+    this.patternAnswer, // NEU
     this.options,
     this.hint1,
     this.hint2,
@@ -96,13 +95,13 @@ class Clue {
   bool get isGpsRiddle => isRiddle && riddleType == RiddleType.GPS;
   bool get isMultipleChoice => isRiddle && riddleType == RiddleType.MULTIPLE_CHOICE;
   bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.DECISION;
+  bool get isPatternTraceRiddle => isRiddle && riddleType == RiddleType.PATTERN_TRACE; // NEU
 
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
     return Clue(
       code: code,
       solved: json['solved'] ?? false,
       hasBeenViewed: json['hasBeenViewed'] ?? false,
-      // NEU: Liest den Zeitstempel aus der JSON
       viewedTimestamp: json['viewedTimestamp'] != null
           ? DateTime.tryParse(json['viewedTimestamp'])
           : null,
@@ -125,6 +124,7 @@ class Clue {
         return RiddleType.TEXT;
       }),
       answer: json['answer'],
+      patternAnswer: json['patternAnswer'], // NEU
       options: json['options'] != null ? List<String>.from(json['options']) : null,
       decisionNextClueCodes: json['decisionNextClueCodes'] != null ? List<String>.from(json['decisionNextClueCodes']) : null,
       hint1: json['hint1'],
@@ -149,7 +149,6 @@ class Clue {
     return {
       'solved': solved,
       'hasBeenViewed': hasBeenViewed,
-      // NEU: Schreibt den Zeitstempel in die JSON
       if (viewedTimestamp != null) 'viewedTimestamp': viewedTimestamp!.toIso8601String(),
       'type': type,
       'content': content,
@@ -160,6 +159,7 @@ class Clue {
       if (question != null) 'question': question,
       'riddleType': riddleType.toString(),
       if (answer != null) 'answer': answer,
+      if (patternAnswer != null) 'patternAnswer': patternAnswer, // NEU
       if (options != null) 'options': options,
       if (decisionNextClueCodes != null) 'decisionNextClueCodes': decisionNextClueCodes,
       if (hint1 != null) 'hint1': hint1,

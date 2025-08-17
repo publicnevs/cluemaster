@@ -22,16 +22,17 @@ class AdminEditorScreen extends StatefulWidget {
   final Hunt hunt;
   final String? codeToEdit;
   final Clue? existingClue;
-  final Function(Map<String, Clue>) onSave;
   final List<String> existingCodes;
+  // KORREKTUR: onSave wird entfernt, da wir jetzt das Ergebnis mit Navigator.pop zurückgeben
+  // final Function(Map<String, Clue>) onSave;
 
   const AdminEditorScreen({
     super.key,
     required this.hunt,
     this.codeToEdit,
     this.existingClue,
-    required this.onSave,
-    this.existingCodes = const [],
+    required this.existingCodes,
+    // required this.onSave,
   });
 
   @override
@@ -46,7 +47,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   final _clueService = ClueService();
   bool _isRecording = false;
 
-  // NEU: Liste für alle verfügbaren Items (lokal + global)
   List<Item> _allItems = [];
   bool _isLoadingItems = true;
 
@@ -64,6 +64,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   RiddleType _riddleType = RiddleType.TEXT;
   final _questionController = TextEditingController();
   final _answerController = TextEditingController();
+  final _patternAnswerController = TextEditingController();
   final _option1Controller = TextEditingController();
   final _option2Controller = TextEditingController();
   final _option3Controller = TextEditingController();
@@ -94,7 +95,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   @override
   void initState() {
     super.initState();
-    _loadAllItems(); // NEU: Lade alle Items
+    _loadAllItems();
     if (widget.existingClue != null) {
       final clue = widget.existingClue!;
       _codeController.text = clue.code;
@@ -129,7 +130,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
           _decisionCode3Controller.text = clue.decisionNextClueCodes!.length > 2 ? clue.decisionNextClueCodes![2] : '';
           _option4Controller.text = clue.options!.length > 3 ? clue.options![3] : '';
           _decisionCode4Controller.text = clue.decisionNextClueCodes!.length > 3 ? clue.decisionNextClueCodes![3] : '';
-        } else {
+        } else if (clue.isPatternTraceRiddle) {
+          _patternAnswerController.text = clue.patternAnswer ?? '';
+          _hint1Controller.text = clue.hint1 ?? '';
+          _hint2Controller.text = clue.hint2 ?? '';
+        }
+        else {
           _answerController.text = clue.answer ?? '';
           _hint1Controller.text = clue.hint1 ?? '';
           _hint2Controller.text = clue.hint2 ?? '';
@@ -145,13 +151,11 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     }
   }
 
-  // NEU: Methode zum Laden und Kombinieren der Items
   Future<void> _loadAllItems() async {
     setState(() => _isLoadingItems = true);
     final globalItems = await _clueService.loadGlobalItems();
     final huntItems = widget.hunt.items.values.toList();
     
-    // Kombinieren und Duplikate vermeiden (falls eine ID global und lokal existiert)
     final allItemsMap = { for (var item in huntItems) item.id : item };
     for (var gItem in globalItems) {
       allItemsMap.putIfAbsent(gItem.id, () => gItem);
@@ -172,6 +176,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     _descriptionController.dispose();
     _questionController.dispose();
     _answerController.dispose();
+    _patternAnswerController.dispose();
     _option1Controller.dispose();
     _option2Controller.dispose();
     _option3Controller.dispose();
@@ -191,6 +196,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     super.dispose();
   }
 
+  // KORREKTUR: Diese Methode ruft nicht mehr die `onSave`-Funktion auf,
+  // sondern gibt die Daten beim Schließen des Fensters zurück.
   void _save() {
     if (_formKey.currentState!.validate()) {
       final options = [
@@ -222,7 +229,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         rewardItemId: _isRiddle ? _selectedRewardItemId : null,
         requiredItemId: _selectedRequiredItemId,
         riddleType: _isRiddle ? _riddleType : RiddleType.TEXT,
-        answer: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION ? _answerController.text.trim() : null,
+        answer: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION && _riddleType != RiddleType.PATTERN_TRACE ? _answerController.text.trim() : null,
+        patternAnswer: _isRiddle && _riddleType == RiddleType.PATTERN_TRACE ? _patternAnswerController.text.trim() : null,
         options: _isRiddle && (_riddleType == RiddleType.MULTIPLE_CHOICE || _riddleType == RiddleType.DECISION) ? options : null,
         decisionNextClueCodes: _isRiddle && _riddleType == RiddleType.DECISION ? decisionCodes : null,
         hint1: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION && _hint1Controller.text.trim().isNotEmpty ? _hint1Controller.text.trim() : null,
@@ -234,8 +242,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
       );
 
       final updatedMap = {clue.code: clue};
-      widget.onSave(updatedMap);
-      Navigator.pop(context);
+      Navigator.pop(context, updatedMap);
     }
   }
 
@@ -364,7 +371,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     codeToEdit: widget.codeToEdit,
                     existingCodes: widget.existingCodes,
                     selectedRequiredItemId: _selectedRequiredItemId,
-                    availableItems: _allItems, // GEÄNDERT: Übergibt die kombinierte Liste
+                    availableItems: _allItems,
                     onRequiredItemChanged: (itemId) {
                       setState(() {
                         _selectedRequiredItemId = itemId;
@@ -400,6 +407,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     ClueRiddleSection(
                       questionController: _questionController,
                       answerController: _answerController,
+                      patternAnswerController: _patternAnswerController,
                       hint1Controller: _hint1Controller,
                       hint2Controller: _hint2Controller,
                       option1Controller: _option1Controller,
@@ -421,7 +429,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                       selectedRewardItemId: _selectedRewardItemId,
                       isFinalClue: _isFinalClue,
                       autoTriggerNextClue: _autoTriggerNextClue,
-                      availableItems: _allItems, // GEÄNDERT: Übergibt die kombinierte Liste
+                      availableItems: _allItems,
                       onRiddleTypeChanged: (value) => setState(() => _riddleType = value!),
                       onGetCurrentLocation: _getCurrentLocation,
                       onPickGpsBackgroundImage: _pickGpsBackgroundImage,

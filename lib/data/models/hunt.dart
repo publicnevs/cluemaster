@@ -3,9 +3,7 @@
 import 'clue.dart';
 import 'item.dart';
 
-// ============================================================
-// NEU: Die Klasse für unsere Geofence-Trigger
-// ============================================================
+// ... (GeofenceTrigger class remains unchanged) ...
 class GeofenceTrigger {
   final String id;
   final double latitude;
@@ -54,6 +52,7 @@ class GeofenceTrigger {
   }
 }
 
+
 class Hunt {
   final String name;
   Map<String, Clue> clues;
@@ -62,11 +61,12 @@ class Hunt {
   final int? targetTimeInMinutes;
   Map<String, Item> items;
   final List<String> startingItemIds;
+  final List<GeofenceTrigger> geofenceTriggers;
 
   // ============================================================
-  // NEU: Eine Liste für alle Geofence-Trigger dieser Jagd
+  // NEU: Eine Liste, um die Reihenfolge der Hinweise zu speichern
   // ============================================================
-  final List<GeofenceTrigger> geofenceTriggers;
+  final List<String> clueOrder;
 
   Hunt({
     required this.name,
@@ -76,10 +76,12 @@ class Hunt {
     this.targetTimeInMinutes,
     this.items = const {},
     this.startingItemIds = const [],
-    this.geofenceTriggers = const [], // NEU im Konstruktor
+    this.geofenceTriggers = const [],
+    this.clueOrder = const [], // NEU im Konstruktor
   });
 
   factory Hunt.fromJson(Map<String, dynamic> json) {
+    // ... (existing fromJson logic for clues, items, geofenceTriggers) ...
     final cluesData = json['clues'] as Map<String, dynamic>;
     final cluesMap = cluesData.map(
       (code, clueJson) => MapEntry(code, Clue.fromJson(code, clueJson)),
@@ -89,6 +91,7 @@ class Hunt {
     final itemsMap = itemsData.map(
       (id, itemJson) => MapEntry(id, Item.fromJson(itemJson..['id'] = id)),
     );
+
 
     return Hunt(
       name: json['name'],
@@ -100,18 +103,22 @@ class Hunt {
       startingItemIds: json['startingItemIds'] != null
           ? List<String>.from(json['startingItemIds'])
           : [],
-      // ============================================================
-      // NEU: Liest die Geofence-Trigger aus der JSON-Datei
-      // ============================================================
       geofenceTriggers: json['geofenceTriggers'] != null
           ? (json['geofenceTriggers'] as List)
               .map((triggerJson) => GeofenceTrigger.fromJson(triggerJson))
               .toList()
           : [],
+      // ============================================================
+      // NEU: Liest die Reihenfolge aus der JSON-Datei
+      // ============================================================
+      clueOrder: json['clueOrder'] != null
+          ? List<String>.from(json['clueOrder'])
+          : [],
     );
   }
 
   Map<String, dynamic> toJson() {
+    // ... (existing toJson logic for clues, items, geofenceTriggers) ...
     final cluesJson = clues.map(
       (code, clue) => MapEntry(code, clue.toJson()),
     );
@@ -120,11 +127,9 @@ class Hunt {
       (id, item) => MapEntry(id, item.toJson()),
     );
 
-    // ============================================================
-    // NEU: Schreibt die Geofence-Trigger in die JSON-Datei
-    // ============================================================
     final geofenceTriggersJson =
         geofenceTriggers.map((trigger) => trigger.toJson()).toList();
+
 
     return {
       'name': name,
@@ -133,8 +138,12 @@ class Hunt {
       if (targetTimeInMinutes != null) 'targetTimeInMinutes': targetTimeInMinutes,
       'items': itemsJson,
       'startingItemIds': startingItemIds,
-      'geofenceTriggers': geofenceTriggersJson, // NEU in der JSON
+      'geofenceTriggers': geofenceTriggersJson,
       'clues': cluesJson,
+      // ============================================================
+      // NEU: Schreibt die Reihenfolge in die JSON-Datei
+      // ============================================================
+      'clueOrder': clueOrder,
     };
   }
 }
