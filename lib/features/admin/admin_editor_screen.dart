@@ -16,6 +16,7 @@ import '../../data/models/clue.dart';
 import '../../data/models/item.dart';
 import 'widgets/clue_basic_info_section.dart';
 import 'widgets/clue_content_section.dart';
+import 'widgets/clue_linking_section.dart';
 import 'widgets/clue_riddle_section.dart';
 
 class AdminEditorScreen extends StatefulWidget {
@@ -23,8 +24,6 @@ class AdminEditorScreen extends StatefulWidget {
   final String? codeToEdit;
   final Clue? existingClue;
   final List<String> existingCodes;
-  // KORREKTUR: onSave wird entfernt, da wir jetzt das Ergebnis mit Navigator.pop zurückgeben
-  // final Function(Map<String, Clue>) onSave;
 
   const AdminEditorScreen({
     super.key,
@@ -32,7 +31,6 @@ class AdminEditorScreen extends StatefulWidget {
     this.codeToEdit,
     this.existingClue,
     required this.existingCodes,
-    // required this.onSave,
   });
 
   @override
@@ -55,9 +53,13 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   String _type = 'text';
   final _contentController = TextEditingController();
   final _descriptionController = TextEditingController();
-  bool _isFinalClue = false;
   ImageEffect _imageEffect = ImageEffect.NONE;
   TextEffect _textEffect = TextEffect.NONE;
+
+  // --- Verknüpfungs-Controller ---
+  bool _isFinalClue = false;
+  final _nextClueCodeController = TextEditingController();
+  bool _autoTriggerNextClue = true;
 
   // --- Rätsel-Controller ---
   bool _isRiddle = false;
@@ -72,9 +74,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   final _hint1Controller = TextEditingController();
   final _hint2Controller = TextEditingController();
   final _rewardTextController = TextEditingController();
-  final _nextClueCodeController = TextEditingController();
-  bool _autoTriggerNextClue = true;
-
+  
   // --- Item-Controller ---
   String? _selectedRewardItemId;
   String? _selectedRequiredItemId;
@@ -108,13 +108,13 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
       _isRiddle = clue.isRiddle;
       _backgroundImagePath = clue.backgroundImagePath;
       _selectedRequiredItemId = clue.requiredItemId;
+      _nextClueCodeController.text = clue.nextClueCode ?? '';
+      _autoTriggerNextClue = clue.autoTriggerNextClue;
 
       if (clue.isRiddle) {
         _questionController.text = clue.question!;
         _rewardTextController.text = clue.rewardText ?? '';
         _riddleType = clue.riddleType;
-        _nextClueCodeController.text = clue.nextClueCode ?? '';
-        _autoTriggerNextClue = clue.autoTriggerNextClue;
         _selectedRewardItemId = clue.rewardItemId;
 
         if (clue.riddleType == RiddleType.GPS) {
@@ -196,8 +196,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     super.dispose();
   }
 
-  // KORREKTUR: Diese Methode ruft nicht mehr die `onSave`-Funktion auf,
-  // sondern gibt die Daten beim Schließen des Fensters zurück.
   void _save() {
     if (_formKey.currentState!.validate()) {
       final options = [
@@ -222,12 +220,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         isFinalClue: _isFinalClue,
         imageEffect: _type == 'image' ? _imageEffect : ImageEffect.NONE,
         textEffect: _type == 'text' ? _textEffect : TextEffect.NONE,
+        nextClueCode: !_isFinalClue && _riddleType != RiddleType.DECISION && _nextClueCodeController.text.trim().isNotEmpty ? _nextClueCodeController.text.trim() : null,
+        autoTriggerNextClue: _autoTriggerNextClue,
+        requiredItemId: _selectedRequiredItemId,
+        
+        // Rätsel-spezifische Felder
         question: _isRiddle ? _questionController.text.trim() : null,
         rewardText: _isRiddle && _rewardTextController.text.trim().isNotEmpty ? _rewardTextController.text.trim() : null,
-        nextClueCode: _isRiddle && _nextClueCodeController.text.trim().isNotEmpty ? _nextClueCodeController.text.trim() : null,
-        autoTriggerNextClue: _autoTriggerNextClue,
         rewardItemId: _isRiddle ? _selectedRewardItemId : null,
-        requiredItemId: _selectedRequiredItemId,
         riddleType: _isRiddle ? _riddleType : RiddleType.TEXT,
         answer: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION && _riddleType != RiddleType.PATTERN_TRACE ? _answerController.text.trim() : null,
         patternAnswer: _isRiddle && _riddleType == RiddleType.PATTERN_TRACE ? _patternAnswerController.text.trim() : null,
@@ -395,6 +395,18 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     onPickMedia: _pickMedia,
                     onToggleRecording: _toggleRecording,
                   ),
+                  
+                  // ===== NEU: Eigenständige Sektion für die Verknüpfung =====
+                  const Divider(height: 40, thickness: 1),
+                  ClueLinkingSection(
+                    isFinalClue: _isFinalClue,
+                    onFinalClueChanged: (value) => setState(() => _isFinalClue = value ?? false),
+                    nextClueCodeController: _nextClueCodeController,
+                    autoTriggerNextClue: _autoTriggerNextClue,
+                    onAutoTriggerChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
+                    riddleType: _isRiddle ? _riddleType : RiddleType.TEXT, // Übergebe den Rätseltyp
+                  ),
+
                   const Divider(height: 40, thickness: 1),
                   CheckboxListTile(
                     title: const Text('Optionales Rätsel hinzufügen'),
@@ -422,21 +434,16 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                       longitudeController: _longitudeController,
                       radiusController: _radiusController,
                       rewardTextController: _rewardTextController,
-                      nextClueCodeController: _nextClueCodeController,
                       riddleType: _riddleType,
                       isFetchingLocation: _isFetchingLocation,
                       backgroundImagePath: _backgroundImagePath,
                       selectedRewardItemId: _selectedRewardItemId,
-                      isFinalClue: _isFinalClue,
-                      autoTriggerNextClue: _autoTriggerNextClue,
                       availableItems: _allItems,
                       onRiddleTypeChanged: (value) => setState(() => _riddleType = value!),
                       onGetCurrentLocation: _getCurrentLocation,
                       onPickGpsBackgroundImage: _pickGpsBackgroundImage,
                       onRemoveGpsBackgroundImage: () => setState(() => _backgroundImagePath = null),
                       onRewardItemChanged: (itemId) => setState(() => _selectedRewardItemId = itemId),
-                      onFinalClueChanged: (value) => setState(() => _isFinalClue = value ?? false),
-                      onAutoTriggerChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
                     ),
                 ],
               ),

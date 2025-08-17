@@ -17,12 +17,21 @@ class AdminFlowScreen extends StatefulWidget {
 class _AdminFlowScreenState extends State<AdminFlowScreen> {
   late Hunt _currentHunt;
   final ClueService _clueService = ClueService();
-  final Set<String> _processedNodesInPath = {}; // Verhindert Endlosschleifen bei Zirkelbezügen
+  final Set<String> _processedNodesInPath = {};
+
+  // Controller für die Zoom- und Schwenk-Funktion
+  final TransformationController _transformationController = TransformationController();
 
   @override
   void initState() {
     super.initState();
     _currentHunt = widget.hunt;
+  }
+
+  @override
+  void dispose() {
+    _transformationController.dispose();
+    super.dispose();
   }
 
   Future<void> _refreshHunt() async {
@@ -34,15 +43,12 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
     }
   }
 
-  // ===== NEU: Hilfsfunktion, um alle verbundenen Stationen zu sammeln =====
   void _collectConnectedNodes(String? currentNode, Map<String, Clue> clues, Set<String> visited) {
     if (currentNode == null || currentNode.isEmpty || !clues.containsKey(currentNode) || visited.contains(currentNode)) {
       return;
     }
-
     visited.add(currentNode);
     final clue = clues[currentNode]!;
-
     if (clue.isDecisionRiddle && clue.decisionNextClueCodes != null) {
       for (final nextCode in clue.decisionNextClueCodes!) {
         _collectConnectedNodes(nextCode, clues, visited);
@@ -54,14 +60,12 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
 
   @override
   Widget build(BuildContext context) {
-    _processedNodesInPath.clear(); // Wichtig: Bei jedem Neuaufbau zurücksetzen
+    _processedNodesInPath.clear();
     final clues = _currentHunt.clues;
     
-    // ===== GEÄNDERT: Logik zur Identifizierung von verbundenen und losen Stationen =====
     final allCodes = clues.keys.toSet();
     final connectedCodes = <String>{};
     
-    // Finde den expliziten Startpunkt
     String? startCode;
     final upperCaseCodes = clues.keys.map((k) => k.toUpperCase()).toList();
     final originalCodes = clues.keys.toList();
@@ -69,11 +73,9 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
     if (startIndex != -1) {
       startCode = originalCodes[startIndex];
     } else if (clues.isNotEmpty) {
-      // Fallback, wenn kein "START" definiert ist
       startCode = clues.keys.first;
     }
     
-    // Sammle alle vom Startpunkt erreichbaren Stationen
     if (startCode != null) {
       _collectConnectedNodes(startCode, clues, connectedCodes);
     }
@@ -82,38 +84,58 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
     final unlinkedGeofences = _currentHunt.geofenceTriggers.where((g) => g.rewardClueCode == null || g.rewardClueCode!.isEmpty).toList();
 
     return Scaffold(
-      appBar: AppBar(title: Text('Flow – ${_currentHunt.name}')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Haupt-Flow
-          _FlowHeaderCard(hunt: _currentHunt),
-          _ConnectorLine(),
-          if (startCode != null)
-            _buildNodeForItem(context, startCode, clues)
-          else
-            const Card(child: ListTile(title: Text('Keine Stationen gefunden.'))),
-
-          // Sektion für lose, unverbundene Stationen
-          if (unlinkedCodes.isNotEmpty) ...[
-            _buildSectionHeader(context, 'Unverbundene Stationen', Icons.link_off_outlined),
-            for (final code in unlinkedCodes)
-              _buildNodeForItem(context, code, clues),
-          ],
-          
-          // Sektion für lose Geofences
-          if (unlinkedGeofences.isNotEmpty) ...[
-            _buildSectionHeader(context, 'Geofences ohne Zuordnung', Icons.location_on_outlined),
-            for (final g in unlinkedGeofences)
-              _buildGeofenceCard(g),
-          ],
-          const SizedBox(height: 32),
+      appBar: AppBar(
+        title: Text('Flow – ${_currentHunt.name}'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.zoom_out_map),
+            tooltip: 'Ansicht zurücksetzen',
+            onPressed: () {
+              setState(() {
+                _transformationController.value = Matrix4.identity();
+              });
+            },
+          ),
         ],
+      ),
+      body: InteractiveViewer(
+        transformationController: _transformationController,
+        minScale: 0.2,
+        maxScale: 2.5,
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          // Wichtig: Center sorgt dafür, dass der Inhalt bei wenig Elementen zentriert ist
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                _FlowHeaderCard(hunt: _currentHunt),
+                _ConnectorLine(),
+                if (startCode != null)
+                  _buildNodeForItem(context, startCode, clues)
+                else
+                  const Card(child: ListTile(title: Text('Keine Stationen gefunden.'))),
+
+                if (unlinkedCodes.isNotEmpty) ...[
+                  _buildSectionHeader(context, 'Unverbundene Stationen', Icons.link_off_outlined),
+                  for (final code in unlinkedCodes)
+                    _buildNodeForItem(context, code, clues),
+                ],
+                
+                if (unlinkedGeofences.isNotEmpty) ...[
+                  _buildSectionHeader(context, 'Geofences ohne Zuordnung', Icons.location_on_outlined),
+                  for (final g in unlinkedGeofences)
+                    _buildGeofenceCard(g),
+                ],
+                const SizedBox(height: 32),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 
-  // Logik, um zwischen normalen Stationen und Verzweigungen zu unterscheiden
   Widget _buildNodeForItem(BuildContext context, String code, Map<String, Clue> clues) {
     if (_processedNodesInPath.contains(code)) {
       return _ErrorNodeCard(code: code, message: 'Zirkelbezug entdeckt!');
@@ -134,21 +156,20 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
         children: [
           _FlowNodeCard(code: code, clue: clue, onOpen: () => _openEditor(code)),
           _BranchConnector(),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final branchCode in clue.decisionNextClueCodes!)
-                  Expanded(
-                    child: Column(
-                      children: [
-                        _BranchLine(),
-                        _buildNodeForItem(context, branchCode, clues),
-                      ],
-                    ),
-                  )
-              ],
-            ),
+          // ===== KORREKTUR: IntrinsicHeight entfernt, um Layout-Fehler zu beheben =====
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final branchCode in clue.decisionNextClueCodes!)
+                Expanded(
+                  child: Column(
+                    children: [
+                      _BranchLine(),
+                      _buildNodeForItem(context, branchCode, clues),
+                    ],
+                  ),
+                )
+            ],
           ),
         ],
       );
@@ -201,7 +222,6 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
     }
   }
 
-  // ===== NEUE HELFER-WIDGETS =====
   Widget _buildSectionHeader(BuildContext context, String title, IconData icon) {
     return Padding(
       padding: const EdgeInsets.only(top: 24.0, bottom: 8.0),
@@ -237,9 +257,6 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
   }
 }
 
-
-// --- UI HELFER WIDGETS ---
-
 class _FlowHeaderCard extends StatelessWidget {
   final Hunt hunt;
   const _FlowHeaderCard({required this.hunt});
@@ -264,7 +281,6 @@ class _FlowNodeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // ===== NEU: Warnung für Sackgassen =====
     final bool isDeadEnd = !clue.isFinalClue && 
                            (clue.nextClueCode == null || clue.nextClueCode!.isEmpty) && 
                            (clue.decisionNextClueCodes == null || clue.decisionNextClueCodes!.isEmpty);
@@ -286,8 +302,9 @@ class _FlowNodeCard extends StatelessWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(_iconForClue(clue), size: 30),
-              title: Text(code, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-              subtitle: Text(_subtitleForClue(clue)),
+              // ===== KORREKTUR: Schriftgrößen angepasst =====
+              title: Text(code, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              subtitle: Text(_subtitleForClue(clue), style: const TextStyle(fontSize: 12, color: Colors.white70)),
               trailing: IconButton(icon: const Icon(Icons.edit_note_outlined), onPressed: onOpen),
             ),
             if (isDeadEnd)
@@ -298,7 +315,6 @@ class _FlowNodeCard extends StatelessWidget {
     );
   }
   
-  // ... (Rest der _FlowNodeCard Methoden bleiben gleich) ...
   IconData _iconForClue(Clue c) {
     if (c.isFinalClue) return Icons.emoji_events_outlined;
     if (c.isGpsRiddle) return Icons.explore_outlined;
@@ -322,7 +338,6 @@ class _FlowNodeCard extends StatelessWidget {
   }
 }
 
-// ===== NEU: Widget für Warnungen =====
 class _WarningRow extends StatelessWidget {
   final String text;
   const _WarningRow({required this.text});
@@ -347,7 +362,6 @@ class _WarningRow extends StatelessWidget {
   }
 }
 
-// ... (Rest der Datei: _ErrorNodeCard, Verbindungs-Widgets etc. bleiben unverändert) ...
 class _ErrorNodeCard extends StatelessWidget {
   final String code;
   final String message;
@@ -440,9 +454,7 @@ class _BranchLinePainter extends CustomPainter {
     final paint = Paint()
       ..color = Colors.grey[700]!
       ..strokeWidth = 1.5;
-    // Vertikale Linie
     canvas.drawLine(Offset(size.width / 2, 0), Offset(size.width / 2, size.height), paint);
-    // Horizontale Linie
     canvas.drawLine(Offset(0, 0), Offset(size.width, 0), paint);
   }
   @override

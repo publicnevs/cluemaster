@@ -10,7 +10,7 @@ class ClueRiddleSection extends StatelessWidget {
   // Controllers
   final TextEditingController questionController;
   final TextEditingController answerController;
-  final TextEditingController patternAnswerController; // NEU
+  final TextEditingController patternAnswerController;
   final TextEditingController hint1Controller;
   final TextEditingController hint2Controller;
   final TextEditingController option1Controller;
@@ -25,15 +25,12 @@ class ClueRiddleSection extends StatelessWidget {
   final TextEditingController longitudeController;
   final TextEditingController radiusController;
   final TextEditingController rewardTextController;
-  final TextEditingController nextClueCodeController;
 
   // State Variables
   final RiddleType riddleType;
   final bool isFetchingLocation;
   final String? backgroundImagePath;
   final String? selectedRewardItemId;
-  final bool isFinalClue;
-  final bool autoTriggerNextClue;
   final List<Item> availableItems;
 
   // Callbacks
@@ -42,14 +39,12 @@ class ClueRiddleSection extends StatelessWidget {
   final VoidCallback onPickGpsBackgroundImage;
   final VoidCallback onRemoveGpsBackgroundImage;
   final Function(String?) onRewardItemChanged;
-  final Function(bool?) onFinalClueChanged;
-  final Function(bool?) onAutoTriggerChanged;
 
   const ClueRiddleSection({
     super.key,
     required this.questionController,
     required this.answerController,
-    required this.patternAnswerController, // NEU
+    required this.patternAnswerController,
     required this.hint1Controller,
     required this.hint2Controller,
     required this.option1Controller,
@@ -64,21 +59,16 @@ class ClueRiddleSection extends StatelessWidget {
     required this.longitudeController,
     required this.radiusController,
     required this.rewardTextController,
-    required this.nextClueCodeController,
     required this.riddleType,
     required this.isFetchingLocation,
     this.backgroundImagePath,
     this.selectedRewardItemId,
-    required this.isFinalClue,
-    required this.autoTriggerNextClue,
     required this.availableItems,
     required this.onRiddleTypeChanged,
     required this.onGetCurrentLocation,
     required this.onPickGpsBackgroundImage,
     required this.onRemoveGpsBackgroundImage,
     required this.onRewardItemChanged,
-    required this.onFinalClueChanged,
-    required this.onAutoTriggerChanged,
   });
 
   @override
@@ -102,7 +92,7 @@ class ClueRiddleSection extends StatelessWidget {
               DropdownMenuItem(value: RiddleType.MULTIPLE_CHOICE, child: Text('Multiple-Choice')),
               DropdownMenuItem(value: RiddleType.DECISION, child: Text('Entscheidung (Verzweigung)')),
               DropdownMenuItem(value: RiddleType.GPS, child: Text('GPS-Ort finden')),
-              DropdownMenuItem(value: RiddleType.PATTERN_TRACE, child: Text('Muster verbinden')), // NEU
+              DropdownMenuItem(value: RiddleType.PATTERN_TRACE, child: Text('Muster verbinden')),
             ],
             onChanged: onRiddleTypeChanged,
             decoration: const InputDecoration(labelText: 'Art des Rätsels'),
@@ -112,12 +102,12 @@ class ClueRiddleSection extends StatelessWidget {
             _buildGpsRiddleFields(context)
           else if (riddleType == RiddleType.DECISION)
             _buildDecisionRiddleFields(context)
-          else if (riddleType == RiddleType.PATTERN_TRACE) // NEU
+          else if (riddleType == RiddleType.PATTERN_TRACE)
             _buildPatternTraceRiddleFields(context)
           else
             _buildTextRiddleFields(context),
           const Divider(height: 40, thickness: 1),
-          _buildSectionHeader(context, 'Belohnung & Nächster Schritt'),
+          _buildSectionHeader(context, 'Belohnung bei Rätsel-Lösung'),
           _buildItemDropdown(
             label: 'Belohnungs-Item (optional)',
             hint: 'Spieler erhält dieses Item nach dem Lösen des Rätsels',
@@ -125,56 +115,37 @@ class ClueRiddleSection extends StatelessWidget {
             onChanged: onRewardItemChanged,
           ),
           const SizedBox(height: 16),
-          CheckboxListTile(
-            title: const Text('Dies ist der finale Hinweis der Mission'),
-            subtitle: const Text('Löst der Spieler dieses Rätsel, ist die Jagd beendet.'),
-            value: isFinalClue,
-            onChanged: onFinalClueChanged,
-            controlAffinity: ListTileControlAffinity.leading,
-          ),
-          const SizedBox(height: 16),
           TextFormField(
             controller: rewardTextController,
-            decoration: InputDecoration(
-              labelText: isFinalClue ? 'Finaler Erfolgs-Text' : 'Belohnungs-Text (optional)',
+            decoration: const InputDecoration(
+              labelText: 'Belohnungs-Text (optional)',
               hintText: 'z.B. Gut gemacht, Agent!',
             ),
             maxLines: 3,
-            validator: (v) {
-              if (isFinalClue && (v == null || v.isEmpty)) {
-                return 'Finaler Text ist für den letzten Hinweis erforderlich.';
-              }
-              return null;
-            },
           ),
-          if (!isFinalClue && riddleType != RiddleType.DECISION) ...[
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: nextClueCodeController,
-              decoration: const InputDecoration(
-                labelText: 'Code für nächsten Hinweis (optional)',
-                hintText: 'z.B. ADLER3',
-              ),
-            ),
-            CheckboxListTile(
-              title: const Text('Nächsten Hinweis automatisch starten'),
-              subtitle: const Text('Animiert die Eingabe des nächsten Codes.'),
-              value: autoTriggerNextClue,
-              onChanged: onAutoTriggerChanged,
-              controlAffinity: ListTileControlAffinity.leading,
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-            ),
-          ],
         ],
       ),
     );
   }
 
-  // NEU: Widget für die Admin-Eingabe des Musters
   Widget _buildPatternTraceRiddleFields(BuildContext context) {
     return Column(
       children: [
+        // ===== NEU: Visuelle Hilfe für den Admin =====
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.black.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.white12),
+          ),
+          child: const Text(
+            "Punkte-Layout:\n1 - 2 - 3\n4 - 5 - 6\n7 - 8 - 9",
+            style: TextStyle(fontFamily: 'monospace', fontSize: 16, height: 1.5),
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const SizedBox(height: 16),
         TextFormField(
           controller: patternAnswerController,
           decoration: const InputDecoration(
@@ -183,7 +154,6 @@ class ClueRiddleSection extends StatelessWidget {
           ),
           validator: (v) {
             if (v == null || v.isEmpty) return 'Muster erforderlich.';
-            // Einfache Validierung für das Format
             final pattern = RegExp(r'^[1-9](-[1-9])*$');
             if (!pattern.hasMatch(v)) {
               return 'Ungültiges Format. Nur Zahlen 1-9 mit Bindestrich.';
@@ -200,7 +170,6 @@ class ClueRiddleSection extends StatelessWidget {
     );
   }
 
-  // ... (Rest der Widgets: _buildGpsRiddleFields, _buildDecisionRiddleFields etc. bleiben unverändert) ...
   Widget _buildGpsRiddleFields(BuildContext context) {
     return Column(
       children: [

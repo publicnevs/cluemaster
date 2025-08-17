@@ -45,9 +45,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   bool _isSolved = false;
   String? _errorMessage;
   bool _contentVisible = false;
-  int _localFailedAttempts = 0; // Bleibt für die Statistik erhalten
+  int _localFailedAttempts = 0;
   
-  // GEÄNDERT: Logik für zeitbasierte Hinweise
   bool _hint1Triggered = false;
   bool _hint2Triggered = false;
   Timer? _hint2Timer;
@@ -62,7 +61,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     super.initState();
     _loadAllItems();
     _checkAccess();
-    _isSolved = widget.clue.solved;
+    
+    _isSolved = widget.clue.solved && !widget.clue.isDecisionRiddle;
 
     if (_hasAccess && !widget.clue.hasBeenViewed) {
       widget.clue.hasBeenViewed = true;
@@ -83,7 +83,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _scrollController.dispose();
     _soundService.dispose();
     _stopwatchTimer?.cancel();
-    _hint2Timer?.cancel(); // GEÄNDERT: Timer für Hinweis 2 aufräumen
+    _hint2Timer?.cancel();
     super.dispose();
   }
 
@@ -218,21 +218,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
   
   Future<void> _makeDecision(int choiceIndex) async {
-    if (!mounted || _isSolved) return;
+    if (!mounted) return;
 
     Vibration.vibrate(duration: 50);
     _soundService.playSound(SoundEffect.buttonClick);
     
     _awardItemReward();
-
-    widget.clue.solved = true;
-    await _saveHuntProgressInHuntFile(widget.clue);
-
-    if (mounted) {
-      setState(() {
-        _isSolved = true;
-      });
-    }
 
     String? nextCode;
     if (widget.clue.decisionNextClueCodes != null && widget.clue.decisionNextClueCodes!.length > choiceIndex) {
@@ -267,7 +258,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 
-  // GEÄNDERT: Logik für zeitbasierte Hinweise
   Future<void> _showHintConfirmationDialog(int hintLevel) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -293,7 +283,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         widget.huntProgress.hintsUsed++;
         if (hintLevel == 1) {
           _hint1Triggered = true;
-          // Wenn Hinweis 2 existiert, starte den 30-Sekunden-Timer dafür
           if (widget.clue.hint2 != null) {
             _hint2Timer = Timer(const Duration(seconds: 30), () {
               if (mounted) {
@@ -347,7 +336,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                     if (widget.clue.isRiddle) ...[
                       const Divider(
                           height: 24, thickness: 1, color: Colors.white24),
-                      if (_isSolved)
+                      if (_isSolved && !widget.clue.isDecisionRiddle)
                         _buildRewardWidget()
                       else
                         _buildRiddleWidget(),
@@ -377,7 +366,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     );
   }
   
+  // ===== HIER IST DIE ÄNDERUNG =====
   Widget _buildAccessDeniedScreen() {
+    final requiredItemId = widget.clue.requiredItemId;
+    final requiredItem = _allAvailableItems[requiredItemId];
+    final itemName = requiredItem?.name ?? 'einem unbekannten Gegenstand';
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32.0),
@@ -391,11 +385,21 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
               style: TextStyle(fontSize: 24, color: Colors.white, fontFamily: 'SpecialElite'),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Du benötigst einen bestimmten Gegenstand, um diese Information entschlüsseln zu können. Suche an anderen Orten weiter.',
-              style: TextStyle(color: Colors.white70, fontSize: 16),
+            const SizedBox(height: 16),
+            // NEUER, DYNAMISCHER TEXT
+            RichText(
               textAlign: TextAlign.center,
+              text: TextSpan(
+                style: const TextStyle(color: Colors.white70, fontSize: 16, height: 1.4),
+                children: [
+                  const TextSpan(text: 'Du benötigst '),
+                  TextSpan(
+                    text: itemName,
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amber),
+                  ),
+                  const TextSpan(text: ', um diese Information entschlüsseln zu können. Suche an anderen Orten weiter.'),
+                ],
+              ),
             ),
             const SizedBox(height: 24),
              ElevatedButton(
@@ -611,23 +615,18 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     ); 
   }
 
-  // GEÄNDERT: Komplette Logik für die Anzeige der Hinweis-Buttons
   Widget _buildHintSection() {
     return Column(
       children: [
-        // Zeigt den bereits aufgedeckten Hinweis 1 an
         if (_hint1Triggered && widget.clue.hint1 != null)
           _buildHintCard(1, widget.clue.hint1!),
         
-        // Zeigt den bereits aufgedeckten Hinweis 2 an
         if (_hint2Triggered && widget.clue.hint2 != null)
           _buildHintCard(2, widget.clue.hint2!),
 
-        // Zeigt den Button für Hinweis 1 an, wenn er existiert und noch nicht angefordert wurde
         if (widget.clue.hint1 != null && !_hint1Triggered)
           _buildHintRequestButton(1),
 
-        // Zeigt den Button für Hinweis 2 an, wenn er sichtbar ist und noch nicht angefordert wurde
         if (_isHint2ButtonVisible && !_hint2Triggered)
           _buildHintRequestButton(2),
       ],

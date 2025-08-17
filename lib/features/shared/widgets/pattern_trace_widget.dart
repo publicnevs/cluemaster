@@ -1,4 +1,5 @@
 // lib/features/shared/widgets/pattern_trace_widget.dart
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 class PatternTraceWidget extends StatefulWidget {
@@ -20,6 +21,12 @@ class _PatternTraceWidgetState extends State<PatternTraceWidget> {
   final GlobalKey _paintKey = GlobalKey();
 
   void _handlePanStart(DragStartDetails details) {
+    // Setzt den Pfad zurück, wenn eine neue Geste beginnt
+    if (_drawnPath.isNotEmpty) {
+      setState(() {
+        _drawnPath = [];
+      });
+    }
     _updatePath(details.localPosition);
   }
 
@@ -33,20 +40,22 @@ class _PatternTraceWidgetState extends State<PatternTraceWidget> {
 
     final size = box.size;
     final dotRadius = size.width / 12;
-    final spacing = size.width / 4;
+    final spacing = size.width / 3;
 
     for (int i = 0; i < 9; i++) {
       final col = i % 3;
       final row = i ~/ 3;
       final dotCenter = Offset(spacing * (col + 0.5), spacing * (row + 0.5));
 
-      if ((position - dotCenter).distance < dotRadius * 1.5) {
+      // ===== ÄNDERUNG 1: Größere "Hitbox" für bessere Reaktion =====
+      // Der Faktor wurde von 1.5 auf 2.2 erhöht, damit die Punkte leichter getroffen werden.
+      if ((position - dotCenter).distance < dotRadius * 2.2) {
         if (!_drawnPath.contains(i + 1)) {
           setState(() {
             _drawnPath.add(i + 1);
           });
         }
-        break;
+        // Kein 'break' hier, damit flüssige Linien über mehrere Punkte möglich sind
       }
     }
   }
@@ -77,6 +86,10 @@ class _PatternTraceWidgetState extends State<PatternTraceWidget> {
             child: GestureDetector(
               onPanStart: _handlePanStart,
               onPanUpdate: _handlePanUpdate,
+              // ===== ÄNDERUNG 2: Scroll-Verhalten beheben =====
+              // Diese Zeile sorgt dafür, dass das Widget die "Zieh"-Geste sofort
+              // für sich beansprucht und sie nicht an den Scroll-Container weitergibt.
+              dragStartBehavior: DragStartBehavior.down,
               child: CustomPaint(
                 painter: _PatternPainter(drawnPath: _drawnPath),
                 size: Size.infinite,
@@ -123,8 +136,9 @@ class _PatternPainter extends CustomPainter {
     final dotPaint = Paint()..color = Colors.white54;
     final activeDotPaint = Paint()..color = Colors.amber;
     final linePaint = Paint()
-      ..color = Colors.amber
-      ..strokeWidth = 4.0
+      ..color = Colors.amber.withOpacity(0.8) // Leichte Transparenz für die Linie
+      ..strokeWidth = 6.0 // Etwas dickere Linie
+      ..strokeCap = StrokeCap.round // Abgerundete Enden
       ..style = PaintingStyle.stroke;
 
     final List<Offset> dotCenters = [];
