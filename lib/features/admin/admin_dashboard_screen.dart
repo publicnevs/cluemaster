@@ -7,6 +7,7 @@ import '../../data/models/hunt.dart';
 import 'admin_editor_screen.dart';
 import 'admin_item_list_screen.dart';
 import 'admin_geofence_list_screen.dart';
+import 'admin_flow_screen.dart'; // <— NEU: für den Flow-/Ablauf-Screen
 
 class AdminDashboardScreen extends StatefulWidget {
   final Hunt hunt;
@@ -64,7 +65,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       await _saveClueChanges(updatedClues);
     }
   }
-  
+
   // ============================================================
   // NEU: Logik zum Duplizieren einer Station
   // ============================================================
@@ -84,7 +85,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     // Erstelle eine tiefe Kopie des Hinweises
     final clueJson = originalClue.toJson();
     final newClue = Clue.fromJson(newCode, clueJson);
-    
+
     // Setze den Fortschritt für die Kopie zurück
     newClue.solved = false;
     newClue.hasBeenViewed = false;
@@ -133,13 +134,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       clue.hasBeenViewed = false;
       clue.viewedTimestamp = null; // Zeitstempel auch zurücksetzen
     }
-    
+
     for (var trigger in _currentHunt.geofenceTriggers) {
       trigger.hasBeenTriggered = false;
     }
 
     await _saveClueChanges(updatedClues);
-     if (mounted) {
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Spielfortschritt wurde zurückgesetzt.'), backgroundColor: Colors.green),
       );
@@ -155,7 +156,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
     await _refreshHunt();
   }
-  
+
   Future<void> _navigateToGeofenceTriggers() async {
     await Navigator.push(
       context,
@@ -163,6 +164,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         builder: (_) => AdminGeofenceListScreen(hunt: _currentHunt),
       ),
     );
+    await _refreshHunt();
+  }
+
+  // NEU: Navigation zum Flow-/Ablauf-Screen
+  Future<void> _navigateToFlow() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdminFlowScreen(hunt: _currentHunt),
+      ),
+    );
+    // Falls im Flow-Screen Änderungen passieren, kannst du hier optional _refreshHunt() rufen:
     await _refreshHunt();
   }
 
@@ -189,8 +202,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       body: Column(
         children: [
+          // =========================
+          // NEU: Flow-/Ablauf-Karte
+          // =========================
           Card(
             margin: const EdgeInsets.all(8.0),
+            child: ListTile(
+              leading: const Icon(Icons.alt_route, color: Colors.teal),
+              title: const Text('Flow / Ablauf ansehen'),
+              subtitle: const Text('Start → Stationen mit Verzweigungen'),
+              trailing: const Icon(Icons.arrow_forward_ios),
+              onTap: _navigateToFlow,
+            ),
+          ),
+
+          // Bestehende Item-Bibliothek
+          Card(
+            margin: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
             child: ListTile(
               leading: const Icon(Icons.inventory_2_outlined, color: Colors.amber),
               title: const Text('Item-Bibliothek verwalten'),
@@ -199,7 +227,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               onTap: _navigateToItemLibrary,
             ),
           ),
-           Card(
+
+          // Geofence-Trigger
+          Card(
             margin: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
             child: ListTile(
               leading: const Icon(Icons.location_searching_rounded, color: Colors.cyan),
@@ -209,7 +239,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               onTap: _navigateToGeofenceTriggers,
             ),
           ),
+
           const Divider(height: 1, indent: 16, endIndent: 16),
+
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Row(
@@ -223,6 +255,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ],
             ),
           ),
+
           Expanded(
             child: ListView.builder(
               itemCount: codes.length,
@@ -239,16 +272,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // ============================================================
-                      // NEU: Der Duplizieren-Button
-                      // ============================================================
+                      // Duplizieren
                       IconButton(
                         icon: const Icon(Icons.copy_outlined, color: Colors.blueGrey),
                         tooltip: 'Station kopieren',
                         onPressed: () => _duplicateClue(code),
                       ),
-                      IconButton(icon: const Icon(Icons.edit_note), onPressed: () => _openEditor(codeToEdit: code)),
-                      IconButton(icon: const Icon(Icons.delete_outline, color: Colors.redAccent), onPressed: () => _deleteClue(code)),
+                      // Bearbeiten
+                      IconButton(
+                        icon: const Icon(Icons.edit_note),
+                        onPressed: () => _openEditor(codeToEdit: code),
+                      ),
+                      // Löschen
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                        onPressed: () => _deleteClue(code),
+                      ),
                     ],
                   ),
                 );
