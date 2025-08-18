@@ -32,6 +32,9 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     final int itemCount = huntProgress.collectedItemIds.length;
     final String formattedTime =
         '${elapsedTime.inHours.toString().padLeft(2, '0')}:${(elapsedTime.inMinutes % 60).toString().padLeft(2, '0')}:${(elapsedTime.inSeconds % 60).toString().padLeft(2, '0')}';
+    
+    // Fortschritt für den Balken berechnen (sicherstellen, dass nicht durch 0 geteilt wird)
+    final double progressValue = totalClues > 0 ? viewedClues / totalClues : 0.0;
 
     return AppBar(
       automaticallyImplyLeading: false,
@@ -39,47 +42,59 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       elevation: 0,
       flexibleSpace: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0), // Padding leicht reduziert
-          child: Row(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // 1. Menü-Icon ganz links
-              _buildMenuButton(context, soundService),
-
-              // 2. Flexibler Raum, der den Titel in die Mitte schiebt
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      hunt.name,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'SpecialElite',
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    _buildStatusElement(
-                      icon: Icons.timer_outlined,
-                      text: formattedTime,
-                    ),
-                  ],
+              // --- ZEILE 1: Missions-Name ---
+              Container(
+                width: double.infinity,
+                alignment: Alignment.center,
+                child: Text(
+                  hunt.name,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16, // Etwas kleiner für eine dezentere Optik
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'SpecialElite',
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(height: 8),
 
-              // 3. Rucksack und Stations-Anzeige rechts
+              // --- NEU: Fortschrittsbalken ---
+              LinearProgressIndicator(
+                value: progressValue,
+                backgroundColor: Colors.grey[800],
+                valueColor: const AlwaysStoppedAnimation<Color>(Colors.amber),
+                minHeight: 2,
+              ),
+              const SizedBox(height: 8),
+
+              // --- ZEILE 2: Status-Infos und Aktionen ---
               Row(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  // Links: Uhrzeit
+                  _buildStatusElement(
+                    icon: Icons.timer_outlined,
+                    text: formattedTime,
+                  ),
+                  // Mitte: Stationen
                   _buildStatusElement(
                     icon: Icons.flag_outlined,
-                    text: '$viewedClues/$totalClues',
+                    text: '$viewedClues / $totalClues',
                   ),
-                  _buildInventoryButton(context, itemCount, soundService),
+                  // Rechts: Rucksack & Menü
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildInventoryButton(context, itemCount, soundService),
+                      const SizedBox(width: 8), // Mehr Abstand
+                      _buildMenuButton(context, soundService),
+                    ],
+                  ),
                 ],
               ),
             ],
@@ -91,6 +106,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
 
   Widget _buildStatusElement({required IconData icon, required String text}) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, color: Colors.white70, size: 16),
         const SizedBox(width: 6),
@@ -105,7 +121,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       ],
     );
   }
-
+  
   Widget _buildInventoryButton(BuildContext context, int itemCount, SoundService soundService) {
      return Badge(
       label: Text(itemCount.toString()),
@@ -113,7 +129,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       backgroundColor: Colors.blueAccent,
       textColor: Colors.white,
       smallSize: 10,
-      offset: const Offset(-2, -2),
+      offset: const Offset(2, -4),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: IconButton(
         icon: const Icon(Icons.backpack_outlined),
@@ -133,7 +149,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
   }
-
+  
   Widget _buildMenuButton(BuildContext context, SoundService soundService) {
     return PopupMenuButton<String>(
       icon: const Icon(Icons.menu),
@@ -174,7 +190,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
         const PopupMenuItem<String>(
           value: 'code_entry',
           child: ListTile(
-            leading: Icon(Icons.pin_outlined), // Geändertes Icon
+            leading: Icon(Icons.pin_outlined),
             title: Text('Code eingeben'),
           ),
         ),
@@ -198,5 +214,5 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(80.0);
+  Size get preferredSize => const Size.fromHeight(100.0); // Höhe angepasst
 }

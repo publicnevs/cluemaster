@@ -3,7 +3,6 @@
 import 'clue.dart';
 import 'item.dart';
 
-// ... (GeofenceTrigger class remains unchanged) ...
 class GeofenceTrigger {
   final String id;
   final double latitude;
@@ -11,7 +10,7 @@ class GeofenceTrigger {
   final double radius;
   final String message;
   final String? rewardItemId;
-  final String? rewardClueCode; // Für zukünftige Features
+  final String? rewardClueCode; 
   bool hasBeenTriggered;
 
   GeofenceTrigger({
@@ -62,11 +61,11 @@ class Hunt {
   Map<String, Item> items;
   final List<String> startingItemIds;
   final List<GeofenceTrigger> geofenceTriggers;
-
-  // ============================================================
-  // NEU: Eine Liste, um die Reihenfolge der Hinweise zu speichern
-  // ============================================================
   final List<String> clueOrder;
+
+  // --- NEU: Felder für das Theming ---
+  final String? primaryColorHex;
+  final String? fontFamily;
 
   Hunt({
     required this.name,
@@ -77,11 +76,12 @@ class Hunt {
     this.items = const {},
     this.startingItemIds = const [],
     this.geofenceTriggers = const [],
-    this.clueOrder = const [], // NEU im Konstruktor
+    this.clueOrder = const [],
+    this.primaryColorHex, // NEU im Konstruktor
+    this.fontFamily,      // NEU im Konstruktor
   });
 
   factory Hunt.fromJson(Map<String, dynamic> json) {
-    // ... (existing fromJson logic for clues, items, geofenceTriggers) ...
     final cluesData = json['clues'] as Map<String, dynamic>;
     final cluesMap = cluesData.map(
       (code, clueJson) => MapEntry(code, Clue.fromJson(code, clueJson)),
@@ -108,17 +108,15 @@ class Hunt {
               .map((triggerJson) => GeofenceTrigger.fromJson(triggerJson))
               .toList()
           : [],
-      // ============================================================
-      // NEU: Liest die Reihenfolge aus der JSON-Datei
-      // ============================================================
       clueOrder: json['clueOrder'] != null
           ? List<String>.from(json['clueOrder'])
           : [],
+      primaryColorHex: json['primaryColorHex'], // NEU
+      fontFamily: json['fontFamily'],           // NEU
     );
   }
 
   Map<String, dynamic> toJson() {
-    // ... (existing toJson logic for clues, items, geofenceTriggers) ...
     final cluesJson = clues.map(
       (code, clue) => MapEntry(code, clue.toJson()),
     );
@@ -140,10 +138,9 @@ class Hunt {
       'startingItemIds': startingItemIds,
       'geofenceTriggers': geofenceTriggersJson,
       'clues': cluesJson,
-      // ============================================================
-      // NEU: Schreibt die Reihenfolge in die JSON-Datei
-      // ============================================================
       'clueOrder': clueOrder,
+      'primaryColorHex': primaryColorHex, // NEU
+      'fontFamily': fontFamily,           // NEU
     };
   }
 }

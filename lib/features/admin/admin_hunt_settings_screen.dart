@@ -32,9 +32,10 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   late TextEditingController _nameController;
   late TextEditingController _briefingTextController;
   late TextEditingController _targetTimeController;
+  late TextEditingController _primaryColorController; // NEU
   String? _briefingImagePath;
+  String? _selectedFontFamily; // NEU
 
-  // REV2: State für alle verfügbaren Items und Ladezustand
   List<Item> _allAvailableItems = [];
   bool _isLoadingItems = true;
 
@@ -49,21 +50,20 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _targetTimeController = TextEditingController(
       text: widget.hunt?.targetTimeInMinutes?.toString() ?? '',
     );
+    _primaryColorController = TextEditingController(text: widget.hunt?.primaryColorHex ?? 'FFC107'); // NEU: Amber als Standard
     _briefingImagePath = widget.hunt?.briefingImageUrl;
     _selectedStartItemIds = Set<String>.from(widget.hunt?.startingItemIds ?? []);
+    _selectedFontFamily = widget.hunt?.fontFamily; // NEU
 
-    // REV2: Lade alle Items beim Start
     _loadAllItems();
   }
 
-  // REV2: Neue Methode zum Laden und Kombinieren aller Items
   Future<void> _loadAllItems() async {
     setState(() => _isLoadingItems = true);
     
     final globalItems = await _clueService.loadGlobalItems();
     final huntItems = widget.hunt?.items.values.toList() ?? [];
 
-    // Kombinieren und Duplikate via Map vermeiden
     final allItemsMap = { for (var item in huntItems) item.id : item };
     for (var gItem in globalItems) {
       allItemsMap.putIfAbsent(gItem.id, () => gItem);
@@ -85,6 +85,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _nameController.dispose();
     _briefingTextController.dispose();
     _targetTimeController.dispose();
+    _primaryColorController.dispose(); // NEU
     super.dispose();
   }
 
@@ -120,6 +121,8 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         items: widget.hunt?.items ?? {},
         startingItemIds: _selectedStartItemIds.toList(),
         geofenceTriggers: widget.hunt?.geofenceTriggers ?? [],
+        primaryColorHex: _primaryColorController.text.trim(), // NEU
+        fontFamily: _selectedFontFamily, // NEU
       );
 
       if (widget.hunt == null) {
@@ -157,6 +160,8 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Text('Basis-Einstellungen', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(
@@ -188,7 +193,44 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
             
-            const SizedBox(height: 24),
+            // --- NEUE SEKTION FÜR DESIGN ---
+            const Divider(height: 40),
+            Text('Design & Aussehen', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _primaryColorController,
+              decoration: const InputDecoration(
+                labelText: 'Primärfarbe (Hex-Code)',
+                hintText: 'z.B. FF4081 für Pink',
+                prefixIcon: Icon(Icons.color_lens_outlined),
+              ),
+              maxLength: 6,
+              validator: (value) {
+                if (value == null || !RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(value)) {
+                  return 'Bitte gültigen 6-stelligen Hex-Code eingeben.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String?>(
+              value: _selectedFontFamily,
+              items: const [
+                DropdownMenuItem(value: null, child: Text('Standard-Schriftart')),
+                DropdownMenuItem(value: 'SpecialElite', child: Text('SpecialElite (Schreibmaschine)')),
+              ],
+              onChanged: (value) {
+                setState(() {
+                  _selectedFontFamily = value;
+                });
+              },
+              decoration: const InputDecoration(
+                labelText: 'Schriftart für Überschriften',
+                prefixIcon: Icon(Icons.font_download_outlined),
+              ),
+            ),
+
+            const Divider(height: 40),
             Text('Start-Ausrüstung', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             _isLoadingItems
@@ -203,7 +245,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                       padding: const EdgeInsets.all(8.0),
                       child: Column(
                         children: _allAvailableItems.map((item) {
-                          // REV2: Prüfen, ob das Item global ist
                           final isGlobal = item.itemCategory == ItemCategory.INFO || item.itemCategory == ItemCategory.INTERACTIVE;
                           
                           return CheckboxListTile(
@@ -236,7 +277,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                     ),
                   ),
             
-            const SizedBox(height: 24),
+            const Divider(height: 40),
             Text('Optionales Missions-Briefing', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
