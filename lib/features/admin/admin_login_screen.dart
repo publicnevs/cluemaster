@@ -42,7 +42,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     if (enteredPassword == storedPassword || enteredPassword == backupPassword) {
       // ============================================================
       // KORREKTUR: Das Navigationsziel wurde geändert.
-      // Statt zum alten Dashboard navigieren wir jetzt zur neuen Liste der Schnitzeljagden.
+      // Statt zum alten Dashboard navigieren wir jetzt zur neuen Liste der Missionen.
       // ============================================================
       Navigator.pushReplacement(
         context,

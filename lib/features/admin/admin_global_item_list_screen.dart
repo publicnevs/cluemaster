@@ -65,7 +65,7 @@ class _AdminGlobalItemListScreenState extends State<AdminGlobalItemListScreen> {
         builder: (_) => AlertDialog(
               title: const Text('Löschen bestätigen'),
               content: Text(
-                  'Werkzeug "${item.name}" wirklich löschen? Es wird aus allen Jagden entfernt, die es als Belohnung nutzen.'),
+                  'Werkzeug "${item.name}" wirklich löschen? Es wird aus allen Missionen entfernt, die es als Belohnung nutzen.'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),

@@ -201,7 +201,7 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
                       onPressed: () {
                         Navigator.of(context).popUntil((route) => route.isFirst);
                       },
-                      child: const Text('Neue Jagd auswählen', style: TextStyle(fontSize: 16)),
+                      child: const Text('Neue Mission auswählen', style: TextStyle(fontSize: 16)),
                     ),
                   ],
                 ),

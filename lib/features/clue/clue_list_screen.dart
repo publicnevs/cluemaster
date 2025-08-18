@@ -27,13 +27,10 @@ class _ClueListScreenState extends State<ClueListScreen> {
     final viewedEntries = widget.hunt.clues.entries
         .where((entry) => entry.value.hasBeenViewed)
         .toList()
-      // =======================================================
-      // NEUE SORTIERUNG: Nach Zeitstempel statt nach Code
-      // =======================================================
       ..sort((a, b) {
-        final timeA = a.value.viewedTimestamp ?? DateTime(1970); // Fallback für alte Daten
+        final timeA = a.value.viewedTimestamp ?? DateTime(1970);
         final timeB = b.value.viewedTimestamp ?? DateTime(1970);
-        return timeA.compareTo(timeB);
+        return timeB.compareTo(timeA); // Neueste Einträge zuerst
       });
 
     return Scaffold(
@@ -46,11 +43,12 @@ class _ClueListScreenState extends State<ClueListScreen> {
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                     itemCount: viewedEntries.length,
-                    separatorBuilder: (_, __) => const Divider(),
+                    separatorBuilder: (_, __) => const Divider(color: Colors.white12),
                     itemBuilder: (context, index) {
                       final code = viewedEntries[index].key;
                       final clue = viewedEntries[index].value;
 
+                      // --- Logik für das linke Icon ---
                       IconData leadingIcon;
                       switch (clue.type) {
                         case 'text':
@@ -75,46 +73,36 @@ class _ClueListScreenState extends State<ClueListScreen> {
                         leadingIcon = Icons.extension_outlined;
                       }
 
-                      Widget subtitleWidget;
-                      final originalSubtitleText = Text(
-                        clue.question ?? clue.description ?? clue.content,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      );
+                      // --- Logik für den Titel (Punkt 11 & 12) ---
+                      final displayName = (clue.name != null && clue.name!.isNotEmpty)
+                          ? '${clue.name} ($code)'
+                          : 'Station: $code';
 
-                      if (clue.solved &&
-                          clue.nextClueCode != null &&
-                          clue.nextClueCode!.isNotEmpty) {
-                        subtitleWidget = Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            originalSubtitleText,
-                            const SizedBox(height: 4),
-                            Text(
-                              'Nächster Code: ${clue.nextClueCode}',
-                              style: TextStyle(
-                                  color: Colors.amber[300],
-                                  fontStyle: FontStyle.italic),
-                            ),
-                          ],
-                        );
+                      // --- Logik für den Untertitel (Punkt 12) ---
+                      Widget subtitleWidget;
+                      final baseStyle = TextStyle(color: Colors.grey[400]);
+                      final highlightStyle = TextStyle(color: Colors.amber[300], fontStyle: FontStyle.italic);
+
+                      if (clue.isDecisionRiddle) {
+                        subtitleWidget = Text('Nächster Schritt: Mehrere Optionen', style: highlightStyle);
+                      } else if (clue.solved && clue.nextClueCode != null && clue.nextClueCode!.isNotEmpty) {
+                        subtitleWidget = Text('Nächster Code: ${clue.nextClueCode}', style: highlightStyle);
+                      } else if (clue.solved && !clue.isFinalClue) {
+                        subtitleWidget = Text('Nächster Code: Unbekannt', style: baseStyle.copyWith(color: Colors.orangeAccent));
                       } else {
-                        subtitleWidget = originalSubtitleText;
+                        subtitleWidget = Text(
+                          clue.question ?? clue.description ?? clue.content,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: baseStyle,
+                        );
                       }
 
                       return ListTile(
-                        leading: Icon(
-                          leadingIcon,
-                          color: clue.solved ? Colors.greenAccent : Colors.white,
-                        ),
-                        title: Text('Code: $code'),
+                        leading: Icon(leadingIcon),
+                        title: Text(displayName),
                         subtitle: subtitleWidget,
-                        trailing: clue.solved
-                            ? const Icon(Icons.check_circle,
-                                color: Colors.greenAccent)
-                            : (clue.isRiddle
-                                ? const Icon(Icons.lock_open_outlined)
-                                : null),
+                        trailing: null,
                         onTap: () {
                           Navigator.push(
                             context,
@@ -138,6 +126,7 @@ class _ClueListScreenState extends State<ClueListScreen> {
                       minimumSize: const Size(double.infinity, 50),
                     ),
                     onPressed: () {
+                      // Stellt sicher, dass man zum Code-Eingabe-Screen zurückkehrt
                       Navigator.of(context).popUntil(
                           ModalRoute.withName(HomeScreen.routeName));
                     },

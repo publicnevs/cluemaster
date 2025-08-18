@@ -65,9 +65,9 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     final confirm = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-              title: const Text('Jagd löschen?'),
+              title: const Text('Mission löschen?'),
               content: Text(
-                  'Möchtest du die Schnitzeljagd "${huntToDelete.name}" wirklich endgültig löschen?'),
+                  'Möchtest du die Mission "${huntToDelete.name}" wirklich endgültig löschen?'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
@@ -96,7 +96,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     } else if (result == "EXISTS") {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Fehler: Eine Jagd mit diesem Namen existiert bereits.'),
+            content: Text('Fehler: Eine Mission mit diesem Namen existiert bereits.'),
             backgroundColor: Colors.orange),
       );
     } else if (result == "ERROR") {
@@ -108,7 +108,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('Die Jagd "$result" wurde erfolgreich importiert.'),
+            content: Text('Die Mission "$result" wurde erfolgreich importiert.'),
             backgroundColor: Colors.green),
       );
       _loadHunts();
@@ -183,7 +183,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
               margin: const EdgeInsets.all(8.0),
               child: ListTile(
                 leading: const Icon(Icons.import_export, color: Colors.cyan),
-                title: const Text('Schnitzeljagd importieren'),
+                title: const Text('Mission importieren'),
                 subtitle: const Text('Eine .cluemaster-Datei laden'),
                 trailing: const Icon(Icons.arrow_forward_ios),
                 onTap: _importHunt,
@@ -197,60 +197,76 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                   const Icon(Icons.explore_outlined),
                   const SizedBox(width: 8),
                   Text(
-                    'Meine Schnitzeljagden',
+                    'Mission Room',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ],
               ),
             ),
             Expanded(
-              child: _hunts.isEmpty
-                  ? const Center(
-                      child: Text(
-                          'Keine Schnitzeljagden gefunden. Erstelle eine neue!'),
-                    )
-                  : ListView.builder(
-                      itemCount: _hunts.length,
-                      itemBuilder: (context, index) {
-                        final hunt = _hunts[index];
-                        return ListTile(
-                          title: Text(hunt.name),
-                          subtitle: Text('${hunt.clues.length} Stationen'),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.share, color: Colors.blue),
-                                tooltip: 'Jagd teilen/exportieren',
-                                onPressed: () => _exportHuntWithFeedback(hunt),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.settings),
-                                tooltip: 'Jagd-Einstellungen (Name, Briefing)',
-                                onPressed: () => _navigateToHuntSettings(hunt),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.edit),
-                                tooltip: 'Stationen bearbeiten',
-                                onPressed: () => _navigateToDashboard(hunt),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete, color: Colors.red),
-                                tooltip: 'Jagd löschen',
-                                onPressed: () => _deleteHunt(hunt),
-                              ),
-                            ],
-                          ),
-                          onTap: () => _navigateToDashboard(hunt),
-                        );
-                      },
+  child: _hunts.isEmpty
+      ? const Center(
+          child: Text('Keine Missionen gefunden. Erstelle eine neue!'),
+        )
+      : ListView.builder(
+          padding: const EdgeInsets.only(bottom: 80), // Platz für den FAB
+          itemCount: _hunts.length,
+          itemBuilder: (context, index) {
+            final hunt = _hunts[index];
+            return Card(
+              margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hunt.name,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                     ),
-            ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${hunt.clues.length} Stationen',
+                      style: TextStyle(color: Colors.grey[400], fontSize: 14),
+                    ),
+                  ],
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.share, color: Colors.blue),
+                      tooltip: 'Mission teilen/exportieren',
+                      onPressed: () => _exportHuntWithFeedback(hunt),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.settings),
+                      tooltip: 'Missions-Einstellungen',
+                      onPressed: () => _navigateToHuntSettings(hunt),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.edit),
+                      tooltip: 'Stationen bearbeiten',
+                      onPressed: () => _navigateToDashboard(hunt),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      tooltip: 'Mission löschen',
+                      onPressed: () => _deleteHunt(hunt),
+                    ),
+                  ],
+                ),
+                onTap: () => _navigateToDashboard(hunt),
+              ),
+            );
+          },
+        ),
+),
           ],
         ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _navigateToHuntSettings(null),
-          label: const Text('Neue Jagd'),
+          label: const Text('Neue Mission'),
           icon: const Icon(Icons.add),
         ),
       ), 

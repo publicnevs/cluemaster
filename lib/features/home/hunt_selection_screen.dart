@@ -79,7 +79,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         builder: (context) => AlertDialog(
           title: const Text('Mission fortsetzen?'),
           content: const Text(
-              'Du hast bei dieser Jagd bereits Fortschritt erzielt. Möchtest du weiterspielen oder von vorne beginnen?'),
+              'Du hast bei dieser Mission bereits Fortschritt erzielt. Möchtest du weiterspielen oder von vorne beginnen?'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, 'continue'),
@@ -134,7 +134,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('Die Jagd "$result" wurde erfolgreich importiert.'),
+            content: Text('Die Mission "$result" wurde erfolgreich importiert.'),
             backgroundColor: Colors.green),
       );
       _loadData();

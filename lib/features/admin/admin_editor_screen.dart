@@ -50,6 +50,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
 
   // --- Basis-Controller ---
   final _codeController = TextEditingController();
+  final _nameController = TextEditingController(); // NEU
   String _type = 'text';
   final _contentController = TextEditingController();
   final _descriptionController = TextEditingController();
@@ -99,6 +100,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     if (widget.existingClue != null) {
       final clue = widget.existingClue!;
       _codeController.text = clue.code;
+      _nameController.text = clue.name ?? ''; // NEU
       _type = clue.type;
       _contentController.text = clue.content;
       _descriptionController.text = clue.description ?? '';
@@ -172,6 +174,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   @override
   void dispose() {
     _codeController.dispose();
+    _nameController.dispose(); // NEU
     _contentController.dispose();
     _descriptionController.dispose();
     _questionController.dispose();
@@ -214,6 +217,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
 
       final clue = Clue(
         code: _codeController.text.trim(),
+        name: _nameController.text.trim().isEmpty ? null : _nameController.text.trim(), // NEU
         type: _type,
         content: _contentController.text.trim(),
         description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
@@ -224,7 +228,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         autoTriggerNextClue: _autoTriggerNextClue,
         requiredItemId: _selectedRequiredItemId,
         
-        // Rätsel-spezifische Felder
         question: _isRiddle ? _questionController.text.trim() : null,
         rewardText: _isRiddle && _rewardTextController.text.trim().isNotEmpty ? _rewardTextController.text.trim() : null,
         rewardItemId: _isRiddle ? _selectedRewardItemId : null,
@@ -378,6 +381,15 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                       });
                     },
                   ),
+                  const SizedBox(height: 16),
+                  TextFormField( // NEUES FELD FÜR DEN NAMEN
+                    controller: _nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Stations-Name (optional)',
+                      hintText: 'z.B. Am alten Brunnen',
+                    ),
+                    maxLength: 30,
+                  ),
                   const Divider(height: 40, thickness: 1),
                   ClueContentSection(
                     type: _type,
@@ -396,7 +408,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     onToggleRecording: _toggleRecording,
                   ),
                   
-                  // ===== NEU: Eigenständige Sektion für die Verknüpfung =====
                   const Divider(height: 40, thickness: 1),
                   ClueLinkingSection(
                     isFinalClue: _isFinalClue,
@@ -404,7 +415,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     nextClueCodeController: _nextClueCodeController,
                     autoTriggerNextClue: _autoTriggerNextClue,
                     onAutoTriggerChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
-                    riddleType: _isRiddle ? _riddleType : RiddleType.TEXT, // Übergebe den Rätseltyp
+                    riddleType: _isRiddle ? _riddleType : RiddleType.TEXT,
                   ),
 
                   const Divider(height: 40, thickness: 1),

@@ -33,7 +33,7 @@ class ClueLinkingSection extends StatelessWidget {
         const SizedBox(height: 8),
         CheckboxListTile(
           title: const Text('Dies ist die finale Station der Mission'),
-          subtitle: const Text('Beendet die Jagd, wenn der Spieler hier ankommt.'),
+          subtitle: const Text('Beendet die Mission, wenn der Spieler hier ankommt.'),
           value: isFinalClue,
           onChanged: onFinalClueChanged,
           controlAffinity: ListTileControlAffinity.leading,

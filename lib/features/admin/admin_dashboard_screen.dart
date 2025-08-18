@@ -213,7 +213,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: ListTile(
               leading: const Icon(Icons.inventory_2_outlined, color: Colors.amber),
               title: const Text('Item-Bibliothek verwalten'),
-              subtitle: Text('${_currentHunt.items.length} Items in dieser Jagd'),
+              subtitle: Text('${_currentHunt.items.length} Items in dieser Mission'),
               trailing: const Icon(Icons.arrow_forward_ios),
               onTap: _navigateToItemLibrary,
             ),
@@ -223,7 +223,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: ListTile(
               leading: const Icon(Icons.location_searching_rounded, color: Colors.cyan),
               title: const Text('Geofence-Trigger verwalten'),
-              subtitle: Text('${_currentHunt.geofenceTriggers.length} Trigger in dieser Jagd'),
+              subtitle: Text('${_currentHunt.geofenceTriggers.length} Trigger in dieser Mission'),
               trailing: const Icon(Icons.arrow_forward_ios),
               onTap: _navigateToGeofenceTriggers,
             ),

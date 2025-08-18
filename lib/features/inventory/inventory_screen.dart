@@ -42,7 +42,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     // 1. Lade die globalen Items
     final globalItems = await _clueService.loadGlobalItems();
     
-    // 2. Nimm die Items aus der aktuellen Jagd
+    // 2. Nimm die Items aus der aktuellen Mission
     final huntItems = widget.hunt.items;
 
     // 3. Kombiniere beide Listen in einer Map.

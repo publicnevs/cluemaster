@@ -143,8 +143,8 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.hunt == null
-            ? 'Neue Jagd erstellen'
-            : 'Jagd-Einstellungen'),
+            ? 'Neue Mission erstellen'
+            : 'Mission-Einstellungen'),
         actions: [
           IconButton(
             icon: const Icon(Icons.save),
@@ -160,7 +160,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(
-                labelText: 'Name der Jagd',
+                labelText: 'Name der Mission',
                 hintText: 'z.B. Schatzsuche im Park',
               ),
               validator: (value) {
@@ -171,7 +171,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 if (widget.existingHuntNames.any((element) =>
                     element.toLowerCase() == name.toLowerCase() &&
                     name.toLowerCase() != widget.hunt?.name.toLowerCase())) {
-                  return 'Eine Jagd mit diesem Namen existiert bereits.';
+                  return 'Eine Mission mit diesem Namen existiert bereits.';
                 }
                 return null;
               },

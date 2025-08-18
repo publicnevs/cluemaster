@@ -25,6 +25,7 @@ enum TextEffect {
 
 class Clue {
   final String code;
+  final String? name; // NEU: Optionaler Name für die Station
   bool solved;
   bool hasBeenViewed;
   DateTime? viewedTimestamp;
@@ -38,7 +39,7 @@ class Clue {
   final String? question;
   final RiddleType riddleType;
   final String? answer;
-  final String? patternAnswer; // NEU: Feld für die Muster-Antwort
+  final String? patternAnswer; 
   final List<String>? options;
   final String? hint1;
   final String? hint2;
@@ -59,6 +60,7 @@ class Clue {
 
   Clue({
     required this.code,
+    this.name, // NEU im Konstruktor
     this.solved = false,
     this.hasBeenViewed = false,
     this.viewedTimestamp,
@@ -71,7 +73,7 @@ class Clue {
     this.question,
     this.riddleType = RiddleType.TEXT,
     this.answer,
-    this.patternAnswer, // NEU
+    this.patternAnswer,
     this.options,
     this.hint1,
     this.hint2,
@@ -95,11 +97,12 @@ class Clue {
   bool get isGpsRiddle => isRiddle && riddleType == RiddleType.GPS;
   bool get isMultipleChoice => isRiddle && riddleType == RiddleType.MULTIPLE_CHOICE;
   bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.DECISION;
-  bool get isPatternTraceRiddle => isRiddle && riddleType == RiddleType.PATTERN_TRACE; // NEU
+  bool get isPatternTraceRiddle => isRiddle && riddleType == RiddleType.PATTERN_TRACE;
 
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
     return Clue(
       code: code,
+      name: json['name'], // NEU
       solved: json['solved'] ?? false,
       hasBeenViewed: json['hasBeenViewed'] ?? false,
       viewedTimestamp: json['viewedTimestamp'] != null
@@ -124,7 +127,7 @@ class Clue {
         return RiddleType.TEXT;
       }),
       answer: json['answer'],
-      patternAnswer: json['patternAnswer'], // NEU
+      patternAnswer: json['patternAnswer'],
       options: json['options'] != null ? List<String>.from(json['options']) : null,
       decisionNextClueCodes: json['decisionNextClueCodes'] != null ? List<String>.from(json['decisionNextClueCodes']) : null,
       hint1: json['hint1'],
@@ -147,6 +150,7 @@ class Clue {
 
   Map<String, dynamic> toJson() {
     return {
+      'name': name, // NEU
       'solved': solved,
       'hasBeenViewed': hasBeenViewed,
       if (viewedTimestamp != null) 'viewedTimestamp': viewedTimestamp!.toIso8601String(),
@@ -159,7 +163,7 @@ class Clue {
       if (question != null) 'question': question,
       'riddleType': riddleType.toString(),
       if (answer != null) 'answer': answer,
-      if (patternAnswer != null) 'patternAnswer': patternAnswer, // NEU
+      if (patternAnswer != null) 'patternAnswer': patternAnswer,
       if (options != null) 'options': options,
       if (decisionNextClueCodes != null) 'decisionNextClueCodes': decisionNextClueCodes,
       if (hint1 != null) 'hint1': hint1,

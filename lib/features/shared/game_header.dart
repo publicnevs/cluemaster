@@ -4,7 +4,7 @@ import 'package:clue_master/core/services/sound_service.dart';
 import 'package:clue_master/features/admin/admin_login_screen.dart';
 import 'package:flutter/material.dart';
 
-import 'package:clue_master/features/home/home_screen.dart'; 
+import 'package:clue_master/features/home/home_screen.dart';
 import 'package:clue_master/features/clue/clue_list_screen.dart';
 
 
@@ -39,39 +39,47 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       elevation: 0,
       flexibleSpace: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.symmetric(horizontal: 8.0), // Padding leicht reduziert
+          child: Row(
             children: [
-              Text(
-                hunt.name,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'SpecialElite',
+              // 1. Menü-Icon ganz links
+              _buildMenuButton(context, soundService),
+
+              // 2. Flexibler Raum, der den Titel in die Mitte schiebt
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      hunt.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'SpecialElite',
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    _buildStatusElement(
+                      icon: Icons.timer_outlined,
+                      text: formattedTime,
+                    ),
+                  ],
                 ),
-                overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 8),
+
+              // 3. Rucksack und Stations-Anzeige rechts
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   _buildStatusElement(
-                    icon: Icons.timer_outlined,
-                    text: formattedTime,
-                  ),
-                  _buildStatusElement(
                     icon: Icons.flag_outlined,
-                    text: 'Station: $viewedClues/$totalClues',
+                    text: '$viewedClues/$totalClues',
                   ),
-                  Row(
-                    children: [
-                      _buildInventoryButton(context, itemCount, soundService),
-                      _buildMenuButton(context, soundService),
-                    ],
-                  ),
+                  _buildInventoryButton(context, itemCount, soundService),
                 ],
               ),
             ],
@@ -97,17 +105,19 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       ],
     );
   }
-  
+
   Widget _buildInventoryButton(BuildContext context, int itemCount, SoundService soundService) {
      return Badge(
       label: Text(itemCount.toString()),
       isLabelVisible: itemCount > 0,
-      backgroundColor: Colors.blueGrey,
+      backgroundColor: Colors.blueAccent,
       textColor: Colors.white,
-      smallSize: 8,
-      padding: const EdgeInsets.symmetric(horizontal: 5),
+      smallSize: 10,
+      offset: const Offset(-2, -2),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: IconButton(
         icon: const Icon(Icons.backpack_outlined),
+        tooltip: 'Rucksack / Inventar',
         onPressed: () {
           soundService.playSound(SoundEffect.buttonClick);
           Navigator.push(
@@ -123,18 +133,13 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
   }
-  
+
   Widget _buildMenuButton(BuildContext context, SoundService soundService) {
     return PopupMenuButton<String>(
       icon: const Icon(Icons.menu),
       onSelected: (value) {
         soundService.playSound(SoundEffect.buttonClick);
         if (value == 'code_entry') {
-          // =======================================================
-          // HIER IST DIE NEUE, ROBUSTE LOGIK
-          // Wir entfernen alle Spiel-Bildschirme und starten den
-          // HomeScreen sauber neu.
-          // =======================================================
           Navigator.pushAndRemoveUntil(
             context,
             MaterialPageRoute(
@@ -169,7 +174,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
         const PopupMenuItem<String>(
           value: 'code_entry',
           child: ListTile(
-            leading: Icon(Icons.keyboard_return_outlined),
+            leading: Icon(Icons.pin_outlined), // Geändertes Icon
             title: Text('Code eingeben'),
           ),
         ),
@@ -177,7 +182,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
           value: 'list',
           child: ListTile(
             leading: Icon(Icons.list_alt_outlined),
-            title: Text('Logbuch / Hinweise'),
+            title: Text('Logbuch'),
           ),
         ),
         const PopupMenuDivider(),

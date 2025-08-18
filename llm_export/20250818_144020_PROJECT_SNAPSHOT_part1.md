@@ -1,5 +1,5 @@
-# Project Snapshot – 2025-08-17 21:00:56
-- Git rev: `c4ed7f2`
+# Project Snapshot – 2025-08-18 14:40:21
+- Git rev: `1558bc5`
 - Export format: one fenced section per file (`path` + content).
 
 ---
@@ -869,7 +869,7 @@ class ClueService {
   static const String _globalItemsFileName = 'global_items.json';
 
 
-  // --- Methoden für Schnitzeljagden ---
+  // --- Methoden für Missionen ---
 
   Future<List<Hunt>> loadHunts() async {
     final dir = await getApplicationDocumentsDirectory();
@@ -883,7 +883,7 @@ class ClueService {
       final List<dynamic> decodedList = jsonDecode(jsonStr);
       return decodedList.map((json) => Hunt.fromJson(json)).toList();
     } catch (e) {
-      debugPrint("❌ Fehler beim Laden der Schnitzeljagden: $e");
+      debugPrint("❌ Fehler beim Laden der Mission: $e");
       return [];
     }
   }
@@ -894,7 +894,7 @@ class ClueService {
     final List<Map<String, dynamic>> jsonList =
         hunts.map((hunt) => hunt.toJson()).toList();
     await file.writeAsString(jsonEncode(jsonList));
-    debugPrint("💾 Alle Schnitzeljagden gespeichert.");
+    debugPrint("💾 Alle Missionen gespeichert.");
   }
 
   Future<void> resetHuntProgress(Hunt hunt) async {
@@ -1064,7 +1064,7 @@ class ClueService {
       final box = context.findRenderObject() as RenderBox?;
       await Share.shareXFiles(
         [XFile(exportFile.path)],
-        text: 'Hier ist die Schnitzeljagd "${hunt.name}"!',
+        text: 'Hier ist die Mission "${hunt.name}"!',
         sharePositionOrigin: box!.localToGlobal(Offset.zero) & box.size,
       );
     } catch (e) {
@@ -1249,6 +1249,7 @@ enum RiddleType {
   MULTIPLE_CHOICE,
   GPS,
   DECISION,
+  PATTERN_TRACE, // NEU: Der Rätseltyp für das Muster-Rätsel
 }
 
 enum ImageEffect {
@@ -1270,10 +1271,6 @@ class Clue {
   final String code;
   bool solved;
   bool hasBeenViewed;
-  
-  // ============================================================
-  // NEU: Zeitstempel für die chronologische Sortierung
-  // ============================================================
   DateTime? viewedTimestamp;
 
   final String type;
@@ -1285,6 +1282,7 @@ class Clue {
   final String? question;
   final RiddleType riddleType;
   final String? answer;
+  final String? patternAnswer; // NEU: Feld für die Muster-Antwort
   final List<String>? options;
   final String? hint1;
   final String? hint2;
@@ -1307,7 +1305,7 @@ class Clue {
     required this.code,
     this.solved = false,
     this.hasBeenViewed = false,
-    this.viewedTimestamp, // NEU im Konstruktor
+    this.viewedTimestamp,
     required this.type,
     required this.content,
     this.description,
@@ -1317,6 +1315,7 @@ class Clue {
     this.question,
     this.riddleType = RiddleType.TEXT,
     this.answer,
+    this.patternAnswer, // NEU
     this.options,
     this.hint1,
     this.hint2,
@@ -1340,13 +1339,13 @@ class Clue {
   bool get isGpsRiddle => isRiddle && riddleType == RiddleType.GPS;
   bool get isMultipleChoice => isRiddle && riddleType == RiddleType.MULTIPLE_CHOICE;
   bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.DECISION;
+  bool get isPatternTraceRiddle => isRiddle && riddleType == RiddleType.PATTERN_TRACE; // NEU
 
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
     return Clue(
       code: code,
       solved: json['solved'] ?? false,
       hasBeenViewed: json['hasBeenViewed'] ?? false,
-      // NEU: Liest den Zeitstempel aus der JSON
       viewedTimestamp: json['viewedTimestamp'] != null
           ? DateTime.tryParse(json['viewedTimestamp'])
           : null,
@@ -1369,6 +1368,7 @@ class Clue {
         return RiddleType.TEXT;
       }),
       answer: json['answer'],
+      patternAnswer: json['patternAnswer'], // NEU
       options: json['options'] != null ? List<String>.from(json['options']) : null,
       decisionNextClueCodes: json['decisionNextClueCodes'] != null ? List<String>.from(json['decisionNextClueCodes']) : null,
       hint1: json['hint1'],
@@ -1393,7 +1393,6 @@ class Clue {
     return {
       'solved': solved,
       'hasBeenViewed': hasBeenViewed,
-      // NEU: Schreibt den Zeitstempel in die JSON
       if (viewedTimestamp != null) 'viewedTimestamp': viewedTimestamp!.toIso8601String(),
       'type': type,
       'content': content,
@@ -1404,6 +1403,7 @@ class Clue {
       if (question != null) 'question': question,
       'riddleType': riddleType.toString(),
       if (answer != null) 'answer': answer,
+      if (patternAnswer != null) 'patternAnswer': patternAnswer, // NEU
       if (options != null) 'options': options,
       if (decisionNextClueCodes != null) 'decisionNextClueCodes': decisionNextClueCodes,
       if (hint1 != null) 'hint1': hint1,
@@ -1423,7 +1423,7 @@ class Clue {
       if (timedTriggerNextClueCode != null) 'timedTriggerNextClueCode': timedTriggerNextClueCode,
     };
   }
-}
+}
 ```
 
 ---
@@ -1435,9 +1435,7 @@ class Clue {
 import 'clue.dart';
 import 'item.dart';
 
-// ============================================================
-// NEU: Die Klasse für unsere Geofence-Trigger
-// ============================================================
+// ... (GeofenceTrigger class remains unchanged) ...
 class GeofenceTrigger {
   final String id;
   final double latitude;
@@ -1486,6 +1484,7 @@ class GeofenceTrigger {
   }
 }
 
+
 class Hunt {
   final String name;
   Map<String, Clue> clues;
@@ -1494,11 +1493,12 @@ class Hunt {
   final int? targetTimeInMinutes;
   Map<String, Item> items;
   final List<String> startingItemIds;
+  final List<GeofenceTrigger> geofenceTriggers;
 
   // ============================================================
-  // NEU: Eine Liste für alle Geofence-Trigger dieser Jagd
+  // NEU: Eine Liste, um die Reihenfolge der Hinweise zu speichern
   // ============================================================
-  final List<GeofenceTrigger> geofenceTriggers;
+  final List<String> clueOrder;
 
   Hunt({
     required this.name,
@@ -1508,10 +1508,12 @@ class Hunt {
     this.targetTimeInMinutes,
     this.items = const {},
     this.startingItemIds = const [],
-    this.geofenceTriggers = const [], // NEU im Konstruktor
+    this.geofenceTriggers = const [],
+    this.clueOrder = const [], // NEU im Konstruktor
   });
 
   factory Hunt.fromJson(Map<String, dynamic> json) {
+    // ... (existing fromJson logic for clues, items, geofenceTriggers) ...
     final cluesData = json['clues'] as Map<String, dynamic>;
     final cluesMap = cluesData.map(
       (code, clueJson) => MapEntry(code, Clue.fromJson(code, clueJson)),
@@ -1521,6 +1523,7 @@ class Hunt {
     final itemsMap = itemsData.map(
       (id, itemJson) => MapEntry(id, Item.fromJson(itemJson..['id'] = id)),
     );
+
 
     return Hunt(
       name: json['name'],
@@ -1532,18 +1535,22 @@ class Hunt {
       startingItemIds: json['startingItemIds'] != null
           ? List<String>.from(json['startingItemIds'])
           : [],
-      // ============================================================
-      // NEU: Liest die Geofence-Trigger aus der JSON-Datei
-      // ============================================================
       geofenceTriggers: json['geofenceTriggers'] != null
           ? (json['geofenceTriggers'] as List)
               .map((triggerJson) => GeofenceTrigger.fromJson(triggerJson))
               .toList()
           : [],
+      // ============================================================
+      // NEU: Liest die Reihenfolge aus der JSON-Datei
+      // ============================================================
+      clueOrder: json['clueOrder'] != null
+          ? List<String>.from(json['clueOrder'])
+          : [],
     );
   }
 
   Map<String, dynamic> toJson() {
+    // ... (existing toJson logic for clues, items, geofenceTriggers) ...
     final cluesJson = clues.map(
       (code, clue) => MapEntry(code, clue.toJson()),
     );
@@ -1552,11 +1559,9 @@ class Hunt {
       (id, item) => MapEntry(id, item.toJson()),
     );
 
-    // ============================================================
-    // NEU: Schreibt die Geofence-Trigger in die JSON-Datei
-    // ============================================================
     final geofenceTriggersJson =
         geofenceTriggers.map((trigger) => trigger.toJson()).toList();
+
 
     return {
       'name': name,
@@ -1565,11 +1570,15 @@ class Hunt {
       if (targetTimeInMinutes != null) 'targetTimeInMinutes': targetTimeInMinutes,
       'items': itemsJson,
       'startingItemIds': startingItemIds,
-      'geofenceTriggers': geofenceTriggersJson, // NEU in der JSON
+      'geofenceTriggers': geofenceTriggersJson,
       'clues': cluesJson,
+      // ============================================================
+      // NEU: Schreibt die Reihenfolge in die JSON-Datei
+      // ============================================================
+      'clueOrder': clueOrder,
     };
   }
-}
+}
 ```
 
 ---
@@ -1896,7 +1905,7 @@ import '../../data/models/hunt.dart';
 import 'admin_editor_screen.dart';
 import 'admin_item_list_screen.dart';
 import 'admin_geofence_list_screen.dart';
-import 'admin_flow_screen.dart'; // <— NEU: für den Flow-/Ablauf-Screen
+import 'admin_flow_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final Hunt hunt;
@@ -1921,7 +1930,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final allHunts = await _clueService.loadHunts();
     if (mounted) {
       setState(() {
-        _currentHunt = allHunts.firstWhere((h) => h.name == widget.hunt.name);
+        _currentHunt = allHunts.firstWhere((h) => h.name == widget.hunt.name, orElse: () => _currentHunt);
       });
     }
   }
@@ -1954,15 +1963,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       await _saveClueChanges(updatedClues);
     }
   }
-
-  // ============================================================
-  // NEU: Logik zum Duplizieren einer Station
-  // ============================================================
+  
   Future<void> _duplicateClue(String codeToDuplicate) async {
     final originalClue = _currentHunt.clues[codeToDuplicate];
     if (originalClue == null) return;
 
-    // Finde einen neuen, eindeutigen Code
     String newCodeBase = '${codeToDuplicate}_COPY';
     String newCode = newCodeBase;
     int counter = 1;
@@ -1971,11 +1976,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       counter++;
     }
 
-    // Erstelle eine tiefe Kopie des Hinweises
     final clueJson = originalClue.toJson();
     final newClue = Clue.fromJson(newCode, clueJson);
-
-    // Setze den Fortschritt für die Kopie zurück
+    
     newClue.solved = false;
     newClue.hasBeenViewed = false;
     newClue.viewedTimestamp = null;
@@ -1991,9 +1994,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
+  // KORREKTUR: Diese Methode wartet jetzt auf ein Ergebnis vom Editor
+  // und verarbeitet es dann sicher.
   Future<void> _openEditor({String? codeToEdit}) async {
     if (!mounted) return;
-    await Navigator.push(
+
+    final result = await Navigator.push<Map<String, Clue>>(
       context,
       MaterialPageRoute(
         builder: (BuildContext context) {
@@ -2002,18 +2008,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             codeToEdit: codeToEdit,
             existingClue: codeToEdit != null ? _currentHunt.clues[codeToEdit] : null,
             existingCodes: _currentHunt.clues.keys.toList(),
-            onSave: (updatedMap) async {
-              final updatedClues = Map<String, Clue>.from(_currentHunt.clues);
-              if (codeToEdit != null && updatedMap.keys.first != codeToEdit) {
-                updatedClues.remove(codeToEdit);
-              }
-              updatedClues.addAll(updatedMap);
-              await _saveClueChanges(updatedClues);
-            },
           );
         },
       ),
     );
+
+    // Wenn der Editor Daten zurückgibt (d.h. es wurde gespeichert),
+    // werden die Änderungen hier verarbeitet.
+    if (result != null) {
+      final updatedMap = result;
+      final updatedClues = Map<String, Clue>.from(_currentHunt.clues);
+      
+      if (codeToEdit != null && updatedMap.keys.first != codeToEdit) {
+        updatedClues.remove(codeToEdit);
+      }
+      
+      updatedClues.addAll(updatedMap);
+      await _saveClueChanges(updatedClues);
+    }
   }
 
   Future<void> _resetProgress() async {
@@ -2021,15 +2033,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     for (var clue in updatedClues.values) {
       clue.solved = false;
       clue.hasBeenViewed = false;
-      clue.viewedTimestamp = null; // Zeitstempel auch zurücksetzen
+      clue.viewedTimestamp = null;
     }
-
+    
     for (var trigger in _currentHunt.geofenceTriggers) {
       trigger.hasBeenTriggered = false;
     }
 
     await _saveClueChanges(updatedClues);
-    if (mounted) {
+     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Spielfortschritt wurde zurückgesetzt.'), backgroundColor: Colors.green),
       );
@@ -2045,7 +2057,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
     await _refreshHunt();
   }
-
+  
   Future<void> _navigateToGeofenceTriggers() async {
     await Navigator.push(
       context,
@@ -2053,18 +2065,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         builder: (_) => AdminGeofenceListScreen(hunt: _currentHunt),
       ),
     );
-    await _refreshHunt();
-  }
-
-  // NEU: Navigation zum Flow-/Ablauf-Screen
-  Future<void> _navigateToFlow() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AdminFlowScreen(hunt: _currentHunt),
-      ),
-    );
-    // Falls im Flow-Screen Änderungen passieren, kannst du hier optional _refreshHunt() rufen:
     await _refreshHunt();
   }
 
@@ -2091,46 +2091,42 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       body: Column(
         children: [
-          // =========================
-          // NEU: Flow-/Ablauf-Karte
-          // =========================
           Card(
             margin: const EdgeInsets.all(8.0),
             child: ListTile(
               leading: const Icon(Icons.alt_route, color: Colors.teal),
               title: const Text('Flow / Ablauf ansehen'),
-              subtitle: const Text('Start → Stationen mit Verzweigungen'),
+              subtitle: const Text('Visuelle Abfolge der Stationen'),
               trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: _navigateToFlow,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => AdminFlowScreen(hunt: _currentHunt)),
+                ).then((_) => _refreshHunt());
+              },
             ),
           ),
-
-          // Bestehende Item-Bibliothek
           Card(
             margin: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
             child: ListTile(
               leading: const Icon(Icons.inventory_2_outlined, color: Colors.amber),
               title: const Text('Item-Bibliothek verwalten'),
-              subtitle: Text('${_currentHunt.items.length} Items in dieser Jagd'),
+              subtitle: Text('${_currentHunt.items.length} Items in dieser Mission'),
               trailing: const Icon(Icons.arrow_forward_ios),
               onTap: _navigateToItemLibrary,
             ),
           ),
-
-          // Geofence-Trigger
-          Card(
+           Card(
             margin: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
             child: ListTile(
               leading: const Icon(Icons.location_searching_rounded, color: Colors.cyan),
               title: const Text('Geofence-Trigger verwalten'),
-              subtitle: Text('${_currentHunt.geofenceTriggers.length} Trigger in dieser Jagd'),
+              subtitle: Text('${_currentHunt.geofenceTriggers.length} Trigger in dieser Mission'),
               trailing: const Icon(Icons.arrow_forward_ios),
               onTap: _navigateToGeofenceTriggers,
             ),
           ),
-
           const Divider(height: 1, indent: 16, endIndent: 16),
-
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Row(
@@ -2144,7 +2140,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ],
             ),
           ),
-
           Expanded(
             child: ListView.builder(
               itemCount: codes.length,
@@ -2161,22 +2156,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Duplizieren
                       IconButton(
                         icon: const Icon(Icons.copy_outlined, color: Colors.blueGrey),
                         tooltip: 'Station kopieren',
                         onPressed: () => _duplicateClue(code),
                       ),
-                      // Bearbeiten
-                      IconButton(
-                        icon: const Icon(Icons.edit_note),
-                        onPressed: () => _openEditor(codeToEdit: code),
-                      ),
-                      // Löschen
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                        onPressed: () => _deleteClue(code),
-                      ),
+                      IconButton(icon: const Icon(Icons.edit_note), onPressed: () => _openEditor(codeToEdit: code)),
+                      IconButton(icon: const Icon(Icons.delete_outline, color: Colors.redAccent), onPressed: () => _deleteClue(code)),
                     ],
                   ),
                 );
@@ -2197,9 +2183,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 // lib/features/admin/admin_editor_screen.dart
 
 import 'dart:io';
-import 'package:clue_master/core/services/clue_service.dart';
 import 'package:clue_master/data/models/hunt.dart';
-import 'package:clue_master/data/models/item.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -2209,16 +2193,18 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/services/clue_service.dart';
 import '../../data/models/clue.dart';
+import '../../data/models/item.dart';
 import 'widgets/clue_basic_info_section.dart';
 import 'widgets/clue_content_section.dart';
+import 'widgets/clue_linking_section.dart';
 import 'widgets/clue_riddle_section.dart';
 
 class AdminEditorScreen extends StatefulWidget {
   final Hunt hunt;
   final String? codeToEdit;
   final Clue? existingClue;
-  final Function(Map<String, Clue>) onSave;
   final List<String> existingCodes;
 
   const AdminEditorScreen({
@@ -2226,8 +2212,7 @@ class AdminEditorScreen extends StatefulWidget {
     required this.hunt,
     this.codeToEdit,
     this.existingClue,
-    required this.onSave,
-    this.existingCodes = const [],
+    required this.existingCodes,
   });
 
   @override
@@ -2239,25 +2224,31 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   final _imagePicker = ImagePicker();
   final _audioRecorder = AudioRecorder();
   final _uuid = const Uuid();
+  final _clueService = ClueService();
   bool _isRecording = false;
 
-  // --- ZENTRALE DATENLADUNG ---
-  late Future<List<Item>> _itemsFuture;
+  List<Item> _allItems = [];
+  bool _isLoadingItems = true;
 
   // --- Basis-Controller ---
   final _codeController = TextEditingController();
   String _type = 'text';
   final _contentController = TextEditingController();
   final _descriptionController = TextEditingController();
-  bool _isFinalClue = false;
   ImageEffect _imageEffect = ImageEffect.NONE;
   TextEffect _textEffect = TextEffect.NONE;
+
+  // --- Verknüpfungs-Controller ---
+  bool _isFinalClue = false;
+  final _nextClueCodeController = TextEditingController();
+  bool _autoTriggerNextClue = true;
 
   // --- Rätsel-Controller ---
   bool _isRiddle = false;
   RiddleType _riddleType = RiddleType.TEXT;
   final _questionController = TextEditingController();
   final _answerController = TextEditingController();
+  final _patternAnswerController = TextEditingController();
   final _option1Controller = TextEditingController();
   final _option2Controller = TextEditingController();
   final _option3Controller = TextEditingController();
@@ -2265,9 +2256,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   final _hint1Controller = TextEditingController();
   final _hint2Controller = TextEditingController();
   final _rewardTextController = TextEditingController();
-  final _nextClueCodeController = TextEditingController();
-  bool _autoTriggerNextClue = true;
-
+  
   // --- Item-Controller ---
   String? _selectedRewardItemId;
   String? _selectedRequiredItemId;
@@ -2288,8 +2277,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   @override
   void initState() {
     super.initState();
-    _itemsFuture = ClueService().getAllAvailableItems(widget.hunt);
-
+    _loadAllItems();
     if (widget.existingClue != null) {
       final clue = widget.existingClue!;
       _codeController.text = clue.code;
@@ -2302,13 +2290,13 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
       _isRiddle = clue.isRiddle;
       _backgroundImagePath = clue.backgroundImagePath;
       _selectedRequiredItemId = clue.requiredItemId;
+      _nextClueCodeController.text = clue.nextClueCode ?? '';
+      _autoTriggerNextClue = clue.autoTriggerNextClue;
 
       if (clue.isRiddle) {
         _questionController.text = clue.question!;
         _rewardTextController.text = clue.rewardText ?? '';
         _riddleType = clue.riddleType;
-        _nextClueCodeController.text = clue.nextClueCode ?? '';
-        _autoTriggerNextClue = clue.autoTriggerNextClue;
         _selectedRewardItemId = clue.rewardItemId;
 
         if (clue.riddleType == RiddleType.GPS) {
@@ -2324,7 +2312,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
           _decisionCode3Controller.text = clue.decisionNextClueCodes!.length > 2 ? clue.decisionNextClueCodes![2] : '';
           _option4Controller.text = clue.options!.length > 3 ? clue.options![3] : '';
           _decisionCode4Controller.text = clue.decisionNextClueCodes!.length > 3 ? clue.decisionNextClueCodes![3] : '';
-        } else {
+        } else if (clue.isPatternTraceRiddle) {
+          _patternAnswerController.text = clue.patternAnswer ?? '';
+          _hint1Controller.text = clue.hint1 ?? '';
+          _hint2Controller.text = clue.hint2 ?? '';
+        }
+        else {
           _answerController.text = clue.answer ?? '';
           _hint1Controller.text = clue.hint1 ?? '';
           _hint2Controller.text = clue.hint2 ?? '';
@@ -2340,6 +2333,24 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     }
   }
 
+  Future<void> _loadAllItems() async {
+    setState(() => _isLoadingItems = true);
+    final globalItems = await _clueService.loadGlobalItems();
+    final huntItems = widget.hunt.items.values.toList();
+    
+    final allItemsMap = { for (var item in huntItems) item.id : item };
+    for (var gItem in globalItems) {
+      allItemsMap.putIfAbsent(gItem.id, () => gItem);
+    }
+
+    if (mounted) {
+      setState(() {
+        _allItems = allItemsMap.values.toList();
+        _isLoadingItems = false;
+      });
+    }
+  }
+
   @override
   void dispose() {
     _codeController.dispose();
@@ -2347,6 +2358,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     _descriptionController.dispose();
     _questionController.dispose();
     _answerController.dispose();
+    _patternAnswerController.dispose();
     _option1Controller.dispose();
     _option2Controller.dispose();
     _option3Controller.dispose();
@@ -2390,14 +2402,17 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         isFinalClue: _isFinalClue,
         imageEffect: _type == 'image' ? _imageEffect : ImageEffect.NONE,
         textEffect: _type == 'text' ? _textEffect : TextEffect.NONE,
+        nextClueCode: !_isFinalClue && _riddleType != RiddleType.DECISION && _nextClueCodeController.text.trim().isNotEmpty ? _nextClueCodeController.text.trim() : null,
+        autoTriggerNextClue: _autoTriggerNextClue,
+        requiredItemId: _selectedRequiredItemId,
+        
+        // Rätsel-spezifische Felder
         question: _isRiddle ? _questionController.text.trim() : null,
         rewardText: _isRiddle && _rewardTextController.text.trim().isNotEmpty ? _rewardTextController.text.trim() : null,
-        nextClueCode: _isRiddle && _nextClueCodeController.text.trim().isNotEmpty ? _nextClueCodeController.text.trim() : null,
-        autoTriggerNextClue: _autoTriggerNextClue,
         rewardItemId: _isRiddle ? _selectedRewardItemId : null,
-        requiredItemId: _selectedRequiredItemId,
         riddleType: _isRiddle ? _riddleType : RiddleType.TEXT,
-        answer: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION ? _answerController.text.trim() : null,
+        answer: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION && _riddleType != RiddleType.PATTERN_TRACE ? _answerController.text.trim() : null,
+        patternAnswer: _isRiddle && _riddleType == RiddleType.PATTERN_TRACE ? _patternAnswerController.text.trim() : null,
         options: _isRiddle && (_riddleType == RiddleType.MULTIPLE_CHOICE || _riddleType == RiddleType.DECISION) ? options : null,
         decisionNextClueCodes: _isRiddle && _riddleType == RiddleType.DECISION ? decisionCodes : null,
         hint1: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION && _hint1Controller.text.trim().isNotEmpty ? _hint1Controller.text.trim() : null,
@@ -2409,8 +2424,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
       );
 
       final updatedMap = {clue.code: clue};
-      widget.onSave(updatedMap);
-      Navigator.pop(context);
+      Navigator.pop(context, updatedMap);
     }
   }
 
@@ -2481,7 +2495,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   Future<void> _saveMediaFile(String originalPath, String originalName, TextEditingController controller) async {
     final dir = await getApplicationDocumentsDirectory();
     final fileName = '${DateTime.now().millisecondsSinceEpoch}_$originalName';
-    final newPath = '${dir.path}/$fileName';
+    final newPath = path.join(dir.path, fileName);
     await File(originalPath).copy(newPath);
     if (mounted) {
       setState(() {
@@ -2527,101 +2541,98 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         title: Text(widget.codeToEdit != null ? 'Station bearbeiten' : 'Neue Station'),
         actions: [IconButton(onPressed: _save, icon: const Icon(Icons.save))],
       ),
-      body: FutureBuilder<List<Item>>(
-        future: _itemsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError || !snapshot.hasData) {
-            return const Center(child: Text("Fehler beim Laden der Items."));
-          }
-          final allItems = snapshot.data!;
-
-          return Form(
-            key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                ClueBasicInfoSection(
-                  codeController: _codeController,
-                  codeToEdit: widget.codeToEdit,
-                  existingCodes: widget.existingCodes,
-                  selectedRequiredItemId: _selectedRequiredItemId,
-                  allAvailableItems: allItems,
-                  onRequiredItemChanged: (itemId) {
-                    setState(() {
-                      _selectedRequiredItemId = itemId;
-                    });
-                  },
-                ),
-                const Divider(height: 40, thickness: 1),
-                ClueContentSection(
-                  type: _type,
-                  onTypeChanged: (value) => setState(() {
-                    _type = value!;
-                    _contentController.clear();
-                  }),
-                  contentController: _contentController,
-                  descriptionController: _descriptionController,
-                  imageEffect: _imageEffect,
-                  onImageEffectChanged: (value) => setState(() => _imageEffect = value!),
-                  textEffect: _textEffect,
-                  onTextEffectChanged: (value) => setState(() => _textEffect = value!),
-                  isRecording: _isRecording,
-                  onPickMedia: _pickMedia,
-                  onToggleRecording: _toggleRecording,
-                ),
-                const Divider(height: 40, thickness: 1),
-                CheckboxListTile(
-                  title: const Text('Optionales Rätsel hinzufügen'),
-                  subtitle: const Text('Der Spieler muss nach dem Inhalt eine Aufgabe lösen.'),
-                  value: _isRiddle,
-                  onChanged: (value) => setState(() => _isRiddle = value ?? false),
-                  controlAffinity: ListTileControlAffinity.leading,
-                ),
-                if (_isRiddle)
-                  ClueRiddleSection(
-                    allAvailableItems: allItems,
-                    questionController: _questionController,
-                    answerController: _answerController,
-                    hint1Controller: _hint1Controller,
-                    hint2Controller: _hint2Controller,
-                    option1Controller: _option1Controller,
-                    option2Controller: _option2Controller,
-                    option3Controller: _option3Controller,
-                    option4Controller: _option4Controller,
-                    decisionCode1Controller: _decisionCode1Controller,
-                    decisionCode2Controller: _decisionCode2Controller,
-                    decisionCode3Controller: _decisionCode3Controller,
-                    decisionCode4Controller: _decisionCode4Controller,
-                    latitudeController: _latitudeController,
-                    longitudeController: _longitudeController,
-                    radiusController: _radiusController,
-                    rewardTextController: _rewardTextController,
-                    nextClueCodeController: _nextClueCodeController,
-                    riddleType: _riddleType,
-                    isFetchingLocation: _isFetchingLocation,
-                    backgroundImagePath: _backgroundImagePath,
-                    selectedRewardItemId: _selectedRewardItemId,
-                    isFinalClue: _isFinalClue,
-                    autoTriggerNextClue: _autoTriggerNextClue,
-                    onRiddleTypeChanged: (value) => setState(() => _riddleType = value!),
-                    onGetCurrentLocation: _getCurrentLocation,
-                    onPickGpsBackgroundImage: _pickGpsBackgroundImage,
-                    onRemoveGpsBackgroundImage: () => setState(() => _backgroundImagePath = null),
-                    onRewardItemChanged: (itemId) => setState(() => _selectedRewardItemId = itemId),
-                    onFinalClueChanged: (value) => setState(() => _isFinalClue = value ?? false),
-                    onAutoTriggerChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
+      body: _isLoadingItems
+          ? const Center(child: CircularProgressIndicator())
+          : Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  ClueBasicInfoSection(
+                    codeController: _codeController,
+                    codeToEdit: widget.codeToEdit,
+                    existingCodes: widget.existingCodes,
+                    selectedRequiredItemId: _selectedRequiredItemId,
+                    availableItems: _allItems,
+                    onRequiredItemChanged: (itemId) {
+                      setState(() {
+                        _selectedRequiredItemId = itemId;
+                      });
+                    },
                   ),
-              ],
+                  const Divider(height: 40, thickness: 1),
+                  ClueContentSection(
+                    type: _type,
+                    onTypeChanged: (value) => setState(() {
+                      _type = value!;
+                      _contentController.clear();
+                    }),
+                    contentController: _contentController,
+                    descriptionController: _descriptionController,
+                    imageEffect: _imageEffect,
+                    onImageEffectChanged: (value) => setState(() => _imageEffect = value!),
+                    textEffect: _textEffect,
+                    onTextEffectChanged: (value) => setState(() => _textEffect = value!),
+                    isRecording: _isRecording,
+                    onPickMedia: _pickMedia,
+                    onToggleRecording: _toggleRecording,
+                  ),
+                  
+                  // ===== NEU: Eigenständige Sektion für die Verknüpfung =====
+                  const Divider(height: 40, thickness: 1),
+                  ClueLinkingSection(
+                    isFinalClue: _isFinalClue,
+                    onFinalClueChanged: (value) => setState(() => _isFinalClue = value ?? false),
+                    nextClueCodeController: _nextClueCodeController,
+                    autoTriggerNextClue: _autoTriggerNextClue,
+                    onAutoTriggerChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
+                    riddleType: _isRiddle ? _riddleType : RiddleType.TEXT, // Übergebe den Rätseltyp
+                  ),
+
+                  const Divider(height: 40, thickness: 1),
+                  CheckboxListTile(
+                    title: const Text('Optionales Rätsel hinzufügen'),
+                    subtitle: const Text('Der Spieler muss nach dem Inhalt eine Aufgabe lösen.'),
+                    value: _isRiddle,
+                    onChanged: (value) => setState(() => _isRiddle = value ?? false),
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                  if (_isRiddle)
+                    ClueRiddleSection(
+                      questionController: _questionController,
+                      answerController: _answerController,
+                      patternAnswerController: _patternAnswerController,
+                      hint1Controller: _hint1Controller,
+                      hint2Controller: _hint2Controller,
+                      option1Controller: _option1Controller,
+                      option2Controller: _option2Controller,
+                      option3Controller: _option3Controller,
+                      option4Controller: _option4Controller,
+                      decisionCode1Controller: _decisionCode1Controller,
+                      decisionCode2Controller: _decisionCode2Controller,
+                      decisionCode3Controller: _decisionCode3Controller,
+                      decisionCode4Controller: _decisionCode4Controller,
+                      latitudeController: _latitudeController,
+                      longitudeController: _longitudeController,
+                      radiusController: _radiusController,
+                      rewardTextController: _rewardTextController,
+                      riddleType: _riddleType,
+                      isFetchingLocation: _isFetchingLocation,
+                      backgroundImagePath: _backgroundImagePath,
+                      selectedRewardItemId: _selectedRewardItemId,
+                      availableItems: _allItems,
+                      onRiddleTypeChanged: (value) => setState(() => _riddleType = value!),
+                      onGetCurrentLocation: _getCurrentLocation,
+                      onPickGpsBackgroundImage: _pickGpsBackgroundImage,
+                      onRemoveGpsBackgroundImage: () => setState(() => _backgroundImagePath = null),
+                      onRewardItemChanged: (itemId) => setState(() => _selectedRewardItemId = itemId),
+                    ),
+                ],
+              ),
             ),
-          );
-        },
-      ),
     );
   }
-}
+}
 ```
 
 ---
@@ -2629,98 +2640,259 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
 
 ```
 // lib/features/admin/admin_flow_screen.dart
+import 'package:clue_master/core/services/clue_service.dart';
 import 'package:flutter/material.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/clue.dart';
 import '../admin/admin_editor_screen.dart';
 import 'admin_geofence_editor_screen.dart';
 
-class AdminFlowScreen extends StatelessWidget {
+class AdminFlowScreen extends StatefulWidget {
   final Hunt hunt;
   const AdminFlowScreen({super.key, required this.hunt});
 
   @override
+  State<AdminFlowScreen> createState() => _AdminFlowScreenState();
+}
+
+class _AdminFlowScreenState extends State<AdminFlowScreen> {
+  late Hunt _currentHunt;
+  final ClueService _clueService = ClueService();
+  final Set<String> _processedNodesInPath = {};
+
+  // Controller für die Zoom- und Schwenk-Funktion
+  final TransformationController _transformationController = TransformationController();
+
+  @override
+  void initState() {
+    super.initState();
+    _currentHunt = widget.hunt;
+  }
+
+  @override
+  void dispose() {
+    _transformationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshHunt() async {
+    final allHunts = await _clueService.loadHunts();
+    if (mounted) {
+      setState(() {
+        _currentHunt = allHunts.firstWhere((h) => h.name == widget.hunt.name, orElse: () => _currentHunt);
+      });
+    }
+  }
+
+  void _collectConnectedNodes(String? currentNode, Map<String, Clue> clues, Set<String> visited) {
+    if (currentNode == null || currentNode.isEmpty || !clues.containsKey(currentNode) || visited.contains(currentNode)) {
+      return;
+    }
+    visited.add(currentNode);
+    final clue = clues[currentNode]!;
+    if (clue.isDecisionRiddle && clue.decisionNextClueCodes != null) {
+      for (final nextCode in clue.decisionNextClueCodes!) {
+        _collectConnectedNodes(nextCode, clues, visited);
+      }
+    } else if (clue.nextClueCode != null) {
+      _collectConnectedNodes(clue.nextClueCode, clues, visited);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // 1) Graph ableiten
-    final clues = hunt.clues; // Map<String, Clue>
-    final startKey = clues.keys.contains('START') ? 'START' : (clues.isNotEmpty ? clues.keys.first : null);
-
-    // Knoten in Anzeige-Reihenfolge grob linearisieren:
-    final ordered = <String>[];
-    final seen = <String>{};
-    void walk(String? code) {
-      if (code == null || !clues.containsKey(code) || seen.contains(code)) return;
-      seen.add(code);
-      ordered.add(code);
-      final c = clues[code]!;
-      // Hauptkante
-      if (c.nextClueCode != null && c.nextClueCode!.isNotEmpty) {
-        walk(c.nextClueCode);
-      }
-      // Verzweigungen
-      for (final b in (c.decisionNextClueCodes ?? const [])) {
-        if (!seen.contains(b)) walk(b);
-      }
+    _processedNodesInPath.clear();
+    final clues = _currentHunt.clues;
+    
+    final allCodes = clues.keys.toSet();
+    final connectedCodes = <String>{};
+    
+    String? startCode;
+    final upperCaseCodes = clues.keys.map((k) => k.toUpperCase()).toList();
+    final originalCodes = clues.keys.toList();
+    int startIndex = upperCaseCodes.indexOf('START');
+    if (startIndex != -1) {
+      startCode = originalCodes[startIndex];
+    } else if (clues.isNotEmpty) {
+      startCode = clues.keys.first;
     }
-    if (startKey != null) walk(startKey);
-    // Nicht erreichbare Knoten anhängen
-    for (final k in clues.keys) {
-      if (!seen.contains(k)) ordered.add(k);
+    
+    if (startCode != null) {
+      _collectConnectedNodes(startCode, clues, connectedCodes);
     }
 
-    // 2) „Lose“ Geofences finden (keine rewardClueCode-Verknüpfung etc.)
-    final unlinkedGeofences = hunt.geofenceTriggers.where((g) => g.rewardClueCode == null || g.rewardClueCode!.isEmpty).toList();
+    final unlinkedCodes = allCodes.difference(connectedCodes).toList();
+    final unlinkedGeofences = _currentHunt.geofenceTriggers.where((g) => g.rewardClueCode == null || g.rewardClueCode!.isEmpty).toList();
 
     return Scaffold(
-      appBar: AppBar(title: Text('Flow – ${hunt.name}')),
-      body: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          _FlowHeaderCard(hunt: hunt),
-          const SizedBox(height: 8),
-          for (final code in ordered) ...[
-            _FlowNodeCard(
-              code: code,
-              clue: clues[code]!,
-              onOpen: () {
-                Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => AdminEditorScreen(
-                    hunt: hunt,
-                    codeToEdit: code,
-                    onSave: (_) {}, // Änderungen speichert dein Dashboard; hier reicht Öffnen
-                    existingCodes: clues.keys.toList(),
-                  ),
-                ));
-              },
-            ),
-            if (clues[code]!.isFinalClue == false) _ArrowDown(),
-          ],
-          const SizedBox(height: 16),
-          if (unlinkedGeofences.isNotEmpty) ...[
-            Text('Geofences ohne Zuordnung', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            for (final g in unlinkedGeofences)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.location_on_outlined, color: Colors.cyan),
-                  title: Text(g.id),
-                  subtitle: Text('Radius ${g.radius} m · ${g.latitude.toStringAsFixed(5)}, ${g.longitude.toStringAsFixed(5)}'),
-                  trailing: const Icon(Icons.edit),
-                  onTap: () {
-                    Navigator.push(context, MaterialPageRoute(
-                      builder: (_) => AdminGeofenceEditorScreen(
-                        existingTrigger: g,
-                        hunt: hunt,
-                        existingTriggerIds: hunt.geofenceTriggers.map((e) => e.id).toList(),
-                        onSave: (_) {}, // Editor-Seite speichert selbst
-                      ),
-                    ));
-                  },
-                ),
-              ),
-          ],
-          const SizedBox(height: 32),
+      appBar: AppBar(
+        title: Text('Flow – ${_currentHunt.name}'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.zoom_out_map),
+            tooltip: 'Ansicht zurücksetzen',
+            onPressed: () {
+              setState(() {
+                _transformationController.value = Matrix4.identity();
+              });
+            },
+          ),
         ],
+      ),
+      body: InteractiveViewer(
+        transformationController: _transformationController,
+        minScale: 0.2,
+        maxScale: 2.5,
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          // Wichtig: Center sorgt dafür, dass der Inhalt bei wenig Elementen zentriert ist
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                _FlowHeaderCard(hunt: _currentHunt),
+                _ConnectorLine(),
+                if (startCode != null)
+                  _buildNodeForItem(context, startCode, clues)
+                else
+                  const Card(child: ListTile(title: Text('Keine Stationen gefunden.'))),
+
+                if (unlinkedCodes.isNotEmpty) ...[
+                  _buildSectionHeader(context, 'Unverbundene Stationen', Icons.link_off_outlined),
+                  for (final code in unlinkedCodes)
+                    _buildNodeForItem(context, code, clues),
+                ],
+                
+                if (unlinkedGeofences.isNotEmpty) ...[
+                  _buildSectionHeader(context, 'Geofences ohne Zuordnung', Icons.location_on_outlined),
+                  for (final g in unlinkedGeofences)
+                    _buildGeofenceCard(g),
+                ],
+                const SizedBox(height: 32),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNodeForItem(BuildContext context, String code, Map<String, Clue> clues) {
+    if (_processedNodesInPath.contains(code)) {
+      return _ErrorNodeCard(code: code, message: 'Zirkelbezug entdeckt!');
+    }
+    _processedNodesInPath.add(code);
+
+    final clue = clues[code];
+    if (clue == null) {
+      return _ErrorNodeCard(code: code, message: 'Station nicht gefunden!');
+    }
+
+    final bool isBranching = clue.isDecisionRiddle && (clue.decisionNextClueCodes?.isNotEmpty ?? false);
+
+    Widget nodeWidget;
+
+    if (isBranching) {
+      nodeWidget = Column(
+        children: [
+          _FlowNodeCard(code: code, clue: clue, onOpen: () => _openEditor(code)),
+          _BranchConnector(),
+          // ===== KORREKTUR: IntrinsicHeight entfernt, um Layout-Fehler zu beheben =====
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final branchCode in clue.decisionNextClueCodes!)
+                Expanded(
+                  child: Column(
+                    children: [
+                      _BranchLine(),
+                      _buildNodeForItem(context, branchCode, clues),
+                    ],
+                  ),
+                )
+            ],
+          ),
+        ],
+      );
+    } else {
+      nodeWidget = Column(
+        children: [
+          _FlowNodeCard(code: code, clue: clue, onOpen: () => _openEditor(code)),
+          if (!clue.isFinalClue) ...[
+             _ConnectorLine(
+              label: clue.nextClueCode,
+              isError: clue.nextClueCode != null && clue.nextClueCode!.isNotEmpty && !clues.containsKey(clue.nextClueCode),
+            ),
+            if (clue.nextClueCode != null && clue.nextClueCode!.isNotEmpty)
+              _buildNodeForItem(context, clue.nextClueCode!, clues)
+          ]
+        ],
+      );
+    }
+    
+    _processedNodesInPath.remove(code);
+    return nodeWidget;
+  }
+
+  Future<void> _openEditor(String code) async {
+    final result = await Navigator.push<Map<String, Clue>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdminEditorScreen(
+          hunt: _currentHunt,
+          codeToEdit: code,
+          existingClue: _currentHunt.clues[code],
+          existingCodes: _currentHunt.clues.keys.toList(),
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      final allHunts = await _clueService.loadHunts();
+      final index = allHunts.indexWhere((h) => h.name == _currentHunt.name);
+      if (index != -1) {
+        final updatedClues = Map<String, Clue>.from(allHunts[index].clues);
+        if (code != result.keys.first) {
+          updatedClues.remove(code);
+        }
+        updatedClues.addAll(result);
+        allHunts[index].clues = updatedClues;
+        await _clueService.saveHunts(allHunts);
+        await _refreshHunt();
+      }
+    }
+  }
+
+  Widget _buildSectionHeader(BuildContext context, String title, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 24.0, bottom: 8.0),
+      child: Row(
+        children: [
+          Icon(icon, color: Colors.grey[400]),
+          const SizedBox(width: 8),
+          Text(title, style: Theme.of(context).textTheme.titleLarge),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGeofenceCard(GeofenceTrigger g) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.location_on_outlined, color: Colors.cyan),
+        title: Text(g.id),
+        subtitle: Text('Radius ${g.radius} m · ${g.latitude.toStringAsFixed(5)}, ${g.longitude.toStringAsFixed(5)}'),
+        trailing: const Icon(Icons.edit),
+        onTap: () {
+          Navigator.push(context, MaterialPageRoute(
+            builder: (_) => AdminGeofenceEditorScreen(
+              existingTrigger: g,
+              hunt: _currentHunt,
+              onSave: (trigger) { /* Logik zum Speichern hier */ },
+              existingTriggerIds: _currentHunt.geofenceTriggers.map((e) => e.id).toList(),
+            ),
+          )).then((_) => _refreshHunt());
+        },
       ),
     );
   }
@@ -2732,8 +2904,9 @@ class _FlowHeaderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      color: Colors.black.withOpacity(0.3),
       child: ListTile(
-        leading: const Icon(Icons.flag_outlined),
+        leading: const Icon(Icons.flag_outlined, color: Colors.greenAccent),
         title: const Text('Mission Start'),
         subtitle: Text(hunt.briefingText?.isNotEmpty == true ? 'Briefing vorhanden' : 'Kein Briefing'),
       ),
@@ -2749,8 +2922,19 @@ class _FlowNodeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasBranch = (clue.decisionNextClueCodes ?? const []).isNotEmpty;
+    final bool isDeadEnd = !clue.isFinalClue && 
+                           (clue.nextClueCode == null || clue.nextClueCode!.isEmpty) && 
+                           (clue.decisionNextClueCodes == null || clue.decisionNextClueCodes!.isEmpty);
+
     return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: clue.isDecisionRiddle ? Colors.teal : Colors.transparent,
+          width: 1.5,
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Column(
@@ -2758,44 +2942,30 @@ class _FlowNodeCard extends StatelessWidget {
           children: [
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(_iconForClue(clue)),
-              title: Text(code, style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(_subtitleForClue(clue)),
-              trailing: IconButton(icon: const Icon(Icons.edit), onPressed: onOpen),
+              leading: Icon(_iconForClue(clue), size: 30),
+              // ===== KORREKTUR: Schriftgrößen angepasst =====
+              title: Text(code, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              subtitle: Text(_subtitleForClue(clue), style: const TextStyle(fontSize: 12, color: Colors.white70)),
+              trailing: IconButton(icon: const Icon(Icons.edit_note_outlined), onPressed: onOpen),
             ),
-            if (clue.nextClueCode != null && clue.nextClueCode!.isNotEmpty && !clue.isFinalClue)
-              Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  const Icon(Icons.arrow_downward, size: 18),
-                  Text('Nächster: ${clue.nextClueCode}'),
-                ],
-              ),
-            if (hasBranch) ...[
-              const SizedBox(height: 8),
-              Text('Verzweigungen:', style: Theme.of(context).textTheme.bodyMedium),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final b in clue.decisionNextClueCodes!) Chip(label: Text(b)),
-                ],
-              ),
-            ],
+            if (isDeadEnd)
+              _WarningRow(text: 'Sackgasse! Führt zu keiner weiteren Station.'),
           ],
         ),
       ),
     );
   }
-
+  
   IconData _iconForClue(Clue c) {
     if (c.isFinalClue) return Icons.emoji_events_outlined;
-    switch (c.riddleType) {
-      case RiddleType.GPS: return Icons.explore_outlined;
-      case RiddleType.MULTIPLE_CHOICE: return Icons.list_alt_outlined;
-      case RiddleType.DECISION: return Icons.alt_route;
-      case RiddleType.TEXT: default: return Icons.extension_outlined;
+    if (c.isGpsRiddle) return Icons.explore_outlined;
+    if (c.isDecisionRiddle) return Icons.alt_route;
+    if (c.isRiddle) return Icons.extension_outlined;
+    switch (c.type) {
+      case 'image': return Icons.image_outlined;
+      case 'audio': return Icons.audiotrack_outlined;
+      case 'video': return Icons.movie_outlined;
+      default: return Icons.description_outlined;
     }
   }
 
@@ -2809,13 +2979,127 @@ class _FlowNodeCard extends StatelessWidget {
   }
 }
 
-class _ArrowDown extends StatelessWidget {
+class _WarningRow extends StatelessWidget {
+  final String text;
+  const _WarningRow({required this.text});
+
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Icon(Icons.arrow_downward, size: 20, color: Theme.of(context).colorScheme.outline),
+    return Padding(
+      padding: const EdgeInsets.only(top: 4.0),
+      child: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 16),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
     );
   }
+}
+
+class _ErrorNodeCard extends StatelessWidget {
+  final String code;
+  final String message;
+  const _ErrorNodeCard({required this.code, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Colors.red.withOpacity(0.2),
+      child: ListTile(
+        leading: const Icon(Icons.error_outline, color: Colors.redAccent),
+        title: Text('Fehler bei Station: $code'),
+        subtitle: Text(message),
+      ),
+    );
+  }
+}
+
+class _ConnectorLine extends StatelessWidget {
+  final String? label;
+  final bool isError;
+  const _ConnectorLine({this.label, this.isError = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 40,
+      alignment: Alignment.center,
+      child: CustomPaint(
+        painter: _LinePainter(isError: isError),
+        child: Center(
+          child: (label != null && label!.isNotEmpty)
+              ? Chip(
+                  label: Text(label!),
+                  backgroundColor: isError ? Colors.red.withOpacity(0.3) : Colors.black.withOpacity(0.3),
+                  avatar: isError ? const Icon(Icons.warning_amber_rounded, size: 16, color: Colors.redAccent) : null,
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
+class _BranchConnector extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 20,
+      alignment: Alignment.center,
+      child: CustomPaint(
+        painter: _LinePainter(),
+      ),
+    );
+  }
+}
+
+class _BranchLine extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 20,
+      alignment: Alignment.center,
+      child: CustomPaint(
+        painter: _BranchLinePainter(),
+      ),
+    );
+  }
+}
+
+class _LinePainter extends CustomPainter {
+  final bool isError;
+  _LinePainter({this.isError = false});
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = isError ? Colors.redAccent : Colors.grey[700]!
+      ..strokeWidth = 1.5;
+    canvas.drawLine(Offset(size.width / 2, 0), Offset(size.width / 2, size.height), paint);
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _BranchLinePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.grey[700]!
+      ..strokeWidth = 1.5;
+    canvas.drawLine(Offset(size.width / 2, 0), Offset(size.width / 2, size.height), paint);
+    canvas.drawLine(Offset(0, 0), Offset(size.width, 0), paint);
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 ```
 
@@ -3503,7 +3787,7 @@ class _AdminGlobalItemListScreenState extends State<AdminGlobalItemListScreen> {
         builder: (_) => AlertDialog(
               title: const Text('Löschen bestätigen'),
               content: Text(
-                  'Werkzeug "${item.name}" wirklich löschen? Es wird aus allen Jagden entfernt, die es als Belohnung nutzen.'),
+                  'Werkzeug "${item.name}" wirklich löschen? Es wird aus allen Missionen entfernt, die es als Belohnung nutzen.'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
@@ -3647,9 +3931,9 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     final confirm = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-              title: const Text('Jagd löschen?'),
+              title: const Text('Mission löschen?'),
               content: Text(
-                  'Möchtest du die Schnitzeljagd "${huntToDelete.name}" wirklich endgültig löschen?'),
+                  'Möchtest du die Mission "${huntToDelete.name}" wirklich endgültig löschen?'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
@@ -3678,7 +3962,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     } else if (result == "EXISTS") {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Fehler: Eine Jagd mit diesem Namen existiert bereits.'),
+            content: Text('Fehler: Eine Mission mit diesem Namen existiert bereits.'),
             backgroundColor: Colors.orange),
       );
     } else if (result == "ERROR") {
@@ -3690,7 +3974,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('Die Jagd "$result" wurde erfolgreich importiert.'),
+            content: Text('Die Mission "$result" wurde erfolgreich importiert.'),
             backgroundColor: Colors.green),
       );
       _loadHunts();
@@ -3765,7 +4049,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
               margin: const EdgeInsets.all(8.0),
               child: ListTile(
                 leading: const Icon(Icons.import_export, color: Colors.cyan),
-                title: const Text('Schnitzeljagd importieren'),
+                title: const Text('Mission importieren'),
                 subtitle: const Text('Eine .cluemaster-Datei laden'),
                 trailing: const Icon(Icons.arrow_forward_ios),
                 onTap: _importHunt,
@@ -3779,7 +4063,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                   const Icon(Icons.explore_outlined),
                   const SizedBox(width: 8),
                   Text(
-                    'Meine Schnitzeljagden',
+                    'Mission Room',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ],
@@ -3789,7 +4073,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
               child: _hunts.isEmpty
                   ? const Center(
                       child: Text(
-                          'Keine Schnitzeljagden gefunden. Erstelle eine neue!'),
+                          'Keine Missionen gefunden. Erstelle eine neue!'),
                     )
                   : ListView.builder(
                       itemCount: _hunts.length,
@@ -3803,12 +4087,12 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                             children: [
                               IconButton(
                                 icon: const Icon(Icons.share, color: Colors.blue),
-                                tooltip: 'Jagd teilen/exportieren',
+                                tooltip: 'Mission teilen/exportieren',
                                 onPressed: () => _exportHuntWithFeedback(hunt),
                               ),
                               IconButton(
                                 icon: const Icon(Icons.settings),
-                                tooltip: 'Jagd-Einstellungen (Name, Briefing)',
+                                tooltip: 'Missions-Einstellungen (Name, Briefing)',
                                 onPressed: () => _navigateToHuntSettings(hunt),
                               ),
                               IconButton(
@@ -3818,7 +4102,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                               ),
                               IconButton(
                                 icon: const Icon(Icons.delete, color: Colors.red),
-                                tooltip: 'Jagd löschen',
+                                tooltip: 'Mission löschen',
                                 onPressed: () => _deleteHunt(hunt),
                               ),
                             ],
@@ -3832,7 +4116,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _navigateToHuntSettings(null),
-          label: const Text('Neue Jagd'),
+          label: const Text('Neue Mission'),
           icon: const Icon(Icons.add),
         ),
       ), 
@@ -3854,7 +4138,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../core/services/clue_service.dart';
 import '../../data/models/hunt.dart';
-import '../../data/models/item.dart'; // NEU: Item-Modell importieren
+import '../../data/models/item.dart';
 
 class AdminHuntSettingsScreen extends StatefulWidget {
   final Hunt? hunt;
@@ -3881,9 +4165,10 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   late TextEditingController _targetTimeController;
   String? _briefingImagePath;
 
-  // ============================================================
-  // NEU: State für die ausgewählten Start-Items
-  // ============================================================
+  // REV2: State für alle verfügbaren Items und Ladezustand
+  List<Item> _allAvailableItems = [];
+  bool _isLoadingItems = true;
+
   late Set<String> _selectedStartItemIds;
 
   @override
@@ -3896,9 +4181,34 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
       text: widget.hunt?.targetTimeInMinutes?.toString() ?? '',
     );
     _briefingImagePath = widget.hunt?.briefingImageUrl;
-
-    // NEU: Initialisiert das Set mit den bereits vorhandenen Start-Items
     _selectedStartItemIds = Set<String>.from(widget.hunt?.startingItemIds ?? []);
+
+    // REV2: Lade alle Items beim Start
+    _loadAllItems();
+  }
+
+  // REV2: Neue Methode zum Laden und Kombinieren aller Items
+  Future<void> _loadAllItems() async {
+    setState(() => _isLoadingItems = true);
+    
+    final globalItems = await _clueService.loadGlobalItems();
+    final huntItems = widget.hunt?.items.values.toList() ?? [];
+
+    // Kombinieren und Duplikate via Map vermeiden
+    final allItemsMap = { for (var item in huntItems) item.id : item };
+    for (var gItem in globalItems) {
+      allItemsMap.putIfAbsent(gItem.id, () => gItem);
+    }
+    
+    final combinedList = allItemsMap.values.toList();
+    combinedList.sort((a, b) => a.name.compareTo(b.name));
+
+    if (mounted) {
+      setState(() {
+        _allAvailableItems = combinedList;
+        _isLoadingItems = false;
+      });
+    }
   }
 
   @override
@@ -3938,11 +4248,9 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         briefingImageUrl: _briefingImagePath,
         targetTimeInMinutes: targetTime,
         clues: widget.hunt?.clues ?? {},
-        // ============================================================
-        // NEU: Speichert die Item-Daten mit ab
-        // ============================================================
-        items: widget.hunt?.items ?? {}, // Behält die Item-Bibliothek bei
-        startingItemIds: _selectedStartItemIds.toList(), // Speichert die Auswahl
+        items: widget.hunt?.items ?? {},
+        startingItemIds: _selectedStartItemIds.toList(),
+        geofenceTriggers: widget.hunt?.geofenceTriggers ?? [],
       );
 
       if (widget.hunt == null) {
@@ -3963,15 +4271,11 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Hole alle verfügbaren Items für die Checkliste
-    final allAvailableItems = widget.hunt?.items.values.toList() ?? [];
-    allAvailableItems.sort((a,b) => a.name.compareTo(b.name));
-
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.hunt == null
-            ? 'Neue Jagd erstellen'
-            : 'Jagd-Einstellungen'),
+            ? 'Neue Mission erstellen'
+            : 'Mission-Einstellungen'),
         actions: [
           IconButton(
             icon: const Icon(Icons.save),
@@ -3987,7 +4291,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(
-                labelText: 'Name der Jagd',
+                labelText: 'Name der Mission',
                 hintText: 'z.B. Schatzsuche im Park',
               ),
               validator: (value) {
@@ -3998,7 +4302,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 if (widget.existingHuntNames.any((element) =>
                     element.toLowerCase() == name.toLowerCase() &&
                     name.toLowerCase() != widget.hunt?.name.toLowerCase())) {
-                  return 'Eine Jagd mit diesem Namen existiert bereits.';
+                  return 'Eine Mission mit diesem Namen existiert bereits.';
                 }
                 return null;
               },
@@ -4015,42 +4319,53 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
             
-            // ============================================================
-            // NEU: Sektion für die Start-Ausrüstung
-            // ============================================================
             const SizedBox(height: 24),
             Text('Start-Ausrüstung', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            if (allAvailableItems.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16.0),
-                child: Text('Du musst zuerst Items in der Item-Bibliothek anlegen, um sie hier auswählen zu können.', textAlign: TextAlign.center),
-              )
-            else
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Column(
-                    children: allAvailableItems.map((item) {
-                      return CheckboxListTile(
-                        title: Text(item.name),
-                        subtitle: Text(item.id, style: const TextStyle(color: Colors.grey)),
-                        value: _selectedStartItemIds.contains(item.id),
-                        onChanged: (bool? value) {
-                          setState(() {
-                            if (value == true) {
-                              _selectedStartItemIds.add(item.id);
-                            } else {
-                              _selectedStartItemIds.remove(item.id);
-                            }
-                          });
-                        },
-                      );
-                    }).toList(),
+            _isLoadingItems
+              ? const Center(child: Padding(padding: EdgeInsets.all(16.0), child: CircularProgressIndicator()))
+              : _allAvailableItems.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16.0),
+                    child: Text('Du musst zuerst Items in der Item-Bibliothek oder der globalen Werkzeugkiste anlegen, um sie hier auswählen zu können.', textAlign: TextAlign.center),
+                  )
+                : Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Column(
+                        children: _allAvailableItems.map((item) {
+                          // REV2: Prüfen, ob das Item global ist
+                          final isGlobal = item.itemCategory == ItemCategory.INFO || item.itemCategory == ItemCategory.INTERACTIVE;
+                          
+                          return CheckboxListTile(
+                            title: Row(
+                              children: [
+                                Text(item.name),
+                                if (isGlobal) ...[
+                                  const SizedBox(width: 8),
+                                  const Icon(Icons.public, size: 16, color: Colors.cyan),
+                                ]
+                              ],
+                            ),
+                            subtitle: Text(
+                              isGlobal ? 'ID: ${item.id} (Global)' : 'ID: ${item.id}', 
+                              style: const TextStyle(color: Colors.grey)
+                            ),
+                            value: _selectedStartItemIds.contains(item.id),
+                            onChanged: (bool? value) {
+                              setState(() {
+                                if (value == true) {
+                                  _selectedStartItemIds.add(item.id);
+                                } else {
+                                  _selectedStartItemIds.remove(item.id);
+                                }
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            // ============================================================
             
             const SizedBox(height: 24),
             Text('Optionales Missions-Briefing', style: Theme.of(context).textTheme.titleLarge),
@@ -4604,7 +4919,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     if (enteredPassword == storedPassword || enteredPassword == backupPassword) {
       // ============================================================
       // KORREKTUR: Das Navigationsziel wurde geändert.
-      // Statt zum alten Dashboard navigieren wir jetzt zur neuen Liste der Schnitzeljagden.
+      // Statt zum alten Dashboard navigieren wir jetzt zur neuen Liste der Missionen.
       // ============================================================
       Navigator.pushReplacement(
         context,
@@ -4630,7 +4945,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Text(
-              'Admin-Zugang',
+              ' ',
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 20),
@@ -4671,7 +4986,7 @@ class ClueBasicInfoSection extends StatelessWidget {
   final String? codeToEdit;
   final List<String> existingCodes;
   final String? selectedRequiredItemId;
-  final List<Item> allAvailableItems; // Nimmt jetzt alle Items entgegen
+  final List<Item> availableItems; // GEÄNDERT: Nimmt jetzt direkt die Item-Liste
   final Function(String?) onRequiredItemChanged;
 
   const ClueBasicInfoSection({
@@ -4680,7 +4995,7 @@ class ClueBasicInfoSection extends StatelessWidget {
     this.codeToEdit,
     required this.existingCodes,
     this.selectedRequiredItemId,
-    required this.allAvailableItems,
+    required this.availableItems, // GEÄNDERT
     required this.onRequiredItemChanged,
   });
 
@@ -4726,40 +5041,28 @@ class ClueBasicInfoSection extends StatelessWidget {
     required String? currentValue,
     required ValueChanged<String?> onChanged,
   }) {
-    // Verwendet jetzt die übergebene Liste
-    final items = allAvailableItems..sort((a, b) => a.name.compareTo(b.name));
+    // GEÄNDERT: Verwendet die übergebene Liste
+    final items = List<Item>.from(availableItems)
+      ..sort((a, b) => a.name.compareTo(b.name));
 
     final dropdownItems = [
       const DropdownMenuItem<String>(
         value: null,
         child: Text('Kein Item', style: TextStyle(fontStyle: FontStyle.italic)),
       ),
-      // Baut die Dropdown-Items mit dem "(Global)"-Zusatz
       ...items.map((item) {
         return DropdownMenuItem<String>(
           value: item.id,
-          child: Row(
-            children: [
-              Text(item.name),
-              if (item.itemCategory != ItemCategory.REGULAR) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '(Global)',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontStyle: FontStyle.italic,
-                    color: Colors.grey[400],
-                  ),
-                )
-              ]
-            ],
-          ),
+          child: Text(item.name),
         );
       }),
     ];
 
+    // Stellt sicher, dass der aktuell ausgewählte Wert auch in der Liste existiert.
+    final finalValue = items.any((item) => item.id == currentValue) ? currentValue : null;
+
     return DropdownButtonFormField<String>(
-      value: currentValue,
+      value: finalValue,
       items: dropdownItems,
       onChanged: onChanged,
       decoration: InputDecoration(
@@ -4920,6 +5223,77 @@ class ClueContentSection extends StatelessWidget {
 ```
 
 ---
+## lib/features/admin/widgets/clue_linking_section.dart
+
+```
+// lib/features/admin/widgets/clue_linking_section.dart
+
+import 'package:flutter/material.dart';
+import '../../../data/models/clue.dart';
+
+class ClueLinkingSection extends StatelessWidget {
+  final bool isFinalClue;
+  final Function(bool?) onFinalClueChanged;
+  final TextEditingController nextClueCodeController;
+  final bool autoTriggerNextClue;
+  final Function(bool?) onAutoTriggerChanged;
+  final RiddleType riddleType; // Benötigt, um bei Entscheidungen auszublenden
+
+  const ClueLinkingSection({
+    super.key,
+    required this.isFinalClue,
+    required this.onFinalClueChanged,
+    required this.nextClueCodeController,
+    required this.autoTriggerNextClue,
+    required this.onAutoTriggerChanged,
+    required this.riddleType,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Nächster Schritt',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
+        ),
+        const SizedBox(height: 8),
+        CheckboxListTile(
+          title: const Text('Dies ist die finale Station der Mission'),
+          subtitle: const Text('Beendet die Mission, wenn der Spieler hier ankommt.'),
+          value: isFinalClue,
+          onChanged: onFinalClueChanged,
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+        ),
+        // Blendet die folgenden Optionen aus, wenn es die finale Station ist ODER ein Entscheidungsrätsel
+        if (!isFinalClue && riddleType != RiddleType.DECISION) ...[
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: nextClueCodeController,
+            decoration: const InputDecoration(
+              labelText: 'Code für nächste Station (optional)',
+              hintText: 'z.B. ADLER3',
+            ),
+          ),
+          CheckboxListTile(
+            title: const Text('Nächste Station automatisch starten'),
+            subtitle: const Text('Animiert die Eingabe des nächsten Codes.'),
+            value: autoTriggerNextClue,
+            onChanged: onAutoTriggerChanged,
+            controlAffinity: ListTileControlAffinity.leading,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+          ),
+        ]
+      ],
+    );
+  }
+}
+```
+
+---
 ## lib/features/admin/widgets/clue_riddle_section.dart
 
 ```
@@ -4932,9 +5306,10 @@ import '../../../data/models/clue.dart';
 import '../../../data/models/item.dart';
 
 class ClueRiddleSection extends StatelessWidget {
-  final List<Item> allAvailableItems; // Empfängt die Item-Liste
+  // Controllers
   final TextEditingController questionController;
   final TextEditingController answerController;
+  final TextEditingController patternAnswerController;
   final TextEditingController hint1Controller;
   final TextEditingController hint2Controller;
   final TextEditingController option1Controller;
@@ -4949,26 +5324,26 @@ class ClueRiddleSection extends StatelessWidget {
   final TextEditingController longitudeController;
   final TextEditingController radiusController;
   final TextEditingController rewardTextController;
-  final TextEditingController nextClueCodeController;
+
+  // State Variables
   final RiddleType riddleType;
   final bool isFetchingLocation;
   final String? backgroundImagePath;
   final String? selectedRewardItemId;
-  final bool isFinalClue;
-  final bool autoTriggerNextClue;
+  final List<Item> availableItems;
+
+  // Callbacks
   final Function(RiddleType?) onRiddleTypeChanged;
   final VoidCallback onGetCurrentLocation;
   final VoidCallback onPickGpsBackgroundImage;
   final VoidCallback onRemoveGpsBackgroundImage;
   final Function(String?) onRewardItemChanged;
-  final Function(bool?) onFinalClueChanged;
-  final Function(bool?) onAutoTriggerChanged;
 
   const ClueRiddleSection({
     super.key,
-    required this.allAvailableItems, // Benötigt die Item-Liste
     required this.questionController,
     required this.answerController,
+    required this.patternAnswerController,
     required this.hint1Controller,
     required this.hint2Controller,
     required this.option1Controller,
@@ -4983,20 +5358,16 @@ class ClueRiddleSection extends StatelessWidget {
     required this.longitudeController,
     required this.radiusController,
     required this.rewardTextController,
-    required this.nextClueCodeController,
     required this.riddleType,
     required this.isFetchingLocation,
     this.backgroundImagePath,
     this.selectedRewardItemId,
-    required this.isFinalClue,
-    required this.autoTriggerNextClue,
+    required this.availableItems,
     required this.onRiddleTypeChanged,
     required this.onGetCurrentLocation,
     required this.onPickGpsBackgroundImage,
     required this.onRemoveGpsBackgroundImage,
     required this.onRewardItemChanged,
-    required this.onFinalClueChanged,
-    required this.onAutoTriggerChanged,
   });
 
   @override
@@ -5009,7 +5380,7 @@ class ClueRiddleSection extends StatelessWidget {
           _buildSectionHeader(context, 'Rätsel-Details'),
           TextFormField(
             controller: questionController,
-            decoration: const InputDecoration(labelText: 'Aufgabenstellung / Frage', hintText: 'z.B. Welchen Weg schlägst du ein?'),
+            decoration: const InputDecoration(labelText: 'Aufgabenstellung / Frage', hintText: 'z.B. Verbinde die magischen Siegel.'),
             validator: (v) => (v == null || v.isEmpty) ? 'Aufgabenstellung erforderlich' : null,
           ),
           const SizedBox(height: 16),
@@ -5020,6 +5391,7 @@ class ClueRiddleSection extends StatelessWidget {
               DropdownMenuItem(value: RiddleType.MULTIPLE_CHOICE, child: Text('Multiple-Choice')),
               DropdownMenuItem(value: RiddleType.DECISION, child: Text('Entscheidung (Verzweigung)')),
               DropdownMenuItem(value: RiddleType.GPS, child: Text('GPS-Ort finden')),
+              DropdownMenuItem(value: RiddleType.PATTERN_TRACE, child: Text('Muster verbinden')),
             ],
             onChanged: onRiddleTypeChanged,
             decoration: const InputDecoration(labelText: 'Art des Rätsels'),
@@ -5029,10 +5401,12 @@ class ClueRiddleSection extends StatelessWidget {
             _buildGpsRiddleFields(context)
           else if (riddleType == RiddleType.DECISION)
             _buildDecisionRiddleFields(context)
+          else if (riddleType == RiddleType.PATTERN_TRACE)
+            _buildPatternTraceRiddleFields(context)
           else
             _buildTextRiddleFields(context),
           const Divider(height: 40, thickness: 1),
-          _buildSectionHeader(context, 'Belohnung & Nächster Schritt'),
+          _buildSectionHeader(context, 'Belohnung bei Rätsel-Lösung'),
           _buildItemDropdown(
             label: 'Belohnungs-Item (optional)',
             hint: 'Spieler erhält dieses Item nach dem Lösen des Rätsels',
@@ -5040,99 +5414,61 @@ class ClueRiddleSection extends StatelessWidget {
             onChanged: onRewardItemChanged,
           ),
           const SizedBox(height: 16),
-          CheckboxListTile(
-            title: const Text('Dies ist der finale Hinweis der Mission'),
-            subtitle: const Text('Löst der Spieler dieses Rätsel, ist die Jagd beendet.'),
-            value: isFinalClue,
-            onChanged: onFinalClueChanged,
-            controlAffinity: ListTileControlAffinity.leading,
-          ),
-          const SizedBox(height: 16),
           TextFormField(
             controller: rewardTextController,
-            decoration: InputDecoration(
-              labelText: isFinalClue ? 'Finaler Erfolgs-Text' : 'Belohnungs-Text (optional)',
+            decoration: const InputDecoration(
+              labelText: 'Belohnungs-Text (optional)',
               hintText: 'z.B. Gut gemacht, Agent!',
             ),
             maxLines: 3,
-            validator: (v) {
-              if (isFinalClue && (v == null || v.isEmpty)) {
-                return 'Finaler Text ist für den letzten Hinweis erforderlich.';
-              }
-              return null;
-            },
           ),
-          if (!isFinalClue && riddleType != RiddleType.DECISION) ...[
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: nextClueCodeController,
-              decoration: const InputDecoration(
-                labelText: 'Code für nächsten Hinweis (optional)',
-                hintText: 'z.B. ADLER3',
-              ),
-            ),
-            CheckboxListTile(
-              title: const Text('Nächsten Hinweis automatisch starten'),
-              subtitle: const Text('Animiert die Eingabe des nächsten Codes.'),
-              value: autoTriggerNextClue,
-              onChanged: onAutoTriggerChanged,
-              controlAffinity: ListTileControlAffinity.leading,
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-            ),
-          ],
         ],
       ),
     );
   }
 
-  Widget _buildItemDropdown({
-    required String label,
-    required String hint,
-    required String? currentValue,
-    required ValueChanged<String?> onChanged,
-  }) {
-    final items = allAvailableItems..sort((a, b) => a.name.compareTo(b.name));
-
-    final dropdownItems = [
-      const DropdownMenuItem<String>(
-        value: null,
-        child: Text('Kein Item', style: TextStyle(fontStyle: FontStyle.italic)),
-      ),
-      ...items.map((item) {
-        return DropdownMenuItem<String>(
-          value: item.id,
-          child: Row(
-            children: [
-              Text(item.name),
-              if (item.itemCategory != ItemCategory.REGULAR) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '(Global)',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontStyle: FontStyle.italic,
-                    color: Colors.grey[400],
-                  ),
-                )
-              ]
-            ],
+  Widget _buildPatternTraceRiddleFields(BuildContext context) {
+    return Column(
+      children: [
+        // ===== NEU: Visuelle Hilfe für den Admin =====
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.black.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.white12),
           ),
-        );
-      }),
-    ];
-
-    return DropdownButtonFormField<String>(
-      value: currentValue,
-      items: dropdownItems,
-      onChanged: onChanged,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-      ),
+          child: const Text(
+            "Punkte-Layout:\n1 - 2 - 3\n4 - 5 - 6\n7 - 8 - 9",
+            style: TextStyle(fontFamily: 'monospace', fontSize: 16, height: 1.5),
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: patternAnswerController,
+          decoration: const InputDecoration(
+            labelText: 'Korrekte Muster-Sequenz',
+            hintText: 'z.B. 1-3-5-4 (Zahlen 1-9, mit Bindestrich)',
+          ),
+          validator: (v) {
+            if (v == null || v.isEmpty) return 'Muster erforderlich.';
+            final pattern = RegExp(r'^[1-9](-[1-9])*$');
+            if (!pattern.hasMatch(v)) {
+              return 'Ungültiges Format. Nur Zahlen 1-9 mit Bindestrich.';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 16),
+        _buildSectionHeader(context, 'Gestaffelte Hilfe (Optional)'),
+        TextFormField(controller: hint1Controller, decoration: const InputDecoration(labelText: 'Hilfe nach 2 Fehlversuchen')),
+        const SizedBox(height: 8),
+        TextFormField(controller: hint2Controller, decoration: const InputDecoration(labelText: 'Hilfe nach 4 Fehlversuchen')),
+      ],
     );
   }
-  
+
   Widget _buildGpsRiddleFields(BuildContext context) {
     return Column(
       children: [
@@ -5312,13 +5648,48 @@ class ClueRiddleSection extends StatelessWidget {
     ]);
   }
 
+  Widget _buildItemDropdown({
+    required String label,
+    required String hint,
+    required String? currentValue,
+    required ValueChanged<String?> onChanged,
+  }) {
+    final items = List<Item>.from(availableItems)
+      ..sort((a, b) => a.name.compareTo(b.name));
+
+    final dropdownItems = [
+      const DropdownMenuItem<String>(
+        value: null,
+        child: Text('Kein Item', style: TextStyle(fontStyle: FontStyle.italic)),
+      ),
+      ...items.map((item) {
+        return DropdownMenuItem<String>(
+          value: item.id,
+          child: Text(item.name),
+        );
+      }),
+    ];
+
+    final finalValue = items.any((item) => item.id == currentValue) ? currentValue : null;
+
+    return DropdownButtonFormField<String>(
+      value: finalValue,
+      items: dropdownItems,
+      onChanged: onChanged,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+      ),
+    );
+  }
+
   Widget _buildSectionHeader(BuildContext context, String title) {
     return Padding(
       padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
       child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)),
     );
   }
-}
+}
 ```
 
 ---
@@ -5330,9 +5701,10 @@ class ClueRiddleSection extends StatelessWidget {
 import 'dart:async';
 import 'package:clue_master/features/clue/gps_navigation_screen.dart';
 import 'package:clue_master/features/shared/game_header.dart';
+import 'package:clue_master/features/shared/widgets/pattern_trace_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart'; // NEUER IMPORT
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:vibration/vibration.dart';
 import 'package:clue_master/features/clue/mission_evaluation_screen.dart';
 
@@ -5341,6 +5713,7 @@ import '../../core/services/sound_service.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
+import '../../data/models/item.dart';
 import '../shared/media_widgets.dart';
 
 class ClueDetailScreen extends StatefulWidget {
@@ -5365,12 +5738,18 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   final _scrollController = ScrollController();
   final _soundService = SoundService();
 
+  Map<String, Item> _allAvailableItems = {};
+
   bool _isSolved = false;
   String? _errorMessage;
   bool _contentVisible = false;
   int _localFailedAttempts = 0;
+  
   bool _hint1Triggered = false;
   bool _hint2Triggered = false;
+  Timer? _hint2Timer;
+  bool _isHint2ButtonVisible = false;
+
   Timer? _stopwatchTimer;
   Duration _elapsedDuration = Duration.zero;
   bool _hasAccess = false;
@@ -5378,8 +5757,10 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _loadAllItems();
     _checkAccess();
-    _isSolved = widget.clue.solved;
+    
+    _isSolved = widget.clue.solved && !widget.clue.isDecisionRiddle;
 
     if (_hasAccess && !widget.clue.hasBeenViewed) {
       widget.clue.hasBeenViewed = true;
@@ -5400,7 +5781,22 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _scrollController.dispose();
     _soundService.dispose();
     _stopwatchTimer?.cancel();
+    _hint2Timer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadAllItems() async {
+    final globalItems = await _clueService.loadGlobalItems();
+    final huntItems = widget.hunt.items;
+    final allItemsMap = Map<String, Item>.from(huntItems);
+    for (var gItem in globalItems) {
+      allItemsMap.putIfAbsent(gItem.id, () => gItem);
+    }
+    if (mounted) {
+      setState(() {
+        _allAvailableItems = allItemsMap;
+      });
+    }
   }
 
   void _checkAccess() {
@@ -5437,11 +5833,17 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 
-  void _checkAnswer({String? userAnswer}) async {
-    final correctAnswer = widget.clue.answer?.trim().toLowerCase();
-    final providedAnswer = (userAnswer ?? _answerController.text).trim().toLowerCase();
+  void _checkAnswer({String? userAnswer, bool? isPatternCorrect}) async {
+    bool isCorrect = false;
+    if (isPatternCorrect != null) {
+      isCorrect = isPatternCorrect;
+    } else {
+      final correctAnswer = widget.clue.answer?.trim().toLowerCase();
+      final providedAnswer = (userAnswer ?? _answerController.text).trim().toLowerCase();
+      isCorrect = (correctAnswer == providedAnswer);
+    }
 
-    if (correctAnswer == providedAnswer) {
+    if (isCorrect) {
       await _solveRiddle();
     } else {
       Vibration.vibrate(pattern: [0, 200, 100, 200]);
@@ -5514,21 +5916,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
   
   Future<void> _makeDecision(int choiceIndex) async {
-    if (!mounted || _isSolved) return;
+    if (!mounted) return;
 
     Vibration.vibrate(duration: 50);
     _soundService.playSound(SoundEffect.buttonClick);
     
     _awardItemReward();
-
-    widget.clue.solved = true;
-    await _saveHuntProgressInHuntFile(widget.clue);
-
-    if (mounted) {
-      setState(() {
-        _isSolved = true;
-      });
-    }
 
     String? nextCode;
     if (widget.clue.decisionNextClueCodes != null && widget.clue.decisionNextClueCodes!.length > choiceIndex) {
@@ -5544,7 +5937,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     final rewardItemId = widget.clue.rewardItemId;
     if (rewardItemId != null && rewardItemId.isNotEmpty) {
       if (widget.huntProgress.collectedItemIds.add(rewardItemId)) {
-        final item = widget.hunt.items[rewardItemId];
+        final item = _allAvailableItems[rewardItemId];
         final itemName = item?.name ?? 'unbekannter Gegenstand';
         
         ScaffoldMessenger.of(context).showSnackBar(
@@ -5563,9 +5956,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 
-  // ============================================================
-  // NEUE METHODE: Dialog für manuelle Hinweis-Anforderung
-  // ============================================================
   Future<void> _showHintConfirmationDialog(int hintLevel) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -5591,6 +5981,15 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         widget.huntProgress.hintsUsed++;
         if (hintLevel == 1) {
           _hint1Triggered = true;
+          if (widget.clue.hint2 != null) {
+            _hint2Timer = Timer(const Duration(seconds: 30), () {
+              if (mounted) {
+                setState(() {
+                  _isHint2ButtonVisible = true;
+                });
+              }
+            });
+          }
         } else if (hintLevel == 2) {
           _hint2Triggered = true;
         }
@@ -5635,7 +6034,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                     if (widget.clue.isRiddle) ...[
                       const Divider(
                           height: 24, thickness: 1, color: Colors.white24),
-                      if (_isSolved)
+                      if (_isSolved && !widget.clue.isDecisionRiddle)
                         _buildRewardWidget()
                       else
                         _buildRiddleWidget(),
@@ -5665,7 +6064,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     );
   }
   
+  // ===== HIER IST DIE ÄNDERUNG =====
   Widget _buildAccessDeniedScreen() {
+    final requiredItemId = widget.clue.requiredItemId;
+    final requiredItem = _allAvailableItems[requiredItemId];
+    final itemName = requiredItem?.name ?? 'einem unbekannten Gegenstand';
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32.0),
@@ -5679,11 +6083,21 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
               style: TextStyle(fontSize: 24, color: Colors.white, fontFamily: 'SpecialElite'),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Du benötigst einen bestimmten Gegenstand, um diese Information entschlüsseln zu können. Suche an anderen Orten weiter.',
-              style: TextStyle(color: Colors.white70, fontSize: 16),
+            const SizedBox(height: 16),
+            // NEUER, DYNAMISCHER TEXT
+            RichText(
               textAlign: TextAlign.center,
+              text: TextSpan(
+                style: const TextStyle(color: Colors.white70, fontSize: 16, height: 1.4),
+                children: [
+                  const TextSpan(text: 'Du benötigst '),
+                  TextSpan(
+                    text: itemName,
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amber),
+                  ),
+                  const TextSpan(text: ', um diese Information entschlüsseln zu können. Suche an anderen Orten weiter.'),
+                ],
+              ),
             ),
             const SizedBox(height: 24),
              ElevatedButton(
@@ -5697,7 +6111,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildRewardWidget() {
-     return Card(
+   return Card(
       color: Colors.green.withOpacity(0.2),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -5707,7 +6121,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             Icon(Icons.check_circle_outline,
                 color: Colors.greenAccent.withOpacity(0.8), size: 40),
             const SizedBox(height: 12),
-            // GEÄNDERT: Markdown für Formatierung
             MarkdownBody(
               data: widget.clue.rewardText ?? 'Gut gemacht!',
               styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
@@ -5729,16 +6142,46 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         return _buildTextualRiddleWidget(isMultipleChoice: true);
       case RiddleType.DECISION:
         return _buildDecisionRiddleWidget();
+      case RiddleType.PATTERN_TRACE:
+        return _buildPatternTraceRiddleWidget();
       case RiddleType.TEXT:
       default:
         return _buildTextualRiddleWidget(isMultipleChoice: false);
     }
   }
 
+  Widget _buildPatternTraceRiddleWidget() {
+    return Column(
+      children: [
+        MarkdownBody(
+          data: widget.clue.question!,
+          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+            p: const TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+            textAlign: WrapAlignment.center,
+          ),
+        ),
+        const SizedBox(height: 24),
+        PatternTraceWidget(
+          correctPattern: widget.clue.patternAnswer!,
+          onPatternSubmitted: (isCorrect) {
+            _checkAnswer(isPatternCorrect: isCorrect);
+          },
+        ),
+        if (_errorMessage != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 16.0),
+            child: Text(_errorMessage!,
+                style: const TextStyle(color: Colors.redAccent, fontSize: 16)),
+          ),
+        _buildHintSection(),
+      ],
+    );
+  }
+
   Widget _buildDecisionRiddleWidget() {
     return Column(
       children: [
-        // GEÄNDERT: Markdown für Formatierung
         MarkdownBody(
           data: widget.clue.question!,
           styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
@@ -5765,7 +6208,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Widget _buildGpsRiddlePrompt() {
     return Column(
       children: [
-        // GEÄNDERT: Markdown für Formatierung
         MarkdownBody(
           data: widget.clue.question!,
           styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
@@ -5791,7 +6233,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Widget _buildTextualRiddleWidget({required bool isMultipleChoice}) {
     return Column(
       children: [
-        // GEÄNDERT: Markdown für Formatierung
         MarkdownBody(
           data: widget.clue.question!,
           styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
@@ -5810,14 +6251,13 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             child: Text(_errorMessage!,
                 style: const TextStyle(color: Colors.redAccent, fontSize: 16)),
           ),
-        // GEÄNDERT: Ruft die neue Methode für den Hinweis-Bereich auf
         _buildHintSection(),
       ],
     );
   }
 
   Widget _buildMultipleChoiceOptions() {
-     return Column(
+   return Column(
       children: (widget.clue.options ?? []).map((option) {
         return Container(
           width: double.infinity,
@@ -5832,7 +6272,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildTextAnswerField() {
-     return Row(
+   return Row(
       children: [
         Expanded(
           child: TextField(
@@ -5857,7 +6297,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildHintCard(int level, String hintText) {
-     return Card(
+   return Card(
       margin: const EdgeInsets.only(top: 24),
       color: Colors.amber.withOpacity(0.2),
       child: Padding(
@@ -5866,7 +6306,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           children: [
             const Icon(Icons.lightbulb_outline, color: Colors.amber),
             const SizedBox(width: 12),
-            // GEÄNDERT: Markdown für Formatierung im Hinweis
             Expanded(child: MarkdownBody(data: "Hilfe $level: $hintText")),
           ],
         ),
@@ -5874,9 +6313,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     ); 
   }
 
-  // ============================================================
-  // NEUES WIDGET: Baut den gesamten Hinweis-Bereich auf
-  // ============================================================
   Widget _buildHintSection() {
     return Column(
       children: [
@@ -5886,17 +6322,15 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         if (_hint2Triggered && widget.clue.hint2 != null)
           _buildHintCard(2, widget.clue.hint2!),
 
-        if (_localFailedAttempts >= 4 && !_hint2Triggered && widget.clue.hint2 != null)
-          _buildHintRequestButton(2)
-        else if (_localFailedAttempts >= 2 && !_hint1Triggered && widget.clue.hint1 != null)
+        if (widget.clue.hint1 != null && !_hint1Triggered)
           _buildHintRequestButton(1),
+
+        if (_isHint2ButtonVisible && !_hint2Triggered)
+          _buildHintRequestButton(2),
       ],
     );
   }
 
-  // ============================================================
-  // NEUES WIDGET: Baut den Anforderungs-Button
-  // ============================================================
   Widget _buildHintRequestButton(int hintLevel) {
     return Padding(
       padding: const EdgeInsets.only(top: 24.0),
@@ -5911,7 +6345,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       ),
     );
   }
-}
+}
 ```
 
 ---
@@ -6492,7 +6926,7 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
                       onPressed: () {
                         Navigator.of(context).popUntil((route) => route.isFirst);
                       },
-                      child: const Text('Neue Jagd auswählen', style: TextStyle(fontSize: 16)),
+                      child: const Text('Neue Mission auswählen', style: TextStyle(fontSize: 16)),
                     ),
                   ],
                 ),
@@ -7505,6 +7939,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:flutter/material.dart';
+// import 'package:flutter_svg/flutter_svg.dart'; // Nicht mehr benötigt
+
 import '../../core/services/clue_service.dart';
 import '../../data/models/hunt.dart';
 import 'home_screen.dart';
@@ -7523,10 +7959,6 @@ class HuntSelectionScreen extends StatefulWidget {
 class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
   final ClueService _clueService = ClueService();
   List<Hunt> _hunts = [];
-  
-  // ============================================================
-  // NEU: Speichert die laufenden Spielstände
-  // ============================================================
   Map<String, HuntProgress> _ongoingProgress = {};
   bool _isLoading = true;
 
@@ -7539,7 +7971,6 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
   Future<void> _loadData() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
-    // Lade beides: die Jagden und die laufenden Spielstände
     final loadedHunts = await _clueService.loadHunts();
     final loadedProgress = await _clueService.loadOngoingProgress();
     if (mounted) {
@@ -7551,16 +7982,12 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     }
   }
 
-  // ============================================================
-  // ANGEPASST: Nimmt jetzt einen HuntProgress entgegen
-  // ============================================================
   void _navigateToGame(Hunt hunt, HuntProgress progress) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
         settings: const RouteSettings(name: HomeScreen.routeName),
         builder: (_) {
-          // Das Briefing wird nur beim allerersten Start gezeigt
           if (hunt.briefingText != null &&
               hunt.briefingText!.trim().isNotEmpty &&
               progress.startTime == null) {
@@ -7574,15 +8001,10 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         },
       ),
     );
-    // Lade die Daten neu, falls sich der Fortschritt geändert hat
     _loadData();
   }
 
-  // ============================================================
-  // KOMPLETT ÜBERARBEITET: Die Kernlogik für das Fortsetzen
-  // ============================================================
   void _selectHunt(Hunt hunt) async {
-    // Prüft, ob ein gespeicherter Spielstand für diese Jagd existiert
     final savedProgress = _ongoingProgress[hunt.name];
 
     if (savedProgress != null) {
@@ -7591,7 +8013,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         builder: (context) => AlertDialog(
           title: const Text('Mission fortsetzen?'),
           content: const Text(
-              'Du hast bei dieser Jagd bereits Fortschritt erzielt. Möchtest du weiterspielen oder von vorne beginnen?'),
+              'Du hast bei dieser Mission bereits Fortschritt erzielt. Möchtest du weiterspielen oder von vorne beginnen?'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, 'continue'),
@@ -7606,14 +8028,11 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
       );
 
       if (choice == 'reset') {
-        // Entferne den alten Spielstand
         _ongoingProgress.remove(hunt.name);
         await _clueService.saveOngoingProgress(_ongoingProgress);
-        // Setze die Hinweise in der Jagd-Datei zurück
         await _clueService.resetHuntProgress(hunt);
         final allHunts = await _clueService.loadHunts();
         final freshHunt = allHunts.firstWhere((h) => h.name == hunt.name);
-        // Erstelle einen komplett neuen, leeren Fortschritt
         final newProgress = HuntProgress(
           huntName: freshHunt.name,
           collectedItemIds: Set<String>.from(freshHunt.startingItemIds),
@@ -7621,11 +8040,9 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         _navigateToGame(freshHunt, newProgress);
 
       } else if (choice == 'continue') {
-        // Lade den gespeicherten Fortschritt und starte das Spiel
         _navigateToGame(hunt, savedProgress);
       }
     } else {
-      // Kein Fortschritt vorhanden, starte ein neues Spiel
       final newProgress = HuntProgress(
         huntName: hunt.name,
         collectedItemIds: Set<String>.from(hunt.startingItemIds),
@@ -7651,7 +8068,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('Die Jagd "$result" wurde erfolgreich importiert.'),
+            content: Text('Die Mission "$result" wurde erfolgreich importiert.'),
             backgroundColor: Colors.green),
       );
       _loadData();
@@ -7674,8 +8091,9 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const AutoSizeText(
-          'Schnitzeljagd auswählen',
+          'MISSIONS',
           maxLines: 1,
+          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 2),
         ),
         actions: [
           IconButton(
@@ -7725,7 +8143,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(16.0),
                     child: Text(
-                      'Keine Schnitzeljagden verfügbar. Bitte importiere eine .cluemaster Datei.',
+                      'Keine Missionen verfügbar. Bitte importiere eine .cluemaster Datei.',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
@@ -7739,25 +8157,27 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                     final hasProgress = _ongoingProgress.containsKey(hunt.name);
 
                     return Card(
-                      margin: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
-                      elevation: 2,
+                      clipBehavior: Clip.antiAlias,
+                      margin: const EdgeInsets.symmetric(vertical: 6.0),
                       child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                            vertical: 10, horizontal: 16),
                         leading: CircleAvatar(
-                          backgroundColor: hasProgress
-                              ? Colors.amber.withOpacity(0.2)
-                              : Colors.grey.withOpacity(0.2),
-                          child: Icon(
-                            hasProgress ? Icons.play_arrow : Icons.arrow_forward,
-                            color: hasProgress ? Colors.amber : Colors.white,
+                          backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                          child: Text(
+                            '${index + 1}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
                           ),
                         ),
-                        title: Text(hunt.name),
-                        subtitle: Text(hasProgress
-                            ? "Mission fortsetzen"
-                            : "Neue Mission starten"),
+                        title: Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text('${hunt.clues.length} Stationen'),
+                        // REV1 KORRIGIERT: Verwendung von Material Icons statt SVG
+                        trailing: Icon(
+                          hasProgress ? Icons.replay_circle_filled_outlined : Icons.rocket_launch_outlined,
+                          color: hasProgress ? Colors.greenAccent : Colors.amber,
+                          size: 32,
+                        ),
                         onTap: () => _selectHunt(hunt),
                       ),
                     );
@@ -7765,12 +8185,12 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                 ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _importHunt,
-        label: const Text('Jagd importieren'),
+        label: const Text('Mission importieren'),
         icon: const Icon(Icons.file_download),
       ),
     );
   }
-}
+}
 ```
 
 ---
@@ -7876,12 +8296,14 @@ class _SplashScreenState extends State<SplashScreen> {
 // lib/features/inventory/inventory_screen.dart
 
 import 'package:flutter/material.dart';
+import '../../core/services/clue_service.dart';
 import '../../data/models/hunt_progress.dart';
 import '../../data/models/item.dart';
 import '../../data/models/hunt.dart';
 import 'item_detail_screen.dart';
 
-class InventoryScreen extends StatelessWidget {
+// WICHTIG: In ein StatefulWidget umgewandelt, um Daten laden zu können.
+class InventoryScreen extends StatefulWidget {
   final Hunt hunt;
   final HuntProgress huntProgress;
 
@@ -7892,21 +8314,53 @@ class InventoryScreen extends StatelessWidget {
   });
 
   @override
+  State<InventoryScreen> createState() => _InventoryScreenState();
+}
+
+class _InventoryScreenState extends State<InventoryScreen> {
+  final ClueService _clueService = ClueService();
+  
+  // Speichert ALLE Items (lokal + global)
+  Map<String, Item> _allCollectableItems = {}; 
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAllItems();
+  }
+
+  // KORREKTUR: Diese Methode lädt jetzt BEIDE Item-Listen und kombiniert sie.
+  Future<void> _loadAllItems() async {
+    setState(() => _isLoading = true);
+
+    // 1. Lade die globalen Items
+    final globalItems = await _clueService.loadGlobalItems();
+    
+    // 2. Nimm die Items aus der aktuellen Mission
+    final huntItems = widget.hunt.items;
+
+    // 3. Kombiniere beide Listen in einer Map.
+    // Die Map verhindert Duplikate, falls eine ID in beiden Listen vorkommen sollte.
+    final allItemsMap = Map<String, Item>.from(huntItems);
+    for (var gItem in globalItems) {
+      allItemsMap.putIfAbsent(gItem.id, () => gItem);
+    }
+
+    if (mounted) {
+      setState(() {
+        _allCollectableItems = allItemsMap;
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // ============================================================
-    // NEU: Lädt jetzt auch die globalen Items
-    // ============================================================
-    final List<Item> collectedItems = huntProgress.collectedItemIds
-        .map((itemId) {
-          // Prüfe zuerst, ob es ein jagd-spezifisches Item ist
-          if (hunt.items.containsKey(itemId)) {
-            return hunt.items[itemId];
-          }
-          // Ansonsten wird es ein globales Item sein (diese müssen wir später noch laden)
-          // Fürs Erste gehen wir davon aus, dass die ID in hunt.items existiert.
-          return hunt.items[itemId];
-        })
-        .where((item) => item != null)
+    // KORREKTUR: Baut die Liste der gesammelten Items aus der kombinierten Map.
+    final List<Item> collectedItems = widget.huntProgress.collectedItemIds
+        .map((itemId) => _allCollectableItems[itemId]) // Sucht in der kombinierten Map
+        .where((item) => item != null) // Filtert ungültige IDs heraus
         .cast<Item>()
         .toList();
 
@@ -7916,9 +8370,11 @@ class InventoryScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Rucksack / Inventar'),
       ),
-      body: collectedItems.isEmpty
-          ? _buildEmptyState()
-          : _buildItemGrid(context, collectedItems),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : collectedItems.isEmpty
+              ? _buildEmptyState()
+              : _buildItemGrid(context, collectedItems),
     );
   }
 
@@ -7966,6 +8422,8 @@ class InventoryScreen extends StatelessWidget {
   }
 
   Widget _buildItemTile(BuildContext context, Item item) {
+    final isGlobal = item.itemCategory != ItemCategory.REGULAR;
+
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -7986,7 +8444,12 @@ class InventoryScreen extends StatelessWidget {
                 color: Colors.black.withOpacity(0.3),
                 child: Padding(
                   padding: const EdgeInsets.all(8.0),
-                  child: Icon(Icons.inventory_2_outlined, size: 40, color: Colors.amber[200]),
+                  // KORREKTUR: Zeigt ein passendes Icon für Werkzeuge
+                  child: Icon(
+                    isGlobal ? Icons.construction : Icons.inventory_2_outlined,
+                    size: 40,
+                    color: Colors.amber[200],
+                  ),
                 ),
               ),
             ),
@@ -8006,6 +8469,7 @@ class InventoryScreen extends StatelessWidget {
     );
   }
 }
+//weiter 
 ```
 
 ---
@@ -8014,15 +8478,13 @@ class InventoryScreen extends StatelessWidget {
 ```
 // lib/features/inventory/item_detail_screen.dart
 
+import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart'; // NEUER IMPORT
 import '../../data/models/item.dart';
-import '../../data/models/clue.dart';
 import '../shared/media_widgets.dart';
 import '../shared/widgets/flashlight_widget.dart';
 import '../shared/widgets/info_item_widgets.dart';
 import '../shared/widgets/caesar_cipher_widget.dart';
-import '../shared/widgets/magnifying_glass_widget.dart';
 
 class ItemDetailScreen extends StatelessWidget {
   final Item item;
@@ -8047,11 +8509,9 @@ class ItemDetailScreen extends StatelessWidget {
             if (item.description != null && item.description!.isNotEmpty) ...[
               _buildSectionHeader(context, 'Beschreibung'),
               const SizedBox(height: 8),
-              // GEÄNDERT: Markdown anstelle von Text
-              MarkdownBody(
-                data: item.description!,
-                styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
-                    .copyWith(p: const TextStyle(fontSize: 16, height: 1.4)),
+              Text(
+                item.description!,
+                style: const TextStyle(fontSize: 16, height: 1.4),
               ),
               const SizedBox(height: 24),
             ],
@@ -8067,11 +8527,9 @@ class ItemDetailScreen extends StatelessWidget {
                       const Icon(Icons.search, color: Colors.amber),
                       const SizedBox(width: 12),
                       Expanded(
-                        // GEÄNDERT: Markdown anstelle von Text
-                        child: MarkdownBody(
-                          data: item.examineText!,
-                          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
-                              .copyWith(p: const TextStyle(fontStyle: FontStyle.italic)),
+                        child: Text(
+                          item.examineText!,
+                          style: const TextStyle(fontStyle: FontStyle.italic),
                         ),
                       ),
                     ],
@@ -8095,6 +8553,7 @@ class ItemDetailScreen extends StatelessWidget {
     );
   }
 
+  // FINALE KORREKTUR: Baut alle Widgets direkt, ohne Dummy-Clue
   Widget _buildMediaWidgetForItem(Item item) {
     switch (item.itemCategory) {
       case ItemCategory.INTERACTIVE:
@@ -8103,8 +8562,6 @@ class ItemDetailScreen extends StatelessWidget {
             return const FlashlightWidget();
           case 'caesar_cipher':
             return const CaesarCipherWidget();
-          case 'lupe':
-            return const MagnifyingGlassWidget();
           default:
             return Text('Unbekanntes interaktives Widget: ${item.content}');
         }
@@ -8113,20 +8570,31 @@ class ItemDetailScreen extends StatelessWidget {
           case 'morse_alphabet':
             return const MorseAlphabetWidget();
           default:
-            return MarkdownBody(data: item.content);
+            return Text('Unbekanntes Info-Item: ${item.id}');
         }
       case ItemCategory.REGULAR:
       default:
-        String clueTypeString = item.contentType.toString().split('.').last;
-        final dummyClue = Clue(
-          code: 'dummy',
-          type: clueTypeString,
-          content: item.content,
-        );
-        return buildMediaWidgetForClue(clue: dummyClue);
+        // Baut das Widget direkt basierend auf dem Item-Typ
+        switch (item.contentType) {
+          case ItemContentType.text:
+            return Text(item.content, style: const TextStyle(fontSize: 18), textAlign: TextAlign.center);
+          
+          // HIER WAR DER FEHLER - JETZT KORRIGIERT:
+          case ItemContentType.image:
+            return item.content.startsWith('file://')
+                ? Image.file(File(item.content.replaceFirst('file://', '')))
+                : Image.asset(item.content);
+          
+          case ItemContentType.audio:
+            return AudioPlayerWidget(path: item.content);
+          case ItemContentType.video:
+            return VideoPlayerWidget(path: item.content);
+          default:
+            return Text('Unbekannter Item-Inhaltstyp: ${item.contentType}');
+        }
     }
   }
-}
+}//.
 ```
 
 ---
@@ -8366,7 +8834,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
           value: 'list',
           child: ListTile(
             leading: Icon(Icons.list_alt_outlined),
-            title: Text('Logbuch / Hinweise'),
+            title: Text('Logbuch'),
           ),
         ),
         const PopupMenuDivider(),
@@ -9512,6 +9980,179 @@ class _MorseTranslatorWidgetState extends State<MorseTranslatorWidget> {
 ```
 
 ---
+## lib/features/shared/widgets/pattern_trace_widget.dart
+
+```
+// lib/features/shared/widgets/pattern_trace_widget.dart
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+
+class PatternTraceWidget extends StatefulWidget {
+  final String correctPattern;
+  final Function(bool isCorrect) onPatternSubmitted;
+
+  const PatternTraceWidget({
+    super.key,
+    required this.correctPattern,
+    required this.onPatternSubmitted,
+  });
+
+  @override
+  State<PatternTraceWidget> createState() => _PatternTraceWidgetState();
+}
+
+class _PatternTraceWidgetState extends State<PatternTraceWidget> {
+  List<int> _drawnPath = [];
+  final GlobalKey _paintKey = GlobalKey();
+
+  void _handlePanStart(DragStartDetails details) {
+    // Setzt den Pfad zurück, wenn eine neue Geste beginnt
+    if (_drawnPath.isNotEmpty) {
+      setState(() {
+        _drawnPath = [];
+      });
+    }
+    _updatePath(details.localPosition);
+  }
+
+  void _handlePanUpdate(DragUpdateDetails details) {
+    _updatePath(details.localPosition);
+  }
+
+  void _updatePath(Offset position) {
+    final RenderBox? box = _paintKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+
+    final size = box.size;
+    final dotRadius = size.width / 12;
+    final spacing = size.width / 3;
+
+    for (int i = 0; i < 9; i++) {
+      final col = i % 3;
+      final row = i ~/ 3;
+      final dotCenter = Offset(spacing * (col + 0.5), spacing * (row + 0.5));
+
+      // ===== ÄNDERUNG 1: Größere "Hitbox" für bessere Reaktion =====
+      // Der Faktor wurde von 1.5 auf 2.2 erhöht, damit die Punkte leichter getroffen werden.
+      if ((position - dotCenter).distance < dotRadius * 2.2) {
+        if (!_drawnPath.contains(i + 1)) {
+          setState(() {
+            _drawnPath.add(i + 1);
+          });
+        }
+        // Kein 'break' hier, damit flüssige Linien über mehrere Punkte möglich sind
+      }
+    }
+  }
+
+  void _checkPattern() {
+    final drawnPatternString = _drawnPath.join('-');
+    widget.onPatternSubmitted(drawnPatternString == widget.correctPattern);
+  }
+
+  void _resetPattern() {
+    setState(() {
+      _drawnPath = [];
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        AspectRatio(
+          aspectRatio: 1.0,
+          child: Container(
+            key: _paintKey,
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: GestureDetector(
+              onPanStart: _handlePanStart,
+              onPanUpdate: _handlePanUpdate,
+              // ===== ÄNDERUNG 2: Scroll-Verhalten beheben =====
+              // Diese Zeile sorgt dafür, dass das Widget die "Zieh"-Geste sofort
+              // für sich beansprucht und sie nicht an den Scroll-Container weitergibt.
+              dragStartBehavior: DragStartBehavior.down,
+              child: CustomPaint(
+                painter: _PatternPainter(drawnPath: _drawnPath),
+                size: Size.infinite,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          "Gezogenes Muster: ${_drawnPath.join(' → ')}",
+          style: const TextStyle(fontSize: 16, fontFamily: 'SpecialElite'),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            ElevatedButton.icon(
+              icon: const Icon(Icons.refresh),
+              label: const Text('Zurücksetzen'),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.grey[700]),
+              onPressed: _resetPattern,
+            ),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.check),
+              label: const Text('Prüfen'),
+              onPressed: _drawnPath.isEmpty ? null : _checkPattern,
+            ),
+          ],
+        )
+      ],
+    );
+  }
+}
+
+class _PatternPainter extends CustomPainter {
+  final List<int> drawnPath;
+
+  _PatternPainter({required this.drawnPath});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dotRadius = size.width / 12;
+    final spacing = size.width / 3;
+    final dotPaint = Paint()..color = Colors.white54;
+    final activeDotPaint = Paint()..color = Colors.amber;
+    final linePaint = Paint()
+      ..color = Colors.amber.withOpacity(0.8) // Leichte Transparenz für die Linie
+      ..strokeWidth = 6.0 // Etwas dickere Linie
+      ..strokeCap = StrokeCap.round // Abgerundete Enden
+      ..style = PaintingStyle.stroke;
+
+    final List<Offset> dotCenters = [];
+    for (int i = 0; i < 9; i++) {
+      final col = i % 3;
+      final row = i ~/ 3;
+      final center = Offset(spacing * (col + 0.5), spacing * (row + 0.5));
+      dotCenters.add(center);
+
+      final isDotActive = drawnPath.contains(i + 1);
+      canvas.drawCircle(center, dotRadius, isDotActive ? activeDotPaint : dotPaint);
+    }
+
+    if (drawnPath.length > 1) {
+      final path = Path();
+      path.moveTo(dotCenters[drawnPath.first - 1].dx, dotCenters[drawnPath.first - 1].dy);
+      for (int i = 1; i < drawnPath.length; i++) {
+        path.lineTo(dotCenters[drawnPath[i] - 1].dx, dotCenters[drawnPath[i] - 1].dy);
+      }
+      canvas.drawPath(path, linePaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+```
+
+---
 ## lib/main.dart
 
 ```
@@ -9984,6 +10625,7 @@ dependencies:
   # Pakete für das Teilen
   archive: ^3.4.9
   share_plus: ^7.2.2
+  flutter_svg: ^2.0.10+1
 
   # Paket für den Import
   file_picker: ^10.2.0
@@ -10018,13 +10660,13 @@ flutter:
 ## README.md
 
 ```
-ClueMaster - Die interaktive Schnitzeljagd-App
-Willkommen bei ClueMaster! Dieses Flutter-Projekt ist eine vielseitige und moderne Anwendung zur Erstellung und Durchführung von interaktiven Schnitzeljagden. Ob für Kindergeburtstage, Teambuilding-Events oder einfach nur zum Spaß mit Freunden – ClueMaster verwandelt jede Umgebung in ein spannendes Abenteuer.
+ClueMaster - Die interaktive Rallye & Schnitzeljagd-App
+Willkommen bei ClueMaster! Dieses Flutter-Projekt ist eine vielseitige und moderne Anwendung zur Erstellung und Durchführung von interaktiven Rallye & Schnitzeljagden. Ob für Kindergeburtstage, Teambuilding-Events oder einfach nur zum Spaß mit Freunden – ClueMaster verwandelt jede Umgebung in ein spannendes Abenteuer.
 
 🚀 Projektbeschreibung
-ClueMaster ist in zwei Hauptbereiche unterteilt: eine intuitive Benutzeroberfläche für die Spieler und einen leistungsstarken, passwortgeschützten Admin-Bereich für den Organisator der Schnitzeljagd.
+ClueMaster ist in zwei Hauptbereiche unterteilt: eine intuitive Benutzeroberfläche für die Spieler und einen leistungsstarken, passwortgeschützten Admin-Bereich für den Organisator der Rallye & Schnitzeljagd.
 
-Das Ziel der App ist es, eine vollständig digitale und medienreiche Schnitzeljagd zu ermöglichen, bei der Hinweise nicht nur aus Text, sondern auch aus Bildern, Audio- und Videobotschaften bestehen können. Zusätzlich können Hinweise mit interaktiven Rätseln verknüpft werden, um das Erlebnis noch herausfordernder zu gestalten.
+Das Ziel der App ist es, eine vollständig digitale und medienreiche Rallye &Schnitzeljagd zu ermöglichen, bei der Hinweise nicht nur aus Text, sondern auch aus Bildern, Audio- und Videobotschaften bestehen können. Zusätzlich können Hinweise mit interaktiven Rätseln verknüpft werden, um das Erlebnis noch herausfordernder zu gestalten.
 
 ✨ Features
 Für Spieler:
@@ -10453,12 +11095,12 @@ add_dependencies(${BINARY_NAME} flutter_assemble)
 ---
 # Export Statistics
 
-- Files: 79
-- Total lines: 9973
-- Total characters: 353982
+- Files: 81
+- Total lines: 10603
+- Total characters: 374104
 
 ## By file extension
-- .dart: 44
+- .dart: 46
 - .bat: 1
 - .java: 1
 - .json: 6

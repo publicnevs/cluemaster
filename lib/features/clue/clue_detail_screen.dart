@@ -37,7 +37,7 @@ class ClueDetailScreen extends StatefulWidget {
 class _ClueDetailScreenState extends State<ClueDetailScreen> {
   final _answerController = TextEditingController();
   final _clueService = ClueService();
-  final _scrollController = ScrollController();
+  final _scrollController = ScrollController(); // Controller für das Scrollen
   final _soundService = SoundService();
 
   Map<String, Item> _allAvailableItems = {};
@@ -80,7 +80,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   @override
   void dispose() {
     _answerController.dispose();
-    _scrollController.dispose();
+    _scrollController.dispose(); // Controller entsorgen
     _soundService.dispose();
     _stopwatchTimer?.cancel();
     _hint2Timer?.cancel();
@@ -192,6 +192,18 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     if (mounted) {
       setState(() {
         _isSolved = true;
+      });
+
+      // --- NEU: Automatisches Scrollen ---
+      // Kurze Verzögerung, damit das UI Zeit hat, sich neu aufzubauen
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (mounted && _scrollController.hasClients) {
+          _scrollController.animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeOut,
+          );
+        }
       });
     }
 
@@ -366,7 +378,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     );
   }
   
-  // ===== HIER IST DIE ÄNDERUNG =====
   Widget _buildAccessDeniedScreen() {
     final requiredItemId = widget.clue.requiredItemId;
     final requiredItem = _allAvailableItems[requiredItemId];
@@ -386,7 +397,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
-            // NEUER, DYNAMISCHER TEXT
             RichText(
               textAlign: TextAlign.center,
               text: TextSpan(
