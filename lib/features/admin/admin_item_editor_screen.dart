@@ -2,9 +2,12 @@
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_sound/flutter_sound.dart'; // NEUER IMPORT
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:record/record.dart';
+import 'package:path/path.dart' as path;
+import 'package:uuid/uuid.dart';
+
 import '../../data/models/item.dart';
 
 class AdminItemEditorScreen extends StatefulWidget {
@@ -25,12 +28,12 @@ class AdminItemEditorScreen extends StatefulWidget {
 
 class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   final _formKey = GlobalKey<FormState>();
-
-  // =======================================================
-  // NEU: Controller und State-Variablen für Medien
-  // =======================================================
   final _imagePicker = ImagePicker();
-  final _audioRecorder = AudioRecorder();
+  final _uuid = const Uuid();
+
+  // --- NEU: flutter_sound Instanz ---
+  final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
+  bool _isRecorderInitialized = false;
   bool _isRecording = false;
 
   late TextEditingController _idController;
@@ -45,6 +48,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   @override
   void initState() {
     super.initState();
+    _initializeRecorder(); // Recorder initialisieren
     final item = widget.existingItem;
     _idController = TextEditingController(text: item?.id ?? '');
     _nameController = TextEditingController(text: item?.name ?? '');
@@ -54,6 +58,15 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _selectedContentType = item?.contentType ?? ItemContentType.text;
   }
 
+  Future<void> _initializeRecorder() async {
+    // Die Berechtigungsabfrage findet bereits im anderen Editor statt,
+    // aber zur Sicherheit kann sie hier wiederholt werden.
+    await _audioRecorder.openRecorder();
+    setState(() {
+      _isRecorderInitialized = true;
+    });
+  }
+
   @override
   void dispose() {
     _idController.dispose();
@@ -61,13 +74,10 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _descriptionController.dispose();
     _examineTextController.dispose();
     _contentController.dispose();
-    _audioRecorder.dispose();
+    _audioRecorder.closeRecorder(); // Recorder sauber schließen
     super.dispose();
   }
 
-  // =======================================================
-  // NEU: Methoden zum Auswählen und Speichern von Medien
-  // =======================================================
   Future<void> _pickMedia(ImageSource source) async {
     XFile? mediaFile;
     if (_selectedContentType == ItemContentType.image) {
@@ -81,26 +91,26 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   }
 
   Future<void> _toggleRecording() async {
-    if (await _audioRecorder.isRecording()) {
-      final path = await _audioRecorder.stop();
-      if (path != null) {
-        await _saveMediaFile(path, 'audio_aufnahme.m4a');
+    if (!_isRecorderInitialized) return;
+
+    if (_audioRecorder.isRecording) {
+      final pathValue = await _audioRecorder.stopRecorder();
+      if (pathValue != null) {
+        await _saveMediaFile(pathValue, 'audio_aufnahme_item.m4a');
       }
       if (mounted) setState(() => _isRecording = false);
     } else {
-      if (await _audioRecorder.hasPermission()) {
-        final dir = await getApplicationDocumentsDirectory();
-        await _audioRecorder.start(const RecordConfig(),
-            path: '${dir.path}/temp_audio');
-        if (mounted) setState(() => _isRecording = true);
-      }
+      final dir = await getApplicationDocumentsDirectory();
+      final filePath = path.join(dir.path, '${_uuid.v4()}.m4a');
+      await _audioRecorder.startRecorder(toFile: filePath, codec: Codec.aacMP4);
+      if (mounted) setState(() => _isRecording = true);
     }
   }
 
   Future<void> _saveMediaFile(String originalPath, String originalName) async {
     final dir = await getApplicationDocumentsDirectory();
     final fileName = '${DateTime.now().millisecondsSinceEpoch}_$originalName';
-    final newPath = '${dir.path}/$fileName';
+    final newPath = path.join(dir.path, fileName);
     await File(originalPath).copy(newPath);
     if (mounted) {
       setState(() {
@@ -114,7 +124,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
       final newItem = Item(
         id: _idController.text.trim(),
         name: _nameController.text.trim(),
-        thumbnailPath: 'assets/items/placeholder.png', // Platzhalter
+        thumbnailPath: 'assets/items/placeholder.png',
         contentType: _selectedContentType,
         content: _contentController.text.trim(),
         description: _descriptionController.text.trim().isEmpty

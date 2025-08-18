@@ -3,10 +3,10 @@
 import 'dart:io';
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_sound/flutter_sound.dart'; // NEUER IMPORT
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
-import 'package:record/record.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
@@ -40,9 +40,12 @@ class AdminEditorScreen extends StatefulWidget {
 class _AdminEditorScreenState extends State<AdminEditorScreen> {
   final _formKey = GlobalKey<FormState>();
   final _imagePicker = ImagePicker();
-  final _audioRecorder = AudioRecorder();
   final _uuid = const Uuid();
   final _clueService = ClueService();
+
+  // --- NEU: flutter_sound Instanz ---
+  final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
+  bool _isRecorderInitialized = false;
   bool _isRecording = false;
 
   List<Item> _allItems = [];
@@ -50,7 +53,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
 
   // --- Basis-Controller ---
   final _codeController = TextEditingController();
-  final _nameController = TextEditingController(); // NEU
+  final _nameController = TextEditingController();
   String _type = 'text';
   final _contentController = TextEditingController();
   final _descriptionController = TextEditingController();
@@ -96,11 +99,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   @override
   void initState() {
     super.initState();
+    _initializeRecorder(); // Recorder initialisieren
     _loadAllItems();
     if (widget.existingClue != null) {
       final clue = widget.existingClue!;
       _codeController.text = clue.code;
-      _nameController.text = clue.name ?? ''; // NEU
+      _nameController.text = clue.name ?? '';
       _type = clue.type;
       _contentController.text = clue.content;
       _descriptionController.text = clue.description ?? '';
@@ -153,6 +157,45 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     }
   }
 
+  Future<void> _initializeRecorder() async {
+    final status = await Permission.microphone.request();
+    if (status != PermissionStatus.granted) {
+      throw RecordingPermissionException('Microphone permission not granted');
+    }
+    await _audioRecorder.openRecorder();
+    setState(() {
+      _isRecorderInitialized = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _audioRecorder.closeRecorder();
+    _codeController.dispose();
+    _nameController.dispose();
+    _contentController.dispose();
+    _descriptionController.dispose();
+    _questionController.dispose();
+    _answerController.dispose();
+    _patternAnswerController.dispose();
+    _option1Controller.dispose();
+    _option2Controller.dispose();
+    _option3Controller.dispose();
+    _option4Controller.dispose();
+    _hint1Controller.dispose();
+    _hint2Controller.dispose();
+    _rewardTextController.dispose();
+    _nextClueCodeController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
+    _radiusController.dispose();
+    _decisionCode1Controller.dispose();
+    _decisionCode2Controller.dispose();
+    _decisionCode3Controller.dispose();
+    _decisionCode4Controller.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadAllItems() async {
     setState(() => _isLoadingItems = true);
     final globalItems = await _clueService.loadGlobalItems();
@@ -170,35 +213,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
       });
     }
   }
-
-  @override
-  void dispose() {
-    _codeController.dispose();
-    _nameController.dispose(); // NEU
-    _contentController.dispose();
-    _descriptionController.dispose();
-    _questionController.dispose();
-    _answerController.dispose();
-    _patternAnswerController.dispose();
-    _option1Controller.dispose();
-    _option2Controller.dispose();
-    _option3Controller.dispose();
-    _option4Controller.dispose();
-    _hint1Controller.dispose();
-    _hint2Controller.dispose();
-    _rewardTextController.dispose();
-    _nextClueCodeController.dispose();
-    _audioRecorder.dispose();
-    _latitudeController.dispose();
-    _longitudeController.dispose();
-    _radiusController.dispose();
-    _decisionCode1Controller.dispose();
-    _decisionCode2Controller.dispose();
-    _decisionCode3Controller.dispose();
-    _decisionCode4Controller.dispose();
-    super.dispose();
-  }
-
+  
   void _save() {
     if (_formKey.currentState!.validate()) {
       final options = [
@@ -217,7 +232,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
 
       final clue = Clue(
         code: _codeController.text.trim(),
-        name: _nameController.text.trim().isEmpty ? null : _nameController.text.trim(), // NEU
+        name: _nameController.text.trim().isEmpty ? null : _nameController.text.trim(),
         type: _type,
         content: _contentController.text.trim(),
         description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
@@ -294,22 +309,19 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   }
 
   Future<void> _toggleRecording() async {
-    if (await _audioRecorder.isRecording()) {
-      final path = await _audioRecorder.stop();
-      if (path != null) {
-        await _saveMediaFile(path, 'audio_aufnahme.m4a', _contentController);
+    if (!_isRecorderInitialized) return;
+
+    if (_audioRecorder.isRecording) {
+      final pathValue = await _audioRecorder.stopRecorder();
+      if (pathValue != null) {
+        await _saveMediaFile(pathValue, 'audio_aufnahme.m4a', _contentController);
       }
-      if (mounted) {
-        setState(() => _isRecording = false);
-      }
+      if (mounted) setState(() => _isRecording = false);
     } else {
-      if (await _audioRecorder.hasPermission()) {
-        final dir = await getApplicationDocumentsDirectory();
-        await _audioRecorder.start(const RecordConfig(), path: '${dir.path}/temp_audio');
-        if (mounted) {
-          setState(() => _isRecording = true);
-        }
-      }
+      final dir = await getApplicationDocumentsDirectory();
+      final filePath = path.join(dir.path, '${_uuid.v4()}.m4a');
+      await _audioRecorder.startRecorder(toFile: filePath, codec: Codec.aacMP4);
+      if (mounted) setState(() => _isRecording = true);
     }
   }
 
@@ -382,7 +394,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     },
                   ),
                   const SizedBox(height: 16),
-                  TextFormField( // NEUES FELD FÜR DEN NAMEN
+                  TextFormField(
                     controller: _nameController,
                     decoration: const InputDecoration(
                       labelText: 'Stations-Name (optional)',
