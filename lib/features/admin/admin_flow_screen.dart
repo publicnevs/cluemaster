@@ -19,7 +19,6 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
   final ClueService _clueService = ClueService();
   final Set<String> _processedNodesInPath = {};
 
-  // Controller für die Zoom- und Schwenk-Funktion
   final TransformationController _transformationController = TransformationController();
 
   @override
@@ -69,11 +68,15 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
     String? startCode;
     final upperCaseCodes = clues.keys.map((k) => k.toUpperCase()).toList();
     final originalCodes = clues.keys.toList();
-    int startIndex = upperCaseCodes.indexOf('START');
+    int startIndex = upperCaseCodes.indexOf('STARTX');
+    if (startIndex == -1) {
+       startIndex = upperCaseCodes.indexOf('START');
+    }
+
     if (startIndex != -1) {
       startCode = originalCodes[startIndex];
     } else if (clues.isNotEmpty) {
-      startCode = clues.keys.first;
+      startCode = _currentHunt.clueOrder.isNotEmpty ? _currentHunt.clueOrder.first : clues.keys.first;
     }
     
     if (startCode != null) {
@@ -90,11 +93,7 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
           IconButton(
             icon: const Icon(Icons.zoom_out_map),
             tooltip: 'Ansicht zurücksetzen',
-            onPressed: () {
-              setState(() {
-                _transformationController.value = Matrix4.identity();
-              });
-            },
+            onPressed: () => _transformationController.value = Matrix4.identity(),
           ),
         ],
       ),
@@ -102,34 +101,34 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
         transformationController: _transformationController,
         minScale: 0.2,
         maxScale: 2.5,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
-          // Wichtig: Center sorgt dafür, dass der Inhalt bei wenig Elementen zentriert ist
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                _FlowHeaderCard(hunt: _currentHunt),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildSectionHeader(context, 'Haupt-Ablauf', Icons.timeline),
+              _FlowHeaderCard(hunt: _currentHunt),
+              if (startCode != null) ...[
                 _ConnectorLine(),
-                if (startCode != null)
-                  _buildNodeForItem(context, startCode, clues)
-                else
-                  const Card(child: ListTile(title: Text('Keine Stationen gefunden.'))),
+                _buildNodeForItem(context, startCode, clues),
+              ] else
+                const Card(child: ListTile(title: Text('Keine Stationen gefunden.'))),
 
-                if (unlinkedCodes.isNotEmpty) ...[
-                  _buildSectionHeader(context, 'Unverbundene Stationen', Icons.link_off_outlined),
-                  for (final code in unlinkedCodes)
-                    _buildNodeForItem(context, code, clues),
-                ],
-                
-                if (unlinkedGeofences.isNotEmpty) ...[
-                  _buildSectionHeader(context, 'Geofences ohne Zuordnung', Icons.location_on_outlined),
-                  for (final g in unlinkedGeofences)
-                    _buildGeofenceCard(g),
-                ],
-                const SizedBox(height: 32),
+              if (unlinkedCodes.isNotEmpty) ...[
+                _buildSectionHeader(context, 'Unverbundene Stationen', Icons.link_off_outlined),
+                ...unlinkedCodes.map((code) => _FlowNodeCard(
+                  code: code, 
+                  clue: clues[code]!, 
+                  onOpen: () => _openEditor(code)
+                )).toList(),
               ],
-            ),
+              
+              if (unlinkedGeofences.isNotEmpty) ...[
+                _buildSectionHeader(context, 'Unverbundene Geofences', Icons.location_on_outlined),
+                ...unlinkedGeofences.map((g) => _buildGeofenceCard(g)).toList(),
+              ],
+              const SizedBox(height: 32),
+            ],
           ),
         ),
       ),
@@ -156,7 +155,6 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
         children: [
           _FlowNodeCard(code: code, clue: clue, onOpen: () => _openEditor(code)),
           _BranchConnector(),
-          // ===== KORREKTUR: IntrinsicHeight entfernt, um Layout-Fehler zu beheben =====
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -194,7 +192,7 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
   }
 
   Future<void> _openEditor(String code) async {
-    final result = await Navigator.push<Map<String, Clue>>(
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => AdminEditorScreen(
@@ -205,30 +203,16 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
         ),
       ),
     );
-
-    if (result != null && mounted) {
-      final allHunts = await _clueService.loadHunts();
-      final index = allHunts.indexWhere((h) => h.name == _currentHunt.name);
-      if (index != -1) {
-        final updatedClues = Map<String, Clue>.from(allHunts[index].clues);
-        if (code != result.keys.first) {
-          updatedClues.remove(code);
-        }
-        updatedClues.addAll(result);
-        allHunts[index].clues = updatedClues;
-        await _clueService.saveHunts(allHunts);
-        await _refreshHunt();
-      }
-    }
+    _refreshHunt();
   }
 
   Widget _buildSectionHeader(BuildContext context, String title, IconData icon) {
     return Padding(
-      padding: const EdgeInsets.only(top: 24.0, bottom: 8.0),
+      padding: const EdgeInsets.only(top: 32.0, bottom: 8.0),
       child: Row(
         children: [
           Icon(icon, color: Colors.grey[400]),
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
           Text(title, style: Theme.of(context).textTheme.titleLarge),
         ],
       ),
@@ -240,8 +224,9 @@ class _AdminFlowScreenState extends State<AdminFlowScreen> {
       child: ListTile(
         leading: const Icon(Icons.location_on_outlined, color: Colors.cyan),
         title: Text(g.id),
-        subtitle: Text('Radius ${g.radius} m · ${g.latitude.toStringAsFixed(5)}, ${g.longitude.toStringAsFixed(5)}'),
-        trailing: const Icon(Icons.edit),
+        subtitle: Text('Radius ${g.radius}m'),
+        trailing: const Icon(Icons.edit_note_outlined),
+        dense: true,
         onTap: () {
           Navigator.push(context, MaterialPageRoute(
             builder: (_) => AdminGeofenceEditorScreen(
@@ -264,10 +249,10 @@ class _FlowHeaderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       color: Colors.black.withOpacity(0.3),
-      child: ListTile(
-        leading: const Icon(Icons.flag_outlined, color: Colors.greenAccent),
-        title: const Text('Mission Start'),
-        subtitle: Text(hunt.briefingText?.isNotEmpty == true ? 'Briefing vorhanden' : 'Kein Briefing'),
+      child: const ListTile(
+        leading: Icon(Icons.flag_outlined, color: Colors.greenAccent),
+        title: Text('Mission Start'),
+        dense: true,
       ),
     );
   }
@@ -283,82 +268,75 @@ class _FlowNodeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isDeadEnd = !clue.isFinalClue && 
                            (clue.nextClueCode == null || clue.nextClueCode!.isEmpty) && 
-                           (clue.decisionNextClueCodes == null || clue.decisionNextClueCodes!.isEmpty);
+                           !clue.isDecisionRiddle;
 
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         side: BorderSide(
           color: clue.isDecisionRiddle ? Colors.teal : Colors.transparent,
           width: 1.5,
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 8.0),
+        child: Row(
           children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(_iconForClue(clue), size: 30),
-              // ===== KORREKTUR: Schriftgrößen angepasst =====
-              title: Text(code, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              subtitle: Text(_subtitleForClue(clue), style: const TextStyle(fontSize: 12, color: Colors.white70)),
-              trailing: IconButton(icon: const Icon(Icons.edit_note_outlined), onPressed: onOpen),
+            Icon(_getIconForClueType(clue), color: clue.isDecisionRiddle ? Colors.teal : Colors.white70),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(clue.name ?? code, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  if (isDeadEnd)
+                    const Text('Sackgasse!', style: TextStyle(color: Colors.orangeAccent, fontSize: 11))
+                  else
+                    _buildStatusIcons(clue),
+                ],
+              ),
             ),
-            if (isDeadEnd)
-              _WarningRow(text: 'Sackgasse! Führt zu keiner weiteren Station.'),
+            IconButton(icon: const Icon(Icons.edit_note_outlined, size: 22), onPressed: onOpen),
           ],
         ),
       ),
     );
   }
   
-  IconData _iconForClue(Clue c) {
+  Widget _buildStatusIcons(Clue clue) {
+    return Row(
+      children: [
+        if (clue.isRiddle)
+          const Icon(Icons.extension_outlined, size: 14, color: Colors.amber),
+        if (clue.isGpsRiddle)
+          const Padding(
+            padding: EdgeInsets.only(left: 4.0),
+            child: Icon(Icons.location_on_outlined, size: 14, color: Colors.lightBlueAccent),
+          ),
+        if (clue.requiredItemId != null)
+          const Padding(
+            padding: EdgeInsets.only(left: 4.0),
+            child: Icon(Icons.vpn_key_outlined, size: 14, color: Colors.grey),
+          ),
+        if (clue.rewardItemId != null)
+          const Padding(
+            padding: EdgeInsets.only(left: 4.0),
+            child: Icon(Icons.card_giftcard_outlined, size: 14, color: Colors.greenAccent),
+          ),
+      ],
+    );
+  }
+
+  IconData _getIconForClueType(Clue c) {
     if (c.isFinalClue) return Icons.emoji_events_outlined;
-    if (c.isGpsRiddle) return Icons.explore_outlined;
     if (c.isDecisionRiddle) return Icons.alt_route;
-    if (c.isRiddle) return Icons.extension_outlined;
     switch (c.type) {
       case 'image': return Icons.image_outlined;
       case 'audio': return Icons.audiotrack_outlined;
       case 'video': return Icons.movie_outlined;
       default: return Icons.description_outlined;
     }
-  }
-
-  String _subtitleForClue(Clue c) {
-    final parts = <String>[];
-    parts.add('Typ: ${c.type}');
-    if (c.isRiddle) parts.add('Rätsel');
-    if (c.requiredItemId != null) parts.add('braucht: ${c.requiredItemId}');
-    if (c.rewardItemId != null) parts.add('gibt: ${c.rewardItemId}');
-    return parts.join(' · ');
-  }
-}
-
-class _WarningRow extends StatelessWidget {
-  final String text;
-  const _WarningRow({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4.0),
-      child: Row(
-        children: [
-          const Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 16),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -375,6 +353,7 @@ class _ErrorNodeCard extends StatelessWidget {
         leading: const Icon(Icons.error_outline, color: Colors.redAccent),
         title: Text('Fehler bei Station: $code'),
         subtitle: Text(message),
+        dense: true,
       ),
     );
   }
@@ -395,11 +374,12 @@ class _ConnectorLine extends StatelessWidget {
         child: Center(
           child: (label != null && label!.isNotEmpty)
               ? Chip(
-                  label: Text(label!),
+                  label: Text(label!, style: const TextStyle(fontSize: 10)),
                   backgroundColor: isError ? Colors.red.withOpacity(0.3) : Colors.black.withOpacity(0.3),
-                  avatar: isError ? const Icon(Icons.warning_amber_rounded, size: 16, color: Colors.redAccent) : null,
+                  avatar: isError ? const Icon(Icons.warning_amber_rounded, size: 14, color: Colors.redAccent) : null,
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
                   labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  visualDensity: VisualDensity.compact,
                 )
               : null,
         ),

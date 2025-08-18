@@ -1,5 +1,5 @@
-# Project Snapshot – 2025-08-18 14:40:21
-- Git rev: `1558bc5`
+# Project Snapshot – 2025-08-18 17:00:49
+- Git rev: `4303dfc`
 - Export format: one fenced section per file (`path` + content).
 
 ---
@@ -105,7 +105,7 @@ flutter {
     <!-- NEUE BERECHTIGUNGEN FÜR GPS -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application
         android:label="Mission Control"
         android:name="${applicationName}"
@@ -199,6 +199,11 @@ public final class GeneratedPluginRegistrant {
       Log.e(TAG, "Error registering plugin flutter_plugin_android_lifecycle, io.flutter.plugins.flutter_plugin_android_lifecycle.FlutterAndroidLifecyclePlugin", e);
     }
     try {
+      flutterEngine.getPlugins().add(new xyz.canardoux.fluttersound.FlutterSound());
+    } catch (Exception e) {
+      Log.e(TAG, "Error registering plugin flutter_sound, xyz.canardoux.fluttersound.FlutterSound", e);
+    }
+    try {
       flutterEngine.getPlugins().add(new com.baseflow.geolocator.GeolocatorPlugin());
     } catch (Exception e) {
       Log.e(TAG, "Error registering plugin geolocator_android, com.baseflow.geolocator.GeolocatorPlugin", e);
@@ -214,9 +219,19 @@ public final class GeneratedPluginRegistrant {
       Log.e(TAG, "Error registering plugin just_audio, com.ryanheise.just_audio.JustAudioPlugin", e);
     }
     try {
+      flutterEngine.getPlugins().add(new io.flutter.plugins.localauth.LocalAuthPlugin());
+    } catch (Exception e) {
+      Log.e(TAG, "Error registering plugin local_auth_android, io.flutter.plugins.localauth.LocalAuthPlugin", e);
+    }
+    try {
       flutterEngine.getPlugins().add(new dev.steenbakker.mobile_scanner.MobileScannerPlugin());
     } catch (Exception e) {
       Log.e(TAG, "Error registering plugin mobile_scanner, dev.steenbakker.mobile_scanner.MobileScannerPlugin", e);
+    }
+    try {
+      flutterEngine.getPlugins().add(new dev.flutter.plugins.nfcmanager.NfcManagerPlugin());
+    } catch (Exception e) {
+      Log.e(TAG, "Error registering plugin nfc_manager, dev.flutter.plugins.nfcmanager.NfcManagerPlugin", e);
     }
     try {
       flutterEngine.getPlugins().add(new io.flutter.plugins.pathprovider.PathProviderPlugin());
@@ -227,11 +242,6 @@ public final class GeneratedPluginRegistrant {
       flutterEngine.getPlugins().add(new com.baseflow.permissionhandler.PermissionHandlerPlugin());
     } catch (Exception e) {
       Log.e(TAG, "Error registering plugin permission_handler_android, com.baseflow.permissionhandler.PermissionHandlerPlugin", e);
-    }
-    try {
-      flutterEngine.getPlugins().add(new com.llfbandit.record.RecordPlugin());
-    } catch (Exception e) {
-      Log.e(TAG, "Error registering plugin record_android, com.llfbandit.record.RecordPlugin", e);
     }
     try {
       flutterEngine.getPlugins().add(new dev.fluttercommunity.plus.share.SharePlusPlugin());
@@ -270,7 +280,8 @@ package com.example.clue_master
 
 import io.flutter.embedding.android.FlutterActivity
 
-class MainActivity : FlutterActivity()
+class MainActivity: FlutterActivity() {
+}
 ```
 
 ---
@@ -650,26 +661,6 @@ include(":app")
 ```
 
 ---
-## ios/Flutter/flutter_export_environment.sh
-
-```
-#!/bin/sh
-# This is a generated file; do not edit or check into version control.
-export "FLUTTER_ROOT=c:\flutter"
-export "FLUTTER_APPLICATION_PATH=C:\Users\mail2\clue_master"
-export "COCOAPODS_PARALLEL_CODE_SIGN=true"
-export "FLUTTER_TARGET=lib\main.dart"
-export "FLUTTER_BUILD_DIR=build"
-export "FLUTTER_BUILD_NAME=1.0.0"
-export "FLUTTER_BUILD_NUMBER=1"
-export "FLUTTER_CLI_BUILD_MODE=debug"
-export "DART_OBFUSCATION=false"
-export "TRACK_WIDGET_CREATION=true"
-export "TREE_SHAKE_ICONS=false"
-export "PACKAGE_CONFIG=.dart_tool/package_config.json"
-```
-
----
 ## ios/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json
 
 ```
@@ -835,6 +826,42 @@ export "PACKAGE_CONFIG=.dart_tool/package_config.json"
 You can customize the launch screen with your own desired assets by replacing the image files in this directory.
 
 You can also do it by opening your Flutter project's Xcode project with `open ios/Runner.xcworkspace`, selecting `Runner/Assets.xcassets` in the Project Navigator and dropping in the desired images.
+```
+
+---
+## lib/core/services/auth_service.dart
+
+```
+// lib/core/services/auth_service.dart
+
+import 'package:flutter/foundation.dart';
+
+/// Ein einfacher Service, der den Admin-Login-Status verwaltet.
+/// Verwendet das Singleton-Muster, um eine einzige Instanz in der App zu gewährleisten.
+class AuthService {
+  // Singleton-Implementierung
+  static final AuthService _instance = AuthService._internal();
+  factory AuthService() => _instance;
+  AuthService._internal();
+
+  DateTime? _lastLoginTime;
+
+  /// Setzt den Zeitstempel des Logins auf die aktuelle Zeit.
+  void login() {
+    _lastLoginTime = DateTime.now();
+    debugPrint("AuthService: Admin session started at $_lastLoginTime");
+  }
+
+  /// Prüft, ob die Admin-Sitzung noch gültig ist (weniger als 5 Minuten alt).
+  bool isSessionValid() {
+    if (_lastLoginTime == null) {
+      return false;
+    }
+    final bool isValid = DateTime.now().difference(_lastLoginTime!).inMinutes < 5;
+    debugPrint("AuthService: Checking session. Valid: $isValid");
+    return isValid;
+  }
+}
 ```
 
 ---
@@ -1269,6 +1296,7 @@ enum TextEffect {
 
 class Clue {
   final String code;
+  final String? name; // NEU: Optionaler Name für die Station
   bool solved;
   bool hasBeenViewed;
   DateTime? viewedTimestamp;
@@ -1282,7 +1310,7 @@ class Clue {
   final String? question;
   final RiddleType riddleType;
   final String? answer;
-  final String? patternAnswer; // NEU: Feld für die Muster-Antwort
+  final String? patternAnswer; 
   final List<String>? options;
   final String? hint1;
   final String? hint2;
@@ -1303,6 +1331,7 @@ class Clue {
 
   Clue({
     required this.code,
+    this.name, // NEU im Konstruktor
     this.solved = false,
     this.hasBeenViewed = false,
     this.viewedTimestamp,
@@ -1315,7 +1344,7 @@ class Clue {
     this.question,
     this.riddleType = RiddleType.TEXT,
     this.answer,
-    this.patternAnswer, // NEU
+    this.patternAnswer,
     this.options,
     this.hint1,
     this.hint2,
@@ -1339,11 +1368,12 @@ class Clue {
   bool get isGpsRiddle => isRiddle && riddleType == RiddleType.GPS;
   bool get isMultipleChoice => isRiddle && riddleType == RiddleType.MULTIPLE_CHOICE;
   bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.DECISION;
-  bool get isPatternTraceRiddle => isRiddle && riddleType == RiddleType.PATTERN_TRACE; // NEU
+  bool get isPatternTraceRiddle => isRiddle && riddleType == RiddleType.PATTERN_TRACE;
 
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
     return Clue(
       code: code,
+      name: json['name'], // NEU
       solved: json['solved'] ?? false,
       hasBeenViewed: json['hasBeenViewed'] ?? false,
       viewedTimestamp: json['viewedTimestamp'] != null
@@ -1368,7 +1398,7 @@ class Clue {
         return RiddleType.TEXT;
       }),
       answer: json['answer'],
-      patternAnswer: json['patternAnswer'], // NEU
+      patternAnswer: json['patternAnswer'],
       options: json['options'] != null ? List<String>.from(json['options']) : null,
       decisionNextClueCodes: json['decisionNextClueCodes'] != null ? List<String>.from(json['decisionNextClueCodes']) : null,
       hint1: json['hint1'],
@@ -1391,6 +1421,7 @@ class Clue {
 
   Map<String, dynamic> toJson() {
     return {
+      'name': name, // NEU
       'solved': solved,
       'hasBeenViewed': hasBeenViewed,
       if (viewedTimestamp != null) 'viewedTimestamp': viewedTimestamp!.toIso8601String(),
@@ -1403,7 +1434,7 @@ class Clue {
       if (question != null) 'question': question,
       'riddleType': riddleType.toString(),
       if (answer != null) 'answer': answer,
-      if (patternAnswer != null) 'patternAnswer': patternAnswer, // NEU
+      if (patternAnswer != null) 'patternAnswer': patternAnswer,
       if (options != null) 'options': options,
       if (decisionNextClueCodes != null) 'decisionNextClueCodes': decisionNextClueCodes,
       if (hint1 != null) 'hint1': hint1,
@@ -1423,7 +1454,7 @@ class Clue {
       if (timedTriggerNextClueCode != null) 'timedTriggerNextClueCode': timedTriggerNextClueCode,
     };
   }
-}
+}
 ```
 
 ---
@@ -1435,7 +1466,6 @@ class Clue {
 import 'clue.dart';
 import 'item.dart';
 
-// ... (GeofenceTrigger class remains unchanged) ...
 class GeofenceTrigger {
   final String id;
   final double latitude;
@@ -1443,7 +1473,7 @@ class GeofenceTrigger {
   final double radius;
   final String message;
   final String? rewardItemId;
-  final String? rewardClueCode; // Für zukünftige Features
+  final String? rewardClueCode; 
   bool hasBeenTriggered;
 
   GeofenceTrigger({
@@ -1494,11 +1524,11 @@ class Hunt {
   Map<String, Item> items;
   final List<String> startingItemIds;
   final List<GeofenceTrigger> geofenceTriggers;
-
-  // ============================================================
-  // NEU: Eine Liste, um die Reihenfolge der Hinweise zu speichern
-  // ============================================================
   final List<String> clueOrder;
+
+  // --- NEU: Felder für das Theming ---
+  final String? primaryColorHex;
+  final String? fontFamily;
 
   Hunt({
     required this.name,
@@ -1509,11 +1539,12 @@ class Hunt {
     this.items = const {},
     this.startingItemIds = const [],
     this.geofenceTriggers = const [],
-    this.clueOrder = const [], // NEU im Konstruktor
+    this.clueOrder = const [],
+    this.primaryColorHex, // NEU im Konstruktor
+    this.fontFamily,      // NEU im Konstruktor
   });
 
   factory Hunt.fromJson(Map<String, dynamic> json) {
-    // ... (existing fromJson logic for clues, items, geofenceTriggers) ...
     final cluesData = json['clues'] as Map<String, dynamic>;
     final cluesMap = cluesData.map(
       (code, clueJson) => MapEntry(code, Clue.fromJson(code, clueJson)),
@@ -1540,17 +1571,15 @@ class Hunt {
               .map((triggerJson) => GeofenceTrigger.fromJson(triggerJson))
               .toList()
           : [],
-      // ============================================================
-      // NEU: Liest die Reihenfolge aus der JSON-Datei
-      // ============================================================
       clueOrder: json['clueOrder'] != null
           ? List<String>.from(json['clueOrder'])
           : [],
+      primaryColorHex: json['primaryColorHex'], // NEU
+      fontFamily: json['fontFamily'],           // NEU
     );
   }
 
   Map<String, dynamic> toJson() {
-    // ... (existing toJson logic for clues, items, geofenceTriggers) ...
     final cluesJson = clues.map(
       (code, clue) => MapEntry(code, clue.toJson()),
     );
@@ -1572,13 +1601,12 @@ class Hunt {
       'startingItemIds': startingItemIds,
       'geofenceTriggers': geofenceTriggersJson,
       'clues': cluesJson,
-      // ============================================================
-      // NEU: Schreibt die Reihenfolge in die JSON-Datei
-      // ============================================================
       'clueOrder': clueOrder,
+      'primaryColorHex': primaryColorHex, // NEU
+      'fontFamily': fontFamily,           // NEU
     };
   }
-}
+}
 ```
 
 ---
@@ -2185,10 +2213,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 import 'dart:io';
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_sound/flutter_sound.dart'; // NEUER IMPORT
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
-import 'package:record/record.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
@@ -2222,9 +2250,12 @@ class AdminEditorScreen extends StatefulWidget {
 class _AdminEditorScreenState extends State<AdminEditorScreen> {
   final _formKey = GlobalKey<FormState>();
   final _imagePicker = ImagePicker();
-  final _audioRecorder = AudioRecorder();
   final _uuid = const Uuid();
   final _clueService = ClueService();
+
+  // --- NEU: flutter_sound Instanz ---
+  final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
+  bool _isRecorderInitialized = false;
   bool _isRecording = false;
 
   List<Item> _allItems = [];
@@ -2232,6 +2263,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
 
   // --- Basis-Controller ---
   final _codeController = TextEditingController();
+  final _nameController = TextEditingController();
   String _type = 'text';
   final _contentController = TextEditingController();
   final _descriptionController = TextEditingController();
@@ -2277,10 +2309,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   @override
   void initState() {
     super.initState();
+    _initializeRecorder(); // Recorder initialisieren
     _loadAllItems();
     if (widget.existingClue != null) {
       final clue = widget.existingClue!;
       _codeController.text = clue.code;
+      _nameController.text = clue.name ?? '';
       _type = clue.type;
       _contentController.text = clue.content;
       _descriptionController.text = clue.description ?? '';
@@ -2333,6 +2367,45 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     }
   }
 
+  Future<void> _initializeRecorder() async {
+    final status = await Permission.microphone.request();
+    if (status != PermissionStatus.granted) {
+      throw RecordingPermissionException('Microphone permission not granted');
+    }
+    await _audioRecorder.openRecorder();
+    setState(() {
+      _isRecorderInitialized = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _audioRecorder.closeRecorder();
+    _codeController.dispose();
+    _nameController.dispose();
+    _contentController.dispose();
+    _descriptionController.dispose();
+    _questionController.dispose();
+    _answerController.dispose();
+    _patternAnswerController.dispose();
+    _option1Controller.dispose();
+    _option2Controller.dispose();
+    _option3Controller.dispose();
+    _option4Controller.dispose();
+    _hint1Controller.dispose();
+    _hint2Controller.dispose();
+    _rewardTextController.dispose();
+    _nextClueCodeController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
+    _radiusController.dispose();
+    _decisionCode1Controller.dispose();
+    _decisionCode2Controller.dispose();
+    _decisionCode3Controller.dispose();
+    _decisionCode4Controller.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadAllItems() async {
     setState(() => _isLoadingItems = true);
     final globalItems = await _clueService.loadGlobalItems();
@@ -2350,34 +2423,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
       });
     }
   }
-
-  @override
-  void dispose() {
-    _codeController.dispose();
-    _contentController.dispose();
-    _descriptionController.dispose();
-    _questionController.dispose();
-    _answerController.dispose();
-    _patternAnswerController.dispose();
-    _option1Controller.dispose();
-    _option2Controller.dispose();
-    _option3Controller.dispose();
-    _option4Controller.dispose();
-    _hint1Controller.dispose();
-    _hint2Controller.dispose();
-    _rewardTextController.dispose();
-    _nextClueCodeController.dispose();
-    _audioRecorder.dispose();
-    _latitudeController.dispose();
-    _longitudeController.dispose();
-    _radiusController.dispose();
-    _decisionCode1Controller.dispose();
-    _decisionCode2Controller.dispose();
-    _decisionCode3Controller.dispose();
-    _decisionCode4Controller.dispose();
-    super.dispose();
-  }
-
+  
   void _save() {
     if (_formKey.currentState!.validate()) {
       final options = [
@@ -2396,6 +2442,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
 
       final clue = Clue(
         code: _codeController.text.trim(),
+        name: _nameController.text.trim().isEmpty ? null : _nameController.text.trim(),
         type: _type,
         content: _contentController.text.trim(),
         description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
@@ -2406,7 +2453,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         autoTriggerNextClue: _autoTriggerNextClue,
         requiredItemId: _selectedRequiredItemId,
         
-        // Rätsel-spezifische Felder
         question: _isRiddle ? _questionController.text.trim() : null,
         rewardText: _isRiddle && _rewardTextController.text.trim().isNotEmpty ? _rewardTextController.text.trim() : null,
         rewardItemId: _isRiddle ? _selectedRewardItemId : null,
@@ -2473,22 +2519,19 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   }
 
   Future<void> _toggleRecording() async {
-    if (await _audioRecorder.isRecording()) {
-      final path = await _audioRecorder.stop();
-      if (path != null) {
-        await _saveMediaFile(path, 'audio_aufnahme.m4a', _contentController);
+    if (!_isRecorderInitialized) return;
+
+    if (_audioRecorder.isRecording) {
+      final pathValue = await _audioRecorder.stopRecorder();
+      if (pathValue != null) {
+        await _saveMediaFile(pathValue, 'audio_aufnahme.m4a', _contentController);
       }
-      if (mounted) {
-        setState(() => _isRecording = false);
-      }
+      if (mounted) setState(() => _isRecording = false);
     } else {
-      if (await _audioRecorder.hasPermission()) {
-        final dir = await getApplicationDocumentsDirectory();
-        await _audioRecorder.start(const RecordConfig(), path: '${dir.path}/temp_audio');
-        if (mounted) {
-          setState(() => _isRecording = true);
-        }
-      }
+      final dir = await getApplicationDocumentsDirectory();
+      final filePath = path.join(dir.path, '${_uuid.v4()}.m4a');
+      await _audioRecorder.startRecorder(toFile: filePath, codec: Codec.aacMP4);
+      if (mounted) setState(() => _isRecording = true);
     }
   }
 
@@ -2560,6 +2603,15 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                       });
                     },
                   ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Stations-Name (optional)',
+                      hintText: 'z.B. Am alten Brunnen',
+                    ),
+                    maxLength: 30,
+                  ),
                   const Divider(height: 40, thickness: 1),
                   ClueContentSection(
                     type: _type,
@@ -2578,7 +2630,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     onToggleRecording: _toggleRecording,
                   ),
                   
-                  // ===== NEU: Eigenständige Sektion für die Verknüpfung =====
                   const Divider(height: 40, thickness: 1),
                   ClueLinkingSection(
                     isFinalClue: _isFinalClue,
@@ -2586,7 +2637,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     nextClueCodeController: _nextClueCodeController,
                     autoTriggerNextClue: _autoTriggerNextClue,
                     onAutoTriggerChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
-                    riddleType: _isRiddle ? _riddleType : RiddleType.TEXT, // Übergebe den Rätseltyp
+                    riddleType: _isRiddle ? _riddleType : RiddleType.TEXT,
                   ),
 
                   const Divider(height: 40, thickness: 1),
@@ -4070,48 +4121,64 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
               ),
             ),
             Expanded(
-              child: _hunts.isEmpty
-                  ? const Center(
-                      child: Text(
-                          'Keine Missionen gefunden. Erstelle eine neue!'),
-                    )
-                  : ListView.builder(
-                      itemCount: _hunts.length,
-                      itemBuilder: (context, index) {
-                        final hunt = _hunts[index];
-                        return ListTile(
-                          title: Text(hunt.name),
-                          subtitle: Text('${hunt.clues.length} Stationen'),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.share, color: Colors.blue),
-                                tooltip: 'Mission teilen/exportieren',
-                                onPressed: () => _exportHuntWithFeedback(hunt),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.settings),
-                                tooltip: 'Missions-Einstellungen (Name, Briefing)',
-                                onPressed: () => _navigateToHuntSettings(hunt),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.edit),
-                                tooltip: 'Stationen bearbeiten',
-                                onPressed: () => _navigateToDashboard(hunt),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete, color: Colors.red),
-                                tooltip: 'Mission löschen',
-                                onPressed: () => _deleteHunt(hunt),
-                              ),
-                            ],
-                          ),
-                          onTap: () => _navigateToDashboard(hunt),
-                        );
-                      },
+  child: _hunts.isEmpty
+      ? const Center(
+          child: Text('Keine Missionen gefunden. Erstelle eine neue!'),
+        )
+      : ListView.builder(
+          padding: const EdgeInsets.only(bottom: 80), // Platz für den FAB
+          itemCount: _hunts.length,
+          itemBuilder: (context, index) {
+            final hunt = _hunts[index];
+            return Card(
+              margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hunt.name,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                     ),
-            ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${hunt.clues.length} Stationen',
+                      style: TextStyle(color: Colors.grey[400], fontSize: 14),
+                    ),
+                  ],
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.share, color: Colors.blue),
+                      tooltip: 'Mission teilen/exportieren',
+                      onPressed: () => _exportHuntWithFeedback(hunt),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.settings),
+                      tooltip: 'Missions-Einstellungen',
+                      onPressed: () => _navigateToHuntSettings(hunt),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.edit),
+                      tooltip: 'Stationen bearbeiten',
+                      onPressed: () => _navigateToDashboard(hunt),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      tooltip: 'Mission löschen',
+                      onPressed: () => _deleteHunt(hunt),
+                    ),
+                  ],
+                ),
+                onTap: () => _navigateToDashboard(hunt),
+              ),
+            );
+          },
+        ),
+),
           ],
         ),
         floatingActionButton: FloatingActionButton.extended(
@@ -4163,9 +4230,10 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   late TextEditingController _nameController;
   late TextEditingController _briefingTextController;
   late TextEditingController _targetTimeController;
+  late TextEditingController _primaryColorController; // NEU
   String? _briefingImagePath;
+  String? _selectedFontFamily; // NEU
 
-  // REV2: State für alle verfügbaren Items und Ladezustand
   List<Item> _allAvailableItems = [];
   bool _isLoadingItems = true;
 
@@ -4180,21 +4248,20 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _targetTimeController = TextEditingController(
       text: widget.hunt?.targetTimeInMinutes?.toString() ?? '',
     );
+    _primaryColorController = TextEditingController(text: widget.hunt?.primaryColorHex ?? 'FFC107'); // NEU: Amber als Standard
     _briefingImagePath = widget.hunt?.briefingImageUrl;
     _selectedStartItemIds = Set<String>.from(widget.hunt?.startingItemIds ?? []);
+    _selectedFontFamily = widget.hunt?.fontFamily; // NEU
 
-    // REV2: Lade alle Items beim Start
     _loadAllItems();
   }
 
-  // REV2: Neue Methode zum Laden und Kombinieren aller Items
   Future<void> _loadAllItems() async {
     setState(() => _isLoadingItems = true);
     
     final globalItems = await _clueService.loadGlobalItems();
     final huntItems = widget.hunt?.items.values.toList() ?? [];
 
-    // Kombinieren und Duplikate via Map vermeiden
     final allItemsMap = { for (var item in huntItems) item.id : item };
     for (var gItem in globalItems) {
       allItemsMap.putIfAbsent(gItem.id, () => gItem);
@@ -4216,6 +4283,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _nameController.dispose();
     _briefingTextController.dispose();
     _targetTimeController.dispose();
+    _primaryColorController.dispose(); // NEU
     super.dispose();
   }
 
@@ -4251,6 +4319,8 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         items: widget.hunt?.items ?? {},
         startingItemIds: _selectedStartItemIds.toList(),
         geofenceTriggers: widget.hunt?.geofenceTriggers ?? [],
+        primaryColorHex: _primaryColorController.text.trim(), // NEU
+        fontFamily: _selectedFontFamily, // NEU
       );
 
       if (widget.hunt == null) {
@@ -4288,6 +4358,8 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Text('Basis-Einstellungen', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(
@@ -4319,7 +4391,44 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
             
-            const SizedBox(height: 24),
+            // --- NEUE SEKTION FÜR DESIGN ---
+            const Divider(height: 40),
+            Text('Design & Aussehen', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _primaryColorController,
+              decoration: const InputDecoration(
+                labelText: 'Primärfarbe (Hex-Code)',
+                hintText: 'z.B. FF4081 für Pink',
+                prefixIcon: Icon(Icons.color_lens_outlined),
+              ),
+              maxLength: 6,
+              validator: (value) {
+                if (value == null || !RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(value)) {
+                  return 'Bitte gültigen 6-stelligen Hex-Code eingeben.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String?>(
+              value: _selectedFontFamily,
+              items: const [
+                DropdownMenuItem(value: null, child: Text('Standard-Schriftart')),
+                DropdownMenuItem(value: 'SpecialElite', child: Text('SpecialElite (Schreibmaschine)')),
+              ],
+              onChanged: (value) {
+                setState(() {
+                  _selectedFontFamily = value;
+                });
+              },
+              decoration: const InputDecoration(
+                labelText: 'Schriftart für Überschriften',
+                prefixIcon: Icon(Icons.font_download_outlined),
+              ),
+            ),
+
+            const Divider(height: 40),
             Text('Start-Ausrüstung', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             _isLoadingItems
@@ -4334,7 +4443,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                       padding: const EdgeInsets.all(8.0),
                       child: Column(
                         children: _allAvailableItems.map((item) {
-                          // REV2: Prüfen, ob das Item global ist
                           final isGlobal = item.itemCategory == ItemCategory.INFO || item.itemCategory == ItemCategory.INTERACTIVE;
                           
                           return CheckboxListTile(
@@ -4367,7 +4475,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                     ),
                   ),
             
-            const SizedBox(height: 24),
+            const Divider(height: 40),
             Text('Optionales Missions-Briefing', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
@@ -4415,7 +4523,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
       ),
     );
   }
-}
+}
 ```
 
 ---
@@ -4426,9 +4534,12 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_sound/flutter_sound.dart'; // NEUER IMPORT
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:record/record.dart';
+import 'package:path/path.dart' as path;
+import 'package:uuid/uuid.dart';
+
 import '../../data/models/item.dart';
 
 class AdminItemEditorScreen extends StatefulWidget {
@@ -4449,12 +4560,12 @@ class AdminItemEditorScreen extends StatefulWidget {
 
 class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   final _formKey = GlobalKey<FormState>();
-
-  // =======================================================
-  // NEU: Controller und State-Variablen für Medien
-  // =======================================================
   final _imagePicker = ImagePicker();
-  final _audioRecorder = AudioRecorder();
+  final _uuid = const Uuid();
+
+  // --- NEU: flutter_sound Instanz ---
+  final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
+  bool _isRecorderInitialized = false;
   bool _isRecording = false;
 
   late TextEditingController _idController;
@@ -4469,6 +4580,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   @override
   void initState() {
     super.initState();
+    _initializeRecorder(); // Recorder initialisieren
     final item = widget.existingItem;
     _idController = TextEditingController(text: item?.id ?? '');
     _nameController = TextEditingController(text: item?.name ?? '');
@@ -4478,6 +4590,15 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _selectedContentType = item?.contentType ?? ItemContentType.text;
   }
 
+  Future<void> _initializeRecorder() async {
+    // Die Berechtigungsabfrage findet bereits im anderen Editor statt,
+    // aber zur Sicherheit kann sie hier wiederholt werden.
+    await _audioRecorder.openRecorder();
+    setState(() {
+      _isRecorderInitialized = true;
+    });
+  }
+
   @override
   void dispose() {
     _idController.dispose();
@@ -4485,13 +4606,10 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _descriptionController.dispose();
     _examineTextController.dispose();
     _contentController.dispose();
-    _audioRecorder.dispose();
+    _audioRecorder.closeRecorder(); // Recorder sauber schließen
     super.dispose();
   }
 
-  // =======================================================
-  // NEU: Methoden zum Auswählen und Speichern von Medien
-  // =======================================================
   Future<void> _pickMedia(ImageSource source) async {
     XFile? mediaFile;
     if (_selectedContentType == ItemContentType.image) {
@@ -4505,26 +4623,26 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   }
 
   Future<void> _toggleRecording() async {
-    if (await _audioRecorder.isRecording()) {
-      final path = await _audioRecorder.stop();
-      if (path != null) {
-        await _saveMediaFile(path, 'audio_aufnahme.m4a');
+    if (!_isRecorderInitialized) return;
+
+    if (_audioRecorder.isRecording) {
+      final pathValue = await _audioRecorder.stopRecorder();
+      if (pathValue != null) {
+        await _saveMediaFile(pathValue, 'audio_aufnahme_item.m4a');
       }
       if (mounted) setState(() => _isRecording = false);
     } else {
-      if (await _audioRecorder.hasPermission()) {
-        final dir = await getApplicationDocumentsDirectory();
-        await _audioRecorder.start(const RecordConfig(),
-            path: '${dir.path}/temp_audio');
-        if (mounted) setState(() => _isRecording = true);
-      }
+      final dir = await getApplicationDocumentsDirectory();
+      final filePath = path.join(dir.path, '${_uuid.v4()}.m4a');
+      await _audioRecorder.startRecorder(toFile: filePath, codec: Codec.aacMP4);
+      if (mounted) setState(() => _isRecording = true);
     }
   }
 
   Future<void> _saveMediaFile(String originalPath, String originalName) async {
     final dir = await getApplicationDocumentsDirectory();
     final fileName = '${DateTime.now().millisecondsSinceEpoch}_$originalName';
-    final newPath = '${dir.path}/$fileName';
+    final newPath = path.join(dir.path, fileName);
     await File(originalPath).copy(newPath);
     if (mounted) {
       setState(() {
@@ -4538,7 +4656,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
       final newItem = Item(
         id: _idController.text.trim(),
         name: _nameController.text.trim(),
-        thumbnailPath: 'assets/items/placeholder.png', // Platzhalter
+        thumbnailPath: 'assets/items/placeholder.png',
         contentType: _selectedContentType,
         content: _contentController.text.trim(),
         description: _descriptionController.text.trim().isEmpty
@@ -4875,18 +4993,17 @@ class _AdminItemListScreenState extends State<AdminItemListScreen> {
 ## lib/features/admin/admin_login_screen.dart
 
 ```
-// ============================================================
-// SECTION: Imports
-// ============================================================
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import '../../core/services/clue_service.dart';
-import 'admin_hunt_list_screen.dart'; // NEU: Importiere den neuen Hunt-List-Screen.
-// import 'admin_dashboard_screen.dart'; // ALTER IMPORT: Wird nicht mehr direkt benötigt.
+// lib/features/admin/admin_login_screen.dart
 
-// ============================================================
-// SECTION: AdminLoginScreen Widget
-// ============================================================
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:local_auth/local_auth.dart';
+
+import '../../core/services/auth_service.dart';
+import '../../core/services/clue_service.dart';
+import 'admin_hunt_list_screen.dart';
+
 class AdminLoginScreen extends StatefulWidget {
   const AdminLoginScreen({super.key});
 
@@ -4894,37 +5011,86 @@ class AdminLoginScreen extends StatefulWidget {
   State<AdminLoginScreen> createState() => _AdminLoginScreenState();
 }
 
-// ============================================================
-// SECTION: State-Klasse
-// ============================================================
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
-  // ============================================================
-  // SECTION: State & Controller
-  // ============================================================
   final TextEditingController _passwordController = TextEditingController();
   final ClueService _clueService = ClueService();
-  String? _errorText;
+  final AuthService _authService = AuthService();
+  final LocalAuthentication _localAuth = LocalAuthentication();
 
-  // ============================================================
-  // SECTION: Logik
-  // ============================================================
+  String? _errorText;
+  bool _isBiometricsAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkSessionAndBiometrics();
+  }
+
+  /// Prüft, ob eine gültige Session besteht oder Biometrie verfügbar ist.
+  Future<void> _checkSessionAndBiometrics() async {
+    // 1. Prüfen, ob eine gültige Sitzung besteht (Timeout)
+    if (_authService.isSessionValid()) {
+      _navigateToAdminArea();
+      return; // Direkt weiterleiten, keine weiteren Prüfungen nötig
+    }
+
+    // 2. Prüfen, ob Biometrie verfügbar ist
+    try {
+      final bool canCheckBiometrics = await _localAuth.canCheckBiometrics;
+      if (mounted) {
+        setState(() {
+          _isBiometricsAvailable = canCheckBiometrics;
+        });
+      }
+    } catch (e) {
+      debugPrint("Fehler bei Biometrie-Prüfung: $e");
+    }
+  }
+
+  /// Navigiert sicher zum Admin-Bereich.
+  void _navigateToAdminArea() {
+    // pushReplacement verhindert, dass man zum Login-Screen zurückkehren kann
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const AdminHuntListScreen()),
+    );
+  }
+
+  /// Authentifiziert den Benutzer mit Biometrie (Fingerabdruck).
+  Future<void> _authenticateWithBiometrics() async {
+    try {
+      final bool didAuthenticate = await _localAuth.authenticate(
+        localizedReason: 'Bitte authentifiziere dich, um den Admin-Bereich zu betreten',
+        options: const AuthenticationOptions(
+          stickyAuth: true, // Wichtig für Android
+          biometricOnly: true,
+        ),
+      );
+
+      if (didAuthenticate && mounted) {
+        _authService.login(); // Zeitstempel für Timeout setzen
+        _navigateToAdminArea();
+      }
+    } on PlatformException catch (e) {
+      debugPrint("Biometrie-Fehler: $e");
+      setState(() {
+        _errorText = 'Authentifizierung fehlgeschlagen.';
+      });
+    }
+  }
+
+  /// Prüft das eingegebene Passwort.
   void _checkPassword() async {
     final enteredPassword = _passwordController.text.trim();
     final storedPassword = await _clueService.loadAdminPassword();
 
+    // Backup-Passwort für den Notfall
     final today = DateTime.now();
     final formattedDate = DateFormat('ddMMyyyy').format(today);
     final backupPassword = 'admin$formattedDate';
 
     if (enteredPassword == storedPassword || enteredPassword == backupPassword) {
-      // ============================================================
-      // KORREKTUR: Das Navigationsziel wurde geändert.
-      // Statt zum alten Dashboard navigieren wir jetzt zur neuen Liste der Missionen.
-      // ============================================================
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const AdminHuntListScreen()),
-      );
+      _authService.login(); // Zeitstempel für Timeout setzen
+      _navigateToAdminArea();
     } else {
       setState(() {
         _errorText = 'Falsches Passwort';
@@ -4932,9 +5098,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
   }
 
-  // ============================================================
-  // SECTION: UI-Aufbau (build-Methode)
-  // ============================================================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -4944,11 +5107,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
-              ' ',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
+            const Spacer(),
             TextField(
               controller: _passwordController,
               obscureText: true,
@@ -4962,8 +5121,37 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: _checkPassword,
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 50),
+              ),
               child: const Text('Einloggen'),
             ),
+            const SizedBox(height: 24),
+            // Zeigt den Fingerabdruck-Button nur an, wenn verfügbar
+            if (_isBiometricsAvailable) ...[
+              const Row(
+                children: [
+                  Expanded(child: Divider()),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8.0),
+                    child: Text('ODER'),
+                  ),
+                  Expanded(child: Divider()),
+                ],
+              ),
+              const SizedBox(height: 24),
+              OutlinedButton.icon(
+                onPressed: _authenticateWithBiometrics,
+                icon: const Icon(Icons.fingerprint),
+                label: const Text('Mit Fingerabdruck einloggen'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 50),
+                  foregroundColor: Colors.white70,
+                  side: const BorderSide(color: Colors.white38),
+                ),
+              ),
+            ],
+            const Spacer(),
           ],
         ),
       ),
@@ -5735,7 +5923,7 @@ class ClueDetailScreen extends StatefulWidget {
 class _ClueDetailScreenState extends State<ClueDetailScreen> {
   final _answerController = TextEditingController();
   final _clueService = ClueService();
-  final _scrollController = ScrollController();
+  final _scrollController = ScrollController(); // Controller für das Scrollen
   final _soundService = SoundService();
 
   Map<String, Item> _allAvailableItems = {};
@@ -5778,7 +5966,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   @override
   void dispose() {
     _answerController.dispose();
-    _scrollController.dispose();
+    _scrollController.dispose(); // Controller entsorgen
     _soundService.dispose();
     _stopwatchTimer?.cancel();
     _hint2Timer?.cancel();
@@ -5890,6 +6078,18 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     if (mounted) {
       setState(() {
         _isSolved = true;
+      });
+
+      // --- NEU: Automatisches Scrollen ---
+      // Kurze Verzögerung, damit das UI Zeit hat, sich neu aufzubauen
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (mounted && _scrollController.hasClients) {
+          _scrollController.animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeOut,
+          );
+        }
       });
     }
 
@@ -6064,7 +6264,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     );
   }
   
-  // ===== HIER IST DIE ÄNDERUNG =====
   Widget _buildAccessDeniedScreen() {
     final requiredItemId = widget.clue.requiredItemId;
     final requiredItem = _allAvailableItems[requiredItemId];
@@ -6084,7 +6283,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
-            // NEUER, DYNAMISCHER TEXT
             RichText(
               textAlign: TextAlign.center,
               text: TextSpan(
@@ -6381,13 +6579,10 @@ class _ClueListScreenState extends State<ClueListScreen> {
     final viewedEntries = widget.hunt.clues.entries
         .where((entry) => entry.value.hasBeenViewed)
         .toList()
-      // =======================================================
-      // NEUE SORTIERUNG: Nach Zeitstempel statt nach Code
-      // =======================================================
       ..sort((a, b) {
-        final timeA = a.value.viewedTimestamp ?? DateTime(1970); // Fallback für alte Daten
+        final timeA = a.value.viewedTimestamp ?? DateTime(1970);
         final timeB = b.value.viewedTimestamp ?? DateTime(1970);
-        return timeA.compareTo(timeB);
+        return timeB.compareTo(timeA); // Neueste Einträge zuerst
       });
 
     return Scaffold(
@@ -6400,11 +6595,12 @@ class _ClueListScreenState extends State<ClueListScreen> {
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                     itemCount: viewedEntries.length,
-                    separatorBuilder: (_, __) => const Divider(),
+                    separatorBuilder: (_, __) => const Divider(color: Colors.white12),
                     itemBuilder: (context, index) {
                       final code = viewedEntries[index].key;
                       final clue = viewedEntries[index].value;
 
+                      // --- Logik für das linke Icon ---
                       IconData leadingIcon;
                       switch (clue.type) {
                         case 'text':
@@ -6429,46 +6625,36 @@ class _ClueListScreenState extends State<ClueListScreen> {
                         leadingIcon = Icons.extension_outlined;
                       }
 
-                      Widget subtitleWidget;
-                      final originalSubtitleText = Text(
-                        clue.question ?? clue.description ?? clue.content,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      );
+                      // --- Logik für den Titel (Punkt 11 & 12) ---
+                      final displayName = (clue.name != null && clue.name!.isNotEmpty)
+                          ? '${clue.name} ($code)'
+                          : 'Station: $code';
 
-                      if (clue.solved &&
-                          clue.nextClueCode != null &&
-                          clue.nextClueCode!.isNotEmpty) {
-                        subtitleWidget = Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            originalSubtitleText,
-                            const SizedBox(height: 4),
-                            Text(
-                              'Nächster Code: ${clue.nextClueCode}',
-                              style: TextStyle(
-                                  color: Colors.amber[300],
-                                  fontStyle: FontStyle.italic),
-                            ),
-                          ],
-                        );
+                      // --- Logik für den Untertitel (Punkt 12) ---
+                      Widget subtitleWidget;
+                      final baseStyle = TextStyle(color: Colors.grey[400]);
+                      final highlightStyle = TextStyle(color: Colors.amber[300], fontStyle: FontStyle.italic);
+
+                      if (clue.isDecisionRiddle) {
+                        subtitleWidget = Text('Nächster Schritt: Mehrere Optionen', style: highlightStyle);
+                      } else if (clue.solved && clue.nextClueCode != null && clue.nextClueCode!.isNotEmpty) {
+                        subtitleWidget = Text('Nächster Code: ${clue.nextClueCode}', style: highlightStyle);
+                      } else if (clue.solved && !clue.isFinalClue) {
+                        subtitleWidget = Text('Nächster Code: Unbekannt', style: baseStyle.copyWith(color: Colors.orangeAccent));
                       } else {
-                        subtitleWidget = originalSubtitleText;
+                        subtitleWidget = Text(
+                          clue.question ?? clue.description ?? clue.content,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: baseStyle,
+                        );
                       }
 
                       return ListTile(
-                        leading: Icon(
-                          leadingIcon,
-                          color: clue.solved ? Colors.greenAccent : Colors.white,
-                        ),
-                        title: Text('Code: $code'),
+                        leading: Icon(leadingIcon),
+                        title: Text(displayName),
                         subtitle: subtitleWidget,
-                        trailing: clue.solved
-                            ? const Icon(Icons.check_circle,
-                                color: Colors.greenAccent)
-                            : (clue.isRiddle
-                                ? const Icon(Icons.lock_open_outlined)
-                                : null),
+                        trailing: null,
                         onTap: () {
                           Navigator.push(
                             context,
@@ -6492,6 +6678,7 @@ class _ClueListScreenState extends State<ClueListScreen> {
                       minimumSize: const Size(double.infinity, 50),
                     ),
                     onPressed: () {
+                      // Stellt sicher, dass man zum Code-Eingabe-Screen zurückkehrt
                       Navigator.of(context).popUntil(
                           ModalRoute.withName(HomeScreen.routeName));
                     },
@@ -6504,6 +6691,7 @@ class _ClueListScreenState extends State<ClueListScreen> {
     );
   }
 }
+//
 ```
 
 ---
@@ -8661,7 +8849,7 @@ import 'package:clue_master/core/services/sound_service.dart';
 import 'package:clue_master/features/admin/admin_login_screen.dart';
 import 'package:flutter/material.dart';
 
-import 'package:clue_master/features/home/home_screen.dart'; 
+import 'package:clue_master/features/home/home_screen.dart';
 import 'package:clue_master/features/clue/clue_list_screen.dart';
 
 
@@ -8689,6 +8877,9 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     final int itemCount = huntProgress.collectedItemIds.length;
     final String formattedTime =
         '${elapsedTime.inHours.toString().padLeft(2, '0')}:${(elapsedTime.inMinutes % 60).toString().padLeft(2, '0')}:${(elapsedTime.inSeconds % 60).toString().padLeft(2, '0')}';
+    
+    // Fortschritt für den Balken berechnen (sicherstellen, dass nicht durch 0 geteilt wird)
+    final double progressValue = totalClues > 0 ? viewedClues / totalClues : 0.0;
 
     return AppBar(
       automaticallyImplyLeading: false,
@@ -8699,33 +8890,53 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                hunt.name,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'SpecialElite',
+              // --- ZEILE 1: Missions-Name ---
+              Container(
+                width: double.infinity,
+                alignment: Alignment.center,
+                child: Text(
+                  hunt.name,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16, // Etwas kleiner für eine dezentere Optik
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'SpecialElite',
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
-                overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 8),
+
+              // --- NEU: Fortschrittsbalken ---
+              LinearProgressIndicator(
+                value: progressValue,
+                backgroundColor: Colors.grey[800],
+                valueColor: const AlwaysStoppedAnimation<Color>(Colors.amber),
+                minHeight: 2,
+              ),
+              const SizedBox(height: 8),
+
+              // --- ZEILE 2: Status-Infos und Aktionen ---
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  // Links: Uhrzeit
                   _buildStatusElement(
                     icon: Icons.timer_outlined,
                     text: formattedTime,
                   ),
+                  // Mitte: Stationen
                   _buildStatusElement(
                     icon: Icons.flag_outlined,
-                    text: 'Station: $viewedClues/$totalClues',
+                    text: '$viewedClues / $totalClues',
                   ),
+                  // Rechts: Rucksack & Menü
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       _buildInventoryButton(context, itemCount, soundService),
+                      const SizedBox(width: 8), // Mehr Abstand
                       _buildMenuButton(context, soundService),
                     ],
                   ),
@@ -8740,6 +8951,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
 
   Widget _buildStatusElement({required IconData icon, required String text}) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, color: Colors.white70, size: 16),
         const SizedBox(width: 6),
@@ -8759,12 +8971,14 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
      return Badge(
       label: Text(itemCount.toString()),
       isLabelVisible: itemCount > 0,
-      backgroundColor: Colors.blueGrey,
+      backgroundColor: Colors.blueAccent,
       textColor: Colors.white,
-      smallSize: 8,
-      padding: const EdgeInsets.symmetric(horizontal: 5),
+      smallSize: 10,
+      offset: const Offset(2, -4),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: IconButton(
         icon: const Icon(Icons.backpack_outlined),
+        tooltip: 'Rucksack / Inventar',
         onPressed: () {
           soundService.playSound(SoundEffect.buttonClick);
           Navigator.push(
@@ -8787,11 +9001,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       onSelected: (value) {
         soundService.playSound(SoundEffect.buttonClick);
         if (value == 'code_entry') {
-          // =======================================================
-          // HIER IST DIE NEUE, ROBUSTE LOGIK
-          // Wir entfernen alle Spiel-Bildschirme und starten den
-          // HomeScreen sauber neu.
-          // =======================================================
           Navigator.pushAndRemoveUntil(
             context,
             MaterialPageRoute(
@@ -8826,7 +9035,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
         const PopupMenuItem<String>(
           value: 'code_entry',
           child: ListTile(
-            leading: Icon(Icons.keyboard_return_outlined),
+            leading: Icon(Icons.pin_outlined),
             title: Text('Code eingeben'),
           ),
         ),
@@ -8850,8 +9059,9 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(80.0);
+  Size get preferredSize => const Size.fromHeight(100.0); // Höhe angepasst
 }
+//nfc
 ```
 
 ---
@@ -9336,6 +9546,384 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     );
   }
 }
+```
+
+---
+## lib/features/shared/nfc_test_screen.dart
+
+```
+// lib/features/admin/nfc_test_screen.dart
+
+import 'package:flutter/material.dart';
+import 'package:nfc_manager/nfc_manager.dart';
+
+class NfcTestScreen extends StatefulWidget {
+  const NfcTestScreen({super.key});
+
+  @override
+  State<NfcTestScreen> createState() => _NfcTestScreenState();
+}
+
+class _NfcTestScreenState extends State<NfcTestScreen> {
+  String _statusText = 'NFC-Status: Unbekannt';
+  String _lastReadData = 'Noch keine Daten gelesen';
+  bool _isScanning = false;
+  bool _nfcAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkNfcAvailability();
+  }
+
+  Future<void> _checkNfcAvailability() async {
+    bool isAvailable = await NfcManager.instance.isAvailable();
+    setState(() {
+      _nfcAvailable = isAvailable;
+      _statusText = isAvailable 
+        ? 'NFC-Status: ✅ Verfügbar' 
+        : 'NFC-Status: ❌ Nicht verfügbar';
+    });
+  }
+
+  Future<void> _startNfcScan() async {
+    if (!_nfcAvailable) {
+      _showSnackBar('NFC ist nicht verfügbar', Colors.red);
+      return;
+    }
+
+    setState(() {
+      _isScanning = true;
+      _statusText = 'NFC-Status: 🔍 Suche nach Tags...';
+    });
+
+    try {
+      NfcManager.instance.startSession(
+        pollingOptions: {NfcPollingOption.iso14443, NfcPollingOption.iso15693},
+        onDiscovered: (NfcTag tag) async {
+          setState(() {
+            _isScanning = false;
+            _statusText = 'NFC-Status: ✅ Tag gefunden!';
+          });
+
+          // Tag-Informationen sammeln
+          String tagInfo = _getTagInfo(tag);
+          
+          setState(() {
+            _lastReadData = tagInfo;
+          });
+
+          _showSnackBar('NFC-Tag erfolgreich gelesen!', Colors.green);
+          
+          // Session beenden
+          NfcManager.instance.stopSession();
+        },
+      );
+
+      // Automatisch nach 10 Sekunden stoppen
+      Future.delayed(const Duration(seconds: 10), () {
+        if (_isScanning) {
+          _stopNfcScan();
+        }
+      });
+
+    } catch (e) {
+      setState(() {
+        _isScanning = false;
+        _statusText = 'NFC-Status: ❌ Fehler beim Scannen';
+        _lastReadData = 'Fehler: $e';
+      });
+      _showSnackBar('Fehler beim NFC-Scan: $e', Colors.red);
+    }
+  }
+
+  void _stopNfcScan() {
+    NfcManager.instance.stopSession();
+    setState(() {
+      _isScanning = false;
+      _statusText = 'NFC-Status: ⏹️ Scan gestoppt';
+    });
+  }
+
+  String _getTagInfo(NfcTag tag) {
+    String info = 'NFC-Tag Details:\n\n';
+    
+    // Tag-Daten - Grundlegende Informationen mit korrektem Typ-Casting
+    final tagData = tag.data;
+    if (tagData is Map && tagData.isNotEmpty) {
+      info += 'Erkannte Technologien:\n';
+      for (String tech in tagData.keys) {
+        info += '• $tech\n';
+      }
+      info += '\n';
+    } else {
+      info += 'Tag-Daten: ${tagData.toString()}\n\n';
+    }
+
+    // Tag-ID aus den verfügbaren Technologien extrahieren
+    String? tagId = _extractTagId(tag);
+    if (tagId != null) {
+      info += 'Tag-ID: $tagId\n\n';
+    }
+
+    // NDEF-Daten lesen (falls verfügbar)
+    try {
+      final ndef = Ndef.from(tag);
+      if (ndef != null) {
+        info += '📄 NDEF-Informationen:\n';
+        info += 'Lesbar: ${ndef.isReadable ? "✅" : "❌"}\n';
+        info += 'Schreibbar: ${ndef.isWritable ? "✅" : "❌"}\n';
+        info += 'Größe: ${ndef.maxSize} Bytes\n';
+        info += 'Typ: ${ndef.type}\n';
+        
+        // Versuche NDEF-Message zu lesen
+        if (ndef.cachedMessage != null) {
+          final message = ndef.cachedMessage!;
+          info += '\nNDEF Message gefunden!\n';
+          info += 'Records: ${message.records.length}\n';
+          
+          for (int i = 0; i < message.records.length; i++) {
+            final record = message.records[i];
+            info += '\nRecord $i:\n';
+            info += '  TNF: ${record.typeNameFormat}\n';
+            
+            // Type
+            try {
+              final typeStr = String.fromCharCodes(record.type);
+              info += '  Type: $typeStr\n';
+            } catch (e) {
+              info += '  Type: [${record.type.length} bytes]\n';
+            }
+            
+            // Payload
+            try {
+              final payloadStr = String.fromCharCodes(record.payload);
+              // Oft enthält der erste Byte bei Text-Records die Sprachcode-Länge
+              if (record.payload.isNotEmpty && record.payload[0] < record.payload.length) {
+                final textPayload = String.fromCharCodes(record.payload.sublist(record.payload[0] + 1));
+                info += '  Payload: $textPayload\n';
+              } else {
+                info += '  Payload: $payloadStr\n';
+              }
+            } catch (e) {
+              info += '  Payload: [${record.payload.length} bytes]\n';
+            }
+          }
+        } else {
+          info += 'Keine NDEF-Message cached.\n';
+        }
+      } else {
+        info += '❌ Kein NDEF-Tag\n';
+      }
+    } catch (e) {
+      info += '⚠️ NDEF-Fehler: $e\n';
+    }
+
+    // Zusätzliche technische Details
+    info += '\n🔍 Technische Details:\n';
+    if (tagData is Map) {
+      for (var entry in tagData.entries) {
+        info += '\n[${entry.key}]\n';
+        try {
+          final data = entry.value;
+          if (data is Map) {
+            for (var detail in data.entries) {
+              info += '  ${detail.key}: ${detail.value}\n';
+            }
+          } else {
+            info += '  Daten: ${data.toString()}\n';
+          }
+        } catch (e) {
+          info += '  Fehler beim Lesen: $e\n';
+        }
+      }
+    } else {
+      info += 'Tag-Daten sind nicht als Map verfügbar.\n';
+    }
+
+    return info;
+  }
+
+  // Tag-ID extrahieren (abhängig von der verfügbaren Technologie)
+  String? _extractTagId(NfcTag tag) {
+    try {
+      // Versuche verschiedene Technologien
+      final tagData = tag.data;
+      
+      // Typ-Casting für sichere Verarbeitung
+      if (tagData is Map) {
+        for (var entry in tagData.entries) {
+          final tech = entry.key;
+          final data = entry.value;
+          
+          if (data is Map) {
+            // Suche nach identifier/id Feldern
+            for (var field in ['identifier', 'id', 'uid', 'tagId']) {
+              if (data.containsKey(field)) {
+                final id = data[field];
+                if (id is List<int>) {
+                  return id.map((e) => e.toRadixString(16).padLeft(2, '0')).join(':').toUpperCase();
+                } else if (id != null) {
+                  return id.toString();
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Fehler beim Extrahieren der Tag-ID: $e');
+    }
+    return null;
+  }
+
+  void _showSnackBar(String message, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: color,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    // Session sicherheitshalber stoppen
+    if (_isScanning) {
+      NfcManager.instance.stopSession();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('NFC-Test'),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Status-Card
+            Card(
+              color: _nfcAvailable ? Colors.green.shade50 : Colors.red.shade50,
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  children: [
+                    Icon(
+                      _nfcAvailable ? Icons.nfc : Icons.nfc_outlined,
+                      size: 48,
+                      color: _nfcAvailable ? Colors.green : Colors.red,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _statusText,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            
+            const SizedBox(height: 20),
+            
+            // Scan-Button
+            ElevatedButton.icon(
+              onPressed: _nfcAvailable && !_isScanning ? _startNfcScan : null,
+              icon: Icon(_isScanning ? Icons.stop : Icons.nfc),
+              label: Text(_isScanning ? 'Scan läuft... (10s)' : 'NFC-Tag scannen'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.blue,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.all(16),
+              ),
+            ),
+            
+            // Stop-Button (nur wenn scanning)
+            if (_isScanning) ...[
+              const SizedBox(height: 10),
+              ElevatedButton.icon(
+                onPressed: _stopNfcScan,
+                icon: const Icon(Icons.stop),
+                label: const Text('Scan stoppen'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ],
+            
+            const SizedBox(height: 20),
+            
+            // Ergebnis-Bereich
+            Expanded(
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '📋 Letzte Scan-Ergebnisse:',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: Text(
+                            _lastReadData,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            
+            // Anleitung
+            Card(
+              color: Colors.blue.shade50,
+              child: const Padding(
+                padding: EdgeInsets.all(12.0),
+                child: Text(
+                  '💡 Anleitung:\n'
+                  '1. "NFC-Tag scannen" antippen\n'
+                  '2. NFC-Tag an die Rückseite des Handys halten\n'
+                  '3. Kurz warten bis Tag erkannt wird\n'
+                  '4. Ergebnisse werden hier angezeigt\n\n'
+                  '🔧 Funktionen:\n'
+                  '• Erkennt alle NFC-Tag-Typen\n'
+                  '• Liest NDEF-Daten automatisch\n'
+                  '• Zeigt Tag-IDs und technische Details\n'
+                  '• Kompatibel mit NTAG213/215/216',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 ```
 
 ---
@@ -10482,25 +11070,6 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 ```
 
 ---
-## macos/Flutter/ephemeral/flutter_export_environment.sh
-
-```
-#!/bin/sh
-# This is a generated file; do not edit or check into version control.
-export "FLUTTER_ROOT=c:\flutter"
-export "FLUTTER_APPLICATION_PATH=C:\Users\mail2\clue_master"
-export "COCOAPODS_PARALLEL_CODE_SIGN=true"
-export "FLUTTER_BUILD_DIR=build"
-export "FLUTTER_BUILD_NAME=1.0.0"
-export "FLUTTER_BUILD_NUMBER=1"
-export "FLUTTER_CLI_BUILD_MODE=debug"
-export "DART_OBFUSCATION=false"
-export "TRACK_WIDGET_CREATION=true"
-export "TREE_SHAKE_ICONS=false"
-export "PACKAGE_CONFIG=.dart_tool/package_config.json"
-```
-
----
 ## macos/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json
 
 ```
@@ -10597,49 +11166,52 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  google_generative_ai: ^0.1.0 # Oder eine neuere Version, falls verfügbar.
+  google_generative_ai: ^0.4.7
+  
   # GPS-Funktionalität
   geolocator: ^12.0.0
   flutter_compass: ^0.8.0
-  permission_handler: ^11.3.1
-
-  # NEU: Paket für Bildbearbeitung (Puzzle-Effekt)
-  image: ^4.2.0
-    # NEU: Paket für Text-Formatierung (Fett, Kursiv etc.)
+  permission_handler: ^11.4.0
+  local_auth: ^2.2.0
+  
+  # NFC-Funktionalität - NUR DIESES PACKAGE ERFORDERLICH!
+  nfc_manager: ^4.0.0
+  nfc_manager_ndef: ^4.0.0  # Neu ab Version 4.0!
+  
+  # Bildbearbeitung und UI
+  image: ^4.3.0
   flutter_markdown: ^0.7.3
   path_provider: ^2.1.0
   cupertino_icons: ^1.0.0
   image_picker: ^1.0.0
   uuid: ^4.0.0
-  record: ^5.0.0
-  just_audio: ^0.9.36
-  audio_session: ^0.1.0
-  mobile_scanner: ^5.1.1
+  
+  # Audio - ALTERNATIVE ZU RECORD
+  flutter_sound: ^9.2.13
+  just_audio: ^0.9.40
+  audio_session: ^0.1.20
+  
+  # Scanner und andere Features
+  mobile_scanner: ^5.2.3
   video_player: ^2.8.6
   intl: ^0.19.0
   qr_flutter: ^4.1.0
   pinput: ^4.0.0
-  vibration: ^3.1.3 # Deine stabile Version
+  vibration: ^3.1.3
   auto_size_text: ^3.0.0
   torch_light: ^1.0.0
-  # Pakete für das Teilen
-  archive: ^3.4.9
+  
+  # Sharing und Export
+  archive: ^3.6.1
   share_plus: ^7.2.2
   flutter_svg: ^2.0.10+1
-
-  # Paket für den Import
   file_picker: ^10.2.0
-  
   confetti: ^0.7.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.0
-
-dependency_overrides:
-  record_linux: 1.1.1
-  record_platform_interface: 1.3.0
+  flutter_lints: ^3.0.2
 
 flutter:
   uses-material-design: true
@@ -10653,7 +11225,7 @@ flutter:
   fonts:
     - family: SpecialElite
       fonts:
-        - asset: assets/fonts/SpecialElite-Regular.ttf
+        - asset: assets/fonts/SpecialElite-Regular.ttf
 ```
 
 ---
@@ -11096,11 +11668,11 @@ add_dependencies(${BINARY_NAME} flutter_assemble)
 # Export Statistics
 
 - Files: 81
-- Total lines: 10603
-- Total characters: 374104
+- Total lines: 11175
+- Total characters: 392728
 
 ## By file extension
-- .dart: 46
+- .dart: 48
 - .bat: 1
 - .java: 1
 - .json: 6
@@ -11108,7 +11680,6 @@ add_dependencies(${BINARY_NAME} flutter_assemble)
 - .kts: 3
 - .md: 2
 - .properties: 3
-- .sh: 2
 - .txt: 6
 - .xml: 8
 - .yaml: 2
@@ -11121,7 +11692,7 @@ add_dependencies(${BINARY_NAME} flutter_assemble)
 - dev_dependencies: 2
 - deps (sample):
   - sdk: flutter
-  - google_generative_ai: ^0.1.0
+  - google_generative_ai: ^0.4.7
 
 ## android/app/build.gradle(.kts)
 - dependencies: 0
