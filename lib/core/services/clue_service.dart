@@ -26,7 +26,7 @@ class ClueService {
   static const String _globalItemsFileName = 'global_items.json';
 
 
-  // --- Methoden für Schnitzeljagden ---
+  // --- Methoden für Missionen ---
 
   Future<List<Hunt>> loadHunts() async {
     final dir = await getApplicationDocumentsDirectory();
@@ -40,7 +40,7 @@ class ClueService {
       final List<dynamic> decodedList = jsonDecode(jsonStr);
       return decodedList.map((json) => Hunt.fromJson(json)).toList();
     } catch (e) {
-      debugPrint("❌ Fehler beim Laden der Schnitzeljagden: $e");
+      debugPrint("❌ Fehler beim Laden der Mission: $e");
       return [];
     }
   }
@@ -51,7 +51,7 @@ class ClueService {
     final List<Map<String, dynamic>> jsonList =
         hunts.map((hunt) => hunt.toJson()).toList();
     await file.writeAsString(jsonEncode(jsonList));
-    debugPrint("💾 Alle Schnitzeljagden gespeichert.");
+    debugPrint("💾 Alle Missionen gespeichert.");
   }
 
   Future<void> resetHuntProgress(Hunt hunt) async {
@@ -221,7 +221,7 @@ class ClueService {
       final box = context.findRenderObject() as RenderBox?;
       await Share.shareXFiles(
         [XFile(exportFile.path)],
-        text: 'Hier ist die Schnitzeljagd "${hunt.name}"!',
+        text: 'Hier ist die Mission "${hunt.name}"!',
         sharePositionOrigin: box!.localToGlobal(Offset.zero) & box.size,
       );
     } catch (e) {

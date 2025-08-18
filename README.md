@@ -1,10 +1,10 @@
-ClueMaster - Die interaktive Schnitzeljagd-App
-Willkommen bei ClueMaster! Dieses Flutter-Projekt ist eine vielseitige und moderne Anwendung zur Erstellung und Durchführung von interaktiven Schnitzeljagden. Ob für Kindergeburtstage, Teambuilding-Events oder einfach nur zum Spaß mit Freunden – ClueMaster verwandelt jede Umgebung in ein spannendes Abenteuer.
+ClueMaster - Die interaktive Rallye & Schnitzeljagd-App
+Willkommen bei ClueMaster! Dieses Flutter-Projekt ist eine vielseitige und moderne Anwendung zur Erstellung und Durchführung von interaktiven Rallye & Schnitzeljagden. Ob für Kindergeburtstage, Teambuilding-Events oder einfach nur zum Spaß mit Freunden – ClueMaster verwandelt jede Umgebung in ein spannendes Abenteuer.
 
 🚀 Projektbeschreibung
-ClueMaster ist in zwei Hauptbereiche unterteilt: eine intuitive Benutzeroberfläche für die Spieler und einen leistungsstarken, passwortgeschützten Admin-Bereich für den Organisator der Schnitzeljagd.
+ClueMaster ist in zwei Hauptbereiche unterteilt: eine intuitive Benutzeroberfläche für die Spieler und einen leistungsstarken, passwortgeschützten Admin-Bereich für den Organisator der Rallye & Schnitzeljagd.
 
-Das Ziel der App ist es, eine vollständig digitale und medienreiche Schnitzeljagd zu ermöglichen, bei der Hinweise nicht nur aus Text, sondern auch aus Bildern, Audio- und Videobotschaften bestehen können. Zusätzlich können Hinweise mit interaktiven Rätseln verknüpft werden, um das Erlebnis noch herausfordernder zu gestalten.
+Das Ziel der App ist es, eine vollständig digitale und medienreiche Rallye &Schnitzeljagd zu ermöglichen, bei der Hinweise nicht nur aus Text, sondern auch aus Bildern, Audio- und Videobotschaften bestehen können. Zusätzlich können Hinweise mit interaktiven Rätseln verknüpft werden, um das Erlebnis noch herausfordernder zu gestalten.
 
 ✨ Features
 Für Spieler:

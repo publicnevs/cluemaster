@@ -68,7 +68,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Text(
-              'Admin-Zugang',
+              ' ',
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 20),
