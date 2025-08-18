@@ -216,3 +216,4 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(100.0); // Höhe angepasst
 }
+//nfc
