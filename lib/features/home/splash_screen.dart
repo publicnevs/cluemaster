@@ -12,6 +12,14 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> {
   final SoundService _soundService = SoundService();
 
+  // KORREKTUR: initState hinzugefügt, um den Sound direkt beim Start abzuspielen
+  @override
+  void initState() {
+    super.initState();
+    // Spielt den Sound ab, sobald der Bildschirm geladen wird
+    _soundService.playSound(SoundEffect.appStart);
+  }
+
   @override
   void dispose() {
     _soundService.dispose();
@@ -64,6 +72,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 ),
                 child: const Text('Mission starten!'),
                 onPressed: () {
+                  // Der Klick-Sound bleibt hier erhalten
                   _soundService.playSound(SoundEffect.buttonClick);
                   Navigator.pushReplacement(
                     context,

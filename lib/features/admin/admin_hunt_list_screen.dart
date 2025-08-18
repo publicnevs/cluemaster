@@ -7,7 +7,7 @@ import '../../data/models/hunt.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
 import 'admin_hunt_settings_screen.dart';
-import 'admin_global_item_list_screen.dart'; // NEUER IMPORT
+import 'admin_global_item_list_screen.dart';
 
 class AdminHuntListScreen extends StatefulWidget {
   const AdminHuntListScreen({super.key});
@@ -147,7 +147,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const AutoSizeText(
-            'Admin-Zentrale',
+            'Mission Room', // KORREKTUR 3a
             maxLines: 1,
           ),
           actions: [
@@ -176,9 +176,6 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         ),
         body: Column(
           children: [
-            // ============================================================
-            // NEU: Karte für Import/Export
-            // ============================================================
             Card(
               margin: const EdgeInsets.all(8.0),
               child: ListTile(
@@ -197,71 +194,81 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                   const Icon(Icons.explore_outlined),
                   const SizedBox(width: 8),
                   Text(
-                    'Mission Room',
+                    'Missionen', // KORREKTUR 3a
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ],
               ),
             ),
             Expanded(
-  child: _hunts.isEmpty
-      ? const Center(
-          child: Text('Keine Missionen gefunden. Erstelle eine neue!'),
-        )
-      : ListView.builder(
-          padding: const EdgeInsets.only(bottom: 80), // Platz für den FAB
-          itemCount: _hunts.length,
-          itemBuilder: (context, index) {
-            final hunt = _hunts[index];
-            return Card(
-              margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      hunt.name,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              child: _hunts.isEmpty
+                  ? const Center(
+                      child: Text('Keine Missionen gefunden. Erstelle eine neue!'),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.only(bottom: 80), // KORREKTUR 3b: Platz für FAB
+                      itemCount: _hunts.length,
+                      itemBuilder: (context, index) {
+                        final hunt = _hunts[index];
+                        // KORREKTUR 3c: Neues Kartenlayout
+                        return Card(
+                          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          child: InkWell(
+                            onTap: () => _navigateToDashboard(hunt),
+                            borderRadius: BorderRadius.circular(12), // Passt zum Card-Shape
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Zeile 1: Missions-Name
+                                  Text(
+                                    hunt.name,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 18),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  // Zeile 2: Stations-Anzahl und Icons
+                                  Row(
+                                    children: [
+                                      Text(
+                                        '${hunt.clues.length} Stationen',
+                                        style: TextStyle(
+                                            color: Colors.grey[400],
+                                            fontSize: 14),
+                                      ),
+                                      const Spacer(),
+                                      IconButton(
+                                        icon: const Icon(Icons.share, color: Colors.blue),
+                                        tooltip: 'Mission teilen/exportieren',
+                                        onPressed: () => _exportHuntWithFeedback(hunt),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.settings),
+                                        tooltip: 'Missions-Einstellungen',
+                                        onPressed: () => _navigateToHuntSettings(hunt),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.edit),
+                                        tooltip: 'Stationen bearbeiten',
+                                        onPressed: () => _navigateToDashboard(hunt),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.delete, color: Colors.red),
+                                        tooltip: 'Mission löschen',
+                                        onPressed: () => _deleteHunt(hunt),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${hunt.clues.length} Stationen',
-                      style: TextStyle(color: Colors.grey[400], fontSize: 14),
-                    ),
-                  ],
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.share, color: Colors.blue),
-                      tooltip: 'Mission teilen/exportieren',
-                      onPressed: () => _exportHuntWithFeedback(hunt),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.settings),
-                      tooltip: 'Missions-Einstellungen',
-                      onPressed: () => _navigateToHuntSettings(hunt),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.edit),
-                      tooltip: 'Stationen bearbeiten',
-                      onPressed: () => _navigateToDashboard(hunt),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                      tooltip: 'Mission löschen',
-                      onPressed: () => _deleteHunt(hunt),
-                    ),
-                  ],
-                ),
-                onTap: () => _navigateToDashboard(hunt),
-              ),
-            );
-          },
-        ),
-),
+            ),
           ],
         ),
         floatingActionButton: FloatingActionButton.extended(
@@ -269,7 +276,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
           label: const Text('Neue Mission'),
           icon: const Icon(Icons.add),
         ),
-      ), 
+      ),
     );
   }
 }

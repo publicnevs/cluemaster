@@ -1,0 +1,82 @@
+[33m1315b87[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m BETA NFC V3
+[33m5c94eea[m STABLE MASTER
+[33m4303dfc[m Repair der Yaml und updates mit claude
+[33m0788187[m BETA NFC
+[33mff36c8d[m BETA Änderung zentrale Farbgebung2
+[33m7b1f43d[m BETA Änderung zentrale Farbgebung
+[33m97da862[m BETA 'nderungen 1-11
+[33m1558bc5[m BETA Änderungen Sven
+[33m037acdb[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m stable in Version17082025_v2
+[33m3e606f9[m stable in Version17082025
+[33meff7fc5[m neues rätsel entsperrcode
+[33ma0535ee[m stable mit gloablen hinweisen
+[33mbdca680[m flow
+[33mef0d99d[m revonv2
+[33mc4ed7f2[m recon
+[33mbd0634a[m[33m ([m[1;33mtag: [m[1;33mv1.0-stable[m[33m, [m[1;31morigin/experimentell[m[33m, [m[1;32mexperimentell[m[33m)[m Major Realease mit globalen werkzeugen
+[33m1ec343c[m BETA interakive caesar scheibe
+[33ma219fa4[m Audio Morsecode
+[33mfb73177[m beta globale wissensdatenbank
+[33mead7c1f[m beta Taschenlampe
+[33mfc0e2a5[m STABLE Major Release
+[33m0709ed5[m reihenfolge log
+[33m0f7a701[m beta in progress
+[33m4b84956[m beta
+[33m3adc99f[m Stable Hints und Geofence
+[33m01d56e0[m Geofence
+[33mf878cd9[m Stable Statistik
+[33mca34c5f[m stable
+[33m5968a10[m kleine änderungen
+[33mab5b110[m beta ready to test
+[33mde4abfe[m weiter
+[33m7d55af8[m timeout
+[33m411fd08[m Stable Barleiste und meter
+[33m4d02513[m barleiste beta2
+[33m33823e8[m Stable Fixed Clue Counter2
+[33m94dc5c9[m Stable Statistik
+[33m6c5f710[m Stable Fixed Clue Counter
+[33m3f5eeec[m Stable Statistik
+[33mc133022[m Statistik
+[33m1e6d7df[m Kompass gefixed und Aktualisierung
+[33m369d7df[m[33m ([m[1;33mtag: [m[1;33mstable[m[33m)[m Automatisierung Code eingeben mit fixes done, stable
+[33m9c0d8b8[m Automatisierung Code eingeben bauen wir aus
+[33md9c3a0d[m Automatisierung Code eingabe
+[33m5dc790b[m Es geht weiter
+[33mbe77051[m Weiterentwicklung v2.21 stable testmanipulation
+[33m4e2cc6d[m Weiterentwicklung v2.2 stable bildmanipulation
+[33m03c3703[m Weiterentwicklung v2.211
+[33m8c672af[m Weiterentwicklung v2.1: Kleine Fixes
+[33mb4bc8c2[m[33m ([m[1;31morigin/main-v2[m[33m)[m v2: GPS stable running
+[33m6f38b61[m Hinweis: GPS funktioniert, aber Multiple-Rätsel gehen verloren. Version unstable.
+[33m019b847[m Weiterentwicklung GPS-Funktionalität
+[33m852d34c[m Verprobung GPS-Funktionalität (Beta)
+[33mf30e86a[m Backup-Commit vor Änderungen
+[33mda8eef8[m Popup bei Erfolg entfernt, Stable-Version
+[33m9152b8d[m Icon und App-Name geändert
+[33m479f87f[m Backup-Commit vor weiteren Änderungen v1.42
+[33mb99cdfa[m feat: Improve game flow and progress tracking (v1.5)
+[33m515eb3a[m Finalscreen ergänzt v.1.42
+[33mf814388[m Missiontext ergänzt. v1.41
+[33m1b06ee8[m Alphanumerische Eingabe für Lösungscode möglich, Tastatur zeigt jetzt Buchstaben und Zahlen an, Version auf 1.4 gesetzt
+[33m2b57e90[m[33m ([m[1;31morigin/master-neu[m[33m, [m[1;32mv1.3-sicherung[m[33m)[m v1.2 Redesign
+[33m6da9d3a[m v1.2 Redesign
+[33m2c8f8bb[m v1.1 Redesign
+[33m4b345ac[m v1.1 Redesign
+[33m884729c[m v1 Augustenhofready mit Im- und Export
+[33m2296ea5[m v11
+[33ma9bfd74[m Release1.1 Fixing and UX and sounds
+[33m3d5528a[m Import und Export hinzugefügt
+[33ma21efdd[m Multimodus hinweise fix halb
+[33m8e6179c[m Multimodus fertig
+[33mdd58587[m Multimodus fast fertig
+[33m3bf7f6b[m Quizfunktion final2
+[33m7505df2[m Quizfunktion final
+[33m71230f1[m fixquiz2 geht so
+[33me4299c5[m QuizzFix1
+[33m7efeabe[m Admin Passwort ändernfunktion
+[33m526e26f[m Feature: Interaktive Rätsel zu Hinweisen hinzugefügt
+[33mad62e94[m Feature: Video-Hinweise hinzugefügt und Player verbessert
+[33m41d3be8[m Fix: QR-Scanner schließt Detailansicht nicht mehr vorschnell
+[33m817d0e7[m Fix: Build-Fehler behoben und Audio-Funktion stabilisiert
+[33maf052f6[m Kamera geht
+[33m2ef3eb2[m Initialer Projektstand: alle bisher implementierten Screens & Services

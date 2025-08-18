@@ -5,7 +5,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:flutter/material.dart';
-// import 'package:flutter_svg/flutter_svg.dart'; // Nicht mehr benötigt
 
 import '../../core/services/clue_service.dart';
 import '../../data/models/hunt.dart';
@@ -81,13 +80,17 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
           content: const Text(
               'Du hast bei dieser Mission bereits Fortschritt erzielt. Möchtest du weiterspielen oder von vorne beginnen?'),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, 'continue'),
-              child: const Text('Fortsetzen'),
-            ),
-            TextButton(
+            // KORREKTUR 4: Icons hinzugefügt
+            TextButton.icon(
+              icon: const Icon(Icons.restart_alt),
               onPressed: () => Navigator.pop(context, 'reset'),
-              child: const Text('Neu starten'),
+              label: const Text('Neu starten'),
+              style: TextButton.styleFrom(foregroundColor: Colors.white70),
+            ),
+            TextButton.icon(
+              icon: const Icon(Icons.flight_takeoff),
+              onPressed: () => Navigator.pop(context, 'continue'),
+              label: const Text('Fortsetzen'),
             ),
           ],
         ),
@@ -238,7 +241,6 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                         ),
                         title: Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                         subtitle: Text('${hunt.clues.length} Stationen'),
-                        // REV1 KORRIGIERT: Verwendung von Material Icons statt SVG
                         trailing: Icon(
                           hasProgress ? Icons.replay_circle_filled_outlined : Icons.rocket_launch_outlined,
                           color: hasProgress ? Colors.greenAccent : Colors.amber,

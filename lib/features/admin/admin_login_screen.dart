@@ -22,7 +22,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   final AuthService _authService = AuthService();
   final LocalAuthentication _localAuth = LocalAuthentication();
 
-  String? _errorText;
+  String? _passwordErrorText;
   bool _isBiometricsAvailable = false;
 
   @override
@@ -31,15 +31,12 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     _checkSessionAndBiometrics();
   }
 
-  /// Prüft, ob eine gültige Session besteht oder Biometrie verfügbar ist.
   Future<void> _checkSessionAndBiometrics() async {
-    // 1. Prüfen, ob eine gültige Sitzung besteht (Timeout)
     if (_authService.isSessionValid()) {
       _navigateToAdminArea();
-      return; // Direkt weiterleiten, keine weiteren Prüfungen nötig
+      return;
     }
 
-    // 2. Prüfen, ob Biometrie verfügbar ist
     try {
       final bool canCheckBiometrics = await _localAuth.canCheckBiometrics;
       if (mounted) {
@@ -52,19 +49,19 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
   }
 
-  /// Navigiert sicher zum Admin-Bereich.
   void _navigateToAdminArea() {
-    // pushReplacement verhindert, dass man zum Login-Screen zurückkehren kann
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const AdminHuntListScreen()),
     );
   }
 
-  /// Authentifiziert den Benutzer mit Biometrie (Fingerabdruck).
+  /// KORRIGIERT: Authentifiziert den Benutzer und gibt besseres Feedback.
   Future<void> _authenticateWithBiometrics() async {
+    bool didAuthenticate = false;
     try {
-      final bool didAuthenticate = await _localAuth.authenticate(
-        localizedReason: 'Bitte authentifiziere dich, um den Admin-Bereich zu betreten',
+      didAuthenticate = await _localAuth.authenticate(
+        localizedReason:
+            'Bitte authentifiziere dich, um den Admin-Bereich zu betreten',
         options: const AuthenticationOptions(
           stickyAuth: true, // Wichtig für Android
           biometricOnly: true,
@@ -72,33 +69,45 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       );
 
       if (didAuthenticate && mounted) {
-        _authService.login(); // Zeitstempel für Timeout setzen
+        _authService.login();
         _navigateToAdminArea();
+      } else if (mounted && !didAuthenticate) {
+        // Zeigt eine Meldung an, wenn der Benutzer den Vorgang abbricht.
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Authentifizierung abgebrochen.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
       }
     } on PlatformException catch (e) {
       debugPrint("Biometrie-Fehler: $e");
-      setState(() {
-        _errorText = 'Authentifizierung fehlgeschlagen.';
-      });
+      if (mounted) {
+        // Zeigt eine spezifische Fehlermeldung an.
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Fehler bei der Authentifizierung: ${e.message}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
-  /// Prüft das eingegebene Passwort.
   void _checkPassword() async {
     final enteredPassword = _passwordController.text.trim();
     final storedPassword = await _clueService.loadAdminPassword();
 
-    // Backup-Passwort für den Notfall
     final today = DateTime.now();
     final formattedDate = DateFormat('ddMMyyyy').format(today);
     final backupPassword = 'admin$formattedDate';
 
     if (enteredPassword == storedPassword || enteredPassword == backupPassword) {
-      _authService.login(); // Zeitstempel für Timeout setzen
+      _authService.login();
       _navigateToAdminArea();
     } else {
       setState(() {
-        _errorText = 'Falsches Passwort';
+        _passwordErrorText = 'Falsches Passwort';
       });
     }
   }
@@ -118,9 +127,16 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               obscureText: true,
               decoration: InputDecoration(
                 labelText: 'Passwort eingeben',
-                errorText: _errorText,
+                errorText: _passwordErrorText,
                 border: const OutlineInputBorder(),
               ),
+              onChanged: (_) {
+                if (_passwordErrorText != null) {
+                  setState(() {
+                    _passwordErrorText = null;
+                  });
+                }
+              },
               onSubmitted: (_) => _checkPassword(),
             ),
             const SizedBox(height: 20),
@@ -132,7 +148,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               child: const Text('Einloggen'),
             ),
             const SizedBox(height: 24),
-            // Zeigt den Fingerabdruck-Button nur an, wenn verfügbar
             if (_isBiometricsAvailable) ...[
               const Row(
                 children: [

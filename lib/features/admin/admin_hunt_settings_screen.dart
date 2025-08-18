@@ -32,9 +32,9 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   late TextEditingController _nameController;
   late TextEditingController _briefingTextController;
   late TextEditingController _targetTimeController;
-  late TextEditingController _primaryColorController; // NEU
+  late TextEditingController _primaryColorController;
   String? _briefingImagePath;
-  String? _selectedFontFamily; // NEU
+  String? _selectedFontFamily;
 
   List<Item> _allAvailableItems = [];
   bool _isLoadingItems = true;
@@ -50,10 +50,10 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _targetTimeController = TextEditingController(
       text: widget.hunt?.targetTimeInMinutes?.toString() ?? '',
     );
-    _primaryColorController = TextEditingController(text: widget.hunt?.primaryColorHex ?? 'FFC107'); // NEU: Amber als Standard
+    _primaryColorController = TextEditingController(text: widget.hunt?.primaryColorHex ?? 'FFC107');
     _briefingImagePath = widget.hunt?.briefingImageUrl;
     _selectedStartItemIds = Set<String>.from(widget.hunt?.startingItemIds ?? []);
-    _selectedFontFamily = widget.hunt?.fontFamily; // NEU
+    _selectedFontFamily = widget.hunt?.fontFamily;
 
     _loadAllItems();
   }
@@ -85,7 +85,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _nameController.dispose();
     _briefingTextController.dispose();
     _targetTimeController.dispose();
-    _primaryColorController.dispose(); // NEU
+    _primaryColorController.dispose();
     super.dispose();
   }
 
@@ -121,8 +121,8 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         items: widget.hunt?.items ?? {},
         startingItemIds: _selectedStartItemIds.toList(),
         geofenceTriggers: widget.hunt?.geofenceTriggers ?? [],
-        primaryColorHex: _primaryColorController.text.trim(), // NEU
-        fontFamily: _selectedFontFamily, // NEU
+        primaryColorHex: _primaryColorController.text.trim(),
+        fontFamily: _selectedFontFamily,
       );
 
       if (widget.hunt == null) {
@@ -160,6 +160,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // ========= 1. BASIS-EINSTELLUNGEN =========
             Text('Basis-Einstellungen', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
@@ -193,43 +194,52 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
             
-            // --- NEUE SEKTION FÜR DESIGN ---
+            // ========= 2. MISSIONS-BRIEFING =========
             const Divider(height: 40),
-            Text('Design & Aussehen', style: Theme.of(context).textTheme.titleLarge),
+            Text('Optionales Missions-Briefing', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
-              controller: _primaryColorController,
+              controller: _briefingTextController,
               decoration: const InputDecoration(
-                labelText: 'Primärfarbe (Hex-Code)',
-                hintText: 'z.B. FF4081 für Pink',
-                prefixIcon: Icon(Icons.color_lens_outlined),
+                labelText: 'Story-Einleitung',
+                hintText: 'Agent 00Sven, Ihre Mission...',
+                alignLabelWithHint: true,
+                border: OutlineInputBorder(),
               ),
-              maxLength: 6,
-              validator: (value) {
-                if (value == null || !RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(value)) {
-                  return 'Bitte gültigen 6-stelligen Hex-Code eingeben.';
-                }
-                return null;
-              },
+              maxLines: 6,
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<String?>(
-              value: _selectedFontFamily,
-              items: const [
-                DropdownMenuItem(value: null, child: Text('Standard-Schriftart')),
-                DropdownMenuItem(value: 'SpecialElite', child: Text('SpecialElite (Schreibmaschine)')),
-              ],
-              onChanged: (value) {
-                setState(() {
-                  _selectedFontFamily = value;
-                });
-              },
-              decoration: const InputDecoration(
-                labelText: 'Schriftart für Überschriften',
-                prefixIcon: Icon(Icons.font_download_outlined),
+            Container(
+              height: 200,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey.shade700),
+                borderRadius: BorderRadius.circular(8),
               ),
+              child: _briefingImagePath != null
+                  ? Image.file(File(_briefingImagePath!.replaceFirst('file://', '')), fit: BoxFit.cover)
+                  : const Center(child: Text('Kein Briefing-Bild')),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                ElevatedButton.icon(
+                  onPressed: _pickImage,
+                  icon: const Icon(Icons.image),
+                  label: const Text('Bild auswählen'),
+                ),
+                const SizedBox(width: 8),
+                if (_briefingImagePath != null)
+                  TextButton.icon(
+                    onPressed: () => setState(() => _briefingImagePath = null),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Bild entfernen'),
+                    style: TextButton.styleFrom(foregroundColor: Colors.red),
+                  )
+              ],
             ),
 
+            // ========= 3. START-AUSRÜSTUNG =========
             const Divider(height: 40),
             Text('Start-Ausrüstung', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -277,48 +287,41 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                     ),
                   ),
             
+            // ========= 4. DESIGN & AUSSEHEN =========
             const Divider(height: 40),
-            Text('Optionales Missions-Briefing', style: Theme.of(context).textTheme.titleLarge),
+            Text('Design & Aussehen', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
-              controller: _briefingTextController,
+              controller: _primaryColorController,
               decoration: const InputDecoration(
-                labelText: 'Story-Einleitung',
-                hintText: 'Agent 00Sven, Ihre Mission...',
-                alignLabelWithHint: true,
-                border: OutlineInputBorder(),
+                labelText: 'Primärfarbe (Hex-Code)',
+                hintText: 'z.B. FF4081 für Pink',
+                prefixIcon: Icon(Icons.color_lens_outlined),
               ),
-              maxLines: 6,
+              maxLength: 6,
+              validator: (value) {
+                if (value == null || !RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(value)) {
+                  return 'Bitte gültigen 6-stelligen Hex-Code eingeben.';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 16),
-            Container(
-              height: 200,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade700),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: _briefingImagePath != null
-                  ? Image.file(File(_briefingImagePath!.replaceFirst('file://', '')), fit: BoxFit.cover)
-                  : const Center(child: Text('Kein Briefing-Bild')),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                ElevatedButton.icon(
-                  onPressed: _pickImage,
-                  icon: const Icon(Icons.image),
-                  label: const Text('Bild auswählen'),
-                ),
-                const SizedBox(width: 8),
-                if (_briefingImagePath != null)
-                  TextButton.icon(
-                    onPressed: () => setState(() => _briefingImagePath = null),
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Bild entfernen'),
-                    style: TextButton.styleFrom(foregroundColor: Colors.red),
-                  )
+            DropdownButtonFormField<String?>(
+              value: _selectedFontFamily,
+              items: const [
+                DropdownMenuItem(value: null, child: Text('Standard-Schriftart')),
+                DropdownMenuItem(value: 'SpecialElite', child: Text('SpecialElite (Schreibmaschine)')),
               ],
+              onChanged: (value) {
+                setState(() {
+                  _selectedFontFamily = value;
+                });
+              },
+              decoration: const InputDecoration(
+                labelText: 'Schriftart für Überschriften',
+                prefixIcon: Icon(Icons.font_download_outlined),
+              ),
             ),
           ],
         ),
