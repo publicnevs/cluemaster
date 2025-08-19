@@ -40,7 +40,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Missions-Akte'),
+        title: const Text('Hall of Fame'),
       ),
       body: FutureBuilder<List<dynamic>>(
         future: _dataFuture,
