@@ -137,7 +137,7 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
         "START": {
           "type": "text",
           "content": "String",
-          "description": "String",
+          "description": "String",//
           "nextClueCode": "NAECHSTE_STATION",
           "isFinalClue": false
         },
