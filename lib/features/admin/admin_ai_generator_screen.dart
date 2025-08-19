@@ -18,17 +18,19 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
   final _formKey = GlobalKey<FormState>();
   final _clueService = ClueService();
 
-  // Controller für die neuen Felder
+  // Controller für die Felder
   final _themaController = TextEditingController();
   final _zielController = TextEditingController();
   final _elementeController = TextEditingController();
   String _selectedStimmung = 'Spannend';
   double _stationenAnzahl = 5;
+  String _selectedAgeGroup = 'Jugendliche (10-14)'; // NEU
 
   bool _isLoading = false;
   String? _errorMessage;
 
   final List<String> _stimmungen = ['Spannend', 'Humorvoll', 'Mysteriös', 'Action-geladen', 'Märchenhaft', 'Gruselig'];
+  final List<String> _ageGroups = ['Kinder (6-9)', 'Jugendliche (10-14)', 'Erwachsene (15+)']; // NEU
 
   Future<void> _generateMission() async {
     if (!_formKey.currentState!.validate()) return;
@@ -44,7 +46,6 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
     });
 
     try {
-      // KORREKTUR: Modellname auf eine aktuelle Version geändert
       final model = GenerativeModel(model: 'gemini-1.5-flash-latest', apiKey: geminiApiKey);
       final fullPrompt = _buildFullPrompt();
       final response = await model.generateContent([Content.text(fullPrompt)]);
@@ -99,57 +100,73 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
     final ziel = _zielController.text.trim();
     final elemente = _elementeController.text.trim();
     final anzahl = _stationenAnzahl.toInt();
+    final alter = _selectedAgeGroup;
 
     return """
-    Du bist ein kreativer Autor für Text-Adventures und Schnitzeljagden.
-    Deine Aufgabe ist es, basierend auf den folgenden Spezifikationen eine vollständige, spielbare Mission zu erstellen.
-    Das Ergebnis MUSS ein einziges, valides JSON-Objekt sein, das exakt der unten definierten Struktur folgt.
-    Gib KEINEN Text, keine Erklärungen oder Markdown-Formatierungen außerhalb des JSON-Objekts aus.
+    **ROLLE & ZIEL:**
+    Du bist ein preisgekrönter Gamedesigner und Storyteller, spezialisiert auf fesselnde Text-Adventures.
+    Deine Aufgabe ist es, eine komplette, logisch konsistente und spielbare Mission im JSON-Format zu erstellen, basierend auf den Vorgaben des Nutzers.
 
-    **MISSIONS-SPEZIFIKATIONEN:**
+    **NUTZERVORGABEN:**
     - Thema: "$thema"
     - Stimmung/Flavor: "$_selectedStimmung"
     - Ziel der Mission: "$ziel"
-    - Besondere Elemente, die vorkommen sollen: "$elemente"
+    - Besondere Elemente: "$elemente"
     - Ungefähre Anzahl der Stationen: "$anzahl"
+    - Zielgruppe/Alter: "$alter"
 
-    **ANFORDERUNGEN AN DIE MISSION:**
-    1. Erfinde einen passenden `name` und einen atmosphärischen `briefingText`.
-    2. Erstelle eine `clues`-Map mit ca. $anzahl Stationen.
-    3. Die erste Station MUSS den Schlüssel "START" haben.
-    4. Jede Station muss einen einzigartigen, thematisch passenden Schlüssel haben (z.B. "ALTE_BRUECKE", "GEHEIMTRESOR").
-    5. Verknüpfe die Stationen logisch über das `nextClueCode`-Feld.
-    6. Die letzte Station muss `isFinalClue` auf `true` gesetzt haben und keinen `nextClueCode`.
-    7. Baue mindestens ein oder zwei Rätsel ein (`question` und `answer`). Setze dafür `riddleType` auf "TEXT" oder "MULTIPLE_CHOICE".
-    8. Alle Stationen sind vom Typ "text" und haben einen `content` und eine `description`.
+    **KREATIVE LEITPLANKEN:**
+    1.  **Roter Faden:** Die Geschichte muss einen klaren Anfang, eine Mitte und ein Ende haben. Jede Station soll die Handlung logisch vorantreiben.
+    2.  **Atmosphäre:** Die Texte in `description` sollen die Atmosphäre des Ortes beschreiben. Die Texte in `content` sollen die Handlung erzählen oder den nächsten Hinweis geben.
+    3.  **Lösbare Rätsel:** Die Rätsel (`question` und `answer`) müssen thematisch zur Mission passen und für die Zielgruppe "$alter" lösbar sein. Mische Beobachtungsaufgaben mit einfachen Logikrätseln.
+    4.  **Hinweise:** JEDES Rätsel (jede Station mit einem `question`) MUSS einen hilfreichen `hint1` bekommen.
+    5.  **Entscheidungen:** Baue mindestens eine Station mit `riddleType: "DECISION"` ein, die eine Verzweigung in der Geschichte ermöglicht.
 
-    **JSON-STRUKTUR:**
+    **TECHNISCHE ANFORDERUNGEN (SEHR WICHTIG):**
+    1.  **NUR JSON:** Deine Antwort darf AUSSCHLIESSLICH das valide JSON-Objekt enthalten. Kein einleitender Text, keine Kommentare, keine Markdown-Formatierung.
+    2.  **Stations-Schlüssel:** Die Schlüssel in der `clues`-Map müssen einzigartige, einzelne Wörter sein, in GROSSBUCHSTABEN, und idealerweise um die 6 Buchstaben lang (z.B. "KRYPTA", "FUNKTURM", "ARCHIV").
+    3.  **Erste Station:** Die erste Station MUSS den Schlüssel "START" haben.
+    4.  **Verknüpfungen:** Der Wert von `nextClueCode` und `decisionNextClueCodes` muss IMMER auf einen anderen, existierenden Schlüssel in der `clues`-Map verweisen.
+    5.  **Letzte Station:** Die letzte Station muss `isFinalClue: true` haben und darf KEINEN `nextClueCode` enthalten.
+
+    **EXAKTE JSON-STRUKTUR (Beispiel mit allen Feldern):**
     {
       "name": "String",
       "briefingText": "String",
       "clues": {
         "START": {
           "type": "text",
-          "content": "String - Die Geschichte oder der Hinweis.",
-          "description": "String - Eine kurze Ortsbeschreibung oder ein Titel.",
-          "nextClueCode": "SCHLUESSEL_ZUM_NAECHSTEN_RAUM",
+          "content": "String",
+          "description": "String",
+          "nextClueCode": "NAECHSTE_STATION",
           "isFinalClue": false
         },
-        "WEITERE_STATION": {
+        "RAETSEL_STATION": {
           "type": "text",
           "content": "String",
           "description": "String",
-          "question": "String (optional)",
-          "answer": "String (optional)",
-          "options": ["Option A", "Option B", "Option C"],
-          "riddleType": "MULTIPLE_CHOICE",
+          "question": "String",
+          "answer": "String",
+          "hint1": "String",
+          "riddleType": "TEXT",
           "nextClueCode": "...",
           "isFinalClue": false
+        },
+        "ENTSCHEIDUNG": {
+            "type": "text",
+            "content": "Du stehst vor einer Weggabelung.",
+            "description": "Ein alter Pfad",
+            "question": "Welchen Weg wählst du?",
+            "riddleType": "DECISION",
+            "options": ["Den linken Pfad", "Den rechten Pfad"],
+            "decisionNextClueCodes": ["PFAD_LINKS", "PFAD_RECHTS"],
+            "isFinalClue": false
         }
       }
     }
 
-    Erstelle jetzt das JSON für die spezifizierte Mission.
+    **FINALE ANWEISUNG:**
+    Erstelle jetzt das JSON für die spezifizierte Mission. Überprüfe deine Ausgabe sorgfältig auf JSON-Validität und die Einhaltung aller Regeln, bevor du sie generierst.
     """;
   }
 
@@ -229,6 +246,21 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
               onChanged: (double value) {
                 setState(() => _stationenAnzahl = value);
               },
+            ),
+
+            const SizedBox(height: 24),
+            _buildSectionHeader('6. Für welches Alter ist die Mission?'),
+            Wrap(
+              spacing: 8.0,
+              children: _ageGroups.map((age) {
+                return ChoiceChip(
+                  label: Text(age),
+                  selected: _selectedAgeGroup == age,
+                  onSelected: (selected) {
+                    if (selected) setState(() => _selectedAgeGroup = age);
+                  },
+                );
+              }).toList(),
             ),
 
             const SizedBox(height: 32),
