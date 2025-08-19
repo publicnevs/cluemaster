@@ -119,13 +119,13 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
     1.  **Roter Faden:** Die Geschichte muss einen klaren Anfang, eine Mitte und ein Ende haben. Jede Station soll die Handlung logisch vorantreiben.
     2.  **Atmosphäre:** Die Texte in `description` sollen die Atmosphäre des Ortes beschreiben. Die Texte in `content` sollen die Handlung erzählen oder den nächsten Hinweis geben.
     3.  **Lösbare Rätsel:** Die Rätsel (`question` und `answer`) müssen thematisch zur Mission passen und für die Zielgruppe "$alter" lösbar sein. Mische Beobachtungsaufgaben mit einfachen Logikrätseln.
-    4.  **Hinweise:** JEDES Rätsel (jede Station mit einem `question`) MUSS einen hilfreichen `hint1` bekommen.
+    4.  **Hinweise:** JEDES Rätsel (jede Station mit einem `question`) MUSS einen hilfreichen `hint1` UND zur Lösung den 'hint2' bekommen.
     5.  **Entscheidungen:** Baue mindestens eine Station mit `riddleType: "DECISION"` ein, die eine Verzweigung in der Geschichte ermöglicht.
 
     **TECHNISCHE ANFORDERUNGEN (SEHR WICHTIG):**
     1.  **NUR JSON:** Deine Antwort darf AUSSCHLIESSLICH das valide JSON-Objekt enthalten. Kein einleitender Text, keine Kommentare, keine Markdown-Formatierung.
     2.  **Stations-Schlüssel:** Die Schlüssel in der `clues`-Map müssen einzigartige, einzelne Wörter sein, in GROSSBUCHSTABEN, und idealerweise um die 6 Buchstaben lang (z.B. "KRYPTA", "FUNKTURM", "ARCHIV").
-    3.  **Erste Station:** Die erste Station MUSS den Schlüssel "START" haben.
+    3.  **Erste Station:** Die erste Station MUSS den Schlüssel "STARTX" haben.
     4.  **Verknüpfungen:** Der Wert von `nextClueCode` und `decisionNextClueCodes` muss IMMER auf einen anderen, existierenden Schlüssel in der `clues`-Map verweisen.
     5.  **Letzte Station:** Die letzte Station muss `isFinalClue: true` haben und darf KEINEN `nextClueCode` enthalten.
 
