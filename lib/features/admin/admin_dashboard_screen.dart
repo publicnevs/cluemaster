@@ -7,7 +7,7 @@ import '../../data/models/hunt.dart';
 import 'admin_editor_screen.dart';
 import 'admin_item_list_screen.dart';
 import 'admin_geofence_list_screen.dart';
-import 'admin_flow_screen.dart';
+import 'admin_mission_control_screen.dart'; // NEUER IMPORT
 
 class AdminDashboardScreen extends StatefulWidget {
   final Hunt hunt;
@@ -96,8 +96,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  // KORREKTUR: Diese Methode wartet jetzt auf ein Ergebnis vom Editor
-  // und verarbeitet es dann sicher.
   Future<void> _openEditor({String? codeToEdit}) async {
     if (!mounted) return;
 
@@ -115,8 +113,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
 
-    // Wenn der Editor Daten zurückgibt (d.h. es wurde gespeichert),
-    // werden die Änderungen hier verarbeitet.
     if (result != null) {
       final updatedMap = result;
       final updatedClues = Map<String, Clue>.from(_currentHunt.clues);
@@ -196,14 +192,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Card(
             margin: const EdgeInsets.all(8.0),
             child: ListTile(
-              leading: const Icon(Icons.alt_route, color: Colors.teal),
-              title: const Text('Flow / Ablauf ansehen'),
-              subtitle: const Text('Visuelle Abfolge der Stationen'),
+              leading: const Icon(Icons.hub_outlined, color: Colors.teal),
+              title: const Text('Mission Control Dashboard'),
+              subtitle: const Text('Visuelle Übersicht & Logik-Prüfung'),
               trailing: const Icon(Icons.arrow_forward_ios),
               onTap: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => AdminFlowScreen(hunt: _currentHunt)),
+                  MaterialPageRoute(builder: (_) => AdminMissionControlScreen(hunt: _currentHunt)),
                 ).then((_) => _refreshHunt());
               },
             ),
@@ -253,7 +249,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   subtitleText += ' (Rätsel)';
                 }
                 return ListTile(
-                  title: Text(code),
+                  title: Text(clue.name != null && clue.name!.isNotEmpty ? '${clue.name} ($code)' : code),
                   subtitle: Text(subtitleText),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
