@@ -122,7 +122,6 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     }
   }
 
-  // KORREKTUR: Gibt jetzt ein Rect zurück für präzisere Berechnungen
   Rect _getContentBounds(Map<String, Offset> positions) {
     if (positions.isEmpty) return Rect.fromLTWH(0, 0, 900, 600);
     
@@ -142,7 +141,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   void _fitToContent(Size viewport) {
     if (_nodePositions.isEmpty || viewport.isEmpty) return;
     
-    final contentBounds = _getContentBounds(_nodePositions).inflate(100.0); // Padding
+    final contentBounds = _getContentBounds(_nodePositions).inflate(100.0);
     
     final scaleX = viewport.width / contentBounds.width;
     final scaleY = viewport.height / contentBounds.height;
@@ -163,7 +162,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Missionflow - ${_currentHunt.name}'),
+        title: const Text('Missionflow'),
         actions: [
           IconButton(
             icon: const Icon(Icons.fit_screen),
@@ -187,12 +186,12 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // VERSCHOBEN: Statistiken jetzt oben
+            _buildStatsSection(),
+            const SizedBox(height: 24),
+
             _buildSectionHeader(context, Icons.alt_route, 'Mission Flow'),
             _buildFlowChart(),
-            
-            const SizedBox(height: 24),
-            
-            _buildStatsSection(),
             
             const SizedBox(height: 24),
             
@@ -523,10 +522,9 @@ class _HierarchicalLayoutCalculator {
     final sinks = allNodes.where((n) => (outDegree[n] ?? 0) == 0 && (inDegree[n] ?? 0) > 0 && !finalNodes.contains(n)).toList();
     
     final reachable = <String>{};
-    if (startNodes.isNotEmpty) {
-      _dfsReachable(startNodes.first, graph, reachable);
-    } else if (sources.isNotEmpty) {
-      _dfsReachable(sources.first, graph, reachable);
+    final primaryStartNode = startNodes.isNotEmpty ? startNodes.first : (sources.isNotEmpty ? sources.first : null);
+    if (primaryStartNode != null) {
+      _dfsReachable(primaryStartNode, graph, reachable);
     }
 
     final connected = reachable.toList();
@@ -584,12 +582,14 @@ class _HierarchicalLayoutCalculator {
     final positions = <String, Offset>{};
     final visited = <String>{};
     double currentY = 0;
+    double currentX = 0;
 
     final roots = [...analysis.startNodes, ...analysis.sources];
     for (var root in roots) {
       if (!visited.contains(root)) {
         final componentVisited = <String>{};
-        final width = _recursiveLayout(root, 0, currentY, positions, componentVisited, graph);
+        final width = _recursiveLayout(root, 0, 0, positions, componentVisited, graph);
+        _addPositions(positions, componentVisited, currentX, currentY);
         visited.addAll(componentVisited);
         currentY += _getMaxYForComponent(componentVisited, positions) + _kSectionSpacing;
       }
@@ -597,7 +597,7 @@ class _HierarchicalLayoutCalculator {
 
     final remaining = analysis.allNodes.difference(visited);
     if (remaining.isNotEmpty) {
-       final isolatedLayout = _layoutGrid(remaining.toList(), 0, currentY);
+       final isolatedLayout = _layoutGrid(remaining.toList(), currentX, currentY);
        positions.addAll(isolatedLayout);
     }
 
@@ -640,6 +640,14 @@ class _HierarchicalLayoutCalculator {
     return positions;
   }
 
+  void _addPositions(Map<String, Offset> target, Set<String> component, double offsetX, double offsetY) {
+    for (var key in component) {
+      if (target.containsKey(key)) {
+        target[key] = target[key]!.translate(offsetX, offsetY);
+      }
+    }
+  }
+
   double _getMaxYForComponent(Set<String> component, Map<String, Offset> positions) {
     if (component.isEmpty) return 0;
     return component.map((c) => positions[c]?.dy ?? 0).reduce(max);
@@ -666,7 +674,7 @@ class _FlowNode extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8.0),
               child: Text(
-                clue.name ?? clue.code,
+                (clue.name != null && clue.name!.isNotEmpty) ? clue.name! : clue.code,
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

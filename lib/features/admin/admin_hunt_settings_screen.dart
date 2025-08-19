@@ -123,6 +123,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         geofenceTriggers: widget.hunt?.geofenceTriggers ?? [],
         primaryColorHex: _primaryColorController.text.trim(),
         fontFamily: _selectedFontFamily,
+        clueOrder: widget.hunt?.clueOrder ?? [],
       );
 
       if (widget.hunt == null) {
@@ -145,9 +146,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.hunt == null
-            ? 'Neue Mission erstellen'
-            : 'Mission-Einstellungen'),
+        title: Text(widget.hunt == null ? 'New Mission' : 'Mission Setting'),
         actions: [
           IconButton(
             icon: const Icon(Icons.save),
@@ -160,7 +159,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // ========= 1. BASIS-EINSTELLUNGEN =========
             Text('Basis-Einstellungen', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
@@ -194,7 +192,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
             
-            // ========= 2. MISSIONS-BRIEFING =========
             const Divider(height: 40),
             Text('Optionales Missions-Briefing', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
@@ -239,7 +236,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               ],
             ),
 
-            // ========= 3. START-AUSRÜSTUNG =========
             const Divider(height: 40),
             Text('Start-Ausrüstung', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -287,7 +283,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                     ),
                   ),
             
-            // ========= 4. DESIGN & AUSSEHEN =========
             const Divider(height: 40),
             Text('Design & Aussehen', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),

@@ -7,7 +7,7 @@ import '../../data/models/hunt.dart';
 import 'admin_editor_screen.dart';
 import 'admin_item_list_screen.dart';
 import 'admin_geofence_list_screen.dart';
-import 'admin_mission_control_screen.dart'; // NEUER IMPORT
+import 'admin_mission_control_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final Hunt hunt;
@@ -146,24 +146,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  Future<void> _navigateToItemLibrary() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AdminItemListScreen(hunt: _currentHunt),
-      ),
-    );
-    await _refreshHunt();
-  }
-  
-  Future<void> _navigateToGeofenceTriggers() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AdminGeofenceListScreen(hunt: _currentHunt),
-      ),
-    );
-    await _refreshHunt();
+  // Helper für die Navigation
+  void _navigateTo(Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen))
+      .then((_) => _refreshHunt());
   }
 
   @override
@@ -173,7 +159,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Dashboard: ${_currentHunt.name}'),
+        title: Text('Mission Planner: ${_currentHunt.name}'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -189,39 +175,36 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       body: Column(
         children: [
-          Card(
-            margin: const EdgeInsets.all(8.0),
-            child: ListTile(
-              leading: const Icon(Icons.hub_outlined, color: Colors.teal),
-              title: const Text('Mission Control Dashboard'),
-              subtitle: const Text('Visuelle Übersicht & Logik-Prüfung'),
-              trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => AdminMissionControlScreen(hunt: _currentHunt)),
-                ).then((_) => _refreshHunt());
-              },
-            ),
-          ),
-          Card(
-            margin: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
-            child: ListTile(
-              leading: const Icon(Icons.inventory_2_outlined, color: Colors.amber),
-              title: const Text('Item-Bibliothek verwalten'),
-              subtitle: Text('${_currentHunt.items.length} Items in dieser Mission'),
-              trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: _navigateToItemLibrary,
-            ),
-          ),
-           Card(
-            margin: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
-            child: ListTile(
-              leading: const Icon(Icons.location_searching_rounded, color: Colors.cyan),
-              title: const Text('Geofence-Trigger verwalten'),
-              subtitle: Text('${_currentHunt.geofenceTriggers.length} Trigger in dieser Mission'),
-              trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: _navigateToGeofenceTriggers,
+          // NEUE Navigationsleiste
+          Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildNavIcon(
+                      icon: Icons.hub_outlined,
+                      label: 'Flow',
+                      count: null, // Flow hat keine direkte Anzahl
+                      onTap: () => _navigateTo(AdminMissionControlScreen(hunt: _currentHunt)),
+                    ),
+                    _buildNavIcon(
+                      icon: Icons.inventory_2_outlined,
+                      label: 'Items',
+                      count: _currentHunt.items.length,
+                      onTap: () => _navigateTo(AdminItemListScreen(hunt: _currentHunt)),
+                    ),
+                    _buildNavIcon(
+                      icon: Icons.location_searching_rounded,
+                      label: 'Geofence',
+                      count: _currentHunt.geofenceTriggers.length,
+                      onTap: () => _navigateTo(AdminGeofenceListScreen(hunt: _currentHunt)),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
@@ -268,6 +251,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildNavIcon({required IconData icon, required String label, required int? count, required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: Theme.of(context).colorScheme.primary, size: 28),
+            const SizedBox(height: 4),
+            Text(
+              count != null ? '$label ($count)' : label,
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
       ),
     );
   }

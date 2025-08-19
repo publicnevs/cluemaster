@@ -3,7 +3,7 @@
 import 'dart:io';
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_sound/flutter_sound.dart'; // NEUER IMPORT
+import 'package:flutter_sound/flutter_sound.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
@@ -14,9 +14,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/services/clue_service.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/item.dart';
-import 'widgets/clue_basic_info_section.dart';
 import 'widgets/clue_content_section.dart';
-import 'widgets/clue_linking_section.dart';
 import 'widgets/clue_riddle_section.dart';
 
 class AdminEditorScreen extends StatefulWidget {
@@ -43,7 +41,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   final _uuid = const Uuid();
   final _clueService = ClueService();
 
-  // --- NEU: flutter_sound Instanz ---
   final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
   bool _isRecorderInitialized = false;
   bool _isRecording = false;
@@ -51,21 +48,16 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   List<Item> _allItems = [];
   bool _isLoadingItems = true;
 
-  // --- Basis-Controller ---
-  final _codeController = TextEditingController();
+  // Controller
   final _nameController = TextEditingController();
+  final _codeController = TextEditingController();
+  final _nextClueCodeController = TextEditingController();
+  bool _autoTriggerNextClue = true;
   String _type = 'text';
   final _contentController = TextEditingController();
   final _descriptionController = TextEditingController();
   ImageEffect _imageEffect = ImageEffect.NONE;
   TextEffect _textEffect = TextEffect.NONE;
-
-  // --- Verknüpfungs-Controller ---
-  bool _isFinalClue = false;
-  final _nextClueCodeController = TextEditingController();
-  bool _autoTriggerNextClue = true;
-
-  // --- Rätsel-Controller ---
   bool _isRiddle = false;
   RiddleType _riddleType = RiddleType.TEXT;
   final _questionController = TextEditingController();
@@ -78,80 +70,78 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   final _hint1Controller = TextEditingController();
   final _hint2Controller = TextEditingController();
   final _rewardTextController = TextEditingController();
-  
-  // --- Item-Controller ---
   String? _selectedRewardItemId;
   String? _selectedRequiredItemId;
-
-  // --- Controller für Entscheidungs-Rätsel ---
   final _decisionCode1Controller = TextEditingController();
   final _decisionCode2Controller = TextEditingController();
   final _decisionCode3Controller = TextEditingController();
   final _decisionCode4Controller = TextEditingController();
-
-  // --- GPS-Controller ---
   final _latitudeController = TextEditingController();
   final _longitudeController = TextEditingController();
   final _radiusController = TextEditingController();
   bool _isFetchingLocation = false;
   String? _backgroundImagePath;
+  bool _isFinalClue = false;
 
   @override
   void initState() {
     super.initState();
-    _initializeRecorder(); // Recorder initialisieren
+    _initializeRecorder();
     _loadAllItems();
     if (widget.existingClue != null) {
-      final clue = widget.existingClue!;
-      _codeController.text = clue.code;
-      _nameController.text = clue.name ?? '';
-      _type = clue.type;
-      _contentController.text = clue.content;
-      _descriptionController.text = clue.description ?? '';
-      _isFinalClue = clue.isFinalClue;
-      _imageEffect = clue.imageEffect;
-      _textEffect = clue.textEffect;
-      _isRiddle = clue.isRiddle;
-      _backgroundImagePath = clue.backgroundImagePath;
-      _selectedRequiredItemId = clue.requiredItemId;
-      _nextClueCodeController.text = clue.nextClueCode ?? '';
-      _autoTriggerNextClue = clue.autoTriggerNextClue;
+      _populateFieldsFromClue(widget.existingClue!);
+    }
+  }
 
-      if (clue.isRiddle) {
-        _questionController.text = clue.question!;
-        _rewardTextController.text = clue.rewardText ?? '';
-        _riddleType = clue.riddleType;
-        _selectedRewardItemId = clue.rewardItemId;
+  void _populateFieldsFromClue(Clue clue) {
+    _nameController.text = clue.name ?? '';
+    _codeController.text = clue.code;
+    _nextClueCodeController.text = clue.nextClueCode ?? '';
+    _autoTriggerNextClue = clue.autoTriggerNextClue;
+    _type = clue.type;
+    _contentController.text = clue.content;
+    _descriptionController.text = clue.description ?? '';
+    _imageEffect = clue.imageEffect;
+    _textEffect = clue.textEffect;
+    _isRiddle = clue.isRiddle;
+    _backgroundImagePath = clue.backgroundImagePath;
+    _selectedRequiredItemId = clue.requiredItemId;
+    _isFinalClue = clue.isFinalClue;
 
-        if (clue.riddleType == RiddleType.GPS) {
-          _latitudeController.text = clue.latitude?.toString() ?? '';
-          _longitudeController.text = clue.longitude?.toString() ?? '';
-          _radiusController.text = clue.radius?.toString() ?? '';
-        } else if (clue.isDecisionRiddle) {
+    if (clue.isRiddle) {
+      _questionController.text = clue.question!;
+      _rewardTextController.text = clue.rewardText ?? '';
+      _riddleType = clue.riddleType;
+      _selectedRewardItemId = clue.rewardItemId;
+
+      if (clue.riddleType == RiddleType.GPS) {
+        _latitudeController.text = clue.latitude?.toString() ?? '';
+        _longitudeController.text = clue.longitude?.toString() ?? '';
+        _radiusController.text = clue.radius?.toString() ?? '';
+      } else if (clue.isDecisionRiddle) {
+        _option1Controller.text = clue.options![0];
+        _decisionCode1Controller.text = clue.decisionNextClueCodes![0];
+        _option2Controller.text = clue.options!.length > 1 ? clue.options![1] : '';
+        _decisionCode2Controller.text = clue.decisionNextClueCodes!.length > 1 ? clue.decisionNextClueCodes![1] : '';
+        _option3Controller.text = clue.options!.length > 2 ? clue.options![2] : '';
+        _decisionCode3Controller.text = clue.decisionNextClueCodes!.length > 2 ? clue.decisionNextClueCodes![2] : '';
+        _option4Controller.text = clue.options!.length > 3 ? clue.options![3] : '';
+        _decisionCode4Controller.text = clue.decisionNextClueCodes!.length > 3 ? clue.decisionNextClueCodes![3] : '';
+      } else if (clue.isPatternTraceRiddle) {
+        _patternAnswerController.text = clue.patternAnswer ?? '';
+        _hint1Controller.text = clue.hint1 ?? '';
+        _hint2Controller.text = clue.hint2 ?? '';
+      }
+      else {
+        _answerController.text = clue.answer ?? '';
+        _hint1Controller.text = clue.hint1 ?? '';
+        _hint2Controller.text = clue.hint2 ?? '';
+        if (clue.isMultipleChoice) {
+          _riddleType = RiddleType.MULTIPLE_CHOICE;
           _option1Controller.text = clue.options![0];
-          _decisionCode1Controller.text = clue.decisionNextClueCodes![0];
           _option2Controller.text = clue.options!.length > 1 ? clue.options![1] : '';
-          _decisionCode2Controller.text = clue.decisionNextClueCodes!.length > 1 ? clue.decisionNextClueCodes![1] : '';
           _option3Controller.text = clue.options!.length > 2 ? clue.options![2] : '';
-          _decisionCode3Controller.text = clue.decisionNextClueCodes!.length > 2 ? clue.decisionNextClueCodes![2] : '';
           _option4Controller.text = clue.options!.length > 3 ? clue.options![3] : '';
-          _decisionCode4Controller.text = clue.decisionNextClueCodes!.length > 3 ? clue.decisionNextClueCodes![3] : '';
-        } else if (clue.isPatternTraceRiddle) {
-          _patternAnswerController.text = clue.patternAnswer ?? '';
-          _hint1Controller.text = clue.hint1 ?? '';
-          _hint2Controller.text = clue.hint2 ?? '';
-        }
-        else {
-          _answerController.text = clue.answer ?? '';
-          _hint1Controller.text = clue.hint1 ?? '';
-          _hint2Controller.text = clue.hint2 ?? '';
-          if (clue.isMultipleChoice) {
-            _riddleType = RiddleType.MULTIPLE_CHOICE;
-            _option1Controller.text = clue.options![0];
-            _option2Controller.text = clue.options!.length > 1 ? clue.options![1] : '';
-            _option3Controller.text = clue.options!.length > 2 ? clue.options![2] : '';
-            _option4Controller.text = clue.options!.length > 3 ? clue.options![3] : '';
-          }
         }
       }
     }
@@ -163,9 +153,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
       throw RecordingPermissionException('Microphone permission not granted');
     }
     await _audioRecorder.openRecorder();
-    setState(() {
-      _isRecorderInitialized = true;
-    });
+    setState(() => _isRecorderInitialized = true);
   }
 
   @override
@@ -216,19 +204,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   
   void _save() {
     if (_formKey.currentState!.validate()) {
-      final options = [
-        _option1Controller.text.trim(),
-        _option2Controller.text.trim(),
-        _option3Controller.text.trim(),
-        _option4Controller.text.trim(),
-      ].where((o) => o.isNotEmpty).toList();
-
-      final decisionCodes = [
-        _decisionCode1Controller.text.trim(),
-        _decisionCode2Controller.text.trim(),
-        _decisionCode3Controller.text.trim(),
-        _decisionCode4Controller.text.trim(),
-      ].sublist(0, options.length);
+      final options = [_option1Controller.text.trim(), _option2Controller.text.trim(), _option3Controller.text.trim(), _option4Controller.text.trim()].where((o) => o.isNotEmpty).toList();
+      final decisionCodes = [_decisionCode1Controller.text.trim(), _decisionCode2Controller.text.trim(), _decisionCode3Controller.text.trim(), _decisionCode4Controller.text.trim()].sublist(0, options.length);
 
       final clue = Clue(
         code: _codeController.text.trim(),
@@ -242,7 +219,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         nextClueCode: !_isFinalClue && _riddleType != RiddleType.DECISION && _nextClueCodeController.text.trim().isNotEmpty ? _nextClueCodeController.text.trim() : null,
         autoTriggerNextClue: _autoTriggerNextClue,
         requiredItemId: _selectedRequiredItemId,
-        
         question: _isRiddle ? _questionController.text.trim() : null,
         rewardText: _isRiddle && _rewardTextController.text.trim().isNotEmpty ? _rewardTextController.text.trim() : null,
         rewardItemId: _isRiddle ? _selectedRewardItemId : null,
@@ -274,25 +250,15 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
           _latitudeController.text = position.latitude.toString();
           _longitudeController.text = position.longitude.toString();
         });
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Standort-Berechtigung wurde verweigert.'),
-            backgroundColor: Colors.red,
-          ));
-        }
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Standort-Berechtigung wurde verweigert.'), backgroundColor: Colors.red));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Standort konnte nicht abgerufen werden: $e'),
-          backgroundColor: Colors.red,
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Standort konnte nicht abgerufen werden: $e'), backgroundColor: Colors.red));
       }
     } finally {
-      if (mounted) {
-        setState(() => _isFetchingLocation = false);
-      }
+      if (mounted) setState(() => _isFetchingLocation = false);
     }
   }
 
@@ -331,39 +297,22 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     final newPath = path.join(dir.path, fileName);
     await File(originalPath).copy(newPath);
     if (mounted) {
-      setState(() {
-        controller.text = 'file://$newPath';
-      });
+      setState(() => controller.text = 'file://$newPath');
     }
   }
 
   Future<void> _pickGpsBackgroundImage() async {
-    final XFile? image = await _imagePicker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 80,
-    );
-
+    final XFile? image = await _imagePicker.pickImage(source: ImageSource.gallery, imageQuality: 80);
     if (image == null) return;
-
     try {
       final Directory appDir = await getApplicationDocumentsDirectory();
       final String fileExtension = path.extension(image.path);
       final String newFileName = '${_uuid.v4()}$fileExtension';
       final String savedImagePath = path.join(appDir.path, newFileName);
-
       await File(image.path).copy(savedImagePath);
-
-      if (mounted) {
-        setState(() {
-          _backgroundImagePath = savedImagePath;
-        });
-      }
+      if (mounted) setState(() => _backgroundImagePath = savedImagePath);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Fehler beim Speichern des Bildes: $e')),
-        );
-      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fehler beim Speichern des Bildes: $e')));
     }
   }
 
@@ -381,19 +330,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  ClueBasicInfoSection(
-                    codeController: _codeController,
-                    codeToEdit: widget.codeToEdit,
-                    existingCodes: widget.existingCodes,
-                    selectedRequiredItemId: _selectedRequiredItemId,
-                    availableItems: _allItems,
-                    onRequiredItemChanged: (itemId) {
-                      setState(() {
-                        _selectedRequiredItemId = itemId;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 16),
+                  _buildSectionHeader('Basis-Informationen'),
                   TextFormField(
                     controller: _nameController,
                     decoration: const InputDecoration(
@@ -402,7 +339,39 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     ),
                     maxLength: 30,
                   ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _codeController,
+                    decoration: const InputDecoration(labelText: 'Code der Station'),
+                    validator: (value) {
+                      final code = value?.trim() ?? '';
+                      if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
+                      if (widget.codeToEdit == null && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                      if (widget.codeToEdit != null && code != widget.codeToEdit && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  if (_riddleType != RiddleType.DECISION) ...[
+                    TextFormField(
+                      controller: _nextClueCodeController,
+                      decoration: const InputDecoration(
+                        labelText: 'Code für nächste Station (optional)',
+                        hintText: 'z.B. ADLER3',
+                      ),
+                    ),
+                    CheckboxListTile(
+                      title: const Text('Nächste Station automatisch starten'),
+                      value: _autoTriggerNextClue,
+                      onChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ],
+                  
                   const Divider(height: 40, thickness: 1),
+                  _buildSectionHeader('Stations-Inhalt'),
                   ClueContentSection(
                     type: _type,
                     onTypeChanged: (value) => setState(() {
@@ -421,19 +390,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                   ),
                   
                   const Divider(height: 40, thickness: 1),
-                  ClueLinkingSection(
-                    isFinalClue: _isFinalClue,
-                    onFinalClueChanged: (value) => setState(() => _isFinalClue = value ?? false),
-                    nextClueCodeController: _nextClueCodeController,
-                    autoTriggerNextClue: _autoTriggerNextClue,
-                    onAutoTriggerChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
-                    riddleType: _isRiddle ? _riddleType : RiddleType.TEXT,
-                  ),
-
-                  const Divider(height: 40, thickness: 1),
                   CheckboxListTile(
-                    title: const Text('Optionales Rätsel hinzufügen'),
-                    subtitle: const Text('Der Spieler muss nach dem Inhalt eine Aufgabe lösen.'),
+                    title: const Text('Optionalen Rätseltyp hinzufügen'),
+                    subtitle: const Text('Spieler muss eine Aufgabe lösen.'),
                     value: _isRiddle,
                     onChanged: (value) => setState(() => _isRiddle = value ?? false),
                     controlAffinity: ListTileControlAffinity.leading,
@@ -468,9 +427,28 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                       onRemoveGpsBackgroundImage: () => setState(() => _backgroundImagePath = null),
                       onRewardItemChanged: (itemId) => setState(() => _selectedRewardItemId = itemId),
                     ),
+
+                  const Divider(height: 40, thickness: 1),
+                  CheckboxListTile(
+                    title: const Text('Dies ist die finale Station der Mission'),
+                    value: _isFinalClue,
+                    onChanged: (value) => setState(() => _isFinalClue = value ?? false),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                  ),
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
+      ),
     );
   }
 }
