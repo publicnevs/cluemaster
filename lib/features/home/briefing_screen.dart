@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart'; // NEUER IMPORT
+import 'package:markdown_widget/markdown_widget.dart';
 import 'package:vibration/vibration.dart';
 import '../../core/services/sound_service.dart';
 import '../../data/models/hunt.dart';
@@ -46,7 +46,6 @@ class _BriefingScreenState extends State<BriefingScreen> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-          // HIER WIRD DIE ROUTE BENANNT
           settings: const RouteSettings(name: HomeScreen.routeName),
           builder: (_) => HomeScreen(
                 hunt: widget.hunt,
@@ -82,7 +81,7 @@ class _BriefingScreenState extends State<BriefingScreen> {
               },
             ),
           Container(
-            color: Colors.black.withOpacity(0.7),
+            color: Colors.black.withAlpha(179),
           ),
           SafeArea(
             child: Padding(
@@ -104,16 +103,17 @@ class _BriefingScreenState extends State<BriefingScreen> {
                   Expanded(
                     flex: 5,
                     child: SingleChildScrollView(
-                      // GEÄNDERT: Markdown anstelle von Text
-                      child: MarkdownBody(
-                        data: widget.hunt.briefingText ?? 'Kein Briefing verfügbar.',
-                        styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-                          p: const TextStyle(
-                            fontSize: 20,
-                            color: Colors.white,
-                            height: 1.5,
+                      child: DefaultTextStyle.merge(
+                        textAlign: TextAlign.center,
+                        child: MarkdownWidget(
+                          data: widget.hunt.briefingText ?? 'Kein Briefing verfügbar.',
+                          config: MarkdownConfig(
+                            configs: [
+                              const PConfig(
+                                textStyle: TextStyle(fontSize: 20, color: Colors.white, height: 1.5),
+                              ),
+                            ],
                           ),
-                          textAlign: WrapAlignment.center,
                         ),
                       ),
                     ),

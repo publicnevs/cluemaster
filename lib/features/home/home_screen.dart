@@ -7,7 +7,7 @@ import 'package:clue_master/features/shared/game_header.dart';
 import 'package:clue_master/features/shared/qr_scanner_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart'; // NEUER IMPORT
+import 'package:markdown_widget/markdown_widget.dart'; // NEU
 import 'package:geolocator/geolocator.dart';
 import 'package:pinput/pinput.dart';
 import 'package:vibration/vibration.dart';
@@ -237,11 +237,9 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               context: context,
               builder: (context) => AlertDialog(
                 title: const Text('Nachricht entdeckt!'),
-                content: SingleChildScrollView(
-                  // GEÄNDERT: Markdown anstelle von Column
-                  child: MarkdownBody(
-                    data: trigger.message + (rewardMessage != null ? '\n\n$rewardMessage' : ''),
-                  ),
+                content: MarkdownWidget( // NEU
+                  data: trigger.message + (rewardMessage != null ? '\n\n$rewardMessage' : ''),
+                  shrinkWrap: true,
                 ),
                 actions: [ TextButton( onPressed: () => Navigator.of(context).pop(), child: const Text('OK'),), ],
               ),

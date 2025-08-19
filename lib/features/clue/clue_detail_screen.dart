@@ -6,7 +6,7 @@ import 'package:clue_master/features/shared/game_header.dart';
 import 'package:clue_master/features/shared/widgets/pattern_trace_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:markdown_widget/markdown_widget.dart';
 import 'package:vibration/vibration.dart';
 import 'package:clue_master/features/clue/mission_evaluation_screen.dart';
 
@@ -37,7 +37,7 @@ class ClueDetailScreen extends StatefulWidget {
 class _ClueDetailScreenState extends State<ClueDetailScreen> {
   final _answerController = TextEditingController();
   final _clueService = ClueService();
-  final _scrollController = ScrollController(); // Controller für das Scrollen
+  final _scrollController = ScrollController();
   final _soundService = SoundService();
 
   Map<String, Item> _allAvailableItems = {};
@@ -80,7 +80,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   @override
   void dispose() {
     _answerController.dispose();
-    _scrollController.dispose(); // Controller entsorgen
+    _scrollController.dispose();
     _soundService.dispose();
     _stopwatchTimer?.cancel();
     _hint2Timer?.cancel();
@@ -194,8 +194,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         _isSolved = true;
       });
 
-      // --- NEU: Automatisches Scrollen ---
-      // Kurze Verzögerung, damit das UI Zeit hat, sich neu aufzubauen
       Future.delayed(const Duration(milliseconds: 300), () {
         if (mounted && _scrollController.hasClients) {
           _scrollController.animateTo(
@@ -433,12 +431,18 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             Icon(Icons.check_circle_outline,
                 color: Colors.greenAccent.withOpacity(0.8), size: 40),
             const SizedBox(height: 12),
-            MarkdownBody(
-              data: widget.clue.rewardText ?? 'Gut gemacht!',
-              styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
-                  .copyWith(
-                      p: const TextStyle(fontSize: 18),
-                      textAlign: WrapAlignment.center),
+            DefaultTextStyle.merge(
+              textAlign: TextAlign.center,
+              child: MarkdownWidget(
+                data: widget.clue.rewardText ?? 'Gut gemacht!',
+                config: MarkdownConfig(
+                  configs: [
+                    const PConfig(
+                      textStyle: TextStyle(fontSize: 18),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -465,12 +469,17 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Widget _buildPatternTraceRiddleWidget() {
     return Column(
       children: [
-        MarkdownBody(
-          data: widget.clue.question!,
-          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-            p: const TextStyle(
-                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-            textAlign: WrapAlignment.center,
+        DefaultTextStyle.merge(
+          textAlign: TextAlign.center,
+          child: MarkdownWidget(
+            data: widget.clue.question!,
+            config: MarkdownConfig(
+              configs: [
+                const PConfig(
+                  textStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 24),
@@ -494,12 +503,17 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Widget _buildDecisionRiddleWidget() {
     return Column(
       children: [
-        MarkdownBody(
-          data: widget.clue.question!,
-          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-            p: const TextStyle(
-                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-            textAlign: WrapAlignment.center,
+        DefaultTextStyle.merge(
+          textAlign: TextAlign.center,
+          child: MarkdownWidget(
+            data: widget.clue.question!,
+            config: MarkdownConfig(
+              configs: [
+                const PConfig(
+                  textStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 24),
@@ -520,12 +534,17 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Widget _buildGpsRiddlePrompt() {
     return Column(
       children: [
-        MarkdownBody(
-          data: widget.clue.question!,
-          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-            p: const TextStyle(
-                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-            textAlign: WrapAlignment.center,
+        DefaultTextStyle.merge(
+          textAlign: TextAlign.center,
+          child: MarkdownWidget(
+            data: widget.clue.question!,
+            config: MarkdownConfig(
+              configs: [
+                const PConfig(
+                  textStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 24),
@@ -545,12 +564,17 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Widget _buildTextualRiddleWidget({required bool isMultipleChoice}) {
     return Column(
       children: [
-        MarkdownBody(
-          data: widget.clue.question!,
-          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-            p: const TextStyle(
-                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-            textAlign: WrapAlignment.center,
+        DefaultTextStyle.merge(
+          textAlign: TextAlign.center,
+          child: MarkdownWidget(
+            data: widget.clue.question!,
+            config: MarkdownConfig(
+              configs: [
+                const PConfig(
+                  textStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -618,7 +642,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           children: [
             const Icon(Icons.lightbulb_outline, color: Colors.amber),
             const SizedBox(width: 12),
-            Expanded(child: MarkdownBody(data: "Hilfe $level: $hintText")),
+            Expanded(child: MarkdownWidget(data: "Hilfe $level: $hintText")),
           ],
         ),
       ),
