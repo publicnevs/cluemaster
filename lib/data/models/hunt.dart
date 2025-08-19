@@ -22,7 +22,7 @@ class GeofenceTrigger {
     this.rewardItemId,
     this.rewardClueCode,
     this.hasBeenTriggered = false,
-  });
+  });//
 
   factory GeofenceTrigger.fromJson(Map<String, dynamic> json) {
     return GeofenceTrigger(
