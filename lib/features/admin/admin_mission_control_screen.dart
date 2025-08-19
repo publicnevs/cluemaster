@@ -17,7 +17,7 @@ const double _kNodeHeight = 66.0;
 const double _kHorizontalSpacing = 36.0;
 const double _kVerticalSpacing = 68.0;
 const double _kSectionSpacing = 120.0; // Abstand zwischen Haupt- und Nebensektionen
-const EdgeInsets _kBoundary = EdgeInsets.all(1200.0);
+const EdgeInsets _kBoundary = EdgeInsets.all(2000.0); // Sicherer, endlicher Rand
 
 class AdminMissionControlScreen extends StatefulWidget {
   final Hunt hunt;
@@ -57,13 +57,11 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
       _analysis = result.analysis;
     });
     
-    // Ansicht nach dem Build anpassen
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        final canvas = _canvasSize(_nodePositions);
         final view = context.size;
         if (view != null) {
-          _fitToContent(canvas, view);
+          _fitToContent(view);
         }
       }
     });
@@ -124,8 +122,9 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     }
   }
 
-  Size _canvasSize(Map<String, Offset> positions) {
-    if (positions.isEmpty) return const Size(900, 600);
+  // KORREKTUR: Gibt jetzt ein Rect zurück für präzisere Berechnungen
+  Rect _getContentBounds(Map<String, Offset> positions) {
+    if (positions.isEmpty) return Rect.fromLTWH(0, 0, 900, 600);
     
     double minX = double.infinity, minY = double.infinity;
     double maxX = -double.infinity, maxY = -double.infinity;
@@ -137,26 +136,23 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
       maxY = max(maxY, offset.dy + _kNodeHeight);
     });
     
-    const padding = 200.0; // Padding um den Inhalt
-    return Size(
-      max(900, maxX - minX + padding * 2),
-      max(600, maxY - minY + padding * 2),
-    );
+    return Rect.fromLTRB(minX, minY, maxX, maxY);
   }
 
-  void _fitToContent(Size canvas, Size viewport) {
-    if (canvas.width <= 0 || canvas.height <= 0 || viewport.isEmpty) return;
+  void _fitToContent(Size viewport) {
+    if (_nodePositions.isEmpty || viewport.isEmpty) return;
     
-    final scaleX = viewport.width / canvas.width;
-    final scaleY = viewport.height / canvas.height;
+    final contentBounds = _getContentBounds(_nodePositions).inflate(100.0); // Padding
+    
+    final scaleX = viewport.width / contentBounds.width;
+    final scaleY = viewport.height / contentBounds.height;
     final scale = min(scaleX, scaleY) * 0.9;
     
-    final contentBounds = _canvasSize(_nodePositions);
-    final minX = _nodePositions.values.map((p) => p.dx).reduce(min);
-    final minY = _nodePositions.values.map((p) => p.dy).reduce(min);
+    final scaledContentWidth = contentBounds.width * scale;
+    final scaledContentHeight = contentBounds.height * scale;
 
-    final translateX = (viewport.width - (contentBounds.width - 200) * scale) / 2 - minX * scale;
-    final translateY = (viewport.height - (contentBounds.height - 200) * scale) / 2 - minY * scale;
+    final translateX = (viewport.width - scaledContentWidth) / 2 - contentBounds.left * scale;
+    final translateY = (viewport.height - scaledContentHeight) / 2 - contentBounds.top * scale;
     
     _transformationController.value = Matrix4.identity()
       ..translate(translateX, translateY)
@@ -167,23 +163,17 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Mission Control - ${_currentHunt.name}'),
+        title: Text('Missionflow - ${_currentHunt.name}'),
         actions: [
           IconButton(
             icon: const Icon(Icons.fit_screen),
             tooltip: 'Auf Inhalt einpassen',
             onPressed: () {
-              final canvas = _canvasSize(_nodePositions);
               final view = context.size;
               if (view != null) {
-                _fitToContent(canvas, view);
+                _fitToContent(view);
               }
             },
-          ),
-          IconButton(
-            icon: const Icon(Icons.zoom_out_map),
-            tooltip: 'Ansicht zurücksetzen',
-            onPressed: () => _transformationController.value = Matrix4.identity(),
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -247,6 +237,9 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   }
 
   Widget _buildFlowChart() {
+    final contentBounds = _getContentBounds(_nodePositions);
+    final canvasSize = Size(contentBounds.width, contentBounds.height);
+
     return Container(
       height: 600,
       decoration: BoxDecoration(
@@ -254,62 +247,61 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
         borderRadius: BorderRadius.circular(8),
       ),
       clipBehavior: Clip.antiAlias,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final canvasSize = _canvasSize(_nodePositions);
-          
-          return InteractiveViewer(
-            transformationController: _transformationController,
-            minScale: 0.1,
-            maxScale: 3.0,
-            boundaryMargin: _kBoundary,
-            child: Stack(
-              children: [
-                SizedBox(width: canvasSize.width, height: canvasSize.height),
-                
-                CustomPaint(
-                  size: canvasSize,
-                  painter: _ConnectionPainter(
-                    hunt: _currentHunt,
-                    nodePositions: _nodePositions,
-                  ),
-                ),
-                
-                ..._nodePositions.entries.map((entry) {
-                  final clue = _currentHunt.clues[entry.key];
-                  if (clue == null) return const SizedBox.shrink();
-                  
-                  return Positioned(
-                    left: entry.value.dx,
-                    top: entry.value.dy,
-                    child: _FlowNode(
-                      clue: clue,
-                      onTap: () => _openEditor(clue.code),
+      child: InteractiveViewer(
+        transformationController: _transformationController,
+        minScale: 0.1,
+        maxScale: 3.0,
+        boundaryMargin: _kBoundary,
+        child: Stack(
+          children: [
+            Positioned(
+              left: contentBounds.left,
+              top: contentBounds.top,
+              child: SizedBox(
+                width: canvasSize.width,
+                height: canvasSize.height,
+                child: Stack(
+                  children: [
+                    CustomPaint(
+                      size: canvasSize,
+                      painter: _ConnectionPainter(
+                        hunt: _currentHunt,
+                        nodePositions: _nodePositions,
+                        offset: Offset(-contentBounds.left, -contentBounds.top),
+                      ),
                     ),
-                  );
-                }),
-              ],
+                    ..._nodePositions.entries.map((entry) {
+                      final clue = _currentHunt.clues[entry.key];
+                      if (clue == null) return const SizedBox.shrink();
+                      return Positioned(
+                        left: entry.value.dx - contentBounds.left,
+                        top: entry.value.dy - contentBounds.top,
+                        child: _FlowNode(
+                          clue: clue,
+                          onTap: () => _openEditor(clue.code),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
             ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildStatsSection() {
-    final totalClues = _currentHunt.clues.length;
-    final connectedClues = _analysis.connected.length;
-    final isolatedClues = _analysis.isolated.length;
-    
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _buildStatItem('Gesamt', totalClues, Colors.blue.shade300),
-            _buildStatItem('Verbunden', connectedClues, Colors.green.shade300),
-            _buildStatItem('Isoliert', isolatedClues, Colors.orange.shade300),
+            _buildStatItem('Gesamt', _analysis.allNodes.length, Colors.blue.shade300),
+            _buildStatItem('Start', _analysis.startNodes.length, Colors.green.shade300),
+            _buildStatItem('Finale', _analysis.finalNodes.length, Colors.amber.shade300),
             _buildStatItem('Zyklen', _analysis.cycles.length, Colors.purple.shade300),
           ],
         ),
@@ -338,40 +330,19 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader(context, Icons.analytics_outlined, 'Flow-Analyse'),
-        
         if (_analysis.unreachable.isNotEmpty) ...[
-          _buildAnalysisCard(
-            'Nicht erreichbare Stationen',
-            _analysis.unreachable,
-            Icons.block,
-            Colors.red.shade400,
-          ),
+          _buildAnalysisCard('Unerreichbare Stationen', _analysis.unreachable, Icons.block, Colors.red.shade400),
           const SizedBox(height: 8),
         ],
-        
         if (_analysis.sinks.isNotEmpty) ...[
-          _buildAnalysisCard(
-            'Sackgassen (ohne Ausgang)',
-            _analysis.sinks,
-            Icons.stop_circle_outlined,
-            Colors.orange.shade400,
-          ),
+          _buildAnalysisCard('Sackgassen (ohne Ausgang)', _analysis.sinks, Icons.stop_circle_outlined, Colors.orange.shade400),
           const SizedBox(height: 8),
         ],
-        
         if (_analysis.sources.isNotEmpty) ...[
-          _buildAnalysisCard(
-            'Startpunkte (ohne Eingang)',
-            _analysis.sources,
-            Icons.play_circle_outline,
-            Colors.green.shade400,
-          ),
+          _buildAnalysisCard('Zusätzliche Startpunkte', _analysis.sources, Icons.play_circle_outline, Colors.lightGreen.shade400),
           const SizedBox(height: 8),
         ],
-        
-        if (_analysis.cycles.isNotEmpty) ...[
-          _buildCyclesCard(),
-        ],
+        if (_analysis.cycles.isNotEmpty) _buildCyclesCard(),
       ],
     );
   }
@@ -402,10 +373,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
         title: Text('Zyklen erkannt (${_analysis.cycles.length})'),
         children: _analysis.cycles.map((cycle) {
           return ListTile(
-            title: Text(
-              cycle.join(' → '),
-              style: const TextStyle(fontFamily: 'monospace'),
-            ),
+            title: Text(cycle.join(' → '), style: const TextStyle(fontFamily: 'monospace')),
             dense: true,
           );
         }).toList(),
@@ -423,20 +391,9 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
             leading: const Icon(Icons.location_searching_rounded),
             title: Text('Trigger (${_currentHunt.geofenceTriggers.length})'),
             children: [
-              ..._currentHunt.geofenceTriggers.map((trigger) {
-                return ListTile(
-                  title: Text('ID: ${trigger.id}'),
-                  subtitle: Text(trigger.message),
-                  dense: true,
-                );
-              }),
+              ..._currentHunt.geofenceTriggers.map((trigger) => ListTile(title: Text('ID: ${trigger.id}'), subtitle: Text(trigger.message), dense: true)),
               TextButton.icon(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AdminGeofenceListScreen(hunt: _currentHunt),
-                  ),
-                ).then((_) => _refreshHunt()),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AdminGeofenceListScreen(hunt: _currentHunt))).then((_) => _refreshHunt()),
                 icon: const Icon(Icons.edit),
                 label: const Text('Bearbeiten'),
               ),
@@ -449,7 +406,6 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
 
   Widget _buildItemsSection(BuildContext context) {
     final allItems = _currentHunt.items.values.toList();
-    
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -459,21 +415,9 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
             leading: const Icon(Icons.inventory_2),
             title: Text('Alle Items (${allItems.length})'),
             children: [
-              ...allItems.map((item) {
-                return ListTile(
-                  title: Text(item.name),
-                  subtitle: Text('ID: ${item.id}'),
-                  trailing: _getItemIcon(item),
-                  dense: true,
-                );
-              }),
+              ...allItems.map((item) => ListTile(title: Text(item.name), subtitle: Text('ID: ${item.id}'), trailing: _getItemIcon(item), dense: true)),
               TextButton.icon(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AdminItemListScreen(hunt: _currentHunt),
-                  ),
-                ).then((_) => _refreshHunt()),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AdminItemListScreen(hunt: _currentHunt))).then((_) => _refreshHunt()),
                 icon: const Icon(Icons.edit),
                 label: const Text('Bearbeiten'),
               ),
@@ -486,14 +430,10 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
 
   Widget _getItemIcon(Item item) {
     switch (item.itemCategory) {
-      case ItemCategory.REGULAR:
-        return Icon(Icons.inventory, color: Colors.blue.shade300);
-      case ItemCategory.INFO:
-        return Icon(Icons.info_outline, color: Colors.green.shade300);
-      case ItemCategory.INTERACTIVE:
-        return Icon(Icons.construction, color: Colors.orange.shade300);
-      default:
-        return const Icon(Icons.help_outline, color: Colors.grey);
+      case ItemCategory.REGULAR: return Icon(Icons.inventory, color: Colors.blue.shade300);
+      case ItemCategory.INFO: return Icon(Icons.info_outline, color: Colors.green.shade300);
+      case ItemCategory.INTERACTIVE: return Icon(Icons.construction, color: Colors.orange.shade300);
+      default: return const Icon(Icons.help_outline, color: Colors.grey);
     }
   }
 }
@@ -503,6 +443,9 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
 // =======================================================================
 
 class _GraphAnalysis {
+  final Set<String> allNodes;
+  final List<String> startNodes;
+  final List<String> finalNodes;
   final List<String> connected;
   final List<String> isolated;
   final List<String> sources;
@@ -511,6 +454,9 @@ class _GraphAnalysis {
   final List<List<String>> cycles;
 
   const _GraphAnalysis({
+    this.allNodes = const {},
+    this.startNodes = const [],
+    this.finalNodes = const [],
     this.connected = const [],
     this.isolated = const [],
     this.sources = const [],
@@ -523,11 +469,7 @@ class _GraphAnalysis {
 class _LayoutResult {
   final Map<String, Offset> positions;
   final _GraphAnalysis analysis;
-
-  const _LayoutResult({
-    required this.positions,
-    required this.analysis,
-  });
+  const _LayoutResult({required this.positions, required this.analysis});
 }
 
 class _HierarchicalLayoutCalculator {
@@ -537,27 +479,17 @@ class _HierarchicalLayoutCalculator {
 
   _HierarchicalLayoutCalculator({required this.hunt}) {
     _clues = hunt.clues;
-    _normalizedNames = {
-      for (var key in _clues.keys) key.toLowerCase(): key
-    };
+    _normalizedNames = { for (var key in _clues.keys) key.toLowerCase(): key };
   }
 
   _LayoutResult calculate() {
-    if (_clues.isEmpty) {
-      return const _LayoutResult(
-        positions: {},
-        analysis: _GraphAnalysis(),
-      );
-    }
-
+    if (_clues.isEmpty) return const _LayoutResult(positions: {}, analysis: _GraphAnalysis());
+    
     final graph = _buildGraph();
     final analysis = _analyzeGraph(graph);
     final positions = _calculatePositions(graph, analysis);
 
-    return _LayoutResult(
-      positions: positions,
-      analysis: analysis,
-    );
+    return _LayoutResult(positions: positions, analysis: analysis);
   }
 
   Map<String, List<String>> _buildGraph() {
@@ -565,15 +497,8 @@ class _HierarchicalLayoutCalculator {
     for (final entry in _clues.entries) {
       final fromKey = entry.key;
       final clue = entry.value;
-      final targets = <String>[];
-      final rawTargets = clue.isDecisionRiddle
-          ? clue.decisionNextClueCodes ?? []
-          : (clue.nextClueCode != null ? [clue.nextClueCode!] : []);
-      for (final target in rawTargets) {
-        final normalized = _normalizedNames[target.toLowerCase()];
-        if (normalized != null) targets.add(normalized);
-      }
-      outgoing[fromKey] = targets;
+      final rawTargets = clue.isDecisionRiddle ? clue.decisionNextClueCodes ?? [] : (clue.nextClueCode != null ? [clue.nextClueCode!] : []);
+      outgoing[fromKey] = rawTargets.map((t) => _normalizedNames[t.toLowerCase()]).whereType<String>().toList();
     }
     return outgoing;
   }
@@ -590,14 +515,18 @@ class _HierarchicalLayoutCalculator {
       }
     }
 
-    final isolated = allNodes.where((n) => (inDegree[n] ?? 0) == 0 && (outDegree[n] ?? 0) == 0).toList();
-    final sources = allNodes.where((n) => (inDegree[n] ?? 0) == 0 && (outDegree[n] ?? 0) > 0).toList();
-    final sinks = allNodes.where((n) => (outDegree[n] ?? 0) == 0 && (inDegree[n] ?? 0) > 0).toList();
+    final startNodes = allNodes.where((n) => n.toLowerCase().contains('start')).toList();
+    final finalNodes = allNodes.where((n) => _clues[n]?.isFinalClue ?? false).toList();
     
-    final startNode = _findStartNode(sources);
+    final isolated = allNodes.where((n) => (inDegree[n] ?? 0) == 0 && (outDegree[n] ?? 0) == 0).toList();
+    final sources = allNodes.where((n) => (inDegree[n] ?? 0) == 0 && (outDegree[n] ?? 0) > 0 && !startNodes.contains(n)).toList();
+    final sinks = allNodes.where((n) => (outDegree[n] ?? 0) == 0 && (inDegree[n] ?? 0) > 0 && !finalNodes.contains(n)).toList();
+    
     final reachable = <String>{};
-    if (startNode != null) {
-      _dfsReachable(startNode, graph, reachable);
+    if (startNodes.isNotEmpty) {
+      _dfsReachable(startNodes.first, graph, reachable);
+    } else if (sources.isNotEmpty) {
+      _dfsReachable(sources.first, graph, reachable);
     }
 
     final connected = reachable.toList();
@@ -605,6 +534,9 @@ class _HierarchicalLayoutCalculator {
     final cycles = _findCycles(graph);
 
     return _GraphAnalysis(
+      allNodes: allNodes,
+      startNodes: startNodes,
+      finalNodes: finalNodes,
       connected: connected,
       isolated: isolated,
       sources: sources,
@@ -612,13 +544,6 @@ class _HierarchicalLayoutCalculator {
       unreachable: unreachable,
       cycles: cycles,
     );
-  }
-
-  String? _findStartNode(List<String> sources) {
-    for (final source in sources) {
-      if (source.toLowerCase().contains('start')) return source;
-    }
-    return sources.isNotEmpty ? sources.first : null;
   }
 
   void _dfsReachable(String node, Map<String, List<String>> graph, Set<String> visited) {
@@ -636,7 +561,6 @@ class _HierarchicalLayoutCalculator {
     void dfs(String node, List<String> path) {
       visiting.add(node);
       path.add(node);
-
       for (final neighbor in graph[node] ?? []) {
         if (visiting.contains(neighbor)) {
           final cycleStart = path.indexOf(neighbor);
@@ -645,65 +569,47 @@ class _HierarchicalLayoutCalculator {
           dfs(neighbor, path);
         }
       }
-
       path.removeLast();
       visiting.remove(node);
       visited.add(node);
     }
 
     for (final node in graph.keys) {
-      if (!visited.contains(node)) {
-        dfs(node, []);
-      }
+      if (!visited.contains(node)) dfs(node, []);
     }
     return cycles;
   }
 
   Map<String, Offset> _calculatePositions(Map<String, List<String>> graph, _GraphAnalysis analysis) {
     final positions = <String, Offset>{};
-    double currentY = 40.0;
-    double currentX = 40.0;
-
-    // Haupt-Flow
-    if (analysis.connected.isNotEmpty) {
-      final startNode = _findStartNode(analysis.sources) ?? analysis.connected.first;
-      final mainFlowLayout = _layoutComponent(startNode, graph, {startNode, ...analysis.unreachable});
-      _addPositions(positions, mainFlowLayout, currentX, currentY);
-      currentY += _getMaxY(mainFlowLayout) + _kSectionSpacing;
-    }
-    
-    // Nicht erreichbare Komponenten
-    final remainingUnreachable = Set<String>.from(analysis.unreachable);
-    while(remainingUnreachable.isNotEmpty) {
-      final start = remainingUnreachable.first;
-      final componentLayout = _layoutComponent(start, graph, remainingUnreachable);
-      _addPositions(positions, componentLayout, currentX, currentY);
-      currentY += _getMaxY(componentLayout) + _kSectionSpacing;
-      remainingUnreachable.removeAll(componentLayout.keys);
-    }
-
-    // Isolierte Knoten
-    if (analysis.isolated.isNotEmpty) {
-      final isolatedLayout = _layoutGrid(analysis.isolated, currentX, currentY);
-      positions.addAll(isolatedLayout);
-    }
-
-    return positions;
-  }
-
-  Map<String, Offset> _layoutComponent(String startNode, Map<String, List<String>> graph, Set<String> nodesToIgnore) {
-    final positions = <String, Offset>{};
     final visited = <String>{};
-    _recursiveLayout(startNode, 0, 0, positions, visited, graph, nodesToIgnore);
+    double currentY = 0;
+
+    final roots = [...analysis.startNodes, ...analysis.sources];
+    for (var root in roots) {
+      if (!visited.contains(root)) {
+        final componentVisited = <String>{};
+        final width = _recursiveLayout(root, 0, currentY, positions, componentVisited, graph);
+        visited.addAll(componentVisited);
+        currentY += _getMaxYForComponent(componentVisited, positions) + _kSectionSpacing;
+      }
+    }
+
+    final remaining = analysis.allNodes.difference(visited);
+    if (remaining.isNotEmpty) {
+       final isolatedLayout = _layoutGrid(remaining.toList(), 0, currentY);
+       positions.addAll(isolatedLayout);
+    }
+
     return positions;
   }
 
-  double _recursiveLayout(String node, double x, double y, Map<String, Offset> positions, Set<String> visited, Map<String, List<String>> graph, Set<String> nodesToIgnore) {
+  double _recursiveLayout(String node, double x, double y, Map<String, Offset> positions, Set<String> visited, Map<String, List<String>> graph) {
     if (visited.contains(node)) return 0;
     visited.add(node);
 
-    final children = (graph[node] ?? []).where((child) => !nodesToIgnore.contains(child)).toList();
-    double width = 0;
+    final children = (graph[node] ?? []).where((child) => !visited.contains(child)).toList();
+    double childrenWidth = 0;
 
     if (children.isEmpty) {
       positions[node] = Offset(x, y);
@@ -711,15 +617,15 @@ class _HierarchicalLayoutCalculator {
     }
 
     for (final child in children) {
-      final childWidth = _recursiveLayout(child, x + width, y + _kNodeHeight + _kVerticalSpacing, positions, visited, graph, nodesToIgnore);
-      width += childWidth + _kHorizontalSpacing;
+      final childWidth = _recursiveLayout(child, x + childrenWidth, y + _kNodeHeight + _kVerticalSpacing, positions, visited, graph);
+      childrenWidth += childWidth + _kHorizontalSpacing;
     }
-    width -= _kHorizontalSpacing;
+    childrenWidth = max(0, childrenWidth - _kHorizontalSpacing);
 
-    final selfX = x + width / 2 - _kNodeWidth / 2;
+    final selfX = x + childrenWidth / 2 - _kNodeWidth / 2;
     positions[node] = Offset(selfX, y);
 
-    return max(_kNodeWidth, width);
+    return max(_kNodeWidth, childrenWidth);
   }
 
   Map<String, Offset> _layoutGrid(List<String> nodes, double startX, double startY) {
@@ -729,22 +635,14 @@ class _HierarchicalLayoutCalculator {
     for (int i = 0; i < sortedNodes.length; i++) {
       final row = i ~/ nodesPerRow;
       final col = i % nodesPerRow;
-      final x = startX + col * (_kNodeWidth + _kHorizontalSpacing);
-      final y = startY + row * (_kNodeHeight + _kVerticalSpacing);
-      positions[sortedNodes[i]] = Offset(x, y);
+      positions[sortedNodes[i]] = Offset(startX + col * (_kNodeWidth + _kHorizontalSpacing), startY + row * (_kNodeHeight + _kVerticalSpacing));
     }
     return positions;
   }
 
-  void _addPositions(Map<String, Offset> target, Map<String, Offset> source, double offsetX, double offsetY) {
-    source.forEach((key, offset) {
-      target[key] = Offset(offset.dx + offsetX, offset.dy + offsetY);
-    });
-  }
-
-  double _getMaxY(Map<String, Offset> positions) {
-    if (positions.isEmpty) return 0;
-    return positions.values.map((offset) => offset.dy).reduce(max) + _kNodeHeight;
+  double _getMaxYForComponent(Set<String> component, Map<String, Offset> positions) {
+    if (component.isEmpty) return 0;
+    return component.map((c) => positions[c]?.dy ?? 0).reduce(max);
   }
 }
 
@@ -753,30 +651,6 @@ class _FlowNode extends StatelessWidget {
   final Clue clue;
   final VoidCallback onTap;
   const _FlowNode({required this.clue, required this.onTap});
-
-  Color _color() {
-    if (clue.code.toLowerCase().contains('start')) return Colors.green.shade800;
-    if (clue.isFinalClue) return Colors.amber.shade800;
-    if (clue.isDecisionRiddle) return Colors.teal.shade800;
-    return Colors.grey.shade800;
-  }
-
-  IconData _icon() {
-    if (clue.isFinalClue) return Icons.emoji_events_outlined;
-    if (clue.isDecisionRiddle) return Icons.alt_route;
-    if (clue.isGpsRiddle) return Icons.location_on_outlined;
-    if (clue.isRiddle) return Icons.extension_outlined;
-    switch (clue.type) {
-      case 'image':
-        return Icons.image_outlined;
-      case 'audio':
-        return Icons.audiotrack_outlined;
-      case 'video':
-        return Icons.movie_outlined;
-      default:
-        return Icons.description_outlined;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -788,26 +662,28 @@ class _FlowNode extends StatelessWidget {
         child: Card(
           color: _color(),
           elevation: 3,
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(_icon(), color: Colors.white, size: 22),
-                const SizedBox(height: 4),
-                Text(
-                  clue.name ?? clue.code,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: Colors.white),
-                ),
-              ],
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              child: Text(
+                clue.name ?? clue.code,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: Colors.white, fontWeight: FontWeight.bold),
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  Color _color() {
+    if (clue.code.toLowerCase().contains('start')) return Colors.green.shade800;
+    if (clue.isFinalClue) return Colors.amber.shade800;
+    if (clue.isDecisionRiddle) return Colors.teal.shade800;
+    return Colors.grey.shade800;
   }
 }
 
@@ -816,57 +692,44 @@ class _ConnectionPainter extends CustomPainter {
   final Hunt hunt;
   final Map<String, Offset> nodePositions;
   final Map<String, String> _normalizedNames;
+  final Offset offset;
 
-  _ConnectionPainter({required this.hunt, required this.nodePositions})
-      : _normalizedNames = {
-          for (var key in hunt.clues.keys) key.toLowerCase(): key
-        };
+  _ConnectionPainter({required this.hunt, required this.nodePositions, this.offset = Offset.zero})
+      : _normalizedNames = { for (var key in hunt.clues.keys) key.toLowerCase(): key };
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.grey.shade600
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-    final arrowPaint = Paint()
-      ..color = Colors.grey.shade600
-      ..style = PaintingStyle.fill;
+    final paint = Paint()..color = Colors.grey.shade600..strokeWidth = 1.5..style = PaintingStyle.stroke;
+    final arrowPaint = Paint()..color = Colors.grey.shade600..style = PaintingStyle.fill;
 
     for (final entry in hunt.clues.entries) {
       final clue = entry.value;
-      final startPos = nodePositions[clue.code];
-      if (startPos == null) continue;
+      final startPosAbs = nodePositions[clue.code];
+      if (startPosAbs == null) continue;
+      final startPos = startPosAbs + offset;
 
-      final targets = <String>[];
-      final rawTargets = clue.isDecisionRiddle
-          ? clue.decisionNextClueCodes ?? []
-          : (clue.nextClueCode != null ? [clue.nextClueCode!] : []);
-      
-      for (final target in rawTargets) {
-        final normalized = _normalizedNames[target.toLowerCase()];
-        if (normalized != null) targets.add(normalized);
-      }
+      final rawTargets = clue.isDecisionRiddle ? clue.decisionNextClueCodes ?? [] : (clue.nextClueCode != null ? [clue.nextClueCode!] : []);
+      final targets = rawTargets.map((t) => _normalizedNames[t.toLowerCase()]).whereType<String>().toList();
 
       for (final target in targets) {
-        final endPos = nodePositions[target];
-        if (endPos == null) continue;
+        final endPosAbs = nodePositions[target];
+        if (endPosAbs == null) continue;
+        final endPos = endPosAbs + offset;
 
         final p1 = Offset(startPos.dx + _kNodeWidth / 2, startPos.dy + _kNodeHeight);
         final p2 = Offset(endPos.dx + _kNodeWidth / 2, endPos.dy);
         
         canvas.drawLine(p1, p2, paint);
 
-        // Arrow head
-        final dX = p2.dx - p1.dx;
-        final dY = p2.dy - p1.dy;
+        final dX = p2.dx - p1.dx, dY = p2.dy - p1.dy;
         final angle = atan2(dY, dX);
         const arrowSize = 8.0;
         
-        final path = Path();
-        path.moveTo(p2.dx - arrowSize * cos(angle - pi / 6), p2.dy - arrowSize * sin(angle - pi / 6));
-        path.lineTo(p2.dx, p2.dy);
-        path.lineTo(p2.dx - arrowSize * cos(angle + pi / 6), p2.dy - arrowSize * sin(angle + pi / 6));
-        path.close();
+        final path = Path()
+          ..moveTo(p2.dx - arrowSize * cos(angle - pi / 6), p2.dy - arrowSize * sin(angle - pi / 6))
+          ..lineTo(p2.dx, p2.dy)
+          ..lineTo(p2.dx - arrowSize * cos(angle + pi / 6), p2.dy - arrowSize * sin(angle + pi / 6))
+          ..close();
         canvas.drawPath(path, arrowPaint);
       }
     }
