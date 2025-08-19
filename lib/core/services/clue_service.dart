@@ -12,19 +12,47 @@ import 'package:file_picker/file_picker.dart';
 import '../../data/models/hunt_progress.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/clue.dart';
-import '../../data/models/item.dart'; // WICHTIG: Item-Modell importieren
+import '../../data/models/item.dart';
 
 class ClueService {
   static const String _huntsFileName = 'hunts.json';
   static const String _settingsFileName = 'admin_settings.json';
   static const String _progressHistoryFileName = 'progress_history.json';
   static const String _ongoingProgressFileName = 'ongoing_progress.json';
-
-  // ============================================================
-  // NEU: Dateiname für die globale Item-Bibliothek
-  // ============================================================
   static const String _globalItemsFileName = 'global_items.json';
 
+  // ============================================================
+  // NEU: Liste der globalen Standard-Werkzeuge
+  // ============================================================
+  static final List<Item> _defaultGlobalItems = [
+    Item(
+      id: 'tool_flashlight',
+      name: 'Taschenlampe',
+      thumbnailPath: 'assets/items/placeholder.png',
+      contentType: ItemContentType.interactive_widget,
+      content: 'flashlight', // Kennung für das Widget
+      description: 'Ein helles LED-Licht, um dunkle Ecken zu erleuchten.',
+      itemCategory: ItemCategory.INTERACTIVE,
+    ),
+    Item(
+      id: 'tool_caesar_cipher',
+      name: 'Caesar-Chiffre',
+      thumbnailPath: 'assets/items/placeholder.png',
+      contentType: ItemContentType.interactive_widget,
+      content: 'caesar_cipher', // Kennung für das Widget
+      description: 'Ein Werkzeug zum Ver- und Entschlüsseln von Caesar-Chiffren.',
+      itemCategory: ItemCategory.INTERACTIVE,
+    ),
+    Item(
+      id: 'info_morse_alphabet',
+      name: 'Morse-Alphabet',
+      thumbnailPath: 'assets/items/placeholder.png',
+      contentType: ItemContentType.text,
+      content: 'A=.- B=-... C=-.-. ...', // Inhalt ist hier nur symbolisch
+      description: 'Eine Referenztabelle für das internationale Morse-Alphabet.',
+      itemCategory: ItemCategory.INFO,
+    ),
+  ];
 
   // --- Methoden für Missionen ---
 
@@ -131,25 +159,33 @@ class ClueService {
   }
 
   // ============================================================
-  // NEUE METHODEN: Speichern & Laden der globalen Werkzeugkiste
+  // METHODEN FÜR GLOBALE ITEMS (mit automatischer Erstellung)
   // ============================================================
 
-  /// Lädt die Liste der globalen Items (Werkzeuge & Info-Items).
+  /// Lädt die Liste der globalen Items und stellt sicher, dass die Standard-Werkzeuge existieren.
   Future<List<Item>> loadGlobalItems() async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_globalItemsFileName');
+    List<Item> items = [];
     try {
-      if (!await file.exists()) {
-        // Optional: Hier könnten wir eine leere Datei oder Standard-Items erstellen
-        await file.writeAsString('[]');
-        return [];
+      if (await file.exists()) {
+        final jsonStr = await file.readAsString();
+        if (jsonStr.isNotEmpty) {
+          final List<dynamic> decodedList = jsonDecode(jsonStr);
+          items = decodedList.map((json) => Item.fromJson(json)).toList();
+        }
       }
-      final jsonStr = await file.readAsString();
-      final List<dynamic> decodedList = jsonDecode(jsonStr);
-      return decodedList.map((json) => Item.fromJson(json)).toList();
+      
+      // NEU: Sicherstellen, dass Standard-Items vorhanden sind
+      bool wasModified = await _ensureDefaultGlobalItems(items);
+      if (wasModified) {
+        await saveGlobalItems(items); // Speichern, falls neue Items hinzugefügt wurden
+      }
+
+      return items;
     } catch (e) {
       debugPrint("❌ Fehler beim Laden der globalen Items: $e");
-      return [];
+      return []; // Im Fehlerfall eine leere Liste zurückgeben
     }
   }
 
@@ -163,11 +199,26 @@ class ClueService {
     debugPrint("💾 Globale Werkzeugkiste gespeichert.");
   }
 
+  /// Stellt sicher, dass die Standard-Items in der Liste vorhanden sind.
+  /// Gibt `true` zurück, wenn die Liste modifiziert wurde.
+  Future<bool> _ensureDefaultGlobalItems(List<Item> existingItems) async {
+    bool modified = false;
+    final existingIds = existingItems.map((item) => item.id).toSet();
+
+    for (final defaultItem in _defaultGlobalItems) {
+      if (!existingIds.contains(defaultItem.id)) {
+        existingItems.add(defaultItem);
+        modified = true;
+        debugPrint("🔧 Standard-Werkzeug '${defaultItem.name}' wurde zur globalen Liste hinzugefügt.");
+      }
+    }
+    return modified;
+  }
+
 
   // --- Methoden für Import & Export ---
   
   Future<void> exportHunt(Hunt hunt, BuildContext context) async {
-    // ... (unverändert)
     try {
       final tempDir = await getTemporaryDirectory();
       final archive = Archive();
@@ -231,7 +282,6 @@ class ClueService {
   }
 
   Future<String?> importHunt() async {
-    // ... (unverändert)
     final result = await FilePicker.platform.pickFiles(
       type: FileType.any,
     );
@@ -299,6 +349,9 @@ class ClueService {
           items: huntToSave.items,
           startingItemIds: huntToSave.startingItemIds,
           geofenceTriggers: huntToSave.geofenceTriggers,
+          primaryColorHex: huntToSave.primaryColorHex,
+          fontFamily: huntToSave.fontFamily,
+          clueOrder: huntToSave.clueOrder,
         );
       }
 
@@ -315,7 +368,6 @@ class ClueService {
   // --- Methoden für Admin-Passwort ---
 
   Future<String> loadAdminPassword() async {
-    // ... (unverändert)
     try {
       final dir = await getApplicationDocumentsDirectory();
       final file = File('${dir.path}/$_settingsFileName');
@@ -333,7 +385,6 @@ class ClueService {
   }
 
   Future<void> saveAdminPassword(String password) async {
-    // ... (unverändert)
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_settingsFileName');
     final settings = {'admin_password': password};
