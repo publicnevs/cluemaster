@@ -8,6 +8,7 @@ import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
 import 'admin_hunt_settings_screen.dart';
 import 'admin_global_item_list_screen.dart';
+import 'admin_ai_generator_screen.dart';
 
 class AdminHuntListScreen extends StatefulWidget {
   const AdminHuntListScreen({super.key});
@@ -115,6 +116,22 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     }
   }
 
+  Future<void> _navigateToAiGenerator() async {
+    final bool? missionCreated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const AdminAiGeneratorScreen()),
+    );
+    if (missionCreated == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Neue KI-Mission wurde zur Liste hinzugefügt!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      _loadHunts();
+    }
+  }
+
   Future<void> _exportHuntWithFeedback(Hunt hunt) async {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -147,7 +164,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const AutoSizeText(
-            'Mission Room', // KORREKTUR 3a
+            'Mission Room',
             maxLines: 1,
           ),
           actions: [
@@ -176,52 +193,26 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         ),
         body: Column(
           children: [
-            Card(
-              margin: const EdgeInsets.all(8.0),
-              child: ListTile(
-                leading: const Icon(Icons.import_export, color: Colors.cyan),
-                title: const Text('Mission importieren'),
-                subtitle: const Text('Eine .cluemaster-Datei laden'),
-                trailing: const Icon(Icons.arrow_forward_ios),
-                onTap: _importHunt,
-              ),
-            ),
-            const Divider(height: 1, indent: 16, endIndent: 16),
-             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                children: [
-                  const Icon(Icons.explore_outlined),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Missionen', // KORREKTUR 3a
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ],
-              ),
-            ),
             Expanded(
               child: _hunts.isEmpty
                   ? const Center(
                       child: Text('Keine Missionen gefunden. Erstelle eine neue!'),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.only(bottom: 80), // KORREKTUR 3b: Platz für FAB
+                      padding: const EdgeInsets.only(bottom: 80, top: 8),
                       itemCount: _hunts.length,
                       itemBuilder: (context, index) {
                         final hunt = _hunts[index];
-                        // KORREKTUR 3c: Neues Kartenlayout
                         return Card(
                           margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                           child: InkWell(
                             onTap: () => _navigateToDashboard(hunt),
-                            borderRadius: BorderRadius.circular(12), // Passt zum Card-Shape
+                            borderRadius: BorderRadius.circular(12),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // Zeile 1: Missions-Name
                                   Text(
                                     hunt.name,
                                     style: const TextStyle(
@@ -229,7 +220,6 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                                         fontSize: 18),
                                   ),
                                   const SizedBox(height: 8),
-                                  // Zeile 2: Stations-Anzahl und Icons
                                   Row(
                                     children: [
                                       Text(
@@ -271,10 +261,44 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
             ),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _navigateToHuntSettings(null),
-          label: const Text('Neue Mission'),
-          icon: const Icon(Icons.add),
+        floatingActionButton: PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'new') {
+              _navigateToHuntSettings(null);
+            } else if (value == 'import') {
+              _importHunt();
+            } else if (value == 'ai') {
+              _navigateToAiGenerator();
+            }
+          },
+          itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+            const PopupMenuItem<String>(
+              value: 'new',
+              child: ListTile(
+                leading: Icon(Icons.add),
+                title: Text('Neue Mission erstellen'),
+              ),
+            ),
+            const PopupMenuItem<String>(
+              value: 'import',
+              child: ListTile(
+                leading: Icon(Icons.file_download),
+                title: Text('Mission importieren'),
+              ),
+            ),
+            const PopupMenuItem<String>(
+              value: 'ai',
+              child: ListTile(
+                leading: Icon(Icons.auto_awesome),
+                title: Text('KI-Mission erstellen'),
+              ),
+            ),
+          ],
+          child: FloatingActionButton.extended(
+            onPressed: null, // Wird durch PopupMenuButton gesteuert
+            label: const Text('Hinzufügen'),
+            icon: const Icon(Icons.add),
+          ),
         ),
       ),
     );

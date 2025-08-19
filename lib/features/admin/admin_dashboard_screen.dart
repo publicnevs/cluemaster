@@ -146,7 +146,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  // Helper für die Navigation
   void _navigateTo(Widget screen) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen))
       .then((_) => _refreshHunt());
@@ -159,7 +158,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Mission Planner: ${_currentHunt.name}'),
+        title: const Text('Mission Planner'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -175,7 +174,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       body: Column(
         children: [
-          // NEUE Navigationsleiste
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: Card(
@@ -187,7 +185,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     _buildNavIcon(
                       icon: Icons.hub_outlined,
                       label: 'Flow',
-                      count: null, // Flow hat keine direkte Anzahl
+                      count: null,
                       onTap: () => _navigateTo(AdminMissionControlScreen(hunt: _currentHunt)),
                     ),
                     _buildNavIcon(
@@ -276,3 +274,4 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 }
+//
