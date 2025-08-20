@@ -1,5 +1,5 @@
-# Project Snapshot – 2025-08-19 22:19:14
-- Git rev: `7c75d62`
+# Project Snapshot – 2025-08-20 12:39:07
+- Git rev: `19fb9a5`
 - Export format: one fenced section per file (`path` + content).
 
 ---
@@ -849,6 +849,17 @@ You can also do it by opening your Flutter project's Xcode project with `open io
 ```
 
 ---
+## lib/core/services/api_keys.dart
+
+```
+// lib/core/services/api_keys.dart
+
+// WICHTIG: Diese Datei MUSS in deiner .gitignore-Datei aufgeführt sein!
+// Trage hier deinen persönlichen Gemini API-Schlüssel ein.
+const String geminiApiKey = "AIzaSyBHFsLIx_Mt1dFikpVxhX1Cf5Yo7_Gb6g8";
+```
+
+---
 ## lib/core/services/auth_service.dart
 
 ```
@@ -902,19 +913,47 @@ import 'package:file_picker/file_picker.dart';
 import '../../data/models/hunt_progress.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/clue.dart';
-import '../../data/models/item.dart'; // WICHTIG: Item-Modell importieren
+import '../../data/models/item.dart';
 
 class ClueService {
   static const String _huntsFileName = 'hunts.json';
   static const String _settingsFileName = 'admin_settings.json';
   static const String _progressHistoryFileName = 'progress_history.json';
   static const String _ongoingProgressFileName = 'ongoing_progress.json';
-
-  // ============================================================
-  // NEU: Dateiname für die globale Item-Bibliothek
-  // ============================================================
   static const String _globalItemsFileName = 'global_items.json';
 
+  // ============================================================
+  // NEU: Liste der globalen Standard-Werkzeuge
+  // ============================================================
+  static final List<Item> _defaultGlobalItems = [
+    Item(
+      id: 'tool_flashlight',
+      name: 'Taschenlampe',
+      thumbnailPath: 'assets/items/placeholder.png',
+      contentType: ItemContentType.interactive_widget,
+      content: 'flashlight', // Kennung für das Widget
+      description: 'Ein helles LED-Licht, um dunkle Ecken zu erleuchten.',
+      itemCategory: ItemCategory.INTERACTIVE,
+    ),
+    Item(
+      id: 'tool_caesar_cipher',
+      name: 'Caesar-Chiffre',
+      thumbnailPath: 'assets/items/placeholder.png',
+      contentType: ItemContentType.interactive_widget,
+      content: 'caesar_cipher', // Kennung für das Widget
+      description: 'Ein Werkzeug zum Ver- und Entschlüsseln von Caesar-Chiffren.',
+      itemCategory: ItemCategory.INTERACTIVE,
+    ),
+    Item(
+      id: 'info_morse_alphabet',
+      name: 'Morse-Alphabet',
+      thumbnailPath: 'assets/items/placeholder.png',
+      contentType: ItemContentType.text,
+      content: 'A=.- B=-... C=-.-. ...', // Inhalt ist hier nur symbolisch
+      description: 'Eine Referenztabelle für das internationale Morse-Alphabet.',
+      itemCategory: ItemCategory.INFO,
+    ),
+  ];
 
   // --- Methoden für Missionen ---
 
@@ -1021,25 +1060,33 @@ class ClueService {
   }
 
   // ============================================================
-  // NEUE METHODEN: Speichern & Laden der globalen Werkzeugkiste
+  // METHODEN FÜR GLOBALE ITEMS (mit automatischer Erstellung)
   // ============================================================
 
-  /// Lädt die Liste der globalen Items (Werkzeuge & Info-Items).
+  /// Lädt die Liste der globalen Items und stellt sicher, dass die Standard-Werkzeuge existieren.
   Future<List<Item>> loadGlobalItems() async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_globalItemsFileName');
+    List<Item> items = [];
     try {
-      if (!await file.exists()) {
-        // Optional: Hier könnten wir eine leere Datei oder Standard-Items erstellen
-        await file.writeAsString('[]');
-        return [];
+      if (await file.exists()) {
+        final jsonStr = await file.readAsString();
+        if (jsonStr.isNotEmpty) {
+          final List<dynamic> decodedList = jsonDecode(jsonStr);
+          items = decodedList.map((json) => Item.fromJson(json)).toList();
+        }
       }
-      final jsonStr = await file.readAsString();
-      final List<dynamic> decodedList = jsonDecode(jsonStr);
-      return decodedList.map((json) => Item.fromJson(json)).toList();
+      
+      // NEU: Sicherstellen, dass Standard-Items vorhanden sind
+      bool wasModified = await _ensureDefaultGlobalItems(items);
+      if (wasModified) {
+        await saveGlobalItems(items); // Speichern, falls neue Items hinzugefügt wurden
+      }
+
+      return items;
     } catch (e) {
       debugPrint("❌ Fehler beim Laden der globalen Items: $e");
-      return [];
+      return []; // Im Fehlerfall eine leere Liste zurückgeben
     }
   }
 
@@ -1053,11 +1100,26 @@ class ClueService {
     debugPrint("💾 Globale Werkzeugkiste gespeichert.");
   }
 
+  /// Stellt sicher, dass die Standard-Items in der Liste vorhanden sind.
+  /// Gibt `true` zurück, wenn die Liste modifiziert wurde.
+  Future<bool> _ensureDefaultGlobalItems(List<Item> existingItems) async {
+    bool modified = false;
+    final existingIds = existingItems.map((item) => item.id).toSet();
+
+    for (final defaultItem in _defaultGlobalItems) {
+      if (!existingIds.contains(defaultItem.id)) {
+        existingItems.add(defaultItem);
+        modified = true;
+        debugPrint("🔧 Standard-Werkzeug '${defaultItem.name}' wurde zur globalen Liste hinzugefügt.");
+      }
+    }
+    return modified;
+  }
+
 
   // --- Methoden für Import & Export ---
   
   Future<void> exportHunt(Hunt hunt, BuildContext context) async {
-    // ... (unverändert)
     try {
       final tempDir = await getTemporaryDirectory();
       final archive = Archive();
@@ -1121,7 +1183,6 @@ class ClueService {
   }
 
   Future<String?> importHunt() async {
-    // ... (unverändert)
     final result = await FilePicker.platform.pickFiles(
       type: FileType.any,
     );
@@ -1189,6 +1250,9 @@ class ClueService {
           items: huntToSave.items,
           startingItemIds: huntToSave.startingItemIds,
           geofenceTriggers: huntToSave.geofenceTriggers,
+          primaryColorHex: huntToSave.primaryColorHex,
+          fontFamily: huntToSave.fontFamily,
+          clueOrder: huntToSave.clueOrder,
         );
       }
 
@@ -1205,7 +1269,6 @@ class ClueService {
   // --- Methoden für Admin-Passwort ---
 
   Future<String> loadAdminPassword() async {
-    // ... (unverändert)
     try {
       final dir = await getApplicationDocumentsDirectory();
       final file = File('${dir.path}/$_settingsFileName');
@@ -1223,7 +1286,6 @@ class ClueService {
   }
 
   Future<void> saveAdminPassword(String password) async {
-    // ... (unverändert)
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_settingsFileName');
     final settings = {'admin_password': password};
@@ -1505,7 +1567,7 @@ class GeofenceTrigger {
     this.rewardItemId,
     this.rewardClueCode,
     this.hasBeenTriggered = false,
-  });
+  });//
 
   factory GeofenceTrigger.fromJson(Map<String, dynamic> json) {
     return GeofenceTrigger(
@@ -1787,6 +1849,312 @@ class Item {
 ```
 
 ---
+## lib/features/admin/admin_ai_generator_screen.dart
+
+```
+// lib/features/admin/admin_ai_generator_screen.dart
+
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:google_generative_ai/google_generative_ai.dart';
+import '../../core/services/clue_service.dart';
+import '../../data/models/hunt.dart';
+import '../../core/services/api_keys.dart';
+
+class AdminAiGeneratorScreen extends StatefulWidget {
+  const AdminAiGeneratorScreen({super.key});
+
+  @override
+  State<AdminAiGeneratorScreen> createState() => _AdminAiGeneratorScreenState();
+}
+
+class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _clueService = ClueService();
+
+  // Controller für die Felder
+  final _themaController = TextEditingController();
+  final _zielController = TextEditingController();
+  final _elementeController = TextEditingController();
+  String _selectedStimmung = 'Spannend';
+  double _stationenAnzahl = 5;
+  String _selectedAgeGroup = 'Jugendliche (10-14)'; // NEU
+
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  final List<String> _stimmungen = ['Spannend', 'Humorvoll', 'Mysteriös', 'Action-geladen', 'Märchenhaft', 'Gruselig'];
+  final List<String> _ageGroups = ['Kinder (6-9)', 'Jugendliche (10-14)', 'Erwachsene (15+)']; // NEU
+
+  Future<void> _generateMission() async {
+    if (!_formKey.currentState!.validate()) return;
+    
+    if (geminiApiKey == "DEIN_GEMINI_API_KEY" || geminiApiKey.isEmpty) {
+      setState(() => _errorMessage = 'Bitte füge deinen Gemini API Key in die Datei "lib/core/services/api_keys.dart" ein.');
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final model = GenerativeModel(model: 'gemini-1.5-flash-latest', apiKey: geminiApiKey);
+      final fullPrompt = _buildFullPrompt();
+      final response = await model.generateContent([Content.text(fullPrompt)]);
+
+      if (response.text == null) {
+        throw Exception('Die KI hat keine gültige Antwort geliefert.');
+      }
+
+      String jsonString = response.text!.replaceAll('```json', '').replaceAll('```', '').trim();
+      final jsonResponse = jsonDecode(jsonString);
+      final generatedHunt = Hunt.fromJson(jsonResponse);
+
+      final allHunts = await _clueService.loadHunts();
+      
+      String finalName = generatedHunt.name;
+      int counter = 1;
+      while (allHunts.any((h) => h.name.toLowerCase() == finalName.toLowerCase())) {
+        finalName = '${generatedHunt.name} ($counter)';
+        counter++;
+      }
+      
+      final huntToSave = Hunt(
+        name: finalName,
+        briefingText: generatedHunt.briefingText,
+        clues: generatedHunt.clues,
+        items: {},
+        startingItemIds: [],
+        geofenceTriggers: [],
+        clueOrder: [],
+      );
+
+      allHunts.add(huntToSave);
+      await _clueService.saveHunts(allHunts);
+
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
+
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Fehler bei der Generierung: ${e.toString()}';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  String _buildFullPrompt() {
+    final thema = _themaController.text.trim();
+    final ziel = _zielController.text.trim();
+    final elemente = _elementeController.text.trim();
+    final anzahl = _stationenAnzahl.toInt();
+    final alter = _selectedAgeGroup;
+
+    return """
+    **ROLLE & ZIEL:**
+    Du bist ein preisgekrönter Gamedesigner und Storyteller, spezialisiert auf fesselnde Text-Adventures.
+    Deine Aufgabe ist es, eine komplette, logisch konsistente und spielbare Mission im JSON-Format zu erstellen, basierend auf den Vorgaben des Nutzers.
+
+    **NUTZERVORGABEN:**
+    - Thema: "$thema"
+    - Stimmung/Flavor: "$_selectedStimmung"
+    - Ziel der Mission: "$ziel"
+    - Besondere Elemente: "$elemente"
+    - Ungefähre Anzahl der Stationen: "$anzahl"
+    - Zielgruppe/Alter: "$alter"
+
+    **KREATIVE LEITPLANKEN:**
+    1.  **Roter Faden:** Die Geschichte muss einen klaren Anfang, eine Mitte und ein Ende haben. Jede Station soll die Handlung logisch vorantreiben.
+    2.  **Atmosphäre:** Die Texte in `description` sollen die Atmosphäre des Ortes beschreiben. Die Texte in `content` sollen die Handlung erzählen oder den nächsten Hinweis geben.
+    3.  **Lösbare Rätsel:** Die Rätsel (`question` und `answer`) müssen thematisch zur Mission passen und für die Zielgruppe "$alter" lösbar sein. Mische Beobachtungsaufgaben mit einfachen Logikrätseln.
+    4.  **Hinweise:** JEDES Rätsel (jede Station mit einem `question`) MUSS einen hilfreichen `hint1` UND zur Lösung den 'hint2' bekommen.
+    5.  **Entscheidungen:** Baue mindestens eine Station mit `riddleType: "DECISION"` ein, die eine Verzweigung in der Geschichte ermöglicht.
+
+    **TECHNISCHE ANFORDERUNGEN (SEHR WICHTIG):**
+    1.  **NUR JSON:** Deine Antwort darf AUSSCHLIESSLICH das valide JSON-Objekt enthalten. Kein einleitender Text, keine Kommentare, keine Markdown-Formatierung.
+    2.  **Stations-Schlüssel:** Die Schlüssel in der `clues`-Map müssen einzigartige, einzelne Wörter sein, in GROSSBUCHSTABEN, und idealerweise um die 6 Buchstaben lang (z.B. "KRYPTA", "FUNKTURM", "ARCHIV").
+    3.  **Erste Station:** Die erste Station MUSS den Schlüssel "STARTX" haben.
+    4.  **Verknüpfungen:** Der Wert von `nextClueCode` und `decisionNextClueCodes` muss IMMER auf einen anderen, existierenden Schlüssel in der `clues`-Map verweisen.
+    5.  **Letzte Station:** Die letzte Station muss `isFinalClue: true` haben und darf KEINEN `nextClueCode` enthalten.
+
+    **EXAKTE JSON-STRUKTUR (Beispiel mit allen Feldern):**
+    {
+      "name": "String",
+      "briefingText": "String",
+      "clues": {
+        "START": {
+          "type": "text",
+          "content": "String",
+          "description": "String",//
+          "nextClueCode": "NAECHSTE_STATION",
+          "isFinalClue": false
+        },
+        "RAETSEL_STATION": {
+          "type": "text",
+          "content": "String",
+          "description": "String",
+          "question": "String",
+          "answer": "String",
+          "hint1": "String",
+          "riddleType": "TEXT",
+          "nextClueCode": "...",
+          "isFinalClue": false
+        },
+        "ENTSCHEIDUNG": {
+            "type": "text",
+            "content": "Du stehst vor einer Weggabelung.",
+            "description": "Ein alter Pfad",
+            "question": "Welchen Weg wählst du?",
+            "riddleType": "DECISION",
+            "options": ["Den linken Pfad", "Den rechten Pfad"],
+            "decisionNextClueCodes": ["PFAD_LINKS", "PFAD_RECHTS"],
+            "isFinalClue": false
+        }
+      }
+    }
+
+    **FINALE ANWEISUNG:**
+    Erstelle jetzt das JSON für die spezifizierte Mission. Überprüfe deine Ausgabe sorgfältig auf JSON-Validität und die Einhaltung aller Regeln, bevor du sie generierst.
+    """;
+  }
+
+  @override
+  void dispose() {
+    _themaController.dispose();
+    _zielController.dispose();
+    _elementeController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('KI-Spieldesigner'),
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(16.0),
+          children: [
+            _buildSectionHeader('1. Was ist das Thema?'),
+            TextFormField(
+              controller: _themaController,
+              decoration: const InputDecoration(
+                hintText: 'z.B. Ein Piratenabenteuer auf einer tropischen Insel',
+                border: OutlineInputBorder(),
+              ),
+              validator: (v) => (v == null || v.isEmpty) ? 'Bitte ein Thema angeben.' : null,
+            ),
+            
+            const SizedBox(height: 24),
+            _buildSectionHeader('2. Welche Stimmung soll die Mission haben?'),
+            Wrap(
+              spacing: 8.0,
+              children: _stimmungen.map((stimmung) {
+                return ChoiceChip(
+                  label: Text(stimmung),
+                  selected: _selectedStimmung == stimmung,
+                  onSelected: (selected) {
+                    if (selected) setState(() => _selectedStimmung = stimmung);
+                  },
+                );
+              }).toList(),
+            ),
+
+            const SizedBox(height: 24),
+            _buildSectionHeader('3. Was ist das Ziel der Mission?'),
+            TextFormField(
+              controller: _zielController,
+              decoration: const InputDecoration(
+                hintText: 'z.B. Den versteckten Schatz des Kapitäns finden',
+                border: OutlineInputBorder(),
+              ),
+              validator: (v) => (v == null || v.isEmpty) ? 'Bitte ein Ziel angeben.' : null,
+            ),
+
+            const SizedBox(height: 24),
+            _buildSectionHeader('4. Besondere Elemente (optional)'),
+            TextFormField(
+              controller: _elementeController,
+              decoration: const InputDecoration(
+                hintText: 'z.B. Ein sprechender Papagei, eine mysteriöse Karte',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 24),
+            _buildSectionHeader('5. Ungefähre Anzahl der Stationen'),
+            Slider(
+              value: _stationenAnzahl,
+              min: 3,
+              max: 10,
+              divisions: 7,
+              label: _stationenAnzahl.round().toString(),
+              onChanged: (double value) {
+                setState(() => _stationenAnzahl = value);
+              },
+            ),
+
+            const SizedBox(height: 24),
+            _buildSectionHeader('6. Für welches Alter ist die Mission?'),
+            Wrap(
+              spacing: 8.0,
+              children: _ageGroups.map((age) {
+                return ChoiceChip(
+                  label: Text(age),
+                  selected: _selectedAgeGroup == age,
+                  onSelected: (selected) {
+                    if (selected) setState(() => _selectedAgeGroup = age);
+                  },
+                );
+              }).toList(),
+            ),
+
+            const SizedBox(height: 32),
+            if (_isLoading)
+              const Center(child: CircularProgressIndicator())
+            else
+              ElevatedButton.icon(
+                onPressed: _generateMission,
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('Mission generieren'),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+              ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                _errorMessage!,
+                style: const TextStyle(color: Colors.redAccent),
+                textAlign: TextAlign.center,
+              ),
+            ]
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+    );
+  }
+}
+//.
+//
+```
+
+---
 ## lib/features/admin/admin_change_password_screen.dart
 
 ```
@@ -1953,7 +2321,7 @@ import '../../data/models/hunt.dart';
 import 'admin_editor_screen.dart';
 import 'admin_item_list_screen.dart';
 import 'admin_geofence_list_screen.dart';
-import 'admin_mission_control_screen.dart'; // NEUER IMPORT
+import 'admin_mission_control_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final Hunt hunt;
@@ -2092,24 +2460,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  Future<void> _navigateToItemLibrary() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AdminItemListScreen(hunt: _currentHunt),
-      ),
-    );
-    await _refreshHunt();
-  }
-  
-  Future<void> _navigateToGeofenceTriggers() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AdminGeofenceListScreen(hunt: _currentHunt),
-      ),
-    );
-    await _refreshHunt();
+  void _navigateTo(Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen))
+      .then((_) => _refreshHunt());
   }
 
   @override
@@ -2119,7 +2472,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Dashboard: ${_currentHunt.name}'),
+        title: const Text('Mission Planner'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -2135,39 +2488,35 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       body: Column(
         children: [
-          Card(
-            margin: const EdgeInsets.all(8.0),
-            child: ListTile(
-              leading: const Icon(Icons.hub_outlined, color: Colors.teal),
-              title: const Text('Mission Control Dashboard'),
-              subtitle: const Text('Visuelle Übersicht & Logik-Prüfung'),
-              trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => AdminMissionControlScreen(hunt: _currentHunt)),
-                ).then((_) => _refreshHunt());
-              },
-            ),
-          ),
-          Card(
-            margin: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
-            child: ListTile(
-              leading: const Icon(Icons.inventory_2_outlined, color: Colors.amber),
-              title: const Text('Item-Bibliothek verwalten'),
-              subtitle: Text('${_currentHunt.items.length} Items in dieser Mission'),
-              trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: _navigateToItemLibrary,
-            ),
-          ),
-           Card(
-            margin: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
-            child: ListTile(
-              leading: const Icon(Icons.location_searching_rounded, color: Colors.cyan),
-              title: const Text('Geofence-Trigger verwalten'),
-              subtitle: Text('${_currentHunt.geofenceTriggers.length} Trigger in dieser Mission'),
-              trailing: const Icon(Icons.arrow_forward_ios),
-              onTap: _navigateToGeofenceTriggers,
+          Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildNavIcon(
+                      icon: Icons.hub_outlined,
+                      label: 'Flow',
+                      count: null,
+                      onTap: () => _navigateTo(AdminMissionControlScreen(hunt: _currentHunt)),
+                    ),
+                    _buildNavIcon(
+                      icon: Icons.inventory_2_outlined,
+                      label: 'Items',
+                      count: _currentHunt.items.length,
+                      onTap: () => _navigateTo(AdminItemListScreen(hunt: _currentHunt)),
+                    ),
+                    _buildNavIcon(
+                      icon: Icons.location_searching_rounded,
+                      label: 'Geofence',
+                      count: _currentHunt.geofenceTriggers.length,
+                      onTap: () => _navigateTo(AdminGeofenceListScreen(hunt: _currentHunt)),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
@@ -2217,7 +2566,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
   }
-}
+
+  Widget _buildNavIcon({required IconData icon, required String label, required int? count, required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: Theme.of(context).colorScheme.primary, size: 28),
+            const SizedBox(height: 4),
+            Text(
+              count != null ? '$label ($count)' : label,
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+//
 ```
 
 ---
@@ -2229,7 +2600,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 import 'dart:io';
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_sound/flutter_sound.dart'; // NEUER IMPORT
+import 'package:flutter_sound/flutter_sound.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
@@ -2240,9 +2611,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/services/clue_service.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/item.dart';
-import 'widgets/clue_basic_info_section.dart';
 import 'widgets/clue_content_section.dart';
-import 'widgets/clue_linking_section.dart';
 import 'widgets/clue_riddle_section.dart';
 
 class AdminEditorScreen extends StatefulWidget {
@@ -2269,7 +2638,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   final _uuid = const Uuid();
   final _clueService = ClueService();
 
-  // --- NEU: flutter_sound Instanz ---
   final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
   bool _isRecorderInitialized = false;
   bool _isRecording = false;
@@ -2277,21 +2645,16 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   List<Item> _allItems = [];
   bool _isLoadingItems = true;
 
-  // --- Basis-Controller ---
-  final _codeController = TextEditingController();
+  // Controller
   final _nameController = TextEditingController();
+  final _codeController = TextEditingController();
+  final _nextClueCodeController = TextEditingController();
+  bool _autoTriggerNextClue = true;
   String _type = 'text';
   final _contentController = TextEditingController();
   final _descriptionController = TextEditingController();
   ImageEffect _imageEffect = ImageEffect.NONE;
   TextEffect _textEffect = TextEffect.NONE;
-
-  // --- Verknüpfungs-Controller ---
-  bool _isFinalClue = false;
-  final _nextClueCodeController = TextEditingController();
-  bool _autoTriggerNextClue = true;
-
-  // --- Rätsel-Controller ---
   bool _isRiddle = false;
   RiddleType _riddleType = RiddleType.TEXT;
   final _questionController = TextEditingController();
@@ -2304,80 +2667,78 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   final _hint1Controller = TextEditingController();
   final _hint2Controller = TextEditingController();
   final _rewardTextController = TextEditingController();
-  
-  // --- Item-Controller ---
   String? _selectedRewardItemId;
   String? _selectedRequiredItemId;
-
-  // --- Controller für Entscheidungs-Rätsel ---
   final _decisionCode1Controller = TextEditingController();
   final _decisionCode2Controller = TextEditingController();
   final _decisionCode3Controller = TextEditingController();
   final _decisionCode4Controller = TextEditingController();
-
-  // --- GPS-Controller ---
   final _latitudeController = TextEditingController();
   final _longitudeController = TextEditingController();
   final _radiusController = TextEditingController();
   bool _isFetchingLocation = false;
   String? _backgroundImagePath;
+  bool _isFinalClue = false;
 
   @override
   void initState() {
     super.initState();
-    _initializeRecorder(); // Recorder initialisieren
+    _initializeRecorder();
     _loadAllItems();
     if (widget.existingClue != null) {
-      final clue = widget.existingClue!;
-      _codeController.text = clue.code;
-      _nameController.text = clue.name ?? '';
-      _type = clue.type;
-      _contentController.text = clue.content;
-      _descriptionController.text = clue.description ?? '';
-      _isFinalClue = clue.isFinalClue;
-      _imageEffect = clue.imageEffect;
-      _textEffect = clue.textEffect;
-      _isRiddle = clue.isRiddle;
-      _backgroundImagePath = clue.backgroundImagePath;
-      _selectedRequiredItemId = clue.requiredItemId;
-      _nextClueCodeController.text = clue.nextClueCode ?? '';
-      _autoTriggerNextClue = clue.autoTriggerNextClue;
+      _populateFieldsFromClue(widget.existingClue!);
+    }
+  }
 
-      if (clue.isRiddle) {
-        _questionController.text = clue.question!;
-        _rewardTextController.text = clue.rewardText ?? '';
-        _riddleType = clue.riddleType;
-        _selectedRewardItemId = clue.rewardItemId;
+  void _populateFieldsFromClue(Clue clue) {
+    _nameController.text = clue.name ?? '';
+    _codeController.text = clue.code;
+    _nextClueCodeController.text = clue.nextClueCode ?? '';
+    _autoTriggerNextClue = clue.autoTriggerNextClue;
+    _type = clue.type;
+    _contentController.text = clue.content;
+    _descriptionController.text = clue.description ?? '';
+    _imageEffect = clue.imageEffect;
+    _textEffect = clue.textEffect;
+    _isRiddle = clue.isRiddle;
+    _backgroundImagePath = clue.backgroundImagePath;
+    _selectedRequiredItemId = clue.requiredItemId;
+    _isFinalClue = clue.isFinalClue;
 
-        if (clue.riddleType == RiddleType.GPS) {
-          _latitudeController.text = clue.latitude?.toString() ?? '';
-          _longitudeController.text = clue.longitude?.toString() ?? '';
-          _radiusController.text = clue.radius?.toString() ?? '';
-        } else if (clue.isDecisionRiddle) {
+    if (clue.isRiddle) {
+      _questionController.text = clue.question!;
+      _rewardTextController.text = clue.rewardText ?? '';
+      _riddleType = clue.riddleType;
+      _selectedRewardItemId = clue.rewardItemId;
+
+      if (clue.riddleType == RiddleType.GPS) {
+        _latitudeController.text = clue.latitude?.toString() ?? '';
+        _longitudeController.text = clue.longitude?.toString() ?? '';
+        _radiusController.text = clue.radius?.toString() ?? '';
+      } else if (clue.isDecisionRiddle) {
+        _option1Controller.text = clue.options![0];
+        _decisionCode1Controller.text = clue.decisionNextClueCodes![0];
+        _option2Controller.text = clue.options!.length > 1 ? clue.options![1] : '';
+        _decisionCode2Controller.text = clue.decisionNextClueCodes!.length > 1 ? clue.decisionNextClueCodes![1] : '';
+        _option3Controller.text = clue.options!.length > 2 ? clue.options![2] : '';
+        _decisionCode3Controller.text = clue.decisionNextClueCodes!.length > 2 ? clue.decisionNextClueCodes![2] : '';
+        _option4Controller.text = clue.options!.length > 3 ? clue.options![3] : '';
+        _decisionCode4Controller.text = clue.decisionNextClueCodes!.length > 3 ? clue.decisionNextClueCodes![3] : '';
+      } else if (clue.isPatternTraceRiddle) {
+        _patternAnswerController.text = clue.patternAnswer ?? '';
+        _hint1Controller.text = clue.hint1 ?? '';
+        _hint2Controller.text = clue.hint2 ?? '';
+      }
+      else {
+        _answerController.text = clue.answer ?? '';
+        _hint1Controller.text = clue.hint1 ?? '';
+        _hint2Controller.text = clue.hint2 ?? '';
+        if (clue.isMultipleChoice) {
+          _riddleType = RiddleType.MULTIPLE_CHOICE;
           _option1Controller.text = clue.options![0];
-          _decisionCode1Controller.text = clue.decisionNextClueCodes![0];
           _option2Controller.text = clue.options!.length > 1 ? clue.options![1] : '';
-          _decisionCode2Controller.text = clue.decisionNextClueCodes!.length > 1 ? clue.decisionNextClueCodes![1] : '';
           _option3Controller.text = clue.options!.length > 2 ? clue.options![2] : '';
-          _decisionCode3Controller.text = clue.decisionNextClueCodes!.length > 2 ? clue.decisionNextClueCodes![2] : '';
           _option4Controller.text = clue.options!.length > 3 ? clue.options![3] : '';
-          _decisionCode4Controller.text = clue.decisionNextClueCodes!.length > 3 ? clue.decisionNextClueCodes![3] : '';
-        } else if (clue.isPatternTraceRiddle) {
-          _patternAnswerController.text = clue.patternAnswer ?? '';
-          _hint1Controller.text = clue.hint1 ?? '';
-          _hint2Controller.text = clue.hint2 ?? '';
-        }
-        else {
-          _answerController.text = clue.answer ?? '';
-          _hint1Controller.text = clue.hint1 ?? '';
-          _hint2Controller.text = clue.hint2 ?? '';
-          if (clue.isMultipleChoice) {
-            _riddleType = RiddleType.MULTIPLE_CHOICE;
-            _option1Controller.text = clue.options![0];
-            _option2Controller.text = clue.options!.length > 1 ? clue.options![1] : '';
-            _option3Controller.text = clue.options!.length > 2 ? clue.options![2] : '';
-            _option4Controller.text = clue.options!.length > 3 ? clue.options![3] : '';
-          }
         }
       }
     }
@@ -2389,9 +2750,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
       throw RecordingPermissionException('Microphone permission not granted');
     }
     await _audioRecorder.openRecorder();
-    setState(() {
-      _isRecorderInitialized = true;
-    });
+    setState(() => _isRecorderInitialized = true);
   }
 
   @override
@@ -2442,19 +2801,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   
   void _save() {
     if (_formKey.currentState!.validate()) {
-      final options = [
-        _option1Controller.text.trim(),
-        _option2Controller.text.trim(),
-        _option3Controller.text.trim(),
-        _option4Controller.text.trim(),
-      ].where((o) => o.isNotEmpty).toList();
-
-      final decisionCodes = [
-        _decisionCode1Controller.text.trim(),
-        _decisionCode2Controller.text.trim(),
-        _decisionCode3Controller.text.trim(),
-        _decisionCode4Controller.text.trim(),
-      ].sublist(0, options.length);
+      final options = [_option1Controller.text.trim(), _option2Controller.text.trim(), _option3Controller.text.trim(), _option4Controller.text.trim()].where((o) => o.isNotEmpty).toList();
+      final decisionCodes = [_decisionCode1Controller.text.trim(), _decisionCode2Controller.text.trim(), _decisionCode3Controller.text.trim(), _decisionCode4Controller.text.trim()].sublist(0, options.length);
 
       final clue = Clue(
         code: _codeController.text.trim(),
@@ -2468,7 +2816,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         nextClueCode: !_isFinalClue && _riddleType != RiddleType.DECISION && _nextClueCodeController.text.trim().isNotEmpty ? _nextClueCodeController.text.trim() : null,
         autoTriggerNextClue: _autoTriggerNextClue,
         requiredItemId: _selectedRequiredItemId,
-        
         question: _isRiddle ? _questionController.text.trim() : null,
         rewardText: _isRiddle && _rewardTextController.text.trim().isNotEmpty ? _rewardTextController.text.trim() : null,
         rewardItemId: _isRiddle ? _selectedRewardItemId : null,
@@ -2500,25 +2847,15 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
           _latitudeController.text = position.latitude.toString();
           _longitudeController.text = position.longitude.toString();
         });
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Standort-Berechtigung wurde verweigert.'),
-            backgroundColor: Colors.red,
-          ));
-        }
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Standort-Berechtigung wurde verweigert.'), backgroundColor: Colors.red));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Standort konnte nicht abgerufen werden: $e'),
-          backgroundColor: Colors.red,
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Standort konnte nicht abgerufen werden: $e'), backgroundColor: Colors.red));
       }
     } finally {
-      if (mounted) {
-        setState(() => _isFetchingLocation = false);
-      }
+      if (mounted) setState(() => _isFetchingLocation = false);
     }
   }
 
@@ -2557,39 +2894,22 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     final newPath = path.join(dir.path, fileName);
     await File(originalPath).copy(newPath);
     if (mounted) {
-      setState(() {
-        controller.text = 'file://$newPath';
-      });
+      setState(() => controller.text = 'file://$newPath');
     }
   }
 
   Future<void> _pickGpsBackgroundImage() async {
-    final XFile? image = await _imagePicker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 80,
-    );
-
+    final XFile? image = await _imagePicker.pickImage(source: ImageSource.gallery, imageQuality: 80);
     if (image == null) return;
-
     try {
       final Directory appDir = await getApplicationDocumentsDirectory();
       final String fileExtension = path.extension(image.path);
       final String newFileName = '${_uuid.v4()}$fileExtension';
       final String savedImagePath = path.join(appDir.path, newFileName);
-
       await File(image.path).copy(savedImagePath);
-
-      if (mounted) {
-        setState(() {
-          _backgroundImagePath = savedImagePath;
-        });
-      }
+      if (mounted) setState(() => _backgroundImagePath = savedImagePath);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Fehler beim Speichern des Bildes: $e')),
-        );
-      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fehler beim Speichern des Bildes: $e')));
     }
   }
 
@@ -2607,19 +2927,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  ClueBasicInfoSection(
-                    codeController: _codeController,
-                    codeToEdit: widget.codeToEdit,
-                    existingCodes: widget.existingCodes,
-                    selectedRequiredItemId: _selectedRequiredItemId,
-                    availableItems: _allItems,
-                    onRequiredItemChanged: (itemId) {
-                      setState(() {
-                        _selectedRequiredItemId = itemId;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 16),
+                  _buildSectionHeader('Basis-Informationen'),
                   TextFormField(
                     controller: _nameController,
                     decoration: const InputDecoration(
@@ -2628,7 +2936,39 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     ),
                     maxLength: 30,
                   ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _codeController,
+                    decoration: const InputDecoration(labelText: 'Code der Station'),
+                    validator: (value) {
+                      final code = value?.trim() ?? '';
+                      if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
+                      if (widget.codeToEdit == null && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                      if (widget.codeToEdit != null && code != widget.codeToEdit && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  if (_riddleType != RiddleType.DECISION) ...[
+                    TextFormField(
+                      controller: _nextClueCodeController,
+                      decoration: const InputDecoration(
+                        labelText: 'Code für nächste Station (optional)',
+                        hintText: 'z.B. ADLER3',
+                      ),
+                    ),
+                    CheckboxListTile(
+                      title: const Text('Nächste Station automatisch starten'),
+                      value: _autoTriggerNextClue,
+                      onChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ],
+                  
                   const Divider(height: 40, thickness: 1),
+                  _buildSectionHeader('Stations-Inhalt'),
                   ClueContentSection(
                     type: _type,
                     onTypeChanged: (value) => setState(() {
@@ -2647,19 +2987,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                   ),
                   
                   const Divider(height: 40, thickness: 1),
-                  ClueLinkingSection(
-                    isFinalClue: _isFinalClue,
-                    onFinalClueChanged: (value) => setState(() => _isFinalClue = value ?? false),
-                    nextClueCodeController: _nextClueCodeController,
-                    autoTriggerNextClue: _autoTriggerNextClue,
-                    onAutoTriggerChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
-                    riddleType: _isRiddle ? _riddleType : RiddleType.TEXT,
-                  ),
-
-                  const Divider(height: 40, thickness: 1),
                   CheckboxListTile(
-                    title: const Text('Optionales Rätsel hinzufügen'),
-                    subtitle: const Text('Der Spieler muss nach dem Inhalt eine Aufgabe lösen.'),
+                    title: const Text('Optionalen Rätseltyp hinzufügen'),
+                    subtitle: const Text('Spieler muss eine Aufgabe lösen.'),
                     value: _isRiddle,
                     onChanged: (value) => setState(() => _isRiddle = value ?? false),
                     controlAffinity: ListTileControlAffinity.leading,
@@ -2694,9 +3024,28 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                       onRemoveGpsBackgroundImage: () => setState(() => _backgroundImagePath = null),
                       onRewardItemChanged: (itemId) => setState(() => _selectedRewardItemId = itemId),
                     ),
+
+                  const Divider(height: 40, thickness: 1),
+                  CheckboxListTile(
+                    title: const Text('Dies ist die finale Station der Mission'),
+                    value: _isFinalClue,
+                    onChanged: (value) => setState(() => _isFinalClue = value ?? false),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                  ),
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
+      ),
     );
   }
 }
@@ -3473,6 +3822,7 @@ import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
 import 'admin_hunt_settings_screen.dart';
 import 'admin_global_item_list_screen.dart';
+import 'admin_ai_generator_screen.dart';
 
 class AdminHuntListScreen extends StatefulWidget {
   const AdminHuntListScreen({super.key});
@@ -3580,6 +3930,22 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     }
   }
 
+  Future<void> _navigateToAiGenerator() async {
+    final bool? missionCreated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const AdminAiGeneratorScreen()),
+    );
+    if (missionCreated == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Neue KI-Mission wurde zur Liste hinzugefügt!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      _loadHunts();
+    }
+  }
+
   Future<void> _exportHuntWithFeedback(Hunt hunt) async {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -3612,7 +3978,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const AutoSizeText(
-            'Mission Room', // KORREKTUR 3a
+            'Mission Room',
             maxLines: 1,
           ),
           actions: [
@@ -3641,52 +4007,26 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         ),
         body: Column(
           children: [
-            Card(
-              margin: const EdgeInsets.all(8.0),
-              child: ListTile(
-                leading: const Icon(Icons.import_export, color: Colors.cyan),
-                title: const Text('Mission importieren'),
-                subtitle: const Text('Eine .cluemaster-Datei laden'),
-                trailing: const Icon(Icons.arrow_forward_ios),
-                onTap: _importHunt,
-              ),
-            ),
-            const Divider(height: 1, indent: 16, endIndent: 16),
-             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                children: [
-                  const Icon(Icons.explore_outlined),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Missionen', // KORREKTUR 3a
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ],
-              ),
-            ),
             Expanded(
               child: _hunts.isEmpty
                   ? const Center(
                       child: Text('Keine Missionen gefunden. Erstelle eine neue!'),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.only(bottom: 80), // KORREKTUR 3b: Platz für FAB
+                      padding: const EdgeInsets.only(bottom: 80, top: 8),
                       itemCount: _hunts.length,
                       itemBuilder: (context, index) {
                         final hunt = _hunts[index];
-                        // KORREKTUR 3c: Neues Kartenlayout
                         return Card(
                           margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                           child: InkWell(
                             onTap: () => _navigateToDashboard(hunt),
-                            borderRadius: BorderRadius.circular(12), // Passt zum Card-Shape
+                            borderRadius: BorderRadius.circular(12),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // Zeile 1: Missions-Name
                                   Text(
                                     hunt.name,
                                     style: const TextStyle(
@@ -3694,7 +4034,6 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                                         fontSize: 18),
                                   ),
                                   const SizedBox(height: 8),
-                                  // Zeile 2: Stations-Anzahl und Icons
                                   Row(
                                     children: [
                                       Text(
@@ -3736,10 +4075,44 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
             ),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _navigateToHuntSettings(null),
-          label: const Text('Neue Mission'),
-          icon: const Icon(Icons.add),
+        floatingActionButton: PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'new') {
+              _navigateToHuntSettings(null);
+            } else if (value == 'import') {
+              _importHunt();
+            } else if (value == 'ai') {
+              _navigateToAiGenerator();
+            }
+          },
+          itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+            const PopupMenuItem<String>(
+              value: 'new',
+              child: ListTile(
+                leading: Icon(Icons.add),
+                title: Text('Neue Mission erstellen'),
+              ),
+            ),
+            const PopupMenuItem<String>(
+              value: 'import',
+              child: ListTile(
+                leading: Icon(Icons.file_download),
+                title: Text('Mission importieren'),
+              ),
+            ),
+            const PopupMenuItem<String>(
+              value: 'ai',
+              child: ListTile(
+                leading: Icon(Icons.auto_awesome),
+                title: Text('KI-Mission erstellen'),
+              ),
+            ),
+          ],
+          child: FloatingActionButton.extended(
+            onPressed: null, // Wird durch PopupMenuButton gesteuert
+            label: const Text('Hinzufügen'),
+            icon: const Icon(Icons.add),
+          ),
         ),
       ),
     );
@@ -3876,6 +4249,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         geofenceTriggers: widget.hunt?.geofenceTriggers ?? [],
         primaryColorHex: _primaryColorController.text.trim(),
         fontFamily: _selectedFontFamily,
+        clueOrder: widget.hunt?.clueOrder ?? [],
       );
 
       if (widget.hunt == null) {
@@ -3898,9 +4272,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.hunt == null
-            ? 'Neue Mission erstellen'
-            : 'Mission-Einstellungen'),
+        title: Text(widget.hunt == null ? 'New Mission' : 'Mission Setting'),
         actions: [
           IconButton(
             icon: const Icon(Icons.save),
@@ -3913,7 +4285,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // ========= 1. BASIS-EINSTELLUNGEN =========
             Text('Basis-Einstellungen', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
@@ -3947,7 +4318,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
             
-            // ========= 2. MISSIONS-BRIEFING =========
             const Divider(height: 40),
             Text('Optionales Missions-Briefing', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
@@ -3992,7 +4362,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               ],
             ),
 
-            // ========= 3. START-AUSRÜSTUNG =========
             const Divider(height: 40),
             Text('Start-Ausrüstung', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -4040,7 +4409,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                     ),
                   ),
             
-            // ========= 4. DESIGN & AUSSEHEN =========
             const Divider(height: 40),
             Text('Design & Aussehen', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
@@ -4750,12 +5118,13 @@ import 'admin_editor_screen.dart';
 import 'admin_geofence_list_screen.dart';
 import 'admin_item_list_screen.dart';
 
-// --- Layout-Konstanten (mobile-freundlich) ---
+// Layout-Konstanten
 const double _kNodeWidth = 148.0;
 const double _kNodeHeight = 66.0;
 const double _kHorizontalSpacing = 36.0;
 const double _kVerticalSpacing = 68.0;
-const EdgeInsets _kBoundary = EdgeInsets.all(1200.0);
+const double _kSectionSpacing = 120.0; // Abstand zwischen Haupt- und Nebensektionen
+const EdgeInsets _kBoundary = EdgeInsets.all(2000.0); // Sicherer, endlicher Rand
 
 class AdminMissionControlScreen extends StatefulWidget {
   final Hunt hunt;
@@ -4787,22 +5156,48 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   }
 
   void _calculateLayout() {
-    final calculator = _LayeredLayoutCalculator(hunt: _currentHunt);
-    final positions = calculator.calculate();
-    final analysis = _analyzeGraph(_currentHunt);
+    final calculator = _HierarchicalLayoutCalculator(hunt: _currentHunt);
+    final result = calculator.calculate();
+    
     setState(() {
-      _nodePositions = positions;
-      _analysis = analysis;
+      _nodePositions = result.positions;
+      _analysis = result.analysis;
+    });
+    
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        final view = context.size;
+        if (view != null) {
+          _fitToContent(view);
+        }
+      }
     });
   }
 
   Future<void> _refreshHunt() async {
-    final allHunts = await _clueService.loadHunts();
-    if (!mounted) return;
-    setState(() {
-      _currentHunt = allHunts.firstWhere((h) => h.name == widget.hunt.name, orElse: () => _currentHunt);
-      _calculateLayout();
-    });
+    try {
+      final allHunts = await _clueService.loadHunts();
+      if (!mounted) return;
+      
+      final updatedHunt = allHunts.firstWhere(
+        (h) => h.name == widget.hunt.name,
+        orElse: () => _currentHunt,
+      );
+      
+      setState(() {
+        _currentHunt = updatedHunt;
+        _calculateLayout();
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Fehler beim Laden: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _openEditor(String code) async {
@@ -4834,38 +5229,44 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     }
   }
 
-  // --- Fit-to-content Helfer ---
-  Size _canvasSize(Map<String, Offset> pos) {
-    if (pos.isEmpty) return const Size(900, 600);
-    double minX = double.infinity, minY = double.infinity, maxX = -1e9, maxY = -1e9;
-    pos.forEach((_, o) {
-      minX = min(minX, o.dx);
-      minY = min(minY, o.dy);
-      maxX = max(maxX, o.dx + _kNodeWidth);
-      maxY = max(maxY, o.dy + _kNodeHeight);
+  Rect _getContentBounds(Map<String, Offset> positions) {
+    if (positions.isEmpty) return Rect.fromLTWH(0, 0, 900, 600);
+    
+    double minX = double.infinity, minY = double.infinity;
+    double maxX = -double.infinity, maxY = -double.infinity;
+    
+    positions.forEach((_, offset) {
+      minX = min(minX, offset.dx);
+      minY = min(minY, offset.dy);
+      maxX = max(maxX, offset.dx + _kNodeWidth);
+      maxY = max(maxY, offset.dy + _kNodeHeight);
     });
-    const pad = 140.0;
-    final w = (maxX - minX) + pad;
-    final h = (maxY - minY) + pad;
-    return Size(w.isFinite && w > 0 ? w : 900, h.isFinite && h > 0 ? h : 600);
+    
+    return Rect.fromLTRB(minX, minY, maxX, maxY);
   }
 
-  void _fitToContent(Size canvas, Size viewport) {
-    if (canvas.width <= 0 || canvas.height <= 0) return;
-    final sx = viewport.width / canvas.width;
-    final sy = viewport.height / canvas.height;
-    final s = (sx < sy ? sx : sy).clamp(0.1, 2.0);
-    final dx = (viewport.width - canvas.width * s) / 2;
-    final dy = (viewport.height - canvas.height * s) / 2;
-    _transformationController.value = Matrix4.identity()..scale(s)..translate(dx / s, dy / s);
+  void _fitToContent(Size viewport) {
+    if (_nodePositions.isEmpty || viewport.isEmpty) return;
+    
+    final contentBounds = _getContentBounds(_nodePositions).inflate(100.0);
+    
+    final scaleX = viewport.width / contentBounds.width;
+    final scaleY = viewport.height / contentBounds.height;
+    final scale = min(scaleX, scaleY) * 0.9;
+    
+    final scaledContentWidth = contentBounds.width * scale;
+    final scaledContentHeight = contentBounds.height * scale;
+
+    final translateX = (viewport.width - scaledContentWidth) / 2 - contentBounds.left * scale;
+    final translateY = (viewport.height - scaledContentHeight) / 2 - contentBounds.top * scale;
+    
+    _transformationController.value = Matrix4.identity()
+      ..translate(translateX, translateY)
+      ..scale(scale);
   }
 
   @override
   Widget build(BuildContext context) {
-    final missionItems = _currentHunt.items.values
-        .where((item) => item.itemCategory == ItemCategory.REGULAR)
-        .toList();
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Missionflow'),
@@ -4873,139 +5274,213 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
           IconButton(
             icon: const Icon(Icons.fit_screen),
             tooltip: 'Auf Inhalt einpassen',
-            onPressed: () => setState(() {}),
+            onPressed: () {
+              final view = context.size;
+              if (view != null) {
+                _fitToContent(view);
+              }
+            },
           ),
           IconButton(
-            icon: const Icon(Icons.zoom_out_map),
-            tooltip: 'Ansicht zurücksetzen',
-            onPressed: () => _transformationController.value = Matrix4.identity(),
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Aktualisieren',
+            onPressed: _refreshHunt,
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(8.0),
-        children: [
-          _buildSectionHeader(context, Icons.alt_route, 'Interaktive Flow-Chart'),
-          _buildFlowChart(),
-          const SizedBox(height: 16),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // VERSCHOBEN: Statistiken jetzt oben
+            _buildStatsSection(),
+            const SizedBox(height: 24),
 
-          // --- Analyseboxen ---
-          if (_analysis.unreachable.isNotEmpty) ...[
-            _buildSectionHeader(context, Icons.travel_explore, 'Vom Start aus nicht erreichbar'),
-            _buildCodeList(_analysis.unreachable),
-            const SizedBox(height: 12),
+            _buildSectionHeader(context, Icons.alt_route, 'Mission Flow'),
+            _buildFlowChart(),
+            
+            const SizedBox(height: 24),
+            
+            if (_analysis.unreachable.isNotEmpty ||
+                _analysis.sinks.isNotEmpty ||
+                _analysis.sources.isNotEmpty ||
+                _analysis.cycles.isNotEmpty) ...[
+              _buildAnalysisSection(),
+              const SizedBox(height: 24),
+            ],
+            
+            if (_currentHunt.geofenceTriggers.isNotEmpty) ...[
+              _buildGeofenceSection(context),
+              const SizedBox(height: 24),
+            ],
+            
+            if (_currentHunt.items.isNotEmpty) ...[
+              _buildItemsSection(context),
+            ],
           ],
-          if (_analysis.sinks.isNotEmpty) ...[
-            _buildSectionHeader(context, Icons.arrow_downward, 'Sackgassen (nur eingehend)'),
-            _buildCodeList(_analysis.sinks),
-            const SizedBox(height: 12),
-          ],
-          if (_analysis.sources.isNotEmpty) ...[
-            _buildSectionHeader(context, Icons.arrow_upward, 'Quellen (nur ausgehend)'),
-            _buildCodeList(_analysis.sources),
-            const SizedBox(height: 12),
-          ],
-          if (_analysis.isolated.isNotEmpty) ...[
-            _buildSectionHeader(context, Icons.link_off, 'Isoliert (keine Kanten)'),
-            _buildCodeList(_analysis.isolated),
-            const SizedBox(height: 12),
-          ],
-          if (_analysis.cycles.isNotEmpty) ...[
-            _buildSectionHeader(context, Icons.repeat, 'Zyklen erkannt'),
-            _buildCycleList(_analysis.cycles),
-            const SizedBox(height: 16),
-          ],
-
-          if (_currentHunt.geofenceTriggers.isNotEmpty) ...[
-            _buildGeofenceSection(context),
-            const SizedBox(height: 16),
-          ],
-          if (missionItems.isNotEmpty) ...[
-            _buildItemsSection(context, missionItems),
-            const SizedBox(height: 16),
-          ],
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildSectionHeader(BuildContext context, IconData icon, String title) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 8.0),
+      padding: const EdgeInsets.only(bottom: 16.0),
       child: Row(
         children: [
-          Icon(icon, color: Colors.amber),
+          Icon(icon, color: Theme.of(context).primaryColor, size: 28),
           const SizedBox(width: 12),
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildFlowChart() {
-    return SizedBox(
-      height: 560,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final canvasSize = _canvasSize(_nodePositions);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            _fitToContent(canvasSize, Size(constraints.maxWidth, 560));
-          });
-          return InteractiveViewer(
-            transformationController: _transformationController,
-            minScale: 0.12,
-            maxScale: 2.0,
-            boundaryMargin: _kBoundary,
-            child: Stack(
-              children: [
-                SizedBox(width: canvasSize.width, height: canvasSize.height),
-                CustomPaint(
-                  size: canvasSize,
-                  painter: _ConnectionPainter(hunt: _currentHunt, nodePositions: _nodePositions),
+    final contentBounds = _getContentBounds(_nodePositions);
+    final canvasSize = Size(contentBounds.width, contentBounds.height);
+
+    return Container(
+      height: 600,
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey.shade700),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InteractiveViewer(
+        transformationController: _transformationController,
+        minScale: 0.1,
+        maxScale: 3.0,
+        boundaryMargin: _kBoundary,
+        child: Stack(
+          children: [
+            Positioned(
+              left: contentBounds.left,
+              top: contentBounds.top,
+              child: SizedBox(
+                width: canvasSize.width,
+                height: canvasSize.height,
+                child: Stack(
+                  children: [
+                    CustomPaint(
+                      size: canvasSize,
+                      painter: _ConnectionPainter(
+                        hunt: _currentHunt,
+                        nodePositions: _nodePositions,
+                        offset: Offset(-contentBounds.left, -contentBounds.top),
+                      ),
+                    ),
+                    ..._nodePositions.entries.map((entry) {
+                      final clue = _currentHunt.clues[entry.key];
+                      if (clue == null) return const SizedBox.shrink();
+                      return Positioned(
+                        left: entry.value.dx - contentBounds.left,
+                        top: entry.value.dy - contentBounds.top,
+                        child: _FlowNode(
+                          clue: clue,
+                          onTap: () => _openEditor(clue.code),
+                        ),
+                      );
+                    }),
+                  ],
                 ),
-                ..._nodePositions.entries.map((entry) {
-                  final clue = _currentHunt.clues[entry.key];
-                  if (clue == null) return const SizedBox.shrink();
-                  return Positioned(
-                    left: entry.value.dx,
-                    top: entry.value.dy,
-                    child: _FlowNode(clue: clue, onTap: () => _openEditor(clue.code)),
-                  );
-                }),
-              ],
+              ),
             ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
 
-  // --- Analyse-Helper UI ---
-  Widget _buildCodeList(List<String> codes) {
+  Widget _buildStatsSection() {
     return Card(
-      child: Column(
-        children: codes.map((c) {
-          final name = _currentHunt.clues[c]?.name ?? c;
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _buildStatItem('Gesamt', _analysis.allNodes.length, Colors.blue.shade300),
+            _buildStatItem('Start', _analysis.startNodes.length, Colors.green.shade300),
+            _buildStatItem('Finale', _analysis.finalNodes.length, Colors.amber.shade300),
+            _buildStatItem('Zyklen', _analysis.cycles.length, Colors.purple.shade300),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatItem(String label, int value, Color color) {
+    return Column(
+      children: [
+        Text(
+          value.toString(),
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+        ),
+        Text(label, style: const TextStyle(fontSize: 12)),
+      ],
+    );
+  }
+
+  Widget _buildAnalysisSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(context, Icons.analytics_outlined, 'Flow-Analyse'),
+        if (_analysis.unreachable.isNotEmpty) ...[
+          _buildAnalysisCard('Unerreichbare Stationen', _analysis.unreachable, Icons.block, Colors.red.shade400),
+          const SizedBox(height: 8),
+        ],
+        if (_analysis.sinks.isNotEmpty) ...[
+          _buildAnalysisCard('Sackgassen (ohne Ausgang)', _analysis.sinks, Icons.stop_circle_outlined, Colors.orange.shade400),
+          const SizedBox(height: 8),
+        ],
+        if (_analysis.sources.isNotEmpty) ...[
+          _buildAnalysisCard('Zusätzliche Startpunkte', _analysis.sources, Icons.play_circle_outline, Colors.lightGreen.shade400),
+          const SizedBox(height: 8),
+        ],
+        if (_analysis.cycles.isNotEmpty) _buildCyclesCard(),
+      ],
+    );
+  }
+
+  Widget _buildAnalysisCard(String title, List<String> codes, IconData icon, Color color) {
+    return Card(
+      child: ExpansionTile(
+        leading: Icon(icon, color: color),
+        title: Text('$title (${codes.length})'),
+        children: codes.map((code) {
+          final clue = _currentHunt.clues[code];
           return ListTile(
+            title: Text(clue?.name ?? code),
+            subtitle: Text(code),
+            trailing: const Icon(Icons.edit_note_outlined),
+            onTap: () => _openEditor(code),
             dense: true,
-            title: Text(name),
-            subtitle: Text(c),
-            trailing: const Icon(Icons.edit_note),
-            onTap: () => _openEditor(c),
           );
         }).toList(),
       ),
     );
   }
 
-  Widget _buildCycleList(List<List<String>> cycles) {
+  Widget _buildCyclesCard() {
     return Card(
-      child: Column(
-        children: cycles.map((cy) {
-          final pretty = cy.join(' → ');
+      child: ExpansionTile(
+        leading: Icon(Icons.loop, color: Colors.purple.shade400),
+        title: Text('Zyklen erkannt (${_analysis.cycles.length})'),
+        children: _analysis.cycles.map((cycle) {
           return ListTile(
+            title: Text(cycle.join(' → '), style: const TextStyle(fontFamily: 'monospace')),
             dense: true,
-            title: Text(pretty, maxLines: 2, overflow: TextOverflow.ellipsis),
           );
         }).toList(),
       ),
@@ -5013,122 +5488,161 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   }
 
   Widget _buildGeofenceSection(BuildContext context) {
-    return Card(
-      child: ExpansionTile(
-        leading: const Icon(Icons.location_searching_rounded),
-        title: Text('Geofence-Trigger (${_currentHunt.geofenceTriggers.length})'),
-        children: [
-          ..._currentHunt.geofenceTriggers.map((trigger) {
-            return ListTile(
-              title: Text('ID: ${trigger.id}'),
-              subtitle: Text('Nachricht: "${trigger.message}"', maxLines: 2, overflow: TextOverflow.ellipsis),
-              dense: true,
-            );
-          }).toList(),
-          TextButton.icon(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AdminGeofenceListScreen(hunt: _currentHunt))).then((_) => _refreshHunt()),
-            icon: const Icon(Icons.edit, size: 16),
-            label: const Text('Alle Geofences bearbeiten'),
-          )
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(context, Icons.location_on_outlined, 'Geofence Trigger'),
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.location_searching_rounded),
+            title: Text('Trigger (${_currentHunt.geofenceTriggers.length})'),
+            children: [
+              ..._currentHunt.geofenceTriggers.map((trigger) => ListTile(title: Text('ID: ${trigger.id}'), subtitle: Text(trigger.message), dense: true)),
+              TextButton.icon(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AdminGeofenceListScreen(hunt: _currentHunt))).then((_) => _refreshHunt()),
+                icon: const Icon(Icons.edit),
+                label: const Text('Bearbeiten'),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _buildItemsSection(BuildContext context, List<Item> items) {
-    return Card(
-      child: ExpansionTile(
-        leading: const Icon(Icons.inventory_2_outlined),
-        title: Text('Missions-spezifische Items (${items.length})'),
-        children: [
-          ...items.map((item) {
-            return ListTile(
-              title: Text(item.name),
-              subtitle: Text('ID: ${item.id}'),
-              dense: true,
-            );
-          }).toList(),
-          TextButton.icon(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AdminItemListScreen(hunt: _currentHunt))).then((_) => _refreshHunt()),
-            icon: const Icon(Icons.edit, size: 16),
-            label: const Text('Alle Items bearbeiten'),
-          )
-        ],
-      ),
+  Widget _buildItemsSection(BuildContext context) {
+    final allItems = _currentHunt.items.values.toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(context, Icons.inventory_2_outlined, 'Items'),
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.inventory_2),
+            title: Text('Alle Items (${allItems.length})'),
+            children: [
+              ...allItems.map((item) => ListTile(title: Text(item.name), subtitle: Text('ID: ${item.id}'), trailing: _getItemIcon(item), dense: true)),
+              TextButton.icon(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AdminItemListScreen(hunt: _currentHunt))).then((_) => _refreshHunt()),
+                icon: const Icon(Icons.edit),
+                label: const Text('Bearbeiten'),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
-  // --- Analyse-Logik ---
-  _GraphAnalysis _analyzeGraph(Hunt hunt) {
-    final clues = hunt.clues;
-    final all = clues.keys.toSet();
+  Widget _getItemIcon(Item item) {
+    switch (item.itemCategory) {
+      case ItemCategory.REGULAR: return Icon(Icons.inventory, color: Colors.blue.shade300);
+      case ItemCategory.INFO: return Icon(Icons.info_outline, color: Colors.green.shade300);
+      case ItemCategory.INTERACTIVE: return Icon(Icons.construction, color: Colors.orange.shade300);
+      default: return const Icon(Icons.help_outline, color: Colors.grey);
+    }
+  }
+}
 
-    final norm = {for (final k in clues.keys) k.toLowerCase(): k};
-    String? orig(String c) => norm[c.toLowerCase()];
+// =======================================================================
+// GRAPH ANALYSIS & LAYOUT
+// =======================================================================
 
-    final outgoing = <String, List<String>>{for (final k in clues.keys) k: <String>[]};
-    final incoming = <String, Set<String>>{for (final k in clues.keys) k: <String>{}};
+class _GraphAnalysis {
+  final Set<String> allNodes;
+  final List<String> startNodes;
+  final List<String> finalNodes;
+  final List<String> connected;
+  final List<String> isolated;
+  final List<String> sources;
+  final List<String> sinks;
+  final List<String> unreachable;
+  final List<List<String>> cycles;
 
-    for (final e in clues.entries) {
-      final rawNext = e.value.isDecisionRiddle
-          ? (e.value.decisionNextClueCodes ?? <String>[])
-          : (e.value.nextClueCode != null ? <String>[e.value.nextClueCode!] : <String>[]);
-      final nexts = rawNext.map(orig).whereType<String>().toList();
-      outgoing[e.key] = nexts;
-      for (final n in nexts) {
-        incoming[n]!.add(e.key);
+  const _GraphAnalysis({
+    this.allNodes = const {},
+    this.startNodes = const [],
+    this.finalNodes = const [],
+    this.connected = const [],
+    this.isolated = const [],
+    this.sources = const [],
+    this.sinks = const [],
+    this.unreachable = const [],
+    this.cycles = const [],
+  });
+}
+
+class _LayoutResult {
+  final Map<String, Offset> positions;
+  final _GraphAnalysis analysis;
+  const _LayoutResult({required this.positions, required this.analysis});
+}
+
+class _HierarchicalLayoutCalculator {
+  final Hunt hunt;
+  late final Map<String, Clue> _clues;
+  late final Map<String, String> _normalizedNames;
+
+  _HierarchicalLayoutCalculator({required this.hunt}) {
+    _clues = hunt.clues;
+    _normalizedNames = { for (var key in _clues.keys) key.toLowerCase(): key };
+  }
+
+  _LayoutResult calculate() {
+    if (_clues.isEmpty) return const _LayoutResult(positions: {}, analysis: _GraphAnalysis());
+    
+    final graph = _buildGraph();
+    final analysis = _analyzeGraph(graph);
+    final positions = _calculatePositions(graph, analysis);
+
+    return _LayoutResult(positions: positions, analysis: analysis);
+  }
+
+  Map<String, List<String>> _buildGraph() {
+    final outgoing = <String, List<String>>{};
+    for (final entry in _clues.entries) {
+      final fromKey = entry.key;
+      final clue = entry.value;
+      final rawTargets = clue.isDecisionRiddle ? clue.decisionNextClueCodes ?? [] : (clue.nextClueCode != null ? [clue.nextClueCode!] : []);
+      outgoing[fromKey] = rawTargets.map((t) => _normalizedNames[t.toLowerCase()]).whereType<String>().toList();
+    }
+    return outgoing;
+  }
+
+  _GraphAnalysis _analyzeGraph(Map<String, List<String>> graph) {
+    final allNodes = _clues.keys.toSet();
+    final inDegree = <String, int>{for (final node in allNodes) node: 0};
+    final outDegree = <String, int>{};
+
+    for (final entry in graph.entries) {
+      outDegree[entry.key] = entry.value.length;
+      for (final target in entry.value) {
+        inDegree[target] = (inDegree[target] ?? 0) + 1;
       }
     }
 
-    final outDeg = {for (final k in all) k: (outgoing[k]?.length ?? 0)};
-    final inDeg  = {for (final k in all) k: (incoming[k]?.length ?? 0)};
-
-    final isolated   = all.where((k) => inDeg[k] == 0 && outDeg[k] == 0).toList();
-    final sources    = all.where((k) => inDeg[k] == 0 && outDeg[k]! > 0).toList();
-    final sinks      = all.where((k) => outDeg[k] == 0 && inDeg[k]! > 0).toList();
-
-    String? start = clues.keys.firstWhere((k) => k.toLowerCase().contains('start'), orElse: () => '');
-    start = (start?.isNotEmpty ?? false) ? start : null;
-
+    final startNodes = allNodes.where((n) => n.toLowerCase().contains('start')).toList();
+    final finalNodes = allNodes.where((n) => _clues[n]?.isFinalClue ?? false).toList();
+    
+    final isolated = allNodes.where((n) => (inDegree[n] ?? 0) == 0 && (outDegree[n] ?? 0) == 0).toList();
+    final sources = allNodes.where((n) => (inDegree[n] ?? 0) == 0 && (outDegree[n] ?? 0) > 0 && !startNodes.contains(n)).toList();
+    final sinks = allNodes.where((n) => (outDegree[n] ?? 0) == 0 && (inDegree[n] ?? 0) > 0 && !finalNodes.contains(n)).toList();
+    
     final reachable = <String>{};
-    if (start != null) {
-      final q = <String>[start];
-      while (q.isNotEmpty) {
-        final v = q.removeAt(0);
-        if (reachable.add(v)) {
-          for (final w in outgoing[v] ?? const <String>[]) {
-            q.add(w);
-          }
-        }
-      }
-    }
-    final unreachable = start == null ? <String>[] : all.difference(reachable).toList();
-
-    // Zyklen via DFS
-    final cycles = <List<String>>[];
-    final color = <String, int>{}; // 0=unseen,1=visiting,2=done
-    void dfs(String v, List<String> stack) {
-      color[v] = 1;
-      stack.add(v);
-      for (final w in outgoing[v] ?? const <String>[]) {
-        final c = color[w] ?? 0;
-        if (c == 0) {
-          dfs(w, stack);
-        } else if (c == 1) {
-          final idx = stack.indexOf(w);
-          if (idx >= 0) cycles.add([...stack.sublist(idx), w]);
-        }
-      }
-      stack.removeLast();
-      color[v] = 2;
-    }
-    for (final v in all) {
-      if ((color[v] ?? 0) == 0) dfs(v, <String>[]);
+    final primaryStartNode = startNodes.isNotEmpty ? startNodes.first : (sources.isNotEmpty ? sources.first : null);
+    if (primaryStartNode != null) {
+      _dfsReachable(primaryStartNode, graph, reachable);
     }
 
-    isolated.sort(); sources.sort(); sinks.sort(); unreachable.sort();
+    final connected = reachable.toList();
+    final unreachable = allNodes.difference(reachable).difference(isolated.toSet()).toList();
+    final cycles = _findCycles(graph);
 
     return _GraphAnalysis(
+      allNodes: allNodes,
+      startNodes: startNodes,
+      finalNodes: finalNodes,
+      connected: connected,
       isolated: isolated,
       sources: sources,
       sinks: sinks,
@@ -5136,37 +5650,122 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
       cycles: cycles,
     );
   }
+
+  void _dfsReachable(String node, Map<String, List<String>> graph, Set<String> visited) {
+    if (!visited.add(node)) return;
+    for (final neighbor in graph[node] ?? []) {
+      _dfsReachable(neighbor, graph, visited);
+    }
+  }
+
+  List<List<String>> _findCycles(Map<String, List<String>> graph) {
+    final cycles = <List<String>>[];
+    final visiting = <String>{};
+    final visited = <String>{};
+
+    void dfs(String node, List<String> path) {
+      visiting.add(node);
+      path.add(node);
+      for (final neighbor in graph[node] ?? []) {
+        if (visiting.contains(neighbor)) {
+          final cycleStart = path.indexOf(neighbor);
+          cycles.add([...path.sublist(cycleStart), neighbor]);
+        } else if (!visited.contains(neighbor)) {
+          dfs(neighbor, path);
+        }
+      }
+      path.removeLast();
+      visiting.remove(node);
+      visited.add(node);
+    }
+
+    for (final node in graph.keys) {
+      if (!visited.contains(node)) dfs(node, []);
+    }
+    return cycles;
+  }
+
+  Map<String, Offset> _calculatePositions(Map<String, List<String>> graph, _GraphAnalysis analysis) {
+    final positions = <String, Offset>{};
+    final visited = <String>{};
+    double currentY = 0;
+    double currentX = 0;
+
+    final roots = [...analysis.startNodes, ...analysis.sources];
+    for (var root in roots) {
+      if (!visited.contains(root)) {
+        final componentVisited = <String>{};
+        final width = _recursiveLayout(root, 0, 0, positions, componentVisited, graph);
+        _addPositions(positions, componentVisited, currentX, currentY);
+        visited.addAll(componentVisited);
+        currentY += _getMaxYForComponent(componentVisited, positions) + _kSectionSpacing;
+      }
+    }
+
+    final remaining = analysis.allNodes.difference(visited);
+    if (remaining.isNotEmpty) {
+       final isolatedLayout = _layoutGrid(remaining.toList(), currentX, currentY);
+       positions.addAll(isolatedLayout);
+    }
+
+    return positions;
+  }
+
+  double _recursiveLayout(String node, double x, double y, Map<String, Offset> positions, Set<String> visited, Map<String, List<String>> graph) {
+    if (visited.contains(node)) return 0;
+    visited.add(node);
+
+    final children = (graph[node] ?? []).where((child) => !visited.contains(child)).toList();
+    double childrenWidth = 0;
+
+    if (children.isEmpty) {
+      positions[node] = Offset(x, y);
+      return _kNodeWidth;
+    }
+
+    for (final child in children) {
+      final childWidth = _recursiveLayout(child, x + childrenWidth, y + _kNodeHeight + _kVerticalSpacing, positions, visited, graph);
+      childrenWidth += childWidth + _kHorizontalSpacing;
+    }
+    childrenWidth = max(0, childrenWidth - _kHorizontalSpacing);
+
+    final selfX = x + childrenWidth / 2 - _kNodeWidth / 2;
+    positions[node] = Offset(selfX, y);
+
+    return max(_kNodeWidth, childrenWidth);
+  }
+
+  Map<String, Offset> _layoutGrid(List<String> nodes, double startX, double startY) {
+    final positions = <String, Offset>{};
+    const nodesPerRow = 5;
+    final sortedNodes = List<String>.from(nodes)..sort();
+    for (int i = 0; i < sortedNodes.length; i++) {
+      final row = i ~/ nodesPerRow;
+      final col = i % nodesPerRow;
+      positions[sortedNodes[i]] = Offset(startX + col * (_kNodeWidth + _kHorizontalSpacing), startY + row * (_kNodeHeight + _kVerticalSpacing));
+    }
+    return positions;
+  }
+
+  void _addPositions(Map<String, Offset> target, Set<String> component, double offsetX, double offsetY) {
+    for (var key in component) {
+      if (target.containsKey(key)) {
+        target[key] = target[key]!.translate(offsetX, offsetY);
+      }
+    }
+  }
+
+  double _getMaxYForComponent(Set<String> component, Map<String, Offset> positions) {
+    if (component.isEmpty) return 0;
+    return component.map((c) => positions[c]?.dy ?? 0).reduce(max);
+  }
 }
 
-// --- Node Widget ---
+// Node Widget
 class _FlowNode extends StatelessWidget {
   final Clue clue;
   final VoidCallback onTap;
   const _FlowNode({required this.clue, required this.onTap});
-
-  Color _color() {
-    if (clue.code.toLowerCase().contains('start')) return Colors.green.shade800;
-    if (clue.isFinalClue) return Colors.amber.shade800;
-    if (clue.isDecisionRiddle) return Colors.teal.shade800;
-    return Colors.grey.shade800;
-  }
-
-  IconData _icon() {
-    if (clue.isFinalClue) return Icons.emoji_events_outlined;
-    if (clue.isDecisionRiddle) return Icons.alt_route;
-    if (clue.isGpsRiddle) return Icons.location_on_outlined;
-    if (clue.isRiddle) return Icons.extension_outlined;
-    switch (clue.type) {
-      case 'image':
-        return Icons.image_outlined;
-      case 'audio':
-        return Icons.audiotrack_outlined;
-      case 'video':
-        return Icons.movie_outlined;
-      default:
-        return Icons.description_outlined;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -5178,218 +5777,81 @@ class _FlowNode extends StatelessWidget {
         child: Card(
           color: _color(),
           elevation: 3,
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(_icon(), color: Colors.white, size: 22),
-                const SizedBox(height: 4),
-                Text(
-                  clue.name ?? clue.code,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: Colors.white),
-                ),
-              ],
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              child: Text(
+                (clue.name != null && clue.name!.isNotEmpty) ? clue.name! : clue.code,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: Colors.white, fontWeight: FontWeight.bold),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
+  Color _color() {
+    if (clue.code.toLowerCase().contains('start')) return Colors.green.shade800;
+    if (clue.isFinalClue) return Colors.amber.shade800;
+    if (clue.isDecisionRiddle) return Colors.teal.shade800;
+    return Colors.grey.shade800;
+  }
 }
 
-// --- Painter ---
+// Connection Painter
 class _ConnectionPainter extends CustomPainter {
   final Hunt hunt;
   final Map<String, Offset> nodePositions;
-  _ConnectionPainter({required this.hunt, required this.nodePositions});
+  final Map<String, String> _normalizedNames;
+  final Offset offset;
+
+  _ConnectionPainter({required this.hunt, required this.nodePositions, this.offset = Offset.zero})
+      : _normalizedNames = { for (var key in hunt.clues.keys) key.toLowerCase(): key };
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (nodePositions.isEmpty) return;
-    final lineColor = Colors.grey[600] ?? Colors.grey;
-    final p = Paint()
-      ..color = lineColor
-      ..strokeWidth = 1.8
-      ..style = PaintingStyle.stroke;
-    final a = Paint()
-      ..color = lineColor
-      ..style = PaintingStyle.fill;
+    final paint = Paint()..color = Colors.grey.shade600..strokeWidth = 1.5..style = PaintingStyle.stroke;
+    final arrowPaint = Paint()..color = Colors.grey.shade600..style = PaintingStyle.fill;
 
-    final norm = {for (final k in hunt.clues.keys) k.toLowerCase(): k};
-    String? orig(String c) => norm[c.toLowerCase()];
+    for (final entry in hunt.clues.entries) {
+      final clue = entry.value;
+      final startPosAbs = nodePositions[clue.code];
+      if (startPosAbs == null) continue;
+      final startPos = startPosAbs + offset;
 
-    for (final e in hunt.clues.entries) {
-      final fromKey = e.key;
-      final start = nodePositions[fromKey];
-      if (start == null) continue;
+      final rawTargets = clue.isDecisionRiddle ? clue.decisionNextClueCodes ?? [] : (clue.nextClueCode != null ? [clue.nextClueCode!] : []);
+      final targets = rawTargets.map((t) => _normalizedNames[t.toLowerCase()]).whereType<String>().toList();
 
-      final rawNext = e.value.isDecisionRiddle
-          ? (e.value.decisionNextClueCodes ?? <String>[])
-          : (e.value.nextClueCode != null ? <String>[e.value.nextClueCode!] : <String>[]);
-      final nexts = rawNext.map(orig).whereType<String>().toList();
+      for (final target in targets) {
+        final endPosAbs = nodePositions[target];
+        if (endPosAbs == null) continue;
+        final endPos = endPosAbs + offset;
 
-      for (final to in nexts) {
-        final end = nodePositions[to];
-        if (end == null) continue;
-        final p1 = Offset(start.dx + _kNodeWidth / 2, start.dy + _kNodeHeight);
-        final p2 = Offset(end.dx + _kNodeWidth / 2, end.dy);
-        canvas.drawLine(p1, p2, p);
-        final d = (p2 - p1);
-        final len = d.distance == 0 ? 1.0 : d.distance;
-        final dir = d / len;
-        final arrow = Path()
-          ..moveTo(p2.dx, p2.dy)
-          ..lineTo(p2.dx - dir.dx * 10 + dir.dy * 5, p2.dy - dir.dy * 10 - dir.dx * 5)
-          ..lineTo(p2.dx - dir.dx * 10 - dir.dy * 5, p2.dy - dir.dy * 10 + dir.dx * 5)
+        final p1 = Offset(startPos.dx + _kNodeWidth / 2, startPos.dy + _kNodeHeight);
+        final p2 = Offset(endPos.dx + _kNodeWidth / 2, endPos.dy);
+        
+        canvas.drawLine(p1, p2, paint);
+
+        final dX = p2.dx - p1.dx, dY = p2.dy - p1.dy;
+        final angle = atan2(dY, dX);
+        const arrowSize = 8.0;
+        
+        final path = Path()
+          ..moveTo(p2.dx - arrowSize * cos(angle - pi / 6), p2.dy - arrowSize * sin(angle - pi / 6))
+          ..lineTo(p2.dx, p2.dy)
+          ..lineTo(p2.dx - arrowSize * cos(angle + pi / 6), p2.dy - arrowSize * sin(angle + pi / 6))
           ..close();
-        canvas.drawPath(arrow, a);
+        canvas.drawPath(path, arrowPaint);
       }
     }
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
-}
-
-// --- Analyse-Datenklasse ---
-class _GraphAnalysis {
-  final List<String> isolated;
-  final List<String> sources;
-  final List<String> sinks;
-  final List<String> unreachable;
-  final List<List<String>> cycles;
-  const _GraphAnalysis({
-    this.isolated = const [],
-    this.sources = const [],
-    this.sinks = const [],
-    this.unreachable = const [],
-    this.cycles = const [],
-  });
-}
-
-// ======================================================================
-// Layered Layout Calculator – BFS-Levels pro Komponente (zeigt ALLE Knoten)
-// ======================================================================
-class _LayeredLayoutCalculator {
-  final Hunt hunt;
-  late final Map<String, Clue> _clues;
-  late final Map<String, String> _norm; // lc -> original
-
-  _LayeredLayoutCalculator({required this.hunt}) {
-    _clues = hunt.clues;
-    _norm = {for (var k in _clues.keys) k.toLowerCase(): k};
-  }
-
-  Map<String, Offset> calculate() {
-    if (_clues.isEmpty) return {};
-
-    // 1) Graph (gerichtet) + undirected für Komponenten
-    final out = <String, List<String>>{for (final k in _clues.keys) k: <String>[]};
-    final undirected = <String, Set<String>>{for (final k in _clues.keys) k: <String>{}};
-    final indeg = <String, int>{for (final k in _clues.keys) k: 0};
-
-    for (final e in _clues.entries) {
-      final from = e.key;
-      final raw = e.value.isDecisionRiddle
-          ? (e.value.decisionNextClueCodes ?? <String>[])
-          : (e.value.nextClueCode != null ? <String>[e.value.nextClueCode!] : <String>[]);
-      final nexts = raw.map(_orig).whereType<String>().toList();
-      out[from] = nexts;
-      for (final to in nexts) {
-        indeg[to] = (indeg[to] ?? 0) + 1;
-        undirected[from]!.add(to);
-        undirected[to]!.add(from);
-      }
-    }
-
-    // 2) Komponenten via BFS (undirected)
-    final seen = <String>{};
-    final components = <List<String>>[];
-    for (final n in _clues.keys) {
-      if (seen.contains(n)) continue;
-      final q = <String>[n];
-      seen.add(n);
-      final comp = <String>[];
-      while (q.isNotEmpty) {
-        final v = q.removeAt(0);
-        comp.add(v);
-        for (final w in undirected[v]!) {
-          if (seen.add(w)) q.add(w);
-        }
-      }
-      components.add(comp);
-    }
-
-    // 3) Für jede Komponente Leveling per BFS ab Root(s)
-    final positions = <String, Offset>{};
-    double baseX = 40.0; // Start links
-    double baseY = 40.0; // top padding
-
-    for (final comp in components) {
-      // mögliche Wurzeln: "start*" oder Knoten mit indeg==0, sonst beliebig
-      String? root = comp.firstWhere((k) => k.toLowerCase().contains('start'), orElse: () => '');
-      if (root.isEmpty) {
-        final roots = comp.where((k) => (indeg[k] ?? 0) == 0).toList();
-        root = roots.isNotEmpty ? roots.first : comp.first;
-      }
-
-      // BFS-Level vom Root
-      final level = <String, int>{};
-      final q = <String>[root];
-      level[root] = 0;
-      while (q.isNotEmpty) {
-        final v = q.removeAt(0);
-        for (final w in out[v] ?? const <String>[]) {
-          if (!level.containsKey(w)) {
-            level[w] = level[v]! + 1;
-            q.add(w);
-          }
-        }
-      }
-      // Unmarkierte (bei reinen Zyklen/Seitensprüngen) auf Level 0 legen
-      for (final v in comp) {
-        level.putIfAbsent(v, () => 0);
-      }
-
-      // Buckets je Level
-      final maxL = level.values.fold<int>(0, (m, v) => v > m ? v : m);
-      final buckets = List.generate(maxL + 1, (_) => <String>[]);
-      level.forEach((k, lv) => buckets[lv].add(k));
-      for (final b in buckets) {
-        b.sort();
-      }
-
-      // Breite der Komponente = max Nodes pro Level
-      final maxPerRow = buckets.fold<int>(0, (m, b) => max(m, b.length));
-      final compWidth = maxPerRow == 0
-          ? _kNodeWidth
-          : maxPerRow * _kNodeWidth + (maxPerRow - 1) * _kHorizontalSpacing;
-
-      // Positionieren
-      for (int lv = 0; lv < buckets.length; lv++) {
-        final row = buckets[lv];
-        if (row.isEmpty) continue;
-        final rowWidth = row.length * _kNodeWidth + (row.length - 1) * _kHorizontalSpacing;
-        final startX = baseX + (compWidth - rowWidth) / 2; // zentrieren
-        for (int i = 0; i < row.length; i++) {
-          final x = startX + i * (_kNodeWidth + _kHorizontalSpacing);
-          final y = baseY + lv * (_kNodeHeight + _kVerticalSpacing);
-          positions[row[i]] = Offset(x, y);
-        }
-      }
-
-      // nächste Komponente rechts daneben
-      baseX += compWidth + 3 * _kHorizontalSpacing;
-    }
-
-    return positions;
-  }
-
-  String? _orig(String code) => _norm[code.toLowerCase()];
 }
 ```
 
@@ -7608,7 +8070,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Missions-Akte'),
+        title: const Text('Hall of Fame'),
       ),
       body: FutureBuilder<List<dynamic>>(
         future: _dataFuture,
@@ -9033,6 +9495,8 @@ class ItemDetailScreen extends StatelessWidget {
 ## lib/features/shared/about_screen.dart
 
 ```
+// lib/features/shared/about_screen.dart
+
 import 'package:flutter/material.dart';
 
 class AboutScreen extends StatelessWidget {
@@ -9044,43 +9508,237 @@ class AboutScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Über diese App'),
       ),
-      body: const Padding(
-        padding: EdgeInsets.all(24.0),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                'MissionControl',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'SpecialElite',
+      body: ListView(
+        padding: const EdgeInsets.all(16.0),
+        children: [
+          const Center(
+            child: Column(
+              children: [
+                Text(
+                  'MissionControl',
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'SpecialElite',
+                  ),
                 ),
+                SizedBox(height: 8),
+                Text(
+                  'Version 1.0.0',
+                  style: TextStyle(fontSize: 16, color: Colors.white70),
+                ),
+                SizedBox(height: 24),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Text(
+                    'Eine interaktive Schnitzeljagd-Plattform, entwickelt für Abenteuer und Rätselspaß.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 48),
+
+          // --- Feature Liste ---
+          _FeatureSection(
+            title: 'App-Struktur & Allgemein',
+            features: const [
+              'Cross-Plattform: Entwickelt mit Flutter für Android & iOS.',
+              'Offline-Fähigkeit: Vollständig ohne Internetverbindung spielbar.',
+              'Lokale Speicherung: Alle Missionen und Spielstände werden als JSON-Dateien auf dem Gerät gespeichert.',
+              'Sound-Engine: Dedizierter Service für kontextbezogene Soundeffekte (Erfolg, Fehler, Klick etc.).',
+              'Haptisches Feedback: Nutzung des Vibrationsmotors für wichtige Interaktionen.',
+              'Theming-Engine: Missionen können mit einer eigenen Primärfarbe und Schriftart gestaltet werden.',
+              'Splash Screen: Atmosphärischer Startbildschirm je Mission, anpassbar.',
+            ],
+          ),
+          _FeatureSection(
+            title: 'Features für Spieler',
+            children: [
+              _FeatureSubSection(
+                title: 'Missions-Handling',
+                features: const [
+                  'Missionsauswahl: Übersichtlicher Startbildschirm mit allen verfügbaren Missionen.',
+                  'Spielstand-Management: Option, eine begonnene Mission fortzusetzen oder komplett neu zu starten.',
+                  'Missions-Briefing: Immersiver Einführungsbildschirm mit Story und Bild vor Missionsstart.',
+                  'Fortschritts-Logbuch: Alle besuchten Stationen werden in einer Liste gespeichert und können erneut aufgerufen werden.',
+                  'Game-Header (HUD): Ständige Anzeige von Missions-Namen, Timer, Stations-Fortschritt und Schnellzugriff auf Inventar & Menü.',
+                ],
               ),
-              SizedBox(height: 8),
-              Text(
-                'Version 1.0.0',
-                style: TextStyle(fontSize: 16, color: Colors.white70),
+              _FeatureSubSection(
+                title: 'Gameplay & Interaktion',
+                features: const [
+                  'Code-Eingabe: Zentrales Eingabefeld für 6-stellige alphanumerische Codes.',
+                  'QR-Code-Scanner: Integrierte Funktion zum Scannen von QR-Codes als Alternative zur manuellen Eingabe.',
+                  'Automatische Code-Eingabe: Nach dem Lösen bestimmter Rätsel kann der nächste Code animiert und automatisch eingegeben werden.',
+                ],
               ),
-              SizedBox(height: 24),
-              Text(
-                'Eine interaktive Schnitzeljagd-Plattform, entwickelt für Abenteuer und Rätselspaß.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16),
+              _FeatureSubSection(
+                title: 'Stations-Inhalte & Effekte',
+                features: const [
+                  'Multimedia-Hinweise: Text (Markdown), Bild, Audio, Video.',
+                  'Kryptische Texteffekte: Morsecode (mit Ton), Rückwärts, Ohne Vokale, Spiegel-Wörter.',
+                  'Interaktive Bildeffekte: Puzzle, Farben invertieren, Schwarz-Weiß.',
+                ],
               ),
-              SizedBox(height: 40),
-              Text(
-                '(C) 2025 by Sven Kompe',
-                style: TextStyle(fontSize: 14, color: Colors.white54),
+              _FeatureSubSection(
+                title: 'Rätseltypen & Herausforderungen',
+                features: const [
+                  'Text-Rätsel: Klassische Frage mit einer Texteingabe als Antwort.',
+                  'Multiple-Choice-Rätsel: Frage mit bis zu vier vorgegebenen Antwortmöglichkeiten.',
+                  'GPS-Rätsel: Spieler muss einen realen Ort finden, mit Kompass und Live-Distanzanzeige.',
+                  'Muster-Rätsel: Spieler muss auf einem 3x3-Gitter ein Muster korrekt nachzeichnen.',
+                  'Entscheidungs-Rätsel: Ermöglicht Story-Verzweigungen durch Auswahl aus mehreren Wegen.',
+                  'Gestaffeltes Hilfesystem: Nach 2 und 4 Fehlversuchen können optional Hilfetexte angefordert werden.',
+                ],
+              ),
+              _FeatureSubSection(
+                title: 'Inventar & Werkzeuge ("Rucksack")',
+                features: const [
+                  'Gegenstände sammeln: Spieler erhalten Items als Belohnung für Rätsel oder durch Geofences.',
+                  'Inventar-Ansicht: Alle gesammelten Gegenstände werden im "Rucksack" angezeigt.',
+                  'Bedingungs-Items: Bestimmte Stationen können den Besitz eines Items voraussetzen.',
+                  'Globale Werkzeuge: Taschenlampe, Caesar-Verschlüsselung, Morse-Alphabet.',
+                ],
+              ),
+              _FeatureSubSection(
+                title: 'Spielabschluss',
+                features: const [
+                  'Erfolgsbildschirm: Spezieller Bildschirm nach Abschluss der finalen Station mit Konfetti-Effekt.',
+                  'Detaillierte Auswertung: Anzeige von benötigter Zeit, Fehlversuchen, genutzten Hinweisen und Gesamt-Score.',
+                  '"Hall of Fame": Eine persistente Statistik-Seite, die die Bestleistungen für alle abgeschlossenen Missionen anzeigt.',
+                ],
               ),
             ],
           ),
-        ),
+          _FeatureSection(
+            title: 'Features für Administratoren',
+            children: [
+              _FeatureSubSection(
+                title: 'Sicherheit & Zugang',
+                features: const [
+                  'Passwortgeschützter Bereich: Sicherer Zugang zum gesamten Editor.',
+                  'Biometrischer Login: Login per Fingerabdruck oder Gesichtserkennung.',
+                  'Passwort-Management: Das Admin-Passwort kann geändert werden.',
+                  'Backup-Passwort: Tägliches, dynamisches Notfall-Passwort.',
+                ],
+              ),
+              _FeatureSubSection(
+                title: 'Missions-Management',
+                features: const [
+                  'CRUD-Operationen: Missionen können direkt in der App erstellt, bearbeitet und gelöscht werden.',
+                  'Import / Export: Missionen können als .cluemaster-Datei (inkl. aller Medien) exportiert und geteilt werden.',
+                  'KI-Missions-Generator: Nutzt die Gemini API zur Erstellung von Spielinhalten auf Basis von Stichworten.',
+                ],
+              ),
+              _FeatureSubSection(
+                title: 'Stations-Editor ("Mission Planner")',
+                features: const [
+                  'Visueller Flow-Chart: Grafische Oberfläche zur Visualisierung der Stations-Verknüpfungen.',
+                  'Flow-Analyse: Erkennt automatisch logische Fehler wie Sackgassen, unerreichbare Stationen oder Zyklen.',
+                  'Umfassender Stations-Editor: Freie Wahl des Medientyps, direkter Medien-Upload, Konfiguration aller Rätseltypen etc.',
+                  'Stationen können einfach dupliziert werden.',
+                ],
+              ),
+              _FeatureSubSection(
+                title: 'Item- & Geofence-Management',
+                features: const [
+                  'Item-Editor: Erstellen und Verwalten von missions-spezifischen Gegenständen.',
+                  'Globale Werkzeugkiste: Editor zum Hinzufügen von globalen, wiederverwendbaren Werkzeugen.',
+                  'Start-Ausrüstung: Festlegen, welche Items ein Spieler zu Beginn einer Mission besitzt.',
+                  'Geofence-Editor: Erstellen und Verwalten von ortsbasierten Auslösern (GPS-Zonen).',
+                ],
+              ),
+            ],
+          ),
+          
+          const SizedBox(height: 40),
+          const Center(
+            child: Text(
+              '(C) 2025 by Sven Kompe',
+              style: TextStyle(fontSize: 14, color: Colors.white54),
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
       ),
     );
   }
-}
+}
+
+class _FeatureSection extends StatelessWidget {
+  final String title;
+  final List<String>? features;
+  final List<Widget>? children;
+
+  const _FeatureSection({
+    required this.title,
+    this.features,
+    this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: ExpansionTile(
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        childrenPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: children ?? (features?.map((text) => _FeatureText(text)).toList() ?? []),
+      ),
+    );
+  }
+}
+
+class _FeatureSubSection extends StatelessWidget {
+  final String title;
+  final List<String> features;
+
+  const _FeatureSubSection({required this.title, required this.features});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+          const SizedBox(height: 4),
+          ...features.map((text) => _FeatureText(text)),
+        ],
+      ),
+    );
+  }
+}
+
+
+class _FeatureText extends StatelessWidget {
+  final String text;
+  const _FeatureText(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 8.0, bottom: 6.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('• ', style: TextStyle(fontSize: 12, color: Colors.white54)),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 12, color: Colors.white70, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 ```
 
 ---
@@ -11562,12 +12220,12 @@ add_dependencies(${BINARY_NAME} flutter_assemble)
 ---
 # Export Statistics
 
-- Files: 83
-- Total lines: 11058
-- Total characters: 390837
+- Files: 85
+- Total lines: 11704
+- Total characters: 418568
 
 ## By file extension
-- .dart: 48
+- .dart: 50
 - .bat: 1
 - .java: 1
 - .json: 6

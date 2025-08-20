@@ -24,17 +24,15 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
   final _elementeController = TextEditingController();
   String _selectedStimmung = 'Spannend';
   double _stationenAnzahl = 5;
-  String _selectedAgeGroup = 'Jugendliche (10-14)'; // NEU
+  String _selectedAgeGroup = 'Jugendliche (10-14)';
 
   bool _isLoading = false;
   String? _errorMessage;
 
-  final List<String> _stimmungen = ['Spannend', 'Humorvoll', 'Mysteriös', 'Action-geladen', 'Märchenhaft', 'Gruselig'];
-  final List<String> _ageGroups = ['Kinder (6-9)', 'Jugendliche (10-14)', 'Erwachsene (15+)']; // NEU
+  final List<String> _stimmungen = ['Spannend', 'Humorvoll', 'Mysteriös', 'Action-geladen', 'Märchenhaft', 'Gruselig', 'Sci-Fi'];
+  final List<String> _ageGroups = ['Kinder (6-9)', 'Jugendliche (10-14)', 'Erwachsene (15+)'];
 
-  Future<void> _generateMission() async {
-    if (!_formKey.currentState!.validate()) return;
-    
+  Future<void> _executeGeneration(String prompt) async {
     if (geminiApiKey == "DEIN_GEMINI_API_KEY" || geminiApiKey.isEmpty) {
       setState(() => _errorMessage = 'Bitte füge deinen Gemini API Key in die Datei "lib/core/services/api_keys.dart" ein.');
       return;
@@ -47,8 +45,7 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
 
     try {
       final model = GenerativeModel(model: 'gemini-1.5-flash-latest', apiKey: geminiApiKey);
-      final fullPrompt = _buildFullPrompt();
-      final response = await model.generateContent([Content.text(fullPrompt)]);
+      final response = await model.generateContent([Content.text(prompt)]);
 
       if (response.text == null) {
         throw Exception('Die KI hat keine gültige Antwort geliefert.');
@@ -71,7 +68,7 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
         name: finalName,
         briefingText: generatedHunt.briefingText,
         clues: generatedHunt.clues,
-        items: {},
+        items: {}, 
         startingItemIds: [],
         geofenceTriggers: [],
         clueOrder: [],
@@ -86,7 +83,8 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
 
     } catch (e) {
       setState(() {
-        _errorMessage = 'Fehler bei der Generierung: ${e.toString()}';
+        _errorMessage = 'Fehler bei der Generierung: ${e.toString()}\n\nPrüfe die Server-Antwort im Debug-Log. Möglicherweise war das JSON fehlerhaft.';
+        debugPrint("Fehlerhafte KI-Antwort:\n${e.toString()}");
       });
     } finally {
       if (mounted) {
@@ -95,6 +93,18 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
     }
   }
 
+  Future<void> _generateMission() async {
+    if (!_formKey.currentState!.validate()) return;
+    final prompt = _buildFullPrompt();
+    await _executeGeneration(prompt);
+  }
+
+  Future<void> _generateSurpriseMission() async {
+    final prompt = _buildSurprisePrompt();
+    await _executeGeneration(prompt);
+  }
+
+  // GEÄNDERT: Prompt mit neuen, strikten Regeln für Antwort und Hinweise
   String _buildFullPrompt() {
     final thema = _themaController.text.trim();
     final ziel = _zielController.text.trim();
@@ -104,7 +114,7 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
 
     return """
     **ROLLE & ZIEL:**
-    Du bist ein preisgekrönter Gamedesigner und Storyteller, spezialisiert auf fesselnde Text-Adventures.
+    Du bist ein preisgekrönter Gamedesigner und Storyteller, spezialisiert auf fesselnde, interaktive Abenteuer für eine Schnitzeljagd-App.
     Deine Aufgabe ist es, eine komplette, logisch konsistente und spielbare Mission im JSON-Format zu erstellen, basierend auf den Vorgaben des Nutzers.
 
     **NUTZERVORGABEN:**
@@ -115,60 +125,72 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
     - Ungefähre Anzahl der Stationen: "$anzahl"
     - Zielgruppe/Alter: "$alter"
 
-    **KREATIVE LEITPLANKEN:**
-    1.  **Roter Faden:** Die Geschichte muss einen klaren Anfang, eine Mitte und ein Ende haben. Jede Station soll die Handlung logisch vorantreiben.
-    2.  **Atmosphäre:** Die Texte in `description` sollen die Atmosphäre des Ortes beschreiben. Die Texte in `content` sollen die Handlung erzählen oder den nächsten Hinweis geben.
-    3.  **Lösbare Rätsel:** Die Rätsel (`question` und `answer`) müssen thematisch zur Mission passen und für die Zielgruppe "$alter" lösbar sein. Mische Beobachtungsaufgaben mit einfachen Logikrätseln.
-    4.  **Hinweise:** JEDES Rätsel (jede Station mit einem `question`) MUSS einen hilfreichen `hint1` UND zur Lösung den 'hint2' bekommen.
-    5.  **Entscheidungen:** Baue mindestens eine Station mit `riddleType: "DECISION"` ein, die eine Verzweigung in der Geschichte ermöglicht.
+    **KREATIVE LEITPLANKEN (SEHR WICHTIG):**
+    1.  **Tiefe Story:** Erschaffe eine fesselnde Geschichte mit einem klaren roten Faden und unerwarteten Wendungen.
+    2.  **Abwechslungsreiche & Altersgerechte Rätsel:** Die Rätsel MÜSSEN zur Zielgruppe "$alter" passen. Mische verschiedene Typen:
+        - Mindestens ein `riddleType: "MULTIPLE_CHOICE"`.
+        - Mindestens ein `textEffect: "REVERSE"` bei einer text-basierten Station.
+        - Baue mindestens eine bedeutungsvolle Entscheidung (`riddleType: "DECISION"`) ein, die zu unterschiedlichen Story-Pfaden führt.
 
-    **TECHNISCHE ANFORDERUNGEN (SEHR WICHTIG):**
-    1.  **NUR JSON:** Deine Antwort darf AUSSCHLIESSLICH das valide JSON-Objekt enthalten. Kein einleitender Text, keine Kommentare, keine Markdown-Formatierung.
-    2.  **Stations-Schlüssel:** Die Schlüssel in der `clues`-Map müssen einzigartige, einzelne Wörter sein, in GROSSBUCHSTABEN, und idealerweise um die 6 Buchstaben lang (z.B. "KRYPTA", "FUNKTURM", "ARCHIV").
-    3.  **Erste Station:** Die erste Station MUSS den Schlüssel "STARTX" haben.
-    4.  **Verknüpfungen:** Der Wert von `nextClueCode` und `decisionNextClueCodes` muss IMMER auf einen anderen, existierenden Schlüssel in der `clues`-Map verweisen.
-    5.  **Letzte Station:** Die letzte Station muss `isFinalClue: true` haben und darf KEINEN `nextClueCode` enthalten.
+    **TECHNISCHE ANFORDERUNGEN & REGELN (EXAKT EINZUHALTEN):**
+    1.  **NUR JSON:** Deine Antwort darf AUSSCHLIESSLICH das valide JSON-Objekt enthalten.
+    2.  **Stations-Schlüssel:** Die Schlüssel in der `clues`-Map müssen einzigartige, einzelne Wörter in GROSSBUCHSTABEN sein.
+    3.  **Start & Ende:** Die erste Station MUSS den Schlüssel "STARTX" haben. Die letzte(n) Station(en) MÜSSEN `isFinalClue: true` haben und dürfen KEINEN `nextClueCode` enthalten.
+    4.  **Verknüpfungen:** Alle `nextClueCode` und `decisionNextClueCodes` MÜSSEN auf existierende Schlüssel verweisen.
+    5.  **Text-Rätsel-Antworten:** Für jedes Rätsel mit `riddleType: "TEXT"` MUSS der Wert im Feld `answer` ein **einzelnes Wort ohne Leerzeichen** sein.
+    6.  **Hinweis-System (KRITISCH):** JEDES Rätsel (jede Station mit `question`, außer `DECISION`) MUSS exakt ZWEI Hinweise haben:
+        - `hint1`: Ein kreativer Tipp, der den Spieler in die richtige Richtung lenkt.
+        - `hint2`: Die **exakte und direkte Lösung**. Der Wert von `hint2` MUSS identisch mit dem Wert im `answer`-Feld sein.
 
-    **EXAKTE JSON-STRUKTUR (Beispiel mit allen Feldern):**
-    {
-      "name": "String",
-      "briefingText": "String",
-      "clues": {
-        "START": {
-          "type": "text",
-          "content": "String",
-          "description": "String",//
-          "nextClueCode": "NAECHSTE_STATION",
-          "isFinalClue": false
-        },
-        "RAETSEL_STATION": {
-          "type": "text",
-          "content": "String",
-          "description": "String",
-          "question": "String",
-          "answer": "String",
-          "hint1": "String",
-          "riddleType": "TEXT",
-          "nextClueCode": "...",
-          "isFinalClue": false
-        },
-        "ENTSCHEIDUNG": {
-            "type": "text",
-            "content": "Du stehst vor einer Weggabelung.",
-            "description": "Ein alter Pfad",
-            "question": "Welchen Weg wählst du?",
-            "riddleType": "DECISION",
-            "options": ["Den linken Pfad", "Den rechten Pfad"],
-            "decisionNextClueCodes": ["PFAD_LINKS", "PFAD_RECHTS"],
-            "isFinalClue": false
-        }
-      }
+    **BEISPIEL FÜR KORREKTES RÄTSEL:**
+    "RAETSEL_BEISPIEL": {
+        "question": "Welches Tier miaut?",
+        "answer": "KATZE",
+        "hint1": "Es ist ein beliebtes Haustier, das gerne schläft.",
+        "hint2": "KATZE",
+        "riddleType": "TEXT",
+        "nextClueCode": "..."
     }
 
     **FINALE ANWEISUNG:**
-    Erstelle jetzt das JSON für die spezifizierte Mission. Überprüfe deine Ausgabe sorgfältig auf JSON-Validität und die Einhaltung aller Regeln, bevor du sie generierst.
+    Erstelle jetzt das JSON für die spezifizierte Mission. Überprüfe deine Ausgabe sorgfältig auf JSON-Validität und die Einhaltung ALLER Regeln, bevor du sie generierst.
     """;
   }
+
+  // GEÄNDERT: "Überrasch mich"-Prompt ebenfalls mit den neuen Regeln
+  String _buildSurprisePrompt() {
+    final anzahl = _stationenAnzahl.toInt();
+    final alter = _selectedAgeGroup;
+
+    return """
+    **ROLLE & ZIEL:**
+    Du bist ein preisgekrönter Gamedesigner mit grenzenloser Fantasie.
+    Deine Aufgabe ist es, dir eine komplett neue, originelle und spielbare Mission für eine Schnitzeljagd-App auszudenken und sie als valides JSON-Objekt auszugeben.
+
+    **RAHMENBEDINGUNGEN:**
+    - Ungefähre Anzahl der Stationen: "$anzahl"
+    - Zielgruppe/Alter: "$alter"
+
+    **KREATIVE ANFORDERUNGEN:**
+    1.  **Originelles Thema & Story:** Erfinde ein einzigartiges Thema und eine fesselnde Geschichte.
+    2.  **Abwechslungsreiche & Altersgerechte Rätsel:** Die Rätsel MÜSSEN zur Zielgruppe "$alter" passen. Mische verschiedene Typen, darunter `MULTIPLE_CHOICE`, `DECISION` und `TEXT` mit `textEffect`.
+
+    **TECHNISCHE ANFORDERUNGEN & REGELN (EXAKT EINZUHALTEN):**
+    1.  **NUR JSON:** Deine Antwort darf AUSSCHLIESSLICH das valide JSON-Objekt enthalten.
+    2.  **Stations-Schlüssel:** Die Schlüssel in der `clues`-Map müssen einzigartige, einzelne Wörter in GROSSBUCHSTABEN sein.
+    3.  **Start & Ende:** Die erste Station MUSS den Schlüssel "STARTX" haben. Die letzte(n) Station(en) MÜSSEN `isFinalClue: true` haben und dürfen KEINEN `nextClueCode` enthalten.
+    4.  **Verknüpfungen:** Alle `nextClueCode` und `decisionNextClueCodes` MÜSSEN auf existierende Schlüssel verweisen.
+    5.  **Text-Rätsel-Antworten:** Für jedes Rätsel mit `riddleType: "TEXT"` MUSS der Wert im Feld `answer` ein **einzelnes Wort ohne Leerzeichen** sein.
+    6.  **Hinweis-System (KRITISCH):** JEDES Rätsel (jede Station mit `question`, außer `DECISION`) MUSS exakt ZWEI Hinweise haben:
+        - `hint1`: Ein kreativer Tipp, der den Spieler in die richtige Richtung lenkt.
+        - `hint2`: Die **exakte und direkte Lösung**. Der Wert von `hint2` MUSS identisch mit dem Wert im `answer`-Feld sein.
+    7.  **Name & Briefing:** Erfinde einen packenden `name` und einen kurzen, neugierig machenden `briefingText` für die Mission.
+
+    **FINALE ANWEISUNG:**
+    Überrasche mich! Erstelle jetzt das JSON für eine einzigartige Mission. Überprüfe deine Ausgabe sorgfältig auf JSON-Validität und die Einhaltung ALLER Regeln.
+    """;
+  }
+
 
   @override
   void dispose() {
@@ -240,8 +262,8 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
             Slider(
               value: _stationenAnzahl,
               min: 3,
-              max: 10,
-              divisions: 7,
+              max: 15,
+              divisions: 12,
               label: _stationenAnzahl.round().toString(),
               onChanged: (double value) {
                 setState(() => _stationenAnzahl = value);
@@ -267,13 +289,28 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
             if (_isLoading)
               const Center(child: CircularProgressIndicator())
             else
-              ElevatedButton.icon(
-                onPressed: _generateMission,
-                icon: const Icon(Icons.auto_awesome),
-                label: const Text('Mission generieren'),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
+              Column(
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: _generateMission,
+                    icon: const Icon(Icons.auto_awesome),
+                    label: const Text('Mission generieren'),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _generateSurpriseMission,
+                    icon: const Icon(Icons.casino_outlined),
+                    label: const Text('Überrasch mich!'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                      foregroundColor: Colors.amber,
+                      side: const BorderSide(color: Colors.amber),
+                    ),
+                  ),
+                ],
               ),
             if (_errorMessage != null) ...[
               const SizedBox(height: 16),
@@ -296,5 +333,3 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
     );
   }
 }
-//.
-//
