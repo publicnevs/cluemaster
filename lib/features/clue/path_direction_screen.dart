@@ -28,8 +28,8 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
   double _distanceTraveled = 0;
   double? _heading = 0;
   bool _isLoading = true;
+  String? _errorMessage; // NEU: Für Fehlermeldungen
 
-  // Map zur Umrechnung der Himmelsrichtungen in Grad
   static const Map<String, double> _directionToAngle = {
     'Nord': 0, 'Nordost': 45, 'Ost': 90, 'Südost': 135,
     'Süd': 180, 'Südwest': 225, 'West': 270, 'Nordwest': 315,
@@ -38,7 +38,7 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
   @override
   void initState() {
     super.initState();
-    _startListeners();
+    _initializeAndStartListeners();
   }
 
   @override
@@ -49,19 +49,41 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
     super.dispose();
   }
 
-  void _startListeners() async {
-    // Startet den Kompass-Listener
+  // KORRIGIERT: Die Methode prüft jetzt Berechtigungen, bevor sie startet.
+  Future<void> _initializeAndStartListeners() async {
+    // 1. Berechtigungen prüfen
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Standort-Berechtigung wurde verweigert.';
+        });
+        return;
+      }
+    }
+    
+    if (permission == LocationPermission.deniedForever) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Standort-Berechtigung wurde dauerhaft verweigert. Bitte in den App-Einstellungen ändern.';
+      });
+      return;
+    } 
+
+    // 2. Kompass starten
     if (FlutterCompass.events != null) {
       _compassStream = FlutterCompass.events!.listen((CompassEvent event) {
         if (mounted) setState(() => _heading = event.heading);
       });
     }
 
-    // Startet den GPS-Listener
+    // 3. GPS-Stream starten
     _positionStream = Geolocator.getPositionStream(
       locationSettings: const LocationSettings(
         accuracy: LocationAccuracy.high,
-        distanceFilter: 1, // Update bei jedem Meter
+        distanceFilter: 1,
       ),
     ).listen((Position position) {
       if (!mounted) return;
@@ -70,6 +92,7 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
         setState(() {
           _stepStartPosition = position;
           _isLoading = false;
+          _errorMessage = null;
         });
       }
 
@@ -81,25 +104,27 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
         setState(() => _distanceTraveled = distance);
         _checkStepCompletion();
       }
+    }, onError: (error) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'GPS-Fehler: ${error.toString()}';
+      });
     });
   }
 
   void _checkStepCompletion() {
     final currentStep = widget.clue.pathSteps[_currentStepIndex];
-    // Kleine Toleranz, damit man nicht exakt treffen muss
     if (_distanceTraveled >= currentStep.distance - 2) {
       _soundService.playSound(SoundEffect.success);
       Vibration.vibrate(duration: 200);
 
       if (_currentStepIndex < widget.clue.pathSteps.length - 1) {
-        // Zum nächsten Schritt wechseln
         setState(() {
           _currentStepIndex++;
           _distanceTraveled = 0;
-          _isLoading = true; // Wartet auf die nächste Position für den neuen Startpunkt
+          _isLoading = true; 
         });
       } else {
-        // Letzter Schritt erledigt, Rätsel gelöst
         Navigator.pop(context, true);
       }
     }
@@ -130,21 +155,41 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
             end: Alignment.bottomCenter,
           ),
         ),
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Spacer(flex: 2),
-                  _buildInstructionCard(currentStep),
-                  const Spacer(flex: 1),
-                  _buildCompass(targetAngle),
-                  const Spacer(flex: 2),
-                  _buildDistanceTracker(progress, currentStep.distance),
-                  const SizedBox(height: 60),
-                ],
-              ),
+        child: _buildBody(currentStep, targetAngle, progress),
       ),
+    );
+  }
+
+  // KORRIGIERT: Eigene Methode für den Body, um Fehlerzustände anzuzeigen.
+  Widget _buildBody(PathStep currentStep, double targetAngle, double progress) {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_errorMessage != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Text(
+            _errorMessage!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.redAccent, fontSize: 18),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Spacer(flex: 2),
+        _buildInstructionCard(currentStep),
+        const Spacer(flex: 1),
+        _buildCompass(targetAngle),
+        const Spacer(flex: 2),
+        _buildDistanceTracker(progress, currentStep.distance),
+        const SizedBox(height: 60),
+      ],
     );
   }
 
@@ -166,7 +211,6 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
     return Stack(
       alignment: Alignment.center,
       children: [
-        // Kompassrose, die sich mit dem Handy dreht
         Transform.rotate(
           angle: ((_heading ?? 0) * (pi / 180) * -1),
           child: Image.asset(
@@ -176,9 +220,7 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
             color: Colors.white.withOpacity(0.5),
           ),
         ),
-        // Fester Pfeil, der immer nach Norden (oben) zeigt
         const Icon(Icons.keyboard_arrow_up_rounded, size: 60, color: Colors.redAccent),
-        // Zielpfeil, der sich relativ zum Norden dreht
         Transform.rotate(
           angle: (targetAngle * (pi / 180)),
           child: const Icon(Icons.keyboard_arrow_up_rounded, size: 80, color: Colors.amber),
