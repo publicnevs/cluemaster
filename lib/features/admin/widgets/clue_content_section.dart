@@ -16,7 +16,6 @@ class ClueContentSection extends StatelessWidget {
   final bool isRecording;
   final Function(ImageSource) onPickMedia;
   final VoidCallback onToggleRecording;
-  final VoidCallback onGenerateAiImage; // NEU: Callback für den KI-Button
 
   const ClueContentSection({
     super.key,
@@ -31,7 +30,6 @@ class ClueContentSection extends StatelessWidget {
     required this.isRecording,
     required this.onPickMedia,
     required this.onToggleRecording,
-    required this.onGenerateAiImage, // NEU
   });
 
   @override
@@ -85,7 +83,6 @@ class ClueContentSection extends StatelessWidget {
               validator: (v) => (v == null || v.trim().isEmpty) ? 'Datei erforderlich' : null,
             ),
             const SizedBox(height: 8),
-            // Wrap sorgt für einen automatischen Umbruch der Buttons, falls der Platz eng wird
             Wrap(
               spacing: 8.0,
               runSpacing: 4.0,
@@ -95,9 +92,6 @@ class ClueContentSection extends StatelessWidget {
                   ElevatedButton.icon(icon: const Icon(Icons.photo_library), label: const Text('Galerie'), onPressed: () => onPickMedia(ImageSource.gallery)),
                   ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: const Text('Kamera'), onPressed: () => onPickMedia(ImageSource.camera)),
                 ],
-                // HINZUGEFÜGT: Der KI-Button, der nur bei Typ "Bild" erscheint
-                if (type == 'image')
-                  ElevatedButton.icon(icon: const Icon(Icons.auto_awesome), label: const Text('KI-Bild'), onPressed: onGenerateAiImage),
                 if (type == 'audio')
                   ElevatedButton.icon(
                     icon: Icon(isRecording ? Icons.stop : Icons.mic),

@@ -15,7 +15,6 @@ import 'package:clue_master/core/services/clue_service.dart';
 import 'package:clue_master/data/models/clue.dart';
 import 'package:clue_master/data/models/item.dart';
 import 'widgets/clue_content_section.dart';
-import 'widgets/ai_image_generator_dialog.dart'; // NEUER IMPORT
 import 'widgets/clue_riddle_section.dart';
 
 class AdminEditorScreen extends StatefulWidget {
@@ -85,6 +84,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   bool _isFinalClue = false;
 
   List<ItemInteraction> _itemInteractions = [];
+  List<PathStep> _pathSteps = [];
 
   @override
   void initState() {
@@ -111,6 +111,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     _selectedRequiredItemId = clue.requiredItemId;
     _isFinalClue = clue.isFinalClue;
     _itemInteractions = clue.itemInteractions.map((i) => ItemInteraction.fromJson(i.toJson())).toList();
+    _pathSteps = clue.pathSteps.map((s) => PathStep(direction: s.direction, distance: s.distance)).toList();
 
     if (clue.isRiddle) {
       _questionController.text = clue.question!;
@@ -238,11 +239,37 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         radius: _isRiddle && _riddleType == RiddleType.GPS ? double.tryParse(_radiusController.text) : null,
         backgroundImagePath: _isRiddle && _riddleType == RiddleType.GPS ? _backgroundImagePath : null,
         itemInteractions: _itemInteractions,
+        pathSteps: _isRiddle && _riddleType == RiddleType.PATH_DIRECTION ? _pathSteps : [],
       );
 
       final updatedMap = {clue.code: clue};
       Navigator.pop(context, updatedMap);
     }
+  }
+
+  void _addPathStep() {
+    setState(() {
+      _pathSteps.add(PathStep(direction: 'Nord', distance: 10));
+    });
+  }
+
+  void _removePathStep(int index) {
+    setState(() {
+      _pathSteps.removeAt(index);
+    });
+  }
+
+  void _updatePathDirection(int index, String? newDirection) {
+    if (newDirection != null) {
+      setState(() {
+        _pathSteps[index] = PathStep(direction: newDirection, distance: _pathSteps[index].distance);
+      });
+    }
+  }
+
+  void _updatePathDistance(int index, String newDistance) {
+    final distance = int.tryParse(newDistance) ?? 0;
+    _pathSteps[index] = PathStep(direction: _pathSteps[index].direction, distance: distance);
   }
 
   Future<void> _getCurrentLocation() async {
@@ -321,23 +348,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     }
   }
 
-  /// NEUE METHODE: Öffnet den KI-Bildgenerierungsdialog.
-  Future<void> _generateAiImage() async {
-    // Zeigt den Dialog an und wartet auf ein Ergebnis (den Dateipfad)
-    final result = await showDialog<String>(
-      context: context,
-      builder: (_) => AiImageGeneratorDialog(clueService: _clueService),
-      barrierDismissible: false, // Verhindert Schließen durch Klick daneben
-    );
-
-    // Wenn ein Pfad zurückgegeben wurde, wird der Controller aktualisiert
-    if (result != null && mounted) {
-      setState(() {
-        _contentController.text = 'file://$result';
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -408,7 +418,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     isRecording: _isRecording,
                     onPickMedia: _pickMedia,
                     onToggleRecording: _toggleRecording,
-                    onGenerateAiImage: _generateAiImage, // NEU: Callback übergeben
                   ),
                   
                   if (_type == 'image') ...[
@@ -453,6 +462,11 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                       onPickGpsBackgroundImage: _pickGpsBackgroundImage,
                       onRemoveGpsBackgroundImage: () => setState(() => _backgroundImagePath = null),
                       onRewardItemChanged: (itemId) => setState(() => _selectedRewardItemId = itemId),
+                      pathSteps: _pathSteps,
+                      onAddPathStep: _addPathStep,
+                      onRemovePathStep: _removePathStep,
+                      onPathDirectionChanged: _updatePathDirection,
+                      onPathDistanceChanged: _updatePathDistance,
                     ),
 
                   const Divider(height: 40, thickness: 1),

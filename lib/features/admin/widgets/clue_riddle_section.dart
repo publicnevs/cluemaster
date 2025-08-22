@@ -33,6 +33,14 @@ class ClueRiddleSection extends StatelessWidget {
   final String? selectedRewardItemId;
   final List<Item> availableItems;
 
+  // Parameter für die Wegbeschreibung
+  final List<PathStep> pathSteps;
+  final Function(int, String?) onPathDirectionChanged;
+  final Function(int, String) onPathDistanceChanged;
+  final VoidCallback onAddPathStep;
+  final Function(int) onRemovePathStep;
+
+
   // Callbacks
   final Function(RiddleType?) onRiddleTypeChanged;
   final VoidCallback onGetCurrentLocation;
@@ -69,6 +77,11 @@ class ClueRiddleSection extends StatelessWidget {
     required this.onPickGpsBackgroundImage,
     required this.onRemoveGpsBackgroundImage,
     required this.onRewardItemChanged,
+    required this.pathSteps,
+    required this.onPathDirectionChanged,
+    required this.onPathDistanceChanged,
+    required this.onAddPathStep,
+    required this.onRemovePathStep,
   });
 
   @override
@@ -81,7 +94,7 @@ class ClueRiddleSection extends StatelessWidget {
           _buildSectionHeader(context, 'Rätsel-Details'),
           TextFormField(
             controller: questionController,
-            decoration: const InputDecoration(labelText: 'Aufgabenstellung / Frage', hintText: 'z.B. Verbinde die magischen Siegel.'),
+            decoration: const InputDecoration(labelText: 'Aufgabenstellung / Frage', hintText: 'z.B. Folge der alten Piratenkarte!'),
             validator: (v) => (v == null || v.isEmpty) ? 'Aufgabenstellung erforderlich' : null,
           ),
           const SizedBox(height: 16),
@@ -93,12 +106,15 @@ class ClueRiddleSection extends StatelessWidget {
               DropdownMenuItem(value: RiddleType.DECISION, child: Text('Entscheidung (Verzweigung)')),
               DropdownMenuItem(value: RiddleType.GPS, child: Text('GPS-Ort finden')),
               DropdownMenuItem(value: RiddleType.PATTERN_TRACE, child: Text('Muster verbinden')),
+              DropdownMenuItem(value: RiddleType.PATH_DIRECTION, child: Text('Wegbeschreibung (Schatzkarte)')),
             ],
             onChanged: onRiddleTypeChanged,
             decoration: const InputDecoration(labelText: 'Art des Rätsels'),
           ),
           const SizedBox(height: 16),
-          if (riddleType == RiddleType.GPS)
+          if (riddleType == RiddleType.PATH_DIRECTION)
+            _buildPathDirectionRiddleFields(context)
+          else if (riddleType == RiddleType.GPS)
             _buildGpsRiddleFields(context)
           else if (riddleType == RiddleType.DECISION)
             _buildDecisionRiddleFields(context)
@@ -128,10 +144,75 @@ class ClueRiddleSection extends StatelessWidget {
     );
   }
 
+  Widget _buildPathDirectionRiddleFields(BuildContext context) {
+    const directions = ['Nord', 'Nordost', 'Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest'];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Schritte der Wegbeschreibung', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        if (pathSteps.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16.0),
+            child: Center(child: Text('Füge den ersten Schritt hinzu.')),
+          ),
+        ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: pathSteps.length,
+          itemBuilder: (context, index) {
+            return Card(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: DropdownButtonFormField<String>(
+                        value: pathSteps[index].direction,
+                        items: directions.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
+                        onChanged: (value) => onPathDirectionChanged(index, value),
+                        decoration: const InputDecoration(labelText: 'Richtung'),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      flex: 2,
+                      child: TextFormField(
+                        initialValue: pathSteps[index].distance.toString(),
+                        onChanged: (value) => onPathDistanceChanged(index, value),
+                        decoration: const InputDecoration(labelText: 'Distanz (m)'),
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                      onPressed: () => onRemovePathStep(index),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: ElevatedButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('Schritt hinzufügen'),
+            onPressed: onAddPathStep,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildPatternTraceRiddleFields(BuildContext context) {
     return Column(
       children: [
-        // ===== NEU: Visuelle Hilfe für den Admin =====
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(

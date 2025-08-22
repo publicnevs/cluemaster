@@ -1,6 +1,29 @@
 // lib/data/models/clue.dart
 
-// NEU: Eine Klasse, die eine einzelne "Wenn-Dann-Regel" für ein Item definiert.
+// HINZUGEFÜGT: Eine Klasse für einen einzelnen Schritt der Wegbeschreibung
+class PathStep {
+  final String direction; // z.B. "Nord", "Südost"
+  final int distance; // in Metern
+
+  PathStep({required this.direction, required this.distance});
+
+  factory PathStep.fromJson(Map<String, dynamic> json) {
+    return PathStep(
+      direction: json['direction'],
+      distance: json['distance'],
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'direction': direction,
+      'distance': distance,
+    };
+  }
+}
+
+
+// Eine Klasse, die eine einzelne "Wenn-Dann-Regel" für ein Item definiert.
 class ItemInteraction {
   final String itemId; // WENN dieses Item benutzt wird...
   final String successContent; // DANN ist das der neue Inhalt...
@@ -47,6 +70,7 @@ enum RiddleType {
   GPS,
   DECISION,
   PATTERN_TRACE,
+  PATH_DIRECTION, // HINZUGEFÜGT: Der neue Rätseltyp
 }
 
 enum ImageEffect {
@@ -98,9 +122,10 @@ class Clue {
   final String? timedTriggerMessage;
   final String? timedTriggerRewardItemId;
   final String? timedTriggerNextClueCode;
-
-  // HINZUGEFÜGT: Die Liste der möglichen Interaktionen für diesen Clue.
   final List<ItemInteraction> itemInteractions;
+
+  // HINZUGEFÜGT: Das neue Feld für die Wegbeschreibung
+  final List<PathStep> pathSteps;
 
   Clue({
     required this.code,
@@ -135,7 +160,8 @@ class Clue {
     this.timedTriggerRewardItemId,
     this.timedTriggerNextClueCode,
     this.decisionNextClueCodes,
-    this.itemInteractions = const [], // HINZUGEFÜGT
+    this.itemInteractions = const [],
+    this.pathSteps = const [], // HINZUGEFÜGT
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -143,6 +169,8 @@ class Clue {
   bool get isMultipleChoice => isRiddle && riddleType == RiddleType.MULTIPLE_CHOICE;
   bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.DECISION;
   bool get isPatternTraceRiddle => isRiddle && riddleType == RiddleType.PATTERN_TRACE;
+  // HINZUGEFÜGT: Getter für den neuen Typ
+  bool get isPathDirectionRiddle => isRiddle && riddleType == RiddleType.PATH_DIRECTION;
 
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
     return Clue(
@@ -190,10 +218,15 @@ class Clue {
       timedTriggerMessage: json['timedTriggerMessage'],
       timedTriggerRewardItemId: json['timedTriggerRewardItemId'],
       timedTriggerNextClueCode: json['timedTriggerNextClueCode'],
-      // HINZUGEFÜGT: Die Logik zum Einlesen der Interaktionen aus der JSON-Datei.
       itemInteractions: json['itemInteractions'] != null
           ? (json['itemInteractions'] as List)
               .map((interactionJson) => ItemInteraction.fromJson(interactionJson))
+              .toList()
+          : [],
+      // HINZUGEFÜGT: Logik zum Einlesen aus der JSON-Datei
+      pathSteps: json['pathSteps'] != null
+          ? (json['pathSteps'] as List)
+              .map((stepJson) => PathStep.fromJson(stepJson))
               .toList()
           : [],
     );
@@ -232,8 +265,9 @@ class Clue {
       if (timedTriggerMessage != null) 'timedTriggerMessage': timedTriggerMessage,
       if (timedTriggerRewardItemId != null) 'timedTriggerRewardItemId': timedTriggerRewardItemId,
       if (timedTriggerNextClueCode != null) 'timedTriggerNextClueCode': timedTriggerNextClueCode,
-      // HINZUGEFÜGT: Die Logik zum Speichern der Interaktionen in der JSON-Datei.
       'itemInteractions': itemInteractions.map((i) => i.toJson()).toList(),
+      // HINZUGEFÜGT: Logik zum Speichern in der JSON-Datei
+      'pathSteps': pathSteps.map((s) => s.toJson()).toList(),
     };
   }
 }
