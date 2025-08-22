@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'package:clue_master/features/clue/gps_navigation_screen.dart';
+import 'package:clue_master/features/clue/path_direction_screen.dart';
 import 'package:clue_master/features/shared/game_header.dart';
 import 'package:clue_master/features/shared/widgets/pattern_trace_widget.dart';
 import 'package:flutter/material.dart';
@@ -258,7 +259,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     );
   }
   
-  @override
   Widget _buildClueContent() {
     return SafeArea(
       child: Column(
@@ -283,14 +283,11 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    // Zeige den Rätsel-Bereich (für Hints etc.) an, wenn es ein Rätsel ODER eine Interaktion ist.
                     if (widget.clue.isRiddle || _isInteractionPending) ...[
                       const Divider(height: 24, thickness: 1, color: Colors.white24),
                       if (_isSolved && !widget.clue.isDecisionRiddle)
                         _buildRewardWidget()
                       else
-                        // Zeige das volle Rätsel-UI nur an, wenn es ein Text/GPS etc. Rätsel ist.
-                        // Für reine Item-Rätsel reicht der Hint-Bereich.
                         widget.clue.isRiddle ? _buildRiddleWidget() : _buildHintSection(),
                     ]
                   ],
@@ -298,8 +295,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
               ),
             ),
           ),
-          
-          // ==== KORRIGIERTER BUTTON-BEREICH ====
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: _buildBottomButton(),
@@ -309,9 +304,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     );
   }
 
-  // ==== NEUE, VEREINFACHTE METHODE NUR FÜR DEN UNTEREN BUTTON ====
   Widget _buildBottomButton() {
-    // FALL 1: Ungelöstes Item-Rätsel -> Zeige "Gegenstand benutzen"
     if (_isInteractionPending && !_isSolved) {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(
@@ -323,11 +316,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       );
     }
 
-    // FALL 2: Station ist eine reine Info (kein Rätsel) ODER ein beliebiges Rätsel wurde gelöst
-    // -> Zeige den "Weiter"-Button (außer bei Entscheidungen)
     if ((!widget.clue.isRiddle && !_isInteractionPending) || _isSolved) {
       if (widget.clue.isDecisionRiddle) {
-        return const SizedBox.shrink(); // Entscheidungen haben eigene Buttons
+        return const SizedBox.shrink();
       }
       final bool hasNextCode = _isSolved && (widget.clue.nextClueCode?.isNotEmpty ?? false);
       final String buttonText = hasNextCode ? 'Zur nächsten Station' : 'Nächsten Code eingeben';
@@ -344,12 +335,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       );
     }
     
-    // FALL 3: Ein anderes, ungelöstes Rätsel ist aktiv (Text, Muster, etc.)
-    // -> Zeige gar keinen Button hier unten, die Aktionen sind im Rätsel-Widget selbst.
     return const SizedBox.shrink();
   }
-  
-  // --- HIER FOLGT DER REST DER DATEI OHNE ÄNDERUNGEN ---
   
   void _checkAnswer({String? userAnswer, bool? isPatternCorrect}) async {
     bool isCorrect = false;
@@ -378,6 +365,19 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           setState(() => _errorMessage = null);
         }
       });
+    }
+  }
+
+  void _startPathDirectionNavigation() async {
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PathDirectionScreen(clue: widget.clue),
+      ),
+    );
+
+    if (result == true) {
+      await _solveRiddle();
     }
   }
 
@@ -595,6 +595,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
   Widget _buildRiddleWidget() {
     switch (widget.clue.riddleType) {
+      case RiddleType.PATH_DIRECTION:
+        return _buildPathDirectionPrompt();
       case RiddleType.GPS:
         return _buildGpsRiddlePrompt();
       case RiddleType.MULTIPLE_CHOICE:
@@ -607,6 +609,31 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       default:
         return _buildTextualRiddleWidget(isMultipleChoice: false);
     }
+  }
+
+  Widget _buildPathDirectionPrompt() {
+    return Column(
+      children: [
+        MarkdownBody(
+          data: widget.clue.question!,
+          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+            p: const TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+            textAlign: WrapAlignment.center,
+          ),
+        ),
+        const SizedBox(height: 24),
+        ElevatedButton.icon(
+          icon: const Icon(Icons.explore_outlined),
+          label: const Text('Schatzkarte ansehen'),
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            textStyle: const TextStyle(fontSize: 16),
+          ),
+          onPressed: _startPathDirectionNavigation,
+        ),
+      ],
+    );
   }
 
   Widget _buildPatternTraceRiddleWidget() {
