@@ -25,6 +25,8 @@ class ClueRiddleSection extends StatelessWidget {
   final TextEditingController longitudeController;
   final TextEditingController radiusController;
   final TextEditingController rewardTextController;
+  // NEU: Controller für den AR-Text
+  final TextEditingController arTextToShowController;
 
   // State Variables
   final RiddleType riddleType;
@@ -32,6 +34,8 @@ class ClueRiddleSection extends StatelessWidget {
   final String? backgroundImagePath;
   final String? selectedRewardItemId;
   final List<Item> availableItems;
+  // NEU: Pfad für das AR-Marker-Bild
+  final String? arMarkerImagePath;
 
   // Callbacks
   final Function(RiddleType?) onRiddleTypeChanged;
@@ -39,6 +43,10 @@ class ClueRiddleSection extends StatelessWidget {
   final VoidCallback onPickGpsBackgroundImage;
   final VoidCallback onRemoveGpsBackgroundImage;
   final Function(String?) onRewardItemChanged;
+  // NEU: Callbacks für das AR-Rätsel
+  final VoidCallback onPickArMarkerImage;
+  final VoidCallback onRemoveArMarkerImage;
+
 
   const ClueRiddleSection({
     super.key,
@@ -69,6 +77,11 @@ class ClueRiddleSection extends StatelessWidget {
     required this.onPickGpsBackgroundImage,
     required this.onRemoveGpsBackgroundImage,
     required this.onRewardItemChanged,
+    // NEU: Parameter im Konstruktor
+    required this.arTextToShowController,
+    this.arMarkerImagePath,
+    required this.onPickArMarkerImage,
+    required this.onRemoveArMarkerImage,
   });
 
   @override
@@ -81,7 +94,7 @@ class ClueRiddleSection extends StatelessWidget {
           _buildSectionHeader(context, 'Rätsel-Details'),
           TextFormField(
             controller: questionController,
-            decoration: const InputDecoration(labelText: 'Aufgabenstellung / Frage', hintText: 'z.B. Verbinde die magischen Siegel.'),
+            decoration: const InputDecoration(labelText: 'Aufgabenstellung / Frage', hintText: 'z.B. Finde das Wappen und scanne es.'),
             validator: (v) => (v == null || v.isEmpty) ? 'Aufgabenstellung erforderlich' : null,
           ),
           const SizedBox(height: 16),
@@ -93,17 +106,22 @@ class ClueRiddleSection extends StatelessWidget {
               DropdownMenuItem(value: RiddleType.DECISION, child: Text('Entscheidung (Verzweigung)')),
               DropdownMenuItem(value: RiddleType.GPS, child: Text('GPS-Ort finden')),
               DropdownMenuItem(value: RiddleType.PATTERN_TRACE, child: Text('Muster verbinden')),
+              // NEU: AR-Rätsel als Option
+              DropdownMenuItem(value: RiddleType.AR_MARKER, child: Text('AR-Marker-Rätsel')),
             ],
             onChanged: onRiddleTypeChanged,
             decoration: const InputDecoration(labelText: 'Art des Rätsels'),
           ),
           const SizedBox(height: 16),
+          // NEU: Logik zur Anzeige der AR-Felder
           if (riddleType == RiddleType.GPS)
             _buildGpsRiddleFields(context)
           else if (riddleType == RiddleType.DECISION)
             _buildDecisionRiddleFields(context)
           else if (riddleType == RiddleType.PATTERN_TRACE)
             _buildPatternTraceRiddleFields(context)
+          else if (riddleType == RiddleType.AR_MARKER)
+            _buildArMarkerRiddleFields(context)
           else
             _buildTextRiddleFields(context),
           const Divider(height: 40, thickness: 1),
@@ -128,7 +146,63 @@ class ClueRiddleSection extends StatelessWidget {
     );
   }
 
+  // ============================================================
+  // NEUE METHODE: Baut die UI für das AR-Rätsel
+  // ============================================================
+  Widget _buildArMarkerRiddleFields(BuildContext context) {
+    final hasImage = arMarkerImagePath != null && arMarkerImagePath!.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text("Konfiguration des AR-Markers", style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: arTextToShowController,
+          decoration: const InputDecoration(
+            labelText: 'Text, der in AR erscheinen soll',
+            hintText: 'z.B. der nächste Code wie KRYPTA',
+          ),
+          validator: (v) => (v == null || v.isEmpty) ? 'Ein anzuzeigender Text ist erforderlich.' : null,
+        ),
+        const SizedBox(height: 24),
+        if (hasImage)
+          Center(
+            child: Column(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8.0),
+                  child: Image.file(
+                    File(arMarkerImagePath!),
+                    height: 150,
+                    width: 150,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  label: const Text('Marker-Bild entfernen', style: TextStyle(color: Colors.redAccent)),
+                  onPressed: onRemoveArMarkerImage,
+                ),
+              ],
+            ),
+          )
+        else
+          Center(
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              label: const Text('Marker-Bild auswählen (.jpg, .png)'),
+              onPressed: onPickArMarkerImage,
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ... (Der Rest der Datei mit den anderen _build... Methoden bleibt unverändert)
+
   Widget _buildPatternTraceRiddleFields(BuildContext context) {
+    // ... (unverändert)
     return Column(
       children: [
         // ===== NEU: Visuelle Hilfe für den Admin =====
@@ -171,7 +245,8 @@ class ClueRiddleSection extends StatelessWidget {
   }
 
   Widget _buildGpsRiddleFields(BuildContext context) {
-    return Column(
+    // ... (unverändert)
+     return Column(
       children: [
         TextFormField(
           controller: latitudeController,
@@ -210,6 +285,7 @@ class ClueRiddleSection extends StatelessWidget {
   }
 
   Widget _buildGpsBackgroundSection(BuildContext context) {
+    // ... (unverändert)
     final hasImage = backgroundImagePath != null && backgroundImagePath!.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(top: 24.0),
@@ -260,6 +336,7 @@ class ClueRiddleSection extends StatelessWidget {
   }
 
   Widget _buildDecisionRiddleFields(BuildContext context) {
+    // ... (unverändert)
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -277,7 +354,8 @@ class ClueRiddleSection extends StatelessWidget {
   }
 
   Widget _buildDecisionOptionRow(int number, TextEditingController optionController, TextEditingController codeController) {
-    return Padding(
+    // ... (unverändert)
+     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,6 +393,7 @@ class ClueRiddleSection extends StatelessWidget {
   }
 
   Widget _buildTextRiddleFields(BuildContext context) {
+    // ... (unverändert)
     return Column(
       children: [
         TextFormField(
@@ -335,6 +414,7 @@ class ClueRiddleSection extends StatelessWidget {
   }
 
   Widget _buildMultipleChoiceFields(BuildContext context) {
+    // ... (unverändert)
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 8),
       Text('Multiple-Choice Optionen', style: Theme.of(context).textTheme.bodySmall),
@@ -355,6 +435,7 @@ class ClueRiddleSection extends StatelessWidget {
     required String? currentValue,
     required ValueChanged<String?> onChanged,
   }) {
+    // ... (unverändert)
     final items = List<Item>.from(availableItems)
       ..sort((a, b) => a.name.compareTo(b.name));
 
@@ -385,6 +466,7 @@ class ClueRiddleSection extends StatelessWidget {
   }
 
   Widget _buildSectionHeader(BuildContext context, String title) {
+    // ... (unverändert)
     return Padding(
       padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
       child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)),

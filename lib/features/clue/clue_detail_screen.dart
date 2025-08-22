@@ -1,6 +1,7 @@
 // lib/features/clue/clue_detail_screen.dart
 
 import 'dart:async';
+import 'package:clue_master/features/clue/ar_puzzle_screen.dart'; // NEUER IMPORT
 import 'package:clue_master/features/clue/gps_navigation_screen.dart';
 import 'package:clue_master/features/shared/game_header.dart';
 import 'package:clue_master/features/shared/widgets/pattern_trace_widget.dart';
@@ -37,7 +38,7 @@ class ClueDetailScreen extends StatefulWidget {
 class _ClueDetailScreenState extends State<ClueDetailScreen> {
   final _answerController = TextEditingController();
   final _clueService = ClueService();
-  final _scrollController = ScrollController(); // Controller für das Scrollen
+  final _scrollController = ScrollController();
   final _soundService = SoundService();
 
   Map<String, Item> _allAvailableItems = {};
@@ -77,16 +78,72 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     });
   }
 
+  // ... (dispose und alle anderen Methoden bis _buildRiddleWidget bleiben unverändert)
   @override
   void dispose() {
     _answerController.dispose();
-    _scrollController.dispose(); // Controller entsorgen
+    _scrollController.dispose();
     _soundService.dispose();
     _stopwatchTimer?.cancel();
     _hint2Timer?.cancel();
     super.dispose();
   }
 
+  Widget _buildRiddleWidget() {
+    switch (widget.clue.riddleType) {
+      case RiddleType.GPS:
+        return _buildGpsRiddlePrompt();
+      case RiddleType.MULTIPLE_CHOICE:
+        return _buildTextualRiddleWidget(isMultipleChoice: true);
+      case RiddleType.DECISION:
+        return _buildDecisionRiddleWidget();
+      case RiddleType.PATTERN_TRACE:
+        return _buildPatternTraceRiddleWidget();
+      // NEU: Case für das AR-Rätsel
+      case RiddleType.AR_MARKER:
+        return _buildArRiddlePrompt();
+      case RiddleType.TEXT:
+      default:
+        return _buildTextualRiddleWidget(isMultipleChoice: false);
+    }
+  }
+
+  // ============================================================
+  // NEUE METHODE: Baut den Start-Button für das AR-Rätsel
+  // ============================================================
+  Widget _buildArRiddlePrompt() {
+    return Column(
+      children: [
+        MarkdownBody(
+          data: widget.clue.question!,
+          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+            p: const TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+            textAlign: WrapAlignment.center,
+          ),
+        ),
+        const SizedBox(height: 24),
+        ElevatedButton.icon(
+          icon: const Icon(Icons.camera_alt_outlined),
+          label: const Text('AR-Scanner starten'),
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            textStyle: const TextStyle(fontSize: 16),
+          ),
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ARPuzzleScreen(clue: widget.clue),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+  
+  // ... (Rest der Datei bleibt unverändert)
   Future<void> _loadAllItems() async {
     final globalItems = await _clueService.loadGlobalItems();
     final huntItems = widget.hunt.items;
@@ -194,8 +251,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         _isSolved = true;
       });
 
-      // --- NEU: Automatisches Scrollen ---
-      // Kurze Verzögerung, damit das UI Zeit hat, sich neu aufzubauen
       Future.delayed(const Duration(milliseconds: 300), () {
         if (mounted && _scrollController.hasClients) {
           _scrollController.animateTo(
@@ -444,22 +499,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         ),
       ),
     );
-  }
-
-  Widget _buildRiddleWidget() {
-    switch (widget.clue.riddleType) {
-      case RiddleType.GPS:
-        return _buildGpsRiddlePrompt();
-      case RiddleType.MULTIPLE_CHOICE:
-        return _buildTextualRiddleWidget(isMultipleChoice: true);
-      case RiddleType.DECISION:
-        return _buildDecisionRiddleWidget();
-      case RiddleType.PATTERN_TRACE:
-        return _buildPatternTraceRiddleWidget();
-      case RiddleType.TEXT:
-      default:
-        return _buildTextualRiddleWidget(isMultipleChoice: false);
-    }
   }
 
   Widget _buildPatternTraceRiddleWidget() {

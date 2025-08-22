@@ -24,7 +24,8 @@ dependencies:
   #ndef_record: ^1.2.1
 
  # NEU: Abhängigkeit für die AR-Funktionalität
-  ar_flutter_plugin: ^0.7.3
+  #ar_flutter_plugin: ^0.7.3
+  ar_quido: ^0.3.0
   
   # Bildbearbeitung und UI
   image: ^4.3.0

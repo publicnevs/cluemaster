@@ -5,7 +5,8 @@ enum RiddleType {
   MULTIPLE_CHOICE,
   GPS,
   DECISION,
-  PATTERN_TRACE, // NEU: Der Rätseltyp für das Muster-Rätsel
+  PATTERN_TRACE,
+  AR_MARKER, // NEU: Der Rätseltyp für unser AR-Rätsel
 }
 
 enum ImageEffect {
@@ -25,7 +26,7 @@ enum TextEffect {
 
 class Clue {
   final String code;
-  final String? name; // NEU: Optionaler Name für die Station
+  final String? name;
   bool solved;
   bool hasBeenViewed;
   DateTime? viewedTimestamp;
@@ -58,9 +59,13 @@ class Clue {
   final String? timedTriggerRewardItemId;
   final String? timedTriggerNextClueCode;
 
+  // NEU: Felder für das AR-Rätsel
+  final String? arMarkerImagePath;
+  final String? arTextToShow;
+
   Clue({
     required this.code,
-    this.name, // NEU im Konstruktor
+    this.name,
     this.solved = false,
     this.hasBeenViewed = false,
     this.viewedTimestamp,
@@ -91,6 +96,9 @@ class Clue {
     this.timedTriggerRewardItemId,
     this.timedTriggerNextClueCode,
     this.decisionNextClueCodes,
+    // NEU: Felder im Konstruktor
+    this.arMarkerImagePath,
+    this.arTextToShow,
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -98,11 +106,13 @@ class Clue {
   bool get isMultipleChoice => isRiddle && riddleType == RiddleType.MULTIPLE_CHOICE;
   bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.DECISION;
   bool get isPatternTraceRiddle => isRiddle && riddleType == RiddleType.PATTERN_TRACE;
+  // NEU: Eigenschaft für AR-Rätsel
+  bool get isArRiddle => isRiddle && riddleType == RiddleType.AR_MARKER;
 
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
     return Clue(
       code: code,
-      name: json['name'], // NEU
+      name: json['name'],
       solved: json['solved'] ?? false,
       hasBeenViewed: json['hasBeenViewed'] ?? false,
       viewedTimestamp: json['viewedTimestamp'] != null
@@ -145,12 +155,15 @@ class Clue {
       timedTriggerMessage: json['timedTriggerMessage'],
       timedTriggerRewardItemId: json['timedTriggerRewardItemId'],
       timedTriggerNextClueCode: json['timedTriggerNextClueCode'],
+      // NEU: Liest die AR-Felder aus der JSON
+      arMarkerImagePath: json['arMarkerImagePath'],
+      arTextToShow: json['arTextToShow'],
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'name': name, // NEU
+      'name': name,
       'solved': solved,
       'hasBeenViewed': hasBeenViewed,
       if (viewedTimestamp != null) 'viewedTimestamp': viewedTimestamp!.toIso8601String(),
@@ -181,6 +194,9 @@ class Clue {
       if (timedTriggerMessage != null) 'timedTriggerMessage': timedTriggerMessage,
       if (timedTriggerRewardItemId != null) 'timedTriggerRewardItemId': timedTriggerRewardItemId,
       if (timedTriggerNextClueCode != null) 'timedTriggerNextClueCode': timedTriggerNextClueCode,
+      // NEU: Schreibt die AR-Felder in die JSON (falls sie nicht null sind)
+      if (arMarkerImagePath != null) 'arMarkerImagePath': arMarkerImagePath,
+      if (arTextToShow != null) 'arTextToShow': arTextToShow,
     };
   }
 }
