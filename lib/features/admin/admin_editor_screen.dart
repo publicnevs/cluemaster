@@ -11,8 +11,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../core/services/clue_service.dart';
-import '../../data/models/clue.dart';
+// HIER IST DIE KORREKTUR: Beide fehlenden Imports wurden hinzugefügt.
+import 'package:clue_master/core/services/clue_service.dart';
+import '../../data/models/clue.dart'; 
 import '../../data/models/item.dart';
 import 'widgets/clue_content_section.dart';
 import 'widgets/clue_riddle_section.dart';
@@ -83,6 +84,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   String? _backgroundImagePath;
   bool _isFinalClue = false;
 
+  List<ItemInteraction> _itemInteractions = [];
+
   @override
   void initState() {
     super.initState();
@@ -107,6 +110,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     _backgroundImagePath = clue.backgroundImagePath;
     _selectedRequiredItemId = clue.requiredItemId;
     _isFinalClue = clue.isFinalClue;
+    _itemInteractions = clue.itemInteractions.map((i) => ItemInteraction.fromJson(i.toJson())).toList();
 
     if (clue.isRiddle) {
       _questionController.text = clue.question!;
@@ -233,6 +237,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         longitude: _isRiddle && _riddleType == RiddleType.GPS ? double.tryParse(_longitudeController.text) : null,
         radius: _isRiddle && _riddleType == RiddleType.GPS ? double.tryParse(_radiusController.text) : null,
         backgroundImagePath: _isRiddle && _riddleType == RiddleType.GPS ? _backgroundImagePath : null,
+        itemInteractions: _itemInteractions,
       );
 
       final updatedMap = {clue.code: clue};
@@ -297,6 +302,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     final newPath = path.join(dir.path, fileName);
     await File(originalPath).copy(newPath);
     if (mounted) {
+      // ÄNDERUNG: setState hier ist wichtig, damit der Controller-Text im UI aktualisiert wird
       setState(() => controller.text = 'file://$newPath');
     }
   }
@@ -371,7 +377,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                   ],
                   
                   const Divider(height: 40, thickness: 1),
-                  _buildSectionHeader('Stations-Inhalt'),
                   ClueContentSection(
                     type: _type,
                     onTypeChanged: (value) => setState(() {
@@ -389,6 +394,11 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     onToggleRecording: _toggleRecording,
                   ),
                   
+                  if (_type == 'image') ...[
+                    const Divider(height: 40, thickness: 1),
+                    _buildItemInteractionsSection(),
+                  ],
+
                   const Divider(height: 40, thickness: 1),
                   CheckboxListTile(
                     title: const Text('Optionalen Rätseltyp hinzufügen'),
@@ -440,6 +450,180 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
               ),
             ),
     );
+  }
+
+  Widget _buildItemInteractionsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader('Interaktive Gegenstände (Optional)'),
+        Text(
+          'Definiere hier, was passiert, wenn ein Spieler einen Gegenstand auf dieses Bild anwendet.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 16),
+        if (_itemInteractions.isEmpty)
+          const Center(child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 8.0),
+            child: Text('Noch keine Interaktionen definiert.'),
+          )),
+        ..._itemInteractions.map((interaction) {
+          final item = _allItems.firstWhere((i) => i.id == interaction.itemId, orElse: () => Item(id: '?', name: 'Unbekannt', thumbnailPath: '', contentType: ItemContentType.text, content: ''));
+          return Card(
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            child: ListTile(
+              leading: const Icon(Icons.touch_app_outlined),
+              title: Text('Wenn benutzt: "${item.name}"'),
+              subtitle: Text('Neuer Inhalt: ${interaction.successContent.split('/').last}'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.edit_note_outlined),
+                    onPressed: () => _showInteractionEditorDialog(existingInteraction: interaction),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    onPressed: () => setState(() => _itemInteractions.remove(interaction)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
+        const SizedBox(height: 16),
+        Center(
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('Interaktion hinzufügen'),
+            onPressed: () => _showInteractionEditorDialog(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showInteractionEditorDialog({ItemInteraction? existingInteraction}) async {
+    final isEditing = existingInteraction != null;
+    
+    String? selectedItemId = isEditing ? existingInteraction.itemId : null;
+    final successContentController = TextEditingController(text: isEditing ? existingInteraction.successContent : '');
+    final successDescriptionController = TextEditingController(text: isEditing ? existingInteraction.successDescription : '');
+    final failureMessageController = TextEditingController(text: isEditing ? existingInteraction.failureMessage : '');
+    String successContentType = isEditing ? existingInteraction.successContentType : 'image';
+
+    Future<void> pickSuccessImage(ImageSource source) async {
+      final XFile? mediaFile = await _imagePicker.pickImage(source: source);
+      if (mediaFile != null) {
+        await _saveMediaFile(mediaFile.path, mediaFile.name, successContentController);
+      }
+    }
+
+    final result = await showDialog<ItemInteraction?>(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(isEditing ? 'Interaktion bearbeiten' : 'Neue Interaktion'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      value: selectedItemId,
+                      items: _allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
+                      onChanged: (value) => setDialogState(() => selectedItemId = value),
+                      decoration: const InputDecoration(labelText: 'Auslöser-Item'),
+                    ),
+                    const SizedBox(height: 24),
+                    const Text('Ergebnis bei Erfolg', style: TextStyle(fontWeight: FontWeight.bold)),
+                    DropdownButtonFormField<String>(
+                      value: successContentType,
+                      items: const [
+                        DropdownMenuItem(value: 'image', child: Text('Neues Bild')),
+                        DropdownMenuItem(value: 'text', child: Text('Neuer Text')),
+                      ],
+                      onChanged: (value) => setDialogState(() => successContentType = value!),
+                      decoration: const InputDecoration(labelText: 'Neuer Inhaltstyp'),
+                    ),
+                    
+                    if (successContentType == 'image')
+                      Column(
+                        children: [
+                          TextFormField(
+                            controller: successContentController,
+                            readOnly: true,
+                            decoration: const InputDecoration(labelText: 'Neuer Bildpfad'),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              IconButton(icon: const Icon(Icons.photo_library), tooltip: 'Galerie', onPressed: () => pickSuccessImage(ImageSource.gallery)),
+                              IconButton(icon: const Icon(Icons.camera_alt), tooltip: 'Kamera', onPressed: () => pickSuccessImage(ImageSource.camera)),
+                            ],
+                          )
+                        ],
+                      )
+                    else 
+                      TextFormField(
+                        controller: successContentController,
+                        decoration: const InputDecoration(labelText: 'Neuer Text'),
+                      ),
+
+                    TextFormField(
+                      controller: successDescriptionController,
+                      decoration: const InputDecoration(labelText: 'Neue Beschreibung (optional)'),
+                    ),
+                    const SizedBox(height: 24),
+                    const Text('Ergebnis bei Misserfolg (Optional)', style: TextStyle(fontWeight: FontWeight.bold)),
+                    TextFormField(
+                      controller: failureMessageController,
+                      decoration: const InputDecoration(labelText: 'Fehlermeldung'),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
+                ElevatedButton(
+                  onPressed: () {
+                    if (selectedItemId == null || successContentController.text.isEmpty) {
+                       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('Bitte Item und Erfolgs-Inhalt festlegen.'),
+                        backgroundColor: Colors.red,
+                      ));
+                      return;
+                    }
+                    final newInteraction = ItemInteraction(
+                      itemId: selectedItemId!,
+                      successContent: successContentController.text,
+                      successContentType: successContentType,
+                      failureMessage: failureMessageController.text.trim().isEmpty ? null : failureMessageController.text.trim(),
+                      successDescription: successDescriptionController.text.trim().isEmpty ? null : successDescriptionController.text.trim(),
+                    );
+                    Navigator.pop(context, newInteraction);
+                  },
+                  child: const Text('Speichern'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (result != null) {
+      setState(() {
+        if (isEditing) {
+          final index = _itemInteractions.indexOf(existingInteraction);
+          if (index != -1) _itemInteractions[index] = result;
+        } else {
+          _itemInteractions.add(result);
+        }
+      });
+    }
   }
 
   Widget _buildSectionHeader(String title) {

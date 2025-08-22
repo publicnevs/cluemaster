@@ -1,11 +1,52 @@
 // lib/data/models/clue.dart
 
+// NEU: Eine Klasse, die eine einzelne "Wenn-Dann-Regel" für ein Item definiert.
+class ItemInteraction {
+  final String itemId; // WENN dieses Item benutzt wird...
+  final String successContent; // DANN ist das der neue Inhalt...
+  final String successContentType; // ...vom Typ 'image' oder 'text'.
+  final String? successDescription; // Optional: Ein neuer Beschreibungstext.
+  final String? failureMessage; // Optional: Eine Nachricht für falsche Items.
+  bool hasBeenUsed; // Speichert, ob diese Interaktion schon ausgelöst wurde.
+
+  ItemInteraction({
+    required this.itemId,
+    required this.successContent,
+    required this.successContentType,
+    this.successDescription,
+    this.failureMessage,
+    this.hasBeenUsed = false,
+  });
+
+  factory ItemInteraction.fromJson(Map<String, dynamic> json) {
+    return ItemInteraction(
+      itemId: json['itemId'],
+      successContent: json['successContent'],
+      successContentType: json['successContentType'],
+      successDescription: json['successDescription'],
+      failureMessage: json['failureMessage'],
+      hasBeenUsed: json['hasBeenUsed'] ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'itemId': itemId,
+      'successContent': successContent,
+      'successContentType': successContentType,
+      'successDescription': successDescription,
+      'failureMessage': failureMessage,
+      'hasBeenUsed': hasBeenUsed,
+    };
+  }
+}
+
 enum RiddleType {
   TEXT,
   MULTIPLE_CHOICE,
   GPS,
   DECISION,
-  PATTERN_TRACE, // NEU: Der Rätseltyp für das Muster-Rätsel
+  PATTERN_TRACE,
 }
 
 enum ImageEffect {
@@ -25,7 +66,7 @@ enum TextEffect {
 
 class Clue {
   final String code;
-  final String? name; // NEU: Optionaler Name für die Station
+  final String? name;
   bool solved;
   bool hasBeenViewed;
   DateTime? viewedTimestamp;
@@ -39,7 +80,7 @@ class Clue {
   final String? question;
   final RiddleType riddleType;
   final String? answer;
-  final String? patternAnswer; 
+  final String? patternAnswer;
   final List<String>? options;
   final String? hint1;
   final String? hint2;
@@ -58,9 +99,12 @@ class Clue {
   final String? timedTriggerRewardItemId;
   final String? timedTriggerNextClueCode;
 
+  // HINZUGEFÜGT: Die Liste der möglichen Interaktionen für diesen Clue.
+  final List<ItemInteraction> itemInteractions;
+
   Clue({
     required this.code,
-    this.name, // NEU im Konstruktor
+    this.name,
     this.solved = false,
     this.hasBeenViewed = false,
     this.viewedTimestamp,
@@ -91,6 +135,7 @@ class Clue {
     this.timedTriggerRewardItemId,
     this.timedTriggerNextClueCode,
     this.decisionNextClueCodes,
+    this.itemInteractions = const [], // HINZUGEFÜGT
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -102,7 +147,7 @@ class Clue {
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
     return Clue(
       code: code,
-      name: json['name'], // NEU
+      name: json['name'],
       solved: json['solved'] ?? false,
       hasBeenViewed: json['hasBeenViewed'] ?? false,
       viewedTimestamp: json['viewedTimestamp'] != null
@@ -145,12 +190,18 @@ class Clue {
       timedTriggerMessage: json['timedTriggerMessage'],
       timedTriggerRewardItemId: json['timedTriggerRewardItemId'],
       timedTriggerNextClueCode: json['timedTriggerNextClueCode'],
+      // HINZUGEFÜGT: Die Logik zum Einlesen der Interaktionen aus der JSON-Datei.
+      itemInteractions: json['itemInteractions'] != null
+          ? (json['itemInteractions'] as List)
+              .map((interactionJson) => ItemInteraction.fromJson(interactionJson))
+              .toList()
+          : [],
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'name': name, // NEU
+      'name': name,
       'solved': solved,
       'hasBeenViewed': hasBeenViewed,
       if (viewedTimestamp != null) 'viewedTimestamp': viewedTimestamp!.toIso8601String(),
@@ -181,6 +232,8 @@ class Clue {
       if (timedTriggerMessage != null) 'timedTriggerMessage': timedTriggerMessage,
       if (timedTriggerRewardItemId != null) 'timedTriggerRewardItemId': timedTriggerRewardItemId,
       if (timedTriggerNextClueCode != null) 'timedTriggerNextClueCode': timedTriggerNextClueCode,
+      // HINZUGEFÜGT: Die Logik zum Speichern der Interaktionen in der JSON-Datei.
+      'itemInteractions': itemInteractions.map((i) => i.toJson()).toList(),
     };
   }
 }
