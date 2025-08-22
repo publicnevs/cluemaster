@@ -4,12 +4,17 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:archive/archive_io.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../data/models/hunt_progress.dart';
+import 'api_keys.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/item.dart';
@@ -20,17 +25,15 @@ class ClueService {
   static const String _progressHistoryFileName = 'progress_history.json';
   static const String _ongoingProgressFileName = 'ongoing_progress.json';
   static const String _globalItemsFileName = 'global_items.json';
+  static const _uuid = Uuid();
 
-  // ============================================================
-  // NEU: Liste der globalen Standard-Werkzeuge
-  // ============================================================
   static final List<Item> _defaultGlobalItems = [
     Item(
       id: 'tool_flashlight',
       name: 'Taschenlampe',
       thumbnailPath: 'assets/items/placeholder.png',
       contentType: ItemContentType.interactive_widget,
-      content: 'flashlight', // Kennung für das Widget
+      content: 'flashlight',
       description: 'Ein helles LED-Licht, um dunkle Ecken zu erleuchten.',
       itemCategory: ItemCategory.INTERACTIVE,
     ),
@@ -39,7 +42,7 @@ class ClueService {
       name: 'Caesar-Chiffre',
       thumbnailPath: 'assets/items/placeholder.png',
       contentType: ItemContentType.interactive_widget,
-      content: 'caesar_cipher', // Kennung für das Widget
+      content: 'caesar_cipher',
       description: 'Ein Werkzeug zum Ver- und Entschlüsseln von Caesar-Chiffren.',
       itemCategory: ItemCategory.INTERACTIVE,
     ),
@@ -48,13 +51,11 @@ class ClueService {
       name: 'Morse-Alphabet',
       thumbnailPath: 'assets/items/placeholder.png',
       contentType: ItemContentType.text,
-      content: 'A=.- B=-... C=-.-. ...', // Inhalt ist hier nur symbolisch
+      content: 'A=.- B=-... C=-.-. ...',
       description: 'Eine Referenztabelle für das internationale Morse-Alphabet.',
       itemCategory: ItemCategory.INFO,
     ),
   ];
-
-  // --- Methoden für Missionen ---
 
   Future<List<Hunt>> loadHunts() async {
     final dir = await getApplicationDocumentsDirectory();
@@ -100,8 +101,6 @@ class ClueService {
     }
   }
   
-  // --- Methoden für Spielstände ---
-
   Future<Map<String, HuntProgress>> loadOngoingProgress() async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_ongoingProgressFileName');
@@ -130,8 +129,6 @@ class ClueService {
     debugPrint("💾 Laufende Spielstände gespeichert.");
   }
 
-  // --- Methoden für Statistik-Historie ---
-
   Future<void> saveHuntProgressToHistory(HuntProgress progress) async {
     final allProgress = await loadHuntProgressHistory();
     allProgress.add(progress);
@@ -158,11 +155,6 @@ class ClueService {
     }
   }
 
-  // ============================================================
-  // METHODEN FÜR GLOBALE ITEMS (mit automatischer Erstellung)
-  // ============================================================
-
-  /// Lädt die Liste der globalen Items und stellt sicher, dass die Standard-Werkzeuge existieren.
   Future<List<Item>> loadGlobalItems() async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_globalItemsFileName');
@@ -176,20 +168,18 @@ class ClueService {
         }
       }
       
-      // NEU: Sicherstellen, dass Standard-Items vorhanden sind
       bool wasModified = await _ensureDefaultGlobalItems(items);
       if (wasModified) {
-        await saveGlobalItems(items); // Speichern, falls neue Items hinzugefügt wurden
+        await saveGlobalItems(items);
       }
 
       return items;
     } catch (e) {
       debugPrint("❌ Fehler beim Laden der globalen Items: $e");
-      return []; // Im Fehlerfall eine leere Liste zurückgeben
+      return [];
     }
   }
 
-  /// Speichert die Liste der globalen Items.
   Future<void> saveGlobalItems(List<Item> items) async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_globalItemsFileName');
@@ -199,8 +189,6 @@ class ClueService {
     debugPrint("💾 Globale Werkzeugkiste gespeichert.");
   }
 
-  /// Stellt sicher, dass die Standard-Items in der Liste vorhanden sind.
-  /// Gibt `true` zurück, wenn die Liste modifiziert wurde.
   Future<bool> _ensureDefaultGlobalItems(List<Item> existingItems) async {
     bool modified = false;
     final existingIds = existingItems.map((item) => item.id).toSet();
@@ -214,8 +202,6 @@ class ClueService {
     }
     return modified;
   }
-
-
   // --- Methoden für Import & Export ---
   
   Future<void> exportHunt(Hunt hunt, BuildContext context) async {
@@ -270,11 +256,18 @@ class ClueService {
       await exportFile.writeAsBytes(zipData);
 
       final box = context.findRenderObject() as RenderBox?;
-      await Share.shareXFiles(
-        [XFile(exportFile.path)],
-        text: 'Hier ist die Mission "${hunt.name}"!',
-        sharePositionOrigin: box!.localToGlobal(Offset.zero) & box.size,
-      );
+      if (box != null) {
+        await Share.shareXFiles(
+          [XFile(exportFile.path)],
+          text: 'Hier ist die Mission "${hunt.name}"!',
+          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+        );
+      } else {
+        await Share.shareXFiles(
+          [XFile(exportFile.path)],
+          text: 'Hier ist die Mission "${hunt.name}"!',
+        );
+      }
     } catch (e) {
       debugPrint("❌ Fehler beim Exportieren der Jagd: $e");
       rethrow;
@@ -390,5 +383,76 @@ class ClueService {
     final settings = {'admin_password': password};
     await file.writeAsString(jsonEncode(settings));
     debugPrint("🔑 Admin-Passwort aktualisiert.");
+  }
+/// **TEXT-ASSISTENT:** Generiert eine komplette Mission basierend auf einem Prompt.
+  Future<String?> generateMissionWithAi(String prompt) async {
+    if (geminiApiKey.isEmpty || geminiApiKey == "DEIN_GEMINI_API_KEY") {
+      throw Exception('Gemini API Key ist nicht konfiguriert.');
+    }
+    
+    final model = GenerativeModel(model: 'gemini-1.5-flash-latest', apiKey: geminiApiKey);
+    final content = [Content.text(prompt)];
+    
+    try {
+      final response = await model.generateContent(content);
+      return response.text;
+    } catch (e) {
+      debugPrint("❌ Fehler beim Generieren der Mission: $e");
+      rethrow;
+    }
+  }
+
+  /// **BILD-KÜNSTLER (DALL-E 2):** Generiert ein Bild, speichert es und gibt die Datei zurück.
+  Future<File?> generateAndSaveImage(String prompt) async {
+    debugPrint("🤖 Starte DALL-E 2 Bildgenerierung für Prompt: '$prompt'");
+
+    // Liest den Schlüssel sicher aus der .env-Datei
+    final openAiApiKey = dotenv.env['OPENAI_API_KEY'];
+
+    if (openAiApiKey == null || openAiApiKey.isEmpty) {
+      throw Exception('OpenAI API Key nicht in .env-Datei gefunden.');
+    }
+
+    final url = Uri.parse('https://api.openai.com/v1/images/generations');
+
+    final requestBody = jsonEncode({
+      "model": "dall-e-2", // Günstigstes Modell
+      "prompt": prompt,
+      "n": 1,
+      "size": "1024x1024", // Standard-Qualität
+      "response_format": "b64_json"
+    });
+
+    try {
+      final response = await http.post(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $openAiApiKey',
+        },
+        body: requestBody,
+      );
+
+      if (response.statusCode == 200) {
+        final responseBody = jsonDecode(response.body);
+        
+        final imageBase64 = responseBody['data'][0]['b64_json'];
+        final imageBytes = base64Decode(imageBase64);
+        
+        final dir = await getApplicationDocumentsDirectory();
+        final fileName = 'ki-bild-${_uuid.v4()}.png';
+        final imageFile = File('${dir.path}/$fileName');
+        await imageFile.writeAsBytes(imageBytes);
+        
+        debugPrint("🖼️ DALL-E 2-Bild erfolgreich gespeichert unter: ${imageFile.path}");
+        return imageFile;
+
+      } else {
+        throw Exception('OpenAI API-Fehler (${response.statusCode}): ${response.body}');
+      }
+    } catch (e) {
+      debugPrint("❌ Fehler bei der KI-Bildgenerierung: $e");
+      rethrow;
+    }
   }
 }

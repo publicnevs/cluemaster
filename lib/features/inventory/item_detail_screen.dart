@@ -75,12 +75,14 @@ class ItemDetailScreen extends StatelessWidget {
     );
   }
 
-  // FINALE KORREKTUR: Baut alle Widgets direkt, ohne Dummy-Clue
+  /// Baut das Haupt-Widget für den Item-Inhalt, inklusive der globalen Werkzeuge.
   Widget _buildMediaWidgetForItem(Item item) {
     switch (item.itemCategory) {
       case ItemCategory.INTERACTIVE:
+        // Prüft den 'content'-String für interaktive Widgets
         switch (item.content) {
-          case 'taschenlampe':
+          // KORRIGIERT: 'taschenlampe' zu 'flashlight' geändert, um mit der Definition übereinzustimmen
+          case 'flashlight':
             return const FlashlightWidget();
           case 'caesar_cipher':
             return const CaesarCipherWidget();
@@ -88,20 +90,21 @@ class ItemDetailScreen extends StatelessWidget {
             return Text('Unbekanntes interaktives Widget: ${item.content}');
         }
       case ItemCategory.INFO:
+        // Prüft die 'id' für Info-Items
         switch (item.id) {
-          case 'morse_alphabet':
+          // KORRIGIERT: 'morse_alphabet' zu 'info_morse_alphabet' geändert
+          case 'info_morse_alphabet':
             return const MorseAlphabetWidget();
           default:
             return Text('Unbekanntes Info-Item: ${item.id}');
         }
       case ItemCategory.REGULAR:
       default:
-        // Baut das Widget direkt basierend auf dem Item-Typ
+        // Baut das Widget für normale Items (Bild, Text, etc.)
         switch (item.contentType) {
           case ItemContentType.text:
             return Text(item.content, style: const TextStyle(fontSize: 18), textAlign: TextAlign.center);
           
-          // HIER WAR DER FEHLER - JETZT KORRIGIERT:
           case ItemContentType.image:
             return item.content.startsWith('file://')
                 ? Image.file(File(item.content.replaceFirst('file://', '')))
@@ -116,4 +119,4 @@ class ItemDetailScreen extends StatelessWidget {
         }
     }
   }
-}//.
+}

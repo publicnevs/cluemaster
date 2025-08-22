@@ -2,10 +2,13 @@
 
 import 'package:clue_master/features/home/splash_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart'; // NEUER IMPORT
 
 final RouteObserver<PageRoute> routeObserver = RouteObserver<PageRoute>();
 
-void main() {
+Future<void> main() async {
+  // NEU: Lädt die .env-Datei, bevor die App startet
+  await dotenv.load(fileName: ".env");
   runApp(const ClueMasterApp());
 }
 

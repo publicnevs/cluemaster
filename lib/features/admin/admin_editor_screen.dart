@@ -11,11 +11,11 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
 
-// HIER IST DIE KORREKTUR: Beide fehlenden Imports wurden hinzugefügt.
 import 'package:clue_master/core/services/clue_service.dart';
 import 'package:clue_master/data/models/clue.dart';
 import 'package:clue_master/data/models/item.dart';
 import 'widgets/clue_content_section.dart';
+import 'widgets/ai_image_generator_dialog.dart'; // NEUER IMPORT
 import 'widgets/clue_riddle_section.dart';
 
 class AdminEditorScreen extends StatefulWidget {
@@ -302,7 +302,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     final newPath = path.join(dir.path, fileName);
     await File(originalPath).copy(newPath);
     if (mounted) {
-      // ÄNDERUNG: setState hier ist wichtig, damit der Controller-Text im UI aktualisiert wird
       setState(() => controller.text = 'file://$newPath');
     }
   }
@@ -319,6 +318,23 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
       if (mounted) setState(() => _backgroundImagePath = savedImagePath);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fehler beim Speichern des Bildes: $e')));
+    }
+  }
+
+  /// NEUE METHODE: Öffnet den KI-Bildgenerierungsdialog.
+  Future<void> _generateAiImage() async {
+    // Zeigt den Dialog an und wartet auf ein Ergebnis (den Dateipfad)
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => AiImageGeneratorDialog(clueService: _clueService),
+      barrierDismissible: false, // Verhindert Schließen durch Klick daneben
+    );
+
+    // Wenn ein Pfad zurückgegeben wurde, wird der Controller aktualisiert
+    if (result != null && mounted) {
+      setState(() {
+        _contentController.text = 'file://$result';
+      });
     }
   }
 
@@ -392,6 +408,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     isRecording: _isRecording,
                     onPickMedia: _pickMedia,
                     onToggleRecording: _toggleRecording,
+                    onGenerateAiImage: _generateAiImage, // NEU: Callback übergeben
                   ),
                   
                   if (_type == 'image') ...[

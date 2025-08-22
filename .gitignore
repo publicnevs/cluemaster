@@ -46,3 +46,5 @@ app.*.map.json
 
 # API Keys - Diese Datei niemals versionieren!
 /lib/core/services/api_keys.dart
+# Secret API keys
+.env

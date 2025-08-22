@@ -14,9 +14,33 @@ import 'package:video_player/video_player.dart';
 Widget buildMediaWidgetForClue({required Clue clue}) {
   Widget mediaWidget;
   switch (clue.type) {
+    // ============================================================
+    // ÄNDERUNG: Die Logik für Text-Hinweise wurde komplett überarbeitet.
+    // ============================================================
     case 'text':
-      mediaWidget = MorseCodeWidget(text: clue.content, effect: clue.textEffect);
-      break;
+      // Das Widget für Text-Hinweise ist jetzt eine eigene Spalte.
+      mediaWidget = Column(
+        children: [
+          // 1. Der "Inhalt" wird immer als normaler, unverschlüsselter Text angezeigt.
+          Text(
+            clue.content,
+            style: const TextStyle(fontSize: 18),
+            textAlign: TextAlign.center,
+          ),
+          // 2. Nur wenn eine "Beschreibung" existiert, wird diese als zweiter Teil angezeigt.
+          if (clue.description != null && clue.description!.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            const Divider(thickness: 1, color: Colors.white24),
+            const SizedBox(height: 24),
+            // 3. Der Texteffekt wird jetzt auf die "Beschreibung" angewendet.
+            //    Die Schriftart ist nicht mehr kursiv.
+            MorseCodeWidget(text: clue.description!, effect: clue.textEffect),
+          ]
+        ],
+      );
+      // Für Text-Hinweise geben wir das Widget direkt zurück, da es seine eigene Struktur hat.
+      return mediaWidget;
+
     case 'image':
       final image = clue.content.startsWith('file://')
           ? Image.file(File(clue.content.replaceFirst('file://', '')))
@@ -63,6 +87,8 @@ Widget buildMediaWidgetForClue({required Clue clue}) {
       mediaWidget = const Center(child: Text('Unbekannter Inhaltstyp'));
   }
 
+  // Diese äußere Spalte wird jetzt nur noch für Bild, Audio und Video verwendet,
+  // um deren optionale (kursiv formatierte) Beschreibung anzuzeigen.
   return Column(
     children: [
       mediaWidget,
