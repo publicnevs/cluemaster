@@ -23,7 +23,8 @@ dependencies:
   #nfc_manager_ndef: ^1.0.1
   #ndef_record: ^1.2.1
 
-
+ # NEU: Abhängigkeit für die AR-Funktionalität
+  ar_flutter_plugin: ^0.7.3
   
   # Bildbearbeitung und UI
   image: ^4.3.0
@@ -73,3 +74,11 @@ flutter:
     - family: SpecialElite
       fonts:
         - asset: assets/fonts/SpecialElite-Regular.ttf
+
+# ... (deine dev_dependencies)
+
+# ERWEITERE diesen Block am Ende der Datei
+dependency_overrides:
+  permission_handler: ^11.4.0
+  geolocator: ^12.0.0
+
