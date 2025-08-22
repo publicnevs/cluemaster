@@ -11,6 +11,7 @@ import 'package:clue_master/features/clue/clue_list_screen.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
 import '../inventory/inventory_screen.dart';
+import 'notebook_screen.dart'; // NEUER IMPORT
 
 class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   final Hunt hunt;
@@ -33,7 +34,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     final String formattedTime =
         '${elapsedTime.inHours.toString().padLeft(2, '0')}:${(elapsedTime.inMinutes % 60).toString().padLeft(2, '0')}:${(elapsedTime.inSeconds % 60).toString().padLeft(2, '0')}';
     
-    // Fortschritt für den Balken berechnen (sicherstellen, dass nicht durch 0 geteilt wird)
     final double progressValue = totalClues > 0 ? viewedClues / totalClues : 0.0;
 
     return AppBar(
@@ -46,7 +46,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // --- ZEILE 1: Missions-Name ---
               Container(
                 width: double.infinity,
                 alignment: Alignment.center,
@@ -54,7 +53,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   hunt.name,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 16, // Etwas kleiner für eine dezentere Optik
+                    fontSize: 16, 
                     fontWeight: FontWeight.bold,
                     fontFamily: 'SpecialElite',
                   ),
@@ -63,7 +62,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               ),
               const SizedBox(height: 8),
 
-              // --- NEU: Fortschrittsbalken ---
               LinearProgressIndicator(
                 value: progressValue,
                 backgroundColor: Colors.grey[800],
@@ -72,26 +70,23 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               ),
               const SizedBox(height: 8),
 
-              // --- ZEILE 2: Status-Infos und Aktionen ---
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Links: Uhrzeit
                   _buildStatusElement(
                     icon: Icons.timer_outlined,
                     text: formattedTime,
                   ),
-                  // Mitte: Stationen
                   _buildStatusElement(
                     icon: Icons.flag_outlined,
                     text: '$viewedClues / $totalClues',
                   ),
-                  // Rechts: Rucksack & Menü
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // NEU: Notizbuch-Button
+                      _buildNotebookButton(context, soundService),
                       _buildInventoryButton(context, itemCount, soundService),
-                      const SizedBox(width: 8), // Mehr Abstand
                       _buildMenuButton(context, soundService),
                     ],
                   ),
@@ -122,6 +117,27 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
   
+  // ============================================================
+  // NEUE METHODE: Baut den Notizbuch-Button
+  // ============================================================
+  Widget _buildNotebookButton(BuildContext context, SoundService soundService) {
+    return IconButton(
+      icon: const Icon(Icons.edit_note_outlined),
+      tooltip: 'Notizbuch',
+      onPressed: () {
+        soundService.playSound(SoundEffect.buttonClick);
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => NotebookScreen(
+              huntProgress: huntProgress,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildInventoryButton(BuildContext context, int itemCount, SoundService soundService) {
      return Badge(
       label: Text(itemCount.toString()),
@@ -214,6 +230,5 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(100.0); // Höhe angepasst
+  Size get preferredSize => const Size.fromHeight(100.0);
 }
-//nfc

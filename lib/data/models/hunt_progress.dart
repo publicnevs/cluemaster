@@ -8,12 +8,12 @@ class HuntProgress {
   int hintsUsed;
   double distanceWalkedInMeters;
 
-  // ============================================================
-  // NEU: Das Inventar des Spielers ("Rucksack")
-  // ============================================================
-  /// Eine Menge (Set) der IDs aller gesammelten Items.
-  /// Ein Set wird verwendet, um Duplikate automatisch zu verhindern.
   Set<String> collectedItemIds;
+
+  // ============================================================
+  // NEU: Feld für die Notizen des Spielers
+  // ============================================================
+  String notebookContent;
 
   final String progressId;
 
@@ -24,8 +24,9 @@ class HuntProgress {
     this.failedAttempts = 0,
     this.hintsUsed = 0,
     this.distanceWalkedInMeters = 0.0,
-    // NEU: Initialisiert das Inventar als leeres Set.
     this.collectedItemIds = const {},
+    // NEU: Initialisiert das Notizbuch als leeren String.
+    this.notebookContent = '',
     String? progressId,
   }) : progressId = progressId ?? DateTime.now().toIso8601String();
 
@@ -47,10 +48,11 @@ class HuntProgress {
       failedAttempts: json['failedAttempts'] ?? 0,
       hintsUsed: json['hintsUsed'] ?? 0,
       distanceWalkedInMeters: (json['distanceWalkedInMeters'] as num?)?.toDouble() ?? 0.0,
-      // NEU: Liest die Item-IDs aus der JSON-Datei.
       collectedItemIds: json['collectedItemIds'] != null
           ? Set<String>.from(json['collectedItemIds'])
           : {},
+      // NEU: Liest die Notizen aus der JSON-Datei (mit Fallback).
+      notebookContent: json['notebookContent'] ?? '',
       progressId: json['progressId'],
     );
   }
@@ -63,8 +65,9 @@ class HuntProgress {
       'failedAttempts': failedAttempts,
       'hintsUsed': hintsUsed,
       'distanceWalkedInMeters': distanceWalkedInMeters,
-      // NEU: Schreibt die Item-IDs in die JSON-Datei.
       'collectedItemIds': collectedItemIds.toList(),
+      // NEU: Schreibt die Notizen in die JSON-Datei.
+      'notebookContent': notebookContent,
       'progressId': progressId,
     };
   }
