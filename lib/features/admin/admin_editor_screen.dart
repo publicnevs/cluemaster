@@ -13,8 +13,8 @@ import 'package:uuid/uuid.dart';
 
 // HIER IST DIE KORREKTUR: Beide fehlenden Imports wurden hinzugefügt.
 import 'package:clue_master/core/services/clue_service.dart';
-import '../../data/models/clue.dart'; 
-import '../../data/models/item.dart';
+import 'package:clue_master/data/models/clue.dart';
+import 'package:clue_master/data/models/item.dart';
 import 'widgets/clue_content_section.dart';
 import 'widgets/clue_riddle_section.dart';
 
@@ -336,7 +336,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  _buildSectionHeader('Basis-Informationen'),
+                  _buildSectionHeader('Basisinformation'),
                   TextFormField(
                     controller: _nameController,
                     decoration: const InputDecoration(

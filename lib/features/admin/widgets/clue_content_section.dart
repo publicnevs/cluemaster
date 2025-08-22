@@ -38,7 +38,7 @@ class ClueContentSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Stations-Inhalt',
+          'Stationsinhalt',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
         ),
         const SizedBox(height: 8),

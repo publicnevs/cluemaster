@@ -21,6 +21,7 @@ class _FlashlightWidgetState extends State<FlashlightWidget> {
   void initState() {
     super.initState();
     _checkTorchAvailability();
+    _batteryLevel = 1.0; 
   }
 
   Future<void> _checkTorchAvailability() async {
@@ -107,8 +108,9 @@ class _FlashlightWidgetState extends State<FlashlightWidget> {
   }
 
   @override
-  void dispose() {
-    _turnFlashOff();
+ void dispose() {
+    // KORRIGIERT: Stellt sicher, dass die Lampe beim Verlassen WIRKLICH aus ist.
+    TorchLight.disableTorch();
     _batteryDrainTimer?.cancel();
     super.dispose();
   }

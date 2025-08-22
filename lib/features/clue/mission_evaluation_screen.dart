@@ -1,5 +1,5 @@
 // lib/features/clue/mission_evaluation_screen.dart
-
+import 'credits_screen.dart'; // Import am Anfang der Datei hinzufügen
 import 'package:flutter/material.dart';
 import 'package:confetti/confetti.dart';
 import 'dart:math';
@@ -195,14 +195,17 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
                     ),
                     const SizedBox(height: 48),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
-                      ),
-                      onPressed: () {
-                        Navigator.of(context).popUntil((route) => route.isFirst);
-                      },
-                      child: const Text('Neue Mission auswählen', style: TextStyle(fontSize: 16)),
-                    ),
+  style: ElevatedButton.styleFrom(
+    padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+  ),
+  onPressed: () {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const CreditsScreen()),
+    );
+  },
+  child: const Text('Mission beenden', style: TextStyle(fontSize: 16)),
+),
                   ],
                 ),
               ),

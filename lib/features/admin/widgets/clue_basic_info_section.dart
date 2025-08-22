@@ -27,7 +27,7 @@ class ClueBasicInfoSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Basis-Informationen',
+          'Basisinformation',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
         ),
         const SizedBox(height: 8),

@@ -41,7 +41,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   final _soundService = SoundService();
 
   Map<String, Item> _allAvailableItems = {};
-
   bool _isSolved = false;
   String? _errorMessage;
   bool _contentVisible = false;
@@ -56,11 +55,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Duration _elapsedDuration = Duration.zero;
   bool _hasAccess = false;
 
-  // HINZUGEFÜGT: Lokale State-Variablen, um den Clue-Inhalt zur Laufzeit ändern zu können.
   late String _currentContent;
   late String _currentContentType;
   String? _currentDescription;
   late List<ItemInteraction> _itemInteractions;
+
+  bool get _isInteractionPending => widget.clue.type == 'image' && _itemInteractions.any((i) => !i.hasBeenUsed);
 
   @override
   void initState() {
@@ -68,13 +68,10 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _loadAllItems();
     _checkAccess();
     
-    // HINZUGEFÜGT: Initialisiere den lokalen State mit den ursprünglichen Clue-Daten.
     _currentContent = widget.clue.content;
     _currentContentType = widget.clue.type;
     _currentDescription = widget.clue.description;
-    // Wichtig: Erstelle eine Kopie der Liste, damit wir sie modifizieren können (z.B. hasBeenUsed).
     _itemInteractions = widget.clue.itemInteractions.map((i) => ItemInteraction.fromJson(i.toJson())).toList();
-
     _isSolved = widget.clue.solved && !widget.clue.isDecisionRiddle;
 
     if (_hasAccess && !widget.clue.hasBeenViewed) {
@@ -142,7 +139,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     if (huntIndex != -1) {
       final clueKey = clueToSave.code;
       if (allHunts[huntIndex].clues.containsKey(clueKey)) {
-        // HINZUGEFÜGT: Speichere den Zustand der Interaktionen mit ab.
         clueToSave.itemInteractions.clear();
         clueToSave.itemInteractions.addAll(_itemInteractions);
         allHunts[huntIndex].clues[clueKey] = clueToSave;
@@ -151,15 +147,31 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 
-  // HINZUGEFÜGT: Die Logik, die beim Benutzen eines Items ausgeführt wird.
   Future<void> _useItem(String itemId) async {
-    final interactionIndex = _itemInteractions.indexWhere(
-      (i) => i.itemId == itemId && !i.hasBeenUsed,
-    );
+    final interactionIndex = _itemInteractions.indexWhere((i) => i.itemId == itemId);
 
-    // Erfolgsfall: Eine passende, unbenutzte Interaktion wurde gefunden.
-    if (interactionIndex != -1) {
-      final interaction = _itemInteractions[interactionIndex];
+    if (interactionIndex == -1) {
+      _soundService.playSound(SoundEffect.failure);
+      if(mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Das hat keine Wirkung.')),
+        );
+      }
+      return;
+    }
+
+    final interaction = _itemInteractions[interactionIndex];
+
+    if (interaction.hasBeenUsed) {
+      if(mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Das hast du bereits erfolgreich benutzt.')),
+        );
+      }
+      return;
+    }
+
+    if (interaction.successContent.isNotEmpty) {
       _soundService.playSound(SoundEffect.success);
       Vibration.vibrate(duration: 100);
 
@@ -167,21 +179,17 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         _currentContent = interaction.successContent;
         _currentContentType = interaction.successContentType;
         _currentDescription = interaction.successDescription ?? _currentDescription;
-        interaction.hasBeenUsed = true; // Interaktion als "verbraucht" markieren
+        interaction.hasBeenUsed = true; 
+        _isSolved = true;
       });
       
-      // Speichere den neuen Zustand des Clues persistent
       await _saveHuntProgressInHuntFile(widget.clue);
-
-    } else { // Misserfolgsfall
+    } 
+    else {
       _soundService.playSound(SoundEffect.failure);
       Vibration.vibrate(pattern: [0, 150, 80, 150]);
       
-      final specificFailureInteractionIndex = _itemInteractions.indexWhere((i) => i.itemId == itemId);
-      
-      final message = (specificFailureInteractionIndex != -1 && _itemInteractions[specificFailureInteractionIndex].failureMessage != null)
-        ? _itemInteractions[specificFailureInteractionIndex].failureMessage!
-        : 'Das hat keine Wirkung.';
+      final message = interaction.failureMessage ?? 'Das hat keine Wirkung.';
       
       if(mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -191,7 +199,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 
-  // HINZUGEFÜGT: Zeigt den Dialog zur Auswahl eines Items aus dem Inventar.
   void _showItemSelectionDialog() {
     final collectedItems = widget.huntProgress.collectedItemIds
         .map((id) => _allAvailableItems[id])
@@ -239,35 +246,20 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // HINZUGEFÜGT: Prüft, ob es unbenutzte Interaktionen für diesen Clue gibt.
-    final bool hasInteractions = _itemInteractions.any((i) => !i.hasBeenUsed);
-
     return Scaffold(
       appBar: GameHeader(
         hunt: widget.hunt,
         huntProgress: widget.huntProgress,
         elapsedTime: _elapsedDuration,
       ),
-      // HINZUGEFÜGT: Der Button wird nur bei Bild-Rätseln mit Interaktionen angezeigt.
-      floatingActionButton: (widget.clue.type == 'image' && hasInteractions && !_isSolved)
-        ? FloatingActionButton.extended(
-            onPressed: _showItemSelectionDialog,
-            icon: const Icon(Icons.backpack_outlined),
-            label: const Text('Gegenstand benutzen'),
-          )
-        : null,
       body: _hasAccess 
           ? _buildClueContent() 
           : _buildAccessDeniedScreen(),
     );
   }
-
+  
+  @override
   Widget _buildClueContent() {
-    final bool hasNextCode = _isSolved && (widget.clue.nextClueCode?.isNotEmpty ?? false);
-    final String buttonText = hasNextCode ? 'Zur nächsten Station' : 'Nächsten Code eingeben';
-    
-    final bool showPrimaryButton = !widget.clue.isDecisionRiddle && (!widget.clue.isRiddle || _isSolved);
-
     return SafeArea(
       child: Column(
         children: [
@@ -280,7 +272,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                 duration: const Duration(milliseconds: 500),
                 child: Column(
                   children: [
-                    // GEÄNDERT: Das Widget wird jetzt mit den lokalen State-Variablen gebaut.
                     buildMediaWidgetForClue(
                       clue: Clue(
                         code: widget.clue.code,
@@ -292,42 +283,73 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    if (widget.clue.isRiddle) ...[
-                      const Divider(
-                          height: 24, thickness: 1, color: Colors.white24),
+                    // Zeige den Rätsel-Bereich (für Hints etc.) an, wenn es ein Rätsel ODER eine Interaktion ist.
+                    if (widget.clue.isRiddle || _isInteractionPending) ...[
+                      const Divider(height: 24, thickness: 1, color: Colors.white24),
                       if (_isSolved && !widget.clue.isDecisionRiddle)
                         _buildRewardWidget()
                       else
-                        _buildRiddleWidget(),
+                        // Zeige das volle Rätsel-UI nur an, wenn es ein Text/GPS etc. Rätsel ist.
+                        // Für reine Item-Rätsel reicht der Hint-Bereich.
+                        widget.clue.isRiddle ? _buildRiddleWidget() : _buildHintSection(),
                     ]
                   ],
                 ),
               ),
             ),
           ),
-          if (showPrimaryButton)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 50),
-                ),
-                onPressed: () {
-                  Vibration.vibrate(duration: 50);
-                  _soundService.playSound(SoundEffect.buttonClick);
-                  Navigator.of(context).pop(widget.clue.nextClueCode);
-                },
-                child: Text(buttonText),
-              ),
-            ),
+          
+          // ==== KORRIGIERTER BUTTON-BEREICH ====
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: _buildBottomButton(),
+          ),
         ],
       ),
     );
   }
 
+  // ==== NEUE, VEREINFACHTE METHODE NUR FÜR DEN UNTEREN BUTTON ====
+  Widget _buildBottomButton() {
+    // FALL 1: Ungelöstes Item-Rätsel -> Zeige "Gegenstand benutzen"
+    if (_isInteractionPending && !_isSolved) {
+      return ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size(double.infinity, 50),
+        ),
+        onPressed: _showItemSelectionDialog,
+        icon: const Icon(Icons.backpack_outlined),
+        label: const Text('Gegenstand benutzen'),
+      );
+    }
+
+    // FALL 2: Station ist eine reine Info (kein Rätsel) ODER ein beliebiges Rätsel wurde gelöst
+    // -> Zeige den "Weiter"-Button (außer bei Entscheidungen)
+    if ((!widget.clue.isRiddle && !_isInteractionPending) || _isSolved) {
+      if (widget.clue.isDecisionRiddle) {
+        return const SizedBox.shrink(); // Entscheidungen haben eigene Buttons
+      }
+      final bool hasNextCode = _isSolved && (widget.clue.nextClueCode?.isNotEmpty ?? false);
+      final String buttonText = hasNextCode ? 'Zur nächsten Station' : 'Nächsten Code eingeben';
+      return ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size(double.infinity, 50),
+        ),
+        onPressed: () {
+          Vibration.vibrate(duration: 50);
+          _soundService.playSound(SoundEffect.buttonClick);
+          Navigator.of(context).pop(widget.clue.nextClueCode);
+        },
+        child: Text(buttonText),
+      );
+    }
+    
+    // FALL 3: Ein anderes, ungelöstes Rätsel ist aktiv (Text, Muster, etc.)
+    // -> Zeige gar keinen Button hier unten, die Aktionen sind im Rätsel-Widget selbst.
+    return const SizedBox.shrink();
+  }
+  
   // --- HIER FOLGT DER REST DER DATEI OHNE ÄNDERUNGEN ---
-  // (Methoden wie _buildAccessDeniedScreen, _solveRiddle, _buildRiddleWidget etc.)
-  // ... (bestehender Code) ...
   
   void _checkAnswer({String? userAnswer, bool? isPatternCorrect}) async {
     bool isCorrect = false;
