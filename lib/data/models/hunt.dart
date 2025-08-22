@@ -22,7 +22,7 @@ class GeofenceTrigger {
     this.rewardItemId,
     this.rewardClueCode,
     this.hasBeenTriggered = false,
-  });//
+  });
 
   factory GeofenceTrigger.fromJson(Map<String, dynamic> json) {
     return GeofenceTrigger(
@@ -62,10 +62,11 @@ class Hunt {
   final List<String> startingItemIds;
   final List<GeofenceTrigger> geofenceTriggers;
   final List<String> clueOrder;
-
-  // --- NEU: Felder für das Theming ---
   final String? primaryColorHex;
   final String? fontFamily;
+
+  // HINZUGEFÜGT: Die neue Einstellung für das Überspringen von Rätseln
+  final bool allowRiddleSkips;
 
   Hunt({
     required this.name,
@@ -77,8 +78,9 @@ class Hunt {
     this.startingItemIds = const [],
     this.geofenceTriggers = const [],
     this.clueOrder = const [],
-    this.primaryColorHex, // NEU im Konstruktor
-    this.fontFamily,      // NEU im Konstruktor
+    this.primaryColorHex,
+    this.fontFamily,
+    this.allowRiddleSkips = false, // HINZUGEFÜGT: Standardmäßig deaktiviert
   });
 
   factory Hunt.fromJson(Map<String, dynamic> json) {
@@ -111,8 +113,10 @@ class Hunt {
       clueOrder: json['clueOrder'] != null
           ? List<String>.from(json['clueOrder'])
           : [],
-      primaryColorHex: json['primaryColorHex'], // NEU
-      fontFamily: json['fontFamily'],           // NEU
+      primaryColorHex: json['primaryColorHex'],
+      fontFamily: json['fontFamily'],
+      // HINZUGEFÜGT: Liest die Einstellung aus der JSON-Datei
+      allowRiddleSkips: json['allowRiddleSkips'] ?? false,
     );
   }
 
@@ -139,8 +143,10 @@ class Hunt {
       'geofenceTriggers': geofenceTriggersJson,
       'clues': cluesJson,
       'clueOrder': clueOrder,
-      'primaryColorHex': primaryColorHex, // NEU
-      'fontFamily': fontFamily,           // NEU
+      'primaryColorHex': primaryColorHex,
+      'fontFamily': fontFamily,
+      // HINZUGEFÜGT: Schreibt die Einstellung in die JSON-Datei
+      'allowRiddleSkips': allowRiddleSkips,
     };
   }
 }

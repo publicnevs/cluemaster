@@ -1,7 +1,6 @@
 // lib/features/shared/game_header.dart
 
 import 'package:clue_master/core/services/sound_service.dart';
-import 'package:clue_master/features/admin/admin_login_screen.dart';
 import 'package:flutter/material.dart';
 
 import 'package:clue_master/features/home/home_screen.dart';
@@ -11,18 +10,22 @@ import 'package:clue_master/features/clue/clue_list_screen.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
 import '../inventory/inventory_screen.dart';
-import 'notebook_screen.dart'; // NEUER IMPORT
+import 'notebook_screen.dart';
 
 class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   final Hunt hunt;
   final HuntProgress huntProgress;
   final Duration elapsedTime;
+  
+  // HINZUGEFÜGT: Callback, um die Skip-Funktion auszulösen
+  final VoidCallback? onSkipRiddle;
 
   const GameHeader({
     super.key,
     required this.hunt,
     required this.huntProgress,
     required this.elapsedTime,
+    this.onSkipRiddle, // HINZUGEFÜGT
   });
 
   @override
@@ -84,7 +87,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // NEU: Notizbuch-Button
                       _buildNotebookButton(context, soundService),
                       _buildInventoryButton(context, itemCount, soundService),
                       _buildMenuButton(context, soundService),
@@ -117,9 +119,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
   
-  // ============================================================
-  // NEUE METHODE: Baut den Notizbuch-Button
-  // ============================================================
   Widget _buildNotebookButton(BuildContext context, SoundService soundService) {
     return IconButton(
       icon: const Icon(Icons.edit_note_outlined),
@@ -193,13 +192,9 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
           );
-        } else if (value == 'admin') {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const AdminLoginScreen()
-            ),
-          );
+        // HINZUGEFÜGT: Löst den Callback aus, wenn der Spieler "Überspringen" wählt
+        } else if (value == 'skip_riddle') {
+          onSkipRiddle?.call();
         }
       },
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
@@ -217,14 +212,17 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
             title: Text('Logbuch'),
           ),
         ),
-        const PopupMenuDivider(),
-        const PopupMenuItem<String>(
-          value: 'admin',
-          child: ListTile(
-            leading: Icon(Icons.admin_panel_settings_outlined),
-            title: Text('Admin-Bereich'),
+        // HINZUGEFÜGT: Zeigt den Menüpunkt nur an, wenn er in den Settings aktiviert ist
+        if (hunt.allowRiddleSkips && onSkipRiddle != null) ...[
+          const PopupMenuDivider(),
+          const PopupMenuItem<String>(
+            value: 'skip_riddle',
+            child: ListTile(
+              leading: Icon(Icons.next_plan_outlined, color: Colors.orangeAccent),
+              title: Text('Rätsel überspringen'),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

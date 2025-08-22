@@ -35,6 +35,9 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   late TextEditingController _primaryColorController;
   String? _briefingImagePath;
   String? _selectedFontFamily;
+  
+  // HINZUGEFÜGT: State für die neue Checkbox
+  late bool _allowRiddleSkips;
 
   List<Item> _allAvailableItems = [];
   bool _isLoadingItems = true;
@@ -54,6 +57,9 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _briefingImagePath = widget.hunt?.briefingImageUrl;
     _selectedStartItemIds = Set<String>.from(widget.hunt?.startingItemIds ?? []);
     _selectedFontFamily = widget.hunt?.fontFamily;
+    
+    // HINZUGEFÜGT: Initialisiert den Wert der Checkbox
+    _allowRiddleSkips = widget.hunt?.allowRiddleSkips ?? false;
 
     _loadAllItems();
   }
@@ -124,6 +130,8 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         primaryColorHex: _primaryColorController.text.trim(),
         fontFamily: _selectedFontFamily,
         clueOrder: widget.hunt?.clueOrder ?? [],
+        // HINZUGEFÜGT: Speichert den Wert der Checkbox
+        allowRiddleSkips: _allowRiddleSkips,
       );
 
       if (widget.hunt == null) {
@@ -146,7 +154,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.hunt == null ? 'New Mission' : 'Mission Setting'),
+        title: Text(widget.hunt == null ? 'Neue Mission' : 'Missions-Einstellungen'),
         actions: [
           IconButton(
             icon: const Icon(Icons.save),
@@ -190,6 +198,21 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               ),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            ),
+            
+            // HINZUGEFÜGT: Die neue Checkbox für die Gameplay-Einstellung
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              title: const Text('Spielern das Überspringen von Rätseln erlauben'),
+              subtitle: const Text('Fügt eine Option im Spielermenü hinzu (gegen Punktabzug).'),
+              value: _allowRiddleSkips,
+              onChanged: (value) {
+                setState(() {
+                  _allowRiddleSkips = value ?? false;
+                });
+              },
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
             ),
             
             const Divider(height: 40),

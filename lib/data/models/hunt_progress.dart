@@ -9,11 +9,10 @@ class HuntProgress {
   double distanceWalkedInMeters;
 
   Set<String> collectedItemIds;
-
-  // ============================================================
-  // NEU: Feld für die Notizen des Spielers
-  // ============================================================
   String notebookContent;
+
+  // HINZUGEFÜGT: Zählt, wie viele Rätsel übersprungen wurden.
+  int skippedRiddlesCount;
 
   final String progressId;
 
@@ -25,8 +24,8 @@ class HuntProgress {
     this.hintsUsed = 0,
     this.distanceWalkedInMeters = 0.0,
     this.collectedItemIds = const {},
-    // NEU: Initialisiert das Notizbuch als leeren String.
     this.notebookContent = '',
+    this.skippedRiddlesCount = 0, // HINZUGEFÜGT
     String? progressId,
   }) : progressId = progressId ?? DateTime.now().toIso8601String();
 
@@ -51,8 +50,9 @@ class HuntProgress {
       collectedItemIds: json['collectedItemIds'] != null
           ? Set<String>.from(json['collectedItemIds'])
           : {},
-      // NEU: Liest die Notizen aus der JSON-Datei (mit Fallback).
       notebookContent: json['notebookContent'] ?? '',
+      // HINZUGEFÜGT: Liest den Wert aus der JSON-Datei
+      skippedRiddlesCount: json['skippedRiddlesCount'] ?? 0,
       progressId: json['progressId'],
     );
   }
@@ -66,8 +66,9 @@ class HuntProgress {
       'hintsUsed': hintsUsed,
       'distanceWalkedInMeters': distanceWalkedInMeters,
       'collectedItemIds': collectedItemIds.toList(),
-      // NEU: Schreibt die Notizen in die JSON-Datei.
       'notebookContent': notebookContent,
+      // HINZUGEFÜGT: Schreibt den Wert in die JSON-Datei
+      'skippedRiddlesCount': skippedRiddlesCount,
       'progressId': progressId,
     };
   }
