@@ -128,12 +128,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  // NEU: Logik zum Testen einer einzelnen Station
   Future<void> _testClue(String code) async {
     final clueToTest = _currentHunt.clues[code];
     if (clueToTest == null || !mounted) return;
 
-    // Erstelle einen "God Mode"-Spielstand für den Test
     final globalItems = await _clueService.loadGlobalItems();
     final allItemIds = {
       ..._currentHunt.items.keys,
@@ -146,7 +144,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       collectedItemIds: allItemIds,
     );
 
-    // Navigiere zum Detail-Screen mit dem Test-Spielstand
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -158,7 +155,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
     
-    // Lade die Missionsdaten neu, falls sich etwas geändert hat (unwahrscheinlich, aber sicher ist sicher)
     await _refreshHunt();
   }
 
@@ -203,11 +199,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('Neue Station'),
-        onPressed: () => _openEditor(),
-      ),
+      // GEÄNDERT: Der FloatingActionButton wird entfernt (CR16)
+      // floatingActionButton: FloatingActionButton.extended(
+      //   icon: const Icon(Icons.add),
+      //   label: const Text('Neue Station'),
+      //   onPressed: () => _openEditor(),
+      // ),
       body: Column(
         children: [
           Padding(
@@ -244,6 +241,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           const Divider(height: 1, indent: 16, endIndent: 16),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            // GEÄNDERT: Die Row enthält jetzt den "Hinzufügen"-Button (CR16)
             child: Row(
               children: [
                 const Icon(Icons.flag_outlined),
@@ -251,6 +249,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Text(
                   'Stationen',
                   style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.add_circle_outline),
+                  tooltip: 'Neue Station erstellen',
+                  onPressed: () => _openEditor(),
                 ),
               ],
             ),
@@ -271,7 +275,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // NEU: Test-Button hinzugefügt
                       IconButton(
                         icon: const Icon(Icons.science_outlined, color: Colors.cyan),
                         tooltip: 'Station testen',

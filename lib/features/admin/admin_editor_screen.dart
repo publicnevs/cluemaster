@@ -53,17 +53,11 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   late TabController _tabController;
 
-  // Controller
   final _nameController = TextEditingController();
   final _codeController = TextEditingController();
   final _nextClueCodeController = TextEditingController();
-  
-  // GEÄNDERT: Standardwert für autoTrigger (CR9)
-  bool _autoTriggerNextClue = false; 
-  
-  // NEU: State-Variable für skipCodeEntryScreen (CR11)
+  bool _autoTriggerNextClue = false;
   bool _skipCodeEntryScreen = false;
-
   String _type = 'text';
   final _contentController = TextEditingController();
   final _descriptionController = TextEditingController();
@@ -101,8 +95,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
-    // Listener sorgt dafür, dass die UI (z.B. Indikatoren) bei Tab-Wechsel aktualisiert wird
-    _tabController.addListener(() => setState(() {})); 
+    _tabController.addListener(() => setState(() {}));
 
     _initializeRecorder();
     _loadAllItems();
@@ -390,19 +383,19 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
 
-  // METHODEN FÜR DIE VALIDIERUNG DER TABS (CR15)
   bool _isContentTabValid() {
     if (_codeController.text.trim().isEmpty) return false;
-    // Inhalt ist nur Pflicht, wenn es kein Rätsel ist (CR8)
     if (!_isRiddle && _contentController.text.trim().isEmpty) return false;
     return true;
   }
+  
+  bool _contentIsConfigured() {
+    return _contentController.text.trim().isNotEmpty;
+  }
 
   bool _isRiddleTabValid() {
-    // Wenn ein Rätsel aktiv ist, muss eine Frage vorhanden sein
     if(_isRiddle && _questionController.text.trim().isEmpty) return false;
     
-    // Prüft, ob bei einer Entscheidung auch Ziel-Codes angegeben sind
     if (_isRiddle && _riddleType == RiddleType.DECISION) {
       if (_option1Controller.text.isNotEmpty && _decisionCode1Controller.text.isEmpty) return false;
       if (_option2Controller.text.isNotEmpty && _decisionCode2Controller.text.isEmpty) return false;
@@ -412,10 +405,20 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     return true;
   }
 
+  bool _riddleIsConfigured() {
+    return _isRiddle;
+  }
+
   bool _isLogicTabValid() {
-    // Hier gibt es keine harten Pflichtfelder, daher immer gültig
     return true;
   }
+
+  bool _logicIsConfigured() {
+    return _nextClueCodeController.text.trim().isNotEmpty ||
+        _isFinalClue ||
+        _itemInteractions.isNotEmpty;
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -428,7 +431,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _formKey,
-              // `onChanged` sorgt dafür, dass die Indikatoren live aktualisiert werden
               onChanged: () => setState(() {}),
               child: Column(
                 children: [
@@ -458,9 +460,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                   TabBar(
                     controller: _tabController,
                     tabs: [
-                      _buildTabWithIndicator('Inhalt', Icons.wysiwyg_outlined, _isContentTabValid()),
-                      _buildTabWithIndicator('Rätsel', Icons.extension_outlined, _isRiddleTabValid()),
-                      _buildTabWithIndicator('Logik', Icons.alt_route_outlined, _isLogicTabValid()),
+                      _buildTabWithIndicator('Inhalt', Icons.wysiwyg_outlined, _isContentTabValid(), _contentIsConfigured()),
+                      _buildTabWithIndicator('Rätsel', Icons.extension_outlined, _isRiddleTabValid(), _riddleIsConfigured()),
+                      _buildTabWithIndicator('Logik', Icons.alt_route_outlined, _isLogicTabValid(), _logicIsConfigured()),
                     ],
                   ),
                   Expanded(
@@ -479,16 +481,17 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 
-  Widget _buildTabWithIndicator(String text, IconData icon, bool isValid) {
+  Widget _buildTabWithIndicator(String text, IconData icon, bool isValid, bool isConfigured) {
     return Tab(
       child: Stack(
         clipBehavior: Clip.none,
+        alignment: Alignment.center,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon),
+              Icon(icon, color: isConfigured ? Colors.greenAccent : null),
               const SizedBox(width: 8),
               Text(text),
             ],
@@ -510,7 +513,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       ),
     );
   }
-
+  
   Widget _buildContentTab() {
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -551,7 +554,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         ),
         if (_isRiddle)
           ClueRiddleSection(
-            onPickLocationOnMap: _pickLocationOnMap,
+            onPickLocationOnMap: _pickLocationOnMap, 
             questionController: _questionController,
             answerController: _answerController,
             patternAnswerController: _patternAnswerController,
@@ -593,7 +596,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // GEÄNDERT: Reihenfolge CR14
         _buildSectionHeader('Nächster Schritt'),
         if (!_isFinalClue && _riddleType != RiddleType.DECISION) ...[
           TextFormField(
@@ -615,7 +617,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
             title: const Text('Code-Eingabe überspringen'),
             subtitle: const Text('Direkt zur nächsten Station springen'),
             value: _skipCodeEntryScreen,
-            onChanged: _autoTriggerNextClue
+            onChanged: _autoTriggerNextClue 
                 ? (value) => setState(() => _skipCodeEntryScreen = value ?? false)
                 : null,
             controlAffinity: ListTileControlAffinity.leading,
@@ -669,7 +671,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // GEÄNDERT: "Optional" entfernt CR14
         _buildSectionHeader('Interaktive Gegenstände'),
         Text(
           'Definiere hier, was passiert, wenn ein Spieler einen Gegenstand auf dieses Bild anwendet.',
