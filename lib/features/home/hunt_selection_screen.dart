@@ -80,7 +80,6 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
           content: const Text(
               'Du hast bei dieser Mission bereits Fortschritt erzielt. Möchtest du weiterspielen oder von vorne beginnen?'),
           actions: [
-            // KORREKTUR 4: Icons hinzugefügt
             TextButton.icon(
               icon: const Icon(Icons.restart_alt),
               onPressed: () => Navigator.pop(context, 'reset'),
@@ -223,8 +222,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                   itemCount: _hunts.length,
                   itemBuilder: (context, index) {
                     final hunt = _hunts[index];
-                    final hasProgress = _ongoingProgress.containsKey(hunt.name);
-
+                    
                     return Card(
                       clipBehavior: Clip.antiAlias,
                       margin: const EdgeInsets.symmetric(vertical: 6.0),
@@ -241,10 +239,10 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                         ),
                         title: Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                         subtitle: Text('${hunt.clues.length} Stationen'),
-                        trailing: Icon(
-                          hasProgress ? Icons.replay_circle_filled_outlined : Icons.rocket_launch_outlined,
-                          color: hasProgress ? Colors.greenAccent : Colors.amber,
-                          size: 32,
+                        // HIER IST DIE ÄNDERUNG:
+                        trailing: const Icon(
+                          Icons.chevron_right,
+                          color: Colors.white54,
                         ),
                         onTap: () => _selectHunt(hunt),
                       ),
