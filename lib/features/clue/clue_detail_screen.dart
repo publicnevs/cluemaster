@@ -245,13 +245,46 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     );
   }
 
+  // NEU: Die komplette Logik zum Überspringen eines Rätsels
+  Future<void> _skipRiddle() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rätsel überspringen?'),
+        content: const Text(
+            'Bist du sicher? Dies zählt als ein genutzter Hinweis und führt zu erheblichem Punktabzug in der Endauswertung.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Ja, überspringen'),
+            style: TextButton.styleFrom(foregroundColor: Colors.orangeAccent),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && mounted) {
+      setState(() {
+        widget.huntProgress.skippedRiddlesCount++;
+      });
+      // Wir rufen die normale solve-Methode auf, um den Spielablauf konsistent zu halten
+      await _solveRiddle();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // KORREKTUR: Die onSkipRiddle-Funktion wird jetzt an den Header übergeben
       appBar: GameHeader(
         hunt: widget.hunt,
         huntProgress: widget.huntProgress,
         elapsedTime: _elapsedDuration,
+        onSkipRiddle: (widget.clue.isRiddle && !_isSolved) ? _skipRiddle : null,
       ),
       body: _hasAccess 
           ? _buildClueContent() 
@@ -260,6 +293,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
   
   Widget _buildClueContent() {
+    // ... (Diese Methode bleibt unverändert)
     return SafeArea(
       child: Column(
         children: [
@@ -305,6 +339,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildBottomButton() {
+    // ... (Diese Methode bleibt unverändert)
     if (_isInteractionPending && !_isSolved) {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(
@@ -339,6 +374,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
   
   void _checkAnswer({String? userAnswer, bool? isPatternCorrect}) async {
+    // ... (Diese Methode bleibt unverändert)
     bool isCorrect = false;
     if (isPatternCorrect != null) {
       isCorrect = isPatternCorrect;
@@ -369,6 +405,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   void _startPathDirectionNavigation() async {
+    // ... (Diese Methode bleibt unverändert)
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -382,6 +419,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   void _startGpsNavigation() async {
+    // ... (Diese Methode bleibt unverändert)
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -395,6 +433,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Future<void> _solveRiddle() async {
+    // ... (Diese Methode bleibt unverändert)
     if (!mounted || _isSolved) return;
 
     Vibration.vibrate(duration: 100);
@@ -444,6 +483,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
   
   Future<void> _makeDecision(int choiceIndex) async {
+    // ... (Diese Methode bleibt unverändert)
     if (!mounted) return;
 
     Vibration.vibrate(duration: 50);
@@ -462,6 +502,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   void _awardItemReward() {
+    // ... (Diese Methode bleibt unverändert)
     final rewardItemId = widget.clue.rewardItemId;
     if (rewardItemId != null && rewardItemId.isNotEmpty) {
       if (widget.huntProgress.collectedItemIds.add(rewardItemId)) {
@@ -485,6 +526,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Future<void> _showHintConfirmationDialog(int hintLevel) async {
+    // ... (Diese Methode bleibt unverändert)
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -526,6 +568,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildAccessDeniedScreen() {
+    // ... (Diese Methode bleibt unverändert)
     final requiredItemId = widget.clue.requiredItemId;
     final requiredItem = _allAvailableItems[requiredItemId];
     final itemName = requiredItem?.name ?? 'einem unbekannten Gegenstand';
@@ -570,6 +613,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildRewardWidget() {
+    // ... (Diese Methode bleibt unverändert)
    return Card(
       color: Colors.green.withOpacity(0.2),
       child: Padding(
@@ -594,6 +638,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildRiddleWidget() {
+    // ... (Diese Methode bleibt unverändert)
     switch (widget.clue.riddleType) {
       case RiddleType.PATH_DIRECTION:
         return _buildPathDirectionPrompt();
@@ -612,6 +657,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildPathDirectionPrompt() {
+    // ... (Diese Methode bleibt unverändert)
     return Column(
       children: [
         MarkdownBody(
@@ -637,6 +683,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildPatternTraceRiddleWidget() {
+    // ... (Diese Methode bleibt unverändert)
     return Column(
       children: [
         MarkdownBody(
@@ -666,6 +713,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildDecisionRiddleWidget() {
+    // ... (Diese Methode bleibt unverändert)
     return Column(
       children: [
         MarkdownBody(
@@ -692,6 +740,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildGpsRiddlePrompt() {
+    // ... (Diese Methode bleibt unverändert)
     return Column(
       children: [
         MarkdownBody(
@@ -717,6 +766,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildTextualRiddleWidget({required bool isMultipleChoice}) {
+    // ... (Diese Methode bleibt unverändert)
     return Column(
       children: [
         MarkdownBody(
@@ -743,6 +793,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildMultipleChoiceOptions() {
+    // ... (Diese Methode bleibt unverändert)
    return Column(
       children: (widget.clue.options ?? []).map((option) {
         return Container(
@@ -758,6 +809,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildTextAnswerField() {
+    // ... (Diese Methode bleibt unverändert)
    return Row(
       children: [
         Expanded(
@@ -783,6 +835,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildHintCard(int level, String hintText) {
+    // ... (Diese Methode bleibt unverändert)
    return Card(
       margin: const EdgeInsets.only(top: 24),
       color: Colors.amber.withOpacity(0.2),
@@ -800,6 +853,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildHintSection() {
+    // ... (Diese Methode bleibt unverändert)
     return Column(
       children: [
         if (_hint1Triggered && widget.clue.hint1 != null)
@@ -818,6 +872,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildHintRequestButton(int hintLevel) {
+    // ... (Diese Methode bleibt unverändert)
     return Padding(
       padding: const EdgeInsets.only(top: 24.0),
       child: OutlinedButton.icon(

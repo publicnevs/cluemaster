@@ -4,10 +4,12 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:clue_master/core/services/sound_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:clue_master/data/models/clue.dart';
+import 'package:vibration/vibration.dart';
 
 class GpsNavigationScreen extends StatefulWidget {
   final Clue clue;
@@ -18,8 +20,13 @@ class GpsNavigationScreen extends StatefulWidget {
 }
 
 class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
+  final SoundService _soundService = SoundService();
   StreamSubscription<Position>? _positionStream;
   StreamSubscription<CompassEvent>? _compassStream;
+
+  // KORREKTUR: Timer und Flags für automatisches Freischalten
+  Timer? _arrivalTimer;
+  bool _isCompleting = false;
 
   double _distanceInMeters = double.infinity;
   double? _heading = 0;
@@ -28,8 +35,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
 
   bool _isLoading = true;
   String? _errorMessage;
-  
-  Position? _currentPosition;
 
   @override
   void initState() {
@@ -41,10 +46,13 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
   void dispose() {
     _positionStream?.cancel();
     _compassStream?.cancel();
+    _arrivalTimer?.cancel(); // KORREKTUR: Timer aufräumen
+    _soundService.dispose();
     super.dispose();
   }
 
   Future<void> _initializeAndStartListeners() async {
+    // ... (Diese Methode bleibt unverändert)
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -54,7 +62,8 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
     if (!serviceEnabled) {
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Bitte aktiviere die Standortdienste (GPS) auf deinem Gerät.';
+        _errorMessage =
+            'Bitte aktiviere die Standortdienste (GPS) auf deinem Gerät.';
       });
       return;
     }
@@ -65,19 +74,21 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
       if (permission == LocationPermission.denied) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Die App benötigt eine Standort-Berechtigung, um dieses Rätsel zu lösen.';
+          _errorMessage =
+              'Die App benötigt eine Standort-Berechtigung, um dieses Rätsel zu lösen.';
         });
         return;
       }
     }
-    
+
     if (permission == LocationPermission.deniedForever) {
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Standort-Berechtigung wurde dauerhaft verweigert. Bitte in den App-Einstellungen ändern.';
+        _errorMessage =
+            'Standort-Berechtigung wurde dauerhaft verweigert. Bitte in den App-Einstellungen ändern.';
       });
       return;
-    } 
+    }
 
     _startCompassListener();
     _startLocationListener();
@@ -102,37 +113,74 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
       distanceFilter: 0,
     );
 
-    _positionStream =
-        Geolocator.getPositionStream(locationSettings: locationSettings)
-            .listen((Position? position) {
-      if (position != null && widget.clue.latitude != null && widget.clue.longitude != null && mounted) {
+    _positionStream = Geolocator.getPositionStream(
+            locationSettings: locationSettings)
+        .listen((Position? position) {
+      if (position != null &&
+          widget.clue.latitude != null &&
+          widget.clue.longitude != null &&
+          mounted) {
         final newBearing = Geolocator.bearingBetween(
-            position.latitude,
-            position.longitude,
-            widget.clue.latitude!,
-            widget.clue.longitude!,
+          position.latitude,
+          position.longitude,
+          widget.clue.latitude!,
+          widget.clue.longitude!,
+        );
+
+        final newDistance = Geolocator.distanceBetween(
+          position.latitude,
+          position.longitude,
+          widget.clue.latitude!,
+          widget.clue.longitude!,
         );
 
         setState(() {
-          _currentPosition = position;
-          _distanceInMeters = Geolocator.distanceBetween(
-            position.latitude,
-            position.longitude,
-            widget.clue.latitude!,
-            widget.clue.longitude!,
-          );
+          _distanceInMeters = newDistance;
           _bearing = newBearing;
-          _isNearby = _distanceInMeters <= (widget.clue.radius ?? 15);
+          _isNearby = newDistance <= (widget.clue.radius ?? 15);
+
+          // KORREKTUR: Logik für automatisches Freischalten
+          if (_isNearby && !_isCompleting) {
+            _startArrivalTimer();
+          } else if (!_isNearby) {
+            _cancelArrivalTimer();
+          }
         });
       }
     }, onError: (error) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'GPS-Signal verloren. Versuche, dich im Freien neu zu positionieren.';
+          _errorMessage =
+              'GPS-Signal verloren. Versuche, dich im Freien neu zu positionieren.';
         });
       }
     });
   }
+
+  // KORREKTUR: Neue Methoden für den Ankunfts-Timer
+  void _startArrivalTimer() {
+    if (_arrivalTimer?.isActive ?? false) return; // Verhindert mehrere Timer
+
+    setState(() => _isCompleting = true);
+    _arrivalTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted && _isNearby) { // Erneute Prüfung, ob immer noch im Ziel
+        _soundService.playSound(SoundEffect.success);
+        Vibration.vibrate(duration: 300);
+        Navigator.pop(context, true);
+      } else {
+        // Wenn der Spieler den Bereich verlassen hat, Timer abbrechen
+        _cancelArrivalTimer();
+      }
+    });
+  }
+
+  void _cancelArrivalTimer() {
+    _arrivalTimer?.cancel();
+    if (mounted && _isCompleting) {
+      setState(() => _isCompleting = false);
+    }
+  }
+
 
   Color _getDistanceColor() {
     if (_isNearby) return Colors.greenAccent;
@@ -142,15 +190,14 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // KORREKTUR: Wir verwenden eine explizite if-else-Anweisung,
-    // um den Typ für den Compiler eindeutig zu machen.
+    final hasCustomBackground = widget.clue.backgroundImagePath != null &&
+        widget.clue.backgroundImagePath!.isNotEmpty;
     final ImageProvider backgroundImage;
-    final bool hasCustomBackground = widget.clue.backgroundImagePath != null && widget.clue.backgroundImagePath!.isNotEmpty;
-
     if (hasCustomBackground) {
       backgroundImage = FileImage(File(widget.clue.backgroundImagePath!));
     } else {
-      backgroundImage = const AssetImage('assets/images/default_gps_background.jpg');
+      backgroundImage =
+          const AssetImage('assets/images/default_gps_background.jpg');
     }
 
     return Scaffold(
@@ -163,9 +210,10 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
       body: Container(
         decoration: BoxDecoration(
           image: DecorationImage(
-            image: backgroundImage, // Die eindeutig typisierte Variable wird hier verwendet.
+            image: backgroundImage,
             fit: BoxFit.cover,
-            colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.5), BlendMode.darken),
+            colorFilter:
+                ColorFilter.mode(Colors.black.withOpacity(0.5), BlendMode.darken),
           ),
         ),
         child: _buildBody(),
@@ -179,13 +227,15 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
     }
 
     if (_errorMessage != null) {
+      // ... (Error-Anzeige bleibt unverändert)
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(32.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, color: Colors.redAccent, size: 60),
+              const Icon(Icons.error_outline,
+                  color: Colors.redAccent, size: 60),
               const SizedBox(height: 16),
               Text(
                 _errorMessage!,
@@ -203,82 +253,92 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
       );
     }
 
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+    // KORREKTUR: Komplett neues, stabiles Layout mit Stack
+    return Stack(
       children: <Widget>[
-        const Spacer(),
-        Text(
-          'Distanz zum Ziel',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            color: Colors.white,
-            shadows: [const Shadow(blurRadius: 8, color: Colors.black87)],
+        // Oberer Bereich für Distanzanzeige
+        Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top + 80),
+            child: Column(
+              children: [
+                Text(
+                  'Distanz zum Ziel',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        color: Colors.white,
+                        shadows: [
+                          const Shadow(blurRadius: 8, color: Colors.black87)
+                        ],
+                      ),
+                ),
+                const SizedBox(height: 8),
+                _distanceInMeters == double.infinity
+                    ? Column(
+                        children: [
+                          Text(
+                            'Suche GPS-Signal...',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(
+                                  color: Colors.white70,
+                                ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Für besseren Empfang unter freien Himmel begeben.',
+                            style:
+                                TextStyle(fontSize: 12, color: Colors.white54),
+                          ),
+                        ],
+                      )
+                    : Text(
+                        '${_distanceInMeters.toStringAsFixed(0)} Meter',
+                        style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                              color: _getDistanceColor(),
+                              fontWeight: FontWeight.w900,
+                              shadows: [
+                                const Shadow(blurRadius: 10, color: Colors.black)
+                              ],
+                            ),
+                      ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 8),
-        _distanceInMeters == double.infinity 
-            ? Column(
-                children: [
-                  Text(
-                    'Suche GPS-Signal...',
-                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                       color: Colors.white70,
-                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Für besseren Empfang unter freien Himmel begeben.',
-                    style: TextStyle(fontSize: 12, color: Colors.white54),
-                  ),
-                ],
-              )
-            : Text(
-                '${_distanceInMeters.toStringAsFixed(0)} Meter',
-                style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                      color: _getDistanceColor(),
-                      fontWeight: FontWeight.w900,
-                      shadows: [const Shadow(blurRadius: 10, color: Colors.black)],
-                    ),
+
+        // Zentraler Bereich für den Kompass
+        Center(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Transform.rotate(
+                angle: ((_heading ?? 0) * (pi / 180) * -1),
+                child: Image.asset(
+                  'assets/images/compass_rose.png',
+                  width: 300,
+                  height: 300,
+                  color: Colors.white.withOpacity(0.5),
+                ),
               ),
-        const Spacer(),
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            Transform.rotate(
-              angle: ((_heading ?? 0) * (pi / 180) * -1),
-              child: Image.asset(
-                'assets/images/compass_rose.png',
-                width: 300,
-                height: 300,
-                color: Colors.white.withOpacity(0.5),
+              // KORREKTUR: Pfeil ist jetzt ein Icon, das garantiert sichtbar ist
+              Transform.rotate(
+                angle: (((_bearing ?? 0) - (_heading ?? 0)) * (pi / 180)),
+                child: Icon(
+                  Icons.navigation_rounded,
+                  size: 100,
+                  color: Colors.amber,
+                  shadows: [
+                    const Shadow(blurRadius: 6, color: Colors.black87)
+                  ],
+                ),
               ),
-            ),
-            Transform.rotate(
-              angle: (((_bearing ?? 0) - (_heading ?? 0)) * (pi / 180)),
-              child: Image.asset(
-                'assets/images/target_arrow.png',
-                width: 250,
-                height: 250,
-              ),
-            ),
-          ],
-        ),
-        const Spacer(),
-        if (_isNearby)
-          ElevatedButton.icon(
-            icon: const Icon(Icons.lock_open),
-            label: const Text('Hinweis freischalten'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            onPressed: () {
-              Navigator.pop(context, true); 
-            },
+            ],
           ),
-        const SizedBox(height: 60),
+        ),
+        // KORREKTUR: Unterer Button wurde komplett entfernt
       ],
     );
   }
-}//
+}
