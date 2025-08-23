@@ -1,5 +1,5 @@
 // lib/features/clue/mission_evaluation_screen.dart
-import 'credits_screen.dart'; // Import am Anfang der Datei hinzufügen
+import 'credits_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:confetti/confetti.dart';
 import 'dart:math';
@@ -7,6 +7,7 @@ import 'dart:math';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
 import '../../core/services/clue_service.dart';
+import '../../data/models/clue.dart'; // KORREKTUR: Fehlender Import hinzugefügt
 
 class MissionEvaluationScreen extends StatefulWidget {
   final Hunt hunt;
@@ -45,12 +46,21 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
     double score = 100.0;
     List<String> deductions = [];
 
+    // Abzug für genutzte Hinweise
     final hintDeduction = widget.progress.hintsUsed * 5.0;
     if (hintDeduction > 0) {
       score -= hintDeduction;
       deductions.add('Hinweise: -${hintDeduction.toInt()}%');
     }
 
+    // HINZUGEFÜGT: Abzug für übersprungene Rätsel
+    final skipDeduction = widget.progress.skippedRiddlesCount * 15.0;
+    if (skipDeduction > 0) {
+      score -= skipDeduction;
+      deductions.add('Übersprungen: -${skipDeduction.toInt()}%');
+    }
+
+    // Abzug für Zeitüberschreitung
     final targetTime = widget.hunt.targetTimeInMinutes;
     if (targetTime != null && targetTime > 0) {
       final actualDurationInMinutes = widget.progress.duration.inMinutes;
@@ -80,12 +90,8 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
       _confettiController.play();
     }
 
-    // Speichere den Erfolg in der Statistik-Historie
     await _clueService.saveHuntProgressToHistory(widget.progress);
     
-    // ============================================================
-    // NEU: Lösche den jetzt abgeschlossenen, laufenden Spielstand
-    // ============================================================
     final ongoingProgress = await _clueService.loadOngoingProgress();
     ongoingProgress.remove(widget.hunt.name);
     await _clueService.saveOngoingProgress(ongoingProgress);
@@ -133,7 +139,7 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      widget.hunt.clues.values.firstWhere((c) => c.isFinalClue).rewardText ??
+                      widget.hunt.clues.values.firstWhere((c) => c.isFinalClue, orElse: () => Clue(code: '', type: 'text', content: 'Du hast es geschafft!')).rewardText ??
                           'Du hast es geschafft!',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleLarge,
@@ -160,7 +166,7 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
                     const SizedBox(height: 12),
                     _buildStatRow(
                       icon: Icons.directions_walk,
-                      label: 'Distanz (m)',
+                      label: 'Distanz',
                       value: _formatDistance(widget.progress.distanceWalkedInMeters),
                     ),
                     const SizedBox(height: 12),
@@ -174,6 +180,14 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
                       icon: Icons.lightbulb_outline,
                       label: 'Genutzte Hinweise',
                       value: widget.progress.hintsUsed.toString(),
+                    ),
+                    // HINZUGEFÜGT: Zeigt die Anzahl der übersprungenen Rätsel an
+                    const SizedBox(height: 12),
+                    _buildStatRow(
+                      icon: Icons.next_plan_outlined,
+                      label: 'Übersprungene Rätsel',
+                      value: widget.progress.skippedRiddlesCount.toString(),
+                      iconColor: Colors.orangeAccent,
                     ),
                     const Divider(height: 48, thickness: 1),
                     Text(
@@ -195,17 +209,17 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
                     ),
                     const SizedBox(height: 48),
                     ElevatedButton(
-  style: ElevatedButton.styleFrom(
-    padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
-  ),
-  onPressed: () {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const CreditsScreen()),
-    );
-  },
-  child: const Text('Mission beenden', style: TextStyle(fontSize: 16)),
-),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+                      ),
+                      onPressed: () {
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(builder: (_) => const CreditsScreen()),
+                        );
+                      },
+                      child: const Text('Mission beenden', style: TextStyle(fontSize: 16)),
+                    ),
                   ],
                 ),
               ),
@@ -227,10 +241,10 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
     );
   }
 
-  Widget _buildStatRow({required IconData icon, required String label, required String value}) {
+  Widget _buildStatRow({required IconData icon, required String label, required String value, Color? iconColor}) {
     return Row(
       children: [
-        Icon(icon, color: Colors.white70, size: 24),
+        Icon(icon, color: iconColor ?? Colors.white70, size: 24),
         const SizedBox(width: 16),
         Text(label, style: const TextStyle(fontSize: 18)),
         const Spacer(),
