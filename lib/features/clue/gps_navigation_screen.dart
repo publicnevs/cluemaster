@@ -142,8 +142,16 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // GEÄNDERT: Die Logik wird hier vorbereitet, aber die Zuweisung erfolgt direkt im Widget.
-    final hasCustomBackground = widget.clue.backgroundImagePath != null && widget.clue.backgroundImagePath!.isNotEmpty;
+    // KORREKTUR: Wir verwenden eine explizite if-else-Anweisung,
+    // um den Typ für den Compiler eindeutig zu machen.
+    final ImageProvider backgroundImage;
+    final bool hasCustomBackground = widget.clue.backgroundImagePath != null && widget.clue.backgroundImagePath!.isNotEmpty;
+
+    if (hasCustomBackground) {
+      backgroundImage = FileImage(File(widget.clue.backgroundImagePath!));
+    } else {
+      backgroundImage = const AssetImage('assets/images/default_gps_background.jpg');
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -154,14 +162,11 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
       extendBodyBehindAppBar: true,
       body: Container(
         decoration: BoxDecoration(
-          // GEÄNDERT: Die Zuweisung der bedingten Logik erfolgt jetzt direkt hier, um den Typfehler zu beheben.
           image: DecorationImage(
-                image: hasCustomBackground
-                    ? FileImage(File(widget.clue.backgroundImagePath!))
-                    : const AssetImage('assets/images/default_gps_background.jpg'),
-                fit: BoxFit.cover,
-                colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.5), BlendMode.darken),
-              )
+            image: backgroundImage, // Die eindeutig typisierte Variable wird hier verwendet.
+            fit: BoxFit.cover,
+            colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.5), BlendMode.darken),
+          ),
         ),
         child: _buildBody(),
       ),
