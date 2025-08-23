@@ -1,14 +1,16 @@
 // lib/features/admin/admin_item_editor_screen.dart
 
 import 'dart:io';
+import 'package:clue_master/core/services/clue_service.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_sound/flutter_sound.dart'; // NEUER IMPORT
+import 'package:flutter_sound/flutter_sound.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:uuid/uuid.dart';
 
 import '../../data/models/item.dart';
+import 'widgets/ai_image_generator_dialog.dart';
 
 class AdminItemEditorScreen extends StatefulWidget {
   final Item? existingItem;
@@ -30,8 +32,8 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   final _formKey = GlobalKey<FormState>();
   final _imagePicker = ImagePicker();
   final _uuid = const Uuid();
+  final _clueService = ClueService(); // HINZUGEFÜGT für den KI-Aufruf
 
-  // --- NEU: flutter_sound Instanz ---
   final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
   bool _isRecorderInitialized = false;
   bool _isRecording = false;
@@ -48,7 +50,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   @override
   void initState() {
     super.initState();
-    _initializeRecorder(); // Recorder initialisieren
+    _initializeRecorder();
     final item = widget.existingItem;
     _idController = TextEditingController(text: item?.id ?? '');
     _nameController = TextEditingController(text: item?.name ?? '');
@@ -59,8 +61,6 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   }
 
   Future<void> _initializeRecorder() async {
-    // Die Berechtigungsabfrage findet bereits im anderen Editor statt,
-    // aber zur Sicherheit kann sie hier wiederholt werden.
     await _audioRecorder.openRecorder();
     setState(() {
       _isRecorderInitialized = true;
@@ -74,8 +74,41 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _descriptionController.dispose();
     _examineTextController.dispose();
     _contentController.dispose();
-    _audioRecorder.closeRecorder(); // Recorder sauber schließen
+    _audioRecorder.closeRecorder();
     super.dispose();
+  }
+
+  // NEU: Methode zum Öffnen des KI-Bild-Generators
+  Future<void> _showAiImageDialog() async {
+    final name = _nameController.text.trim();
+    final description = _descriptionController.text.trim();
+
+    if (name.isEmpty && description.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Bitte gib zuerst einen Namen oder eine Beschreibung für das Item ein.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    final initialPrompt = '$name, $description';
+
+    final String? imagePath = await showDialog(
+      context: context,
+      builder: (context) => AiImageGeneratorDialog(
+        clueService: _clueService,
+        initialPrompt: initialPrompt,
+      ),
+    );
+
+    if (imagePath != null && mounted) {
+      setState(() {
+        _selectedContentType = ItemContentType.image;
+        _contentController.text = 'file://$imagePath';
+      });
+    }
   }
 
   Future<void> _pickMedia(ImageSource source) async {
@@ -215,6 +248,19 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
                   }
                 },
                 decoration: const InputDecoration(labelText: 'Typ des Inhalts'),
+              ),
+              const SizedBox(height: 16),
+              // HINZUGEFÜGT: Button für den KI-Generator
+              Center(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('Bild mit KI erstellen'),
+                  onPressed: _showAiImageDialog,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.amber,
+                    side: BorderSide(color: Colors.amber.withOpacity(0.5)),
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
               _buildMediaContentField(),

@@ -14,7 +14,14 @@ import '../../../core/services/clue_service.dart';
 /// - Rückgabe des Dateipfads des erfolgreich gespeicherten Bildes.
 class AiImageGeneratorDialog extends StatefulWidget {
   final ClueService clueService;
-  const AiImageGeneratorDialog({super.key, required this.clueService});
+  // NEU: Nimmt einen optionalen Start-Prompt entgegen
+  final String? initialPrompt;
+
+  const AiImageGeneratorDialog({
+    super.key, 
+    required this.clueService,
+    this.initialPrompt, // NEU
+  });
 
   @override
   State<AiImageGeneratorDialog> createState() => _AiImageGeneratorDialogState();
@@ -26,6 +33,15 @@ class _AiImageGeneratorDialogState extends State<AiImageGeneratorDialog> {
   String? _errorMessage;
   File? _generatedImageFile;
   String _selectedStyle = 'Foto'; // Standard-Stil
+
+  @override
+  void initState() {
+    super.initState();
+    // NEU: Füllt das Textfeld mit dem übergebenen Prompt vor
+    if (widget.initialPrompt != null) {
+      _promptController.text = widget.initialPrompt!;
+    }
+  }
 
   /// Startet den Prozess der Bildgenerierung.
   Future<void> _generateImage() async {

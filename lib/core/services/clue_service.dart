@@ -18,6 +18,7 @@ import 'api_keys.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/item.dart';
+import 'image_asset_service.dart'; // NEUER IMPORT
 
 class ClueService {
   static const String _huntsFileName = 'hunts.json';
@@ -27,11 +28,13 @@ class ClueService {
   static const String _globalItemsFileName = 'global_items.json';
   static const _uuid = Uuid();
 
+  // GEÄNDERT: Die thumbnailPath-Werte werden jetzt dynamisch vom ImageAssetService geholt.
   static final List<Item> _defaultGlobalItems = [
+    // --- Interaktive Werkzeuge ---
     Item(
       id: 'tool_flashlight',
       name: 'Taschenlampe',
-      thumbnailPath: 'assets/items/placeholder.png',
+      thumbnailPath: ImageAssetService.getThumbnailPath('tool_flashlight'),
       contentType: ItemContentType.interactive_widget,
       content: 'flashlight',
       description: 'Ein helles LED-Licht, um dunkle Ecken zu erleuchten.',
@@ -40,20 +43,112 @@ class ClueService {
     Item(
       id: 'tool_caesar_cipher',
       name: 'Caesar-Chiffre',
-      thumbnailPath: 'assets/items/placeholder.png',
+      thumbnailPath: ImageAssetService.getThumbnailPath('tool_caesar_cipher'),
       contentType: ItemContentType.interactive_widget,
       content: 'caesar_cipher',
       description: 'Ein Werkzeug zum Ver- und Entschlüsseln von Caesar-Chiffren.',
       itemCategory: ItemCategory.INTERACTIVE,
     ),
+    // --- Info-Items ---
     Item(
       id: 'info_morse_alphabet',
       name: 'Morse-Alphabet',
-      thumbnailPath: 'assets/items/placeholder.png',
+      thumbnailPath: ImageAssetService.getThumbnailPath('info_morse_alphabet'),
       contentType: ItemContentType.text,
       content: 'A=.- B=-... C=-.-. ...',
       description: 'Eine Referenztabelle für das internationale Morse-Alphabet.',
       itemCategory: ItemCategory.INFO,
+    ),
+    // --- Flavor-Items & Red Herrings ---
+    Item(
+      id: 'flavor_water_bottle',
+      name: 'Wasserflasche',
+      description: 'Eine robuste Feldflasche aus Metall.',
+      examineText: 'Sie ist noch halb voll. Oder halb leer? Du bist dir nicht sicher.',
+      itemCategory: ItemCategory.INFO,
+      contentType: ItemContentType.text,
+      content: 'Eine Standard-Wasserflasche. Hält dich hydriert.',
+      thumbnailPath: ImageAssetService.getThumbnailPath('flavor_water_bottle'),
+    ),
+    Item(
+      id: 'flavor_snack_bar',
+      name: 'Müsliriegel',
+      description: 'Ein Notvorrat an Energie.',
+      examineText: 'Für den Notfall. Oder für jetzt. Hauptsache, er krümelt nicht in deinem Rucksack.',
+      itemCategory: ItemCategory.INFO,
+      contentType: ItemContentType.text,
+      content: 'Ein Müsliriegel der Marke "Adventure Crunch". Schmeckt nach Pappe und Rosinen.',
+      thumbnailPath: ImageAssetService.getThumbnailPath('flavor_snack_bar'),
+    ),
+    Item(
+      id: 'flavor_pen_set',
+      name: 'Ein paar Stifte',
+      description: 'Ein Set einfacher Stifte.',
+      examineText: 'Perfekt, um deine Gedanken und Funde im digitalen Notizbuch festzuhalten.',
+      itemCategory: ItemCategory.INFO,
+      contentType: ItemContentType.text,
+      content: 'Ein blauer und ein schwarzer Kugelschreiber. Funktionieren beide noch.',
+      thumbnailPath: ImageAssetService.getThumbnailPath('flavor_pen_set'),
+    ),
+    Item(
+      id: 'flavor_strange_key',
+      name: 'Rostiger Schlüssel',
+      description: 'Ein schwerer, alter Eisenschlüssel. Wozu mag er wohl passen?',
+      examineText: 'Auf dem Schlüsselbart ist ein seltsames Symbol eingraviert, das du noch nie gesehen hast.',
+      itemCategory: ItemCategory.INFO,
+      contentType: ItemContentType.text,
+      content: 'Ein sehr alter Schlüssel. Er fühlt sich kalt und schwer an.',
+      thumbnailPath: ImageAssetService.getThumbnailPath('flavor_strange_key'),
+    ),
+    Item(
+      id: 'flavor_crumpled_note',
+      name: 'Zerknüllte Notiz',
+      description: 'Ein Stück zerknittertes Papier.',
+      examineText: 'Darauf steht in Eile gekritzelt: "Vergiss nicht... die Blumen..." Der Rest ist unleserlich.',
+      itemCategory: ItemCategory.INFO,
+      contentType: ItemContentType.text,
+      content: '"Vergiss nicht... die Blumen..."',
+      thumbnailPath: ImageAssetService.getThumbnailPath('flavor_crumpled_note'),
+    ),
+    Item(
+      id: 'flavor_worn_coin',
+      name: 'Abgenutzte Münze',
+      description: 'Eine alte Kupfermünze, deren Prägung kaum noch zu erkennen ist.',
+      examineText: 'Auf einer Seite ist schemenhaft ein Schiff zu erkennen. Die andere ist glatt gerieben.',
+      itemCategory: ItemCategory.INFO,
+      contentType: ItemContentType.text,
+      content: 'Eine alte Münze ohne erkennbaren Wert.',
+      thumbnailPath: ImageAssetService.getThumbnailPath('flavor_worn_coin'),
+    ),
+    Item(
+      id: 'flavor_broken_radio',
+      name: 'Defektes Funkgerät',
+      description: 'Ein kleines Handfunkgerät. Es scheint kaputt zu sein.',
+      examineText: 'Du drückst den Sprechknopf, aber hörst nur ein leises Knistern. Die Antenne ist abgebrochen.',
+      itemCategory: ItemCategory.INFO,
+      contentType: ItemContentType.text,
+      content: 'Ein kaputtes Funkgerät.',
+      thumbnailPath: ImageAssetService.getThumbnailPath('flavor_broken_radio'),
+    ),
+    Item(
+      id: 'flavor_single_glove',
+      name: 'Einzelner Handschuh',
+      description: 'Ein einzelner, schwarzer Lederhandschuh. Er liegt verlassen auf dem Boden.',
+      examineText: 'Er ist für die linke Hand und aus sehr feinem Leder gefertigt. Er ist noch warm.',
+      itemCategory: ItemCategory.INFO,
+      contentType: ItemContentType.text,
+      content: 'Ein Handschuh ohne sein Gegenstück.',
+      thumbnailPath: ImageAssetService.getThumbnailPath('flavor_single_glove'),
+    ),
+    Item(
+      id: 'flavor_undeveloped_film',
+      name: 'Unentwickelter Film',
+      description: 'Eine alte Filmrolle für eine analoge Kamera.',
+      examineText: 'Du hältst sie gegen das Licht, kannst aber natürlich nichts erkennen. Was für Geheimnisse mögen darauf sein?',
+      itemCategory: ItemCategory.INFO,
+      contentType: ItemContentType.text,
+      content: 'Eine unbelichtete Filmrolle.',
+      thumbnailPath: ImageAssetService.getThumbnailPath('flavor_undeveloped_film'),
     ),
   ];
 
@@ -202,7 +297,6 @@ class ClueService {
     }
     return modified;
   }
-  // --- Methoden für Import & Export ---
   
   Future<void> exportHunt(Hunt hunt, BuildContext context) async {
     try {
@@ -358,8 +452,6 @@ class ClueService {
     }
   }
 
-  // --- Methoden für Admin-Passwort ---
-
   Future<String> loadAdminPassword() async {
     try {
       final dir = await getApplicationDocumentsDirectory();
@@ -384,7 +476,7 @@ class ClueService {
     await file.writeAsString(jsonEncode(settings));
     debugPrint("🔑 Admin-Passwort aktualisiert.");
   }
-/// **TEXT-ASSISTENT:** Generiert eine komplette Mission basierend auf einem Prompt.
+
   Future<String?> generateMissionWithAi(String prompt) async {
     if (geminiApiKey.isEmpty || geminiApiKey == "DEIN_GEMINI_API_KEY") {
       throw Exception('Gemini API Key ist nicht konfiguriert.');
@@ -402,11 +494,9 @@ class ClueService {
     }
   }
 
-  /// **BILD-KÜNSTLER (DALL-E 2):** Generiert ein Bild, speichert es und gibt die Datei zurück.
   Future<File?> generateAndSaveImage(String prompt) async {
     debugPrint("🤖 Starte DALL-E 2 Bildgenerierung für Prompt: '$prompt'");
 
-    // Liest den Schlüssel sicher aus der .env-Datei
     final openAiApiKey = dotenv.env['OPENAI_API_KEY'];
 
     if (openAiApiKey == null || openAiApiKey.isEmpty) {
@@ -416,10 +506,10 @@ class ClueService {
     final url = Uri.parse('https://api.openai.com/v1/images/generations');
 
     final requestBody = jsonEncode({
-      "model": "dall-e-2", // Günstigstes Modell
+      "model": "dall-e-2",
       "prompt": prompt,
       "n": 1,
-      "size": "1024x1024", // Standard-Qualität
+      "size": "1024x1024",
       "response_format": "b64_json"
     });
 
