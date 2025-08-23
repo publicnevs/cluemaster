@@ -41,7 +41,8 @@ class ItemDetailScreen extends StatelessWidget {
               _buildSectionHeader(context, 'Bei genauerer Betrachtung...'),
               const SizedBox(height: 8),
               Card(
-                color: Colors.amber.withOpacity(0.15),
+                // KORREKTUR: veraltetes `.withOpacity` ersetzt
+                color: Colors.amber.withAlpha(38), // ca. 15%
                 child: Padding(
                   padding: const EdgeInsets.all(12.0),
                   child: Row(
@@ -75,13 +76,10 @@ class ItemDetailScreen extends StatelessWidget {
     );
   }
 
-  /// Baut das Haupt-Widget für den Item-Inhalt, inklusive der globalen Werkzeuge.
   Widget _buildMediaWidgetForItem(Item item) {
     switch (item.itemCategory) {
       case ItemCategory.INTERACTIVE:
-        // Prüft den 'content'-String für interaktive Widgets
         switch (item.content) {
-          // KORRIGIERT: 'taschenlampe' zu 'flashlight' geändert, um mit der Definition übereinzustimmen
           case 'flashlight':
             return const FlashlightWidget();
           case 'caesar_cipher':
@@ -90,33 +88,32 @@ class ItemDetailScreen extends StatelessWidget {
             return Text('Unbekanntes interaktives Widget: ${item.content}');
         }
       case ItemCategory.INFO:
-        // Prüft die 'id' für Info-Items
         switch (item.id) {
-          // KORRIGIERT: 'morse_alphabet' zu 'info_morse_alphabet' geändert
           case 'info_morse_alphabet':
             return const MorseAlphabetWidget();
-          default:
-            return Text('Unbekanntes Info-Item: ${item.id}');
         }
+        // Kein break hier, damit alle anderen INFO-Items unten behandelt werden
+      // KORREKTUR: Fehlenden Fall für REGULAR hinzugefügt.
+      // Dieser Fall leitet einfach zur Standard-Anzeige weiter.
       case ItemCategory.REGULAR:
+        break;
+    }
+
+    switch (item.contentType) {
+      case ItemContentType.text:
+        return Text(item.content, style: const TextStyle(fontSize: 18), textAlign: TextAlign.center);
+      
+      case ItemContentType.image:
+        return item.content.startsWith('file://')
+            ? Image.file(File(item.content.replaceFirst('file://', '')))
+            : Image.asset(item.content);
+      
+      case ItemContentType.audio:
+        return AudioPlayerWidget(path: item.content);
+      case ItemContentType.video:
+        return VideoPlayerWidget(path: item.content);
       default:
-        // Baut das Widget für normale Items (Bild, Text, etc.)
-        switch (item.contentType) {
-          case ItemContentType.text:
-            return Text(item.content, style: const TextStyle(fontSize: 18), textAlign: TextAlign.center);
-          
-          case ItemContentType.image:
-            return item.content.startsWith('file://')
-                ? Image.file(File(item.content.replaceFirst('file://', '')))
-                : Image.asset(item.content);
-          
-          case ItemContentType.audio:
-            return AudioPlayerWidget(path: item.content);
-          case ItemContentType.video:
-            return VideoPlayerWidget(path: item.content);
-          default:
-            return Text('Unbekannter Item-Inhaltstyp: ${item.contentType}');
-        }
+        return Text('Unbekannter Item-Inhaltstyp: ${item.contentType}');
     }
   }
 }

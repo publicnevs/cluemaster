@@ -9,12 +9,12 @@ class ImageAssetService {
 
   /// Eine statische Map, die Item-IDs direkt auf ihre Dateipfade im assets-Ordner abbildet.
   static const Map<String, String> itemThumbnails = {
-    // Werkzeuge & Info-Items
-    'tool_flashlight': 'assets/images/item_flashlight.png',
-    'tool_caesar_cipher': 'assets/images/item_cipher_disk.png',
-    'info_morse_alphabet': 'assets/images/item_morse_chart.png',
+    // Werkzeuge & Info-Items (Hier könntest du auch spezifische Bilder hinterlegen)
+    'tool_flashlight': 'assets/items/placeholder.png',
+    'tool_caesar_cipher': 'assets/items/placeholder.png',
+    'info_morse_alphabet': 'assets/items/placeholder.png',
 
-    // Flavor-Items & Red Herrings
+    // NEU: Verweise auf deine erstellten Flavor-Item-Bilder
     'flavor_water_bottle': 'assets/images/item_water_bottle.png',
     'flavor_snack_bar': 'assets/images/item_snack_bar.png',
     'flavor_pen_set': 'assets/images/item_pen_set.png',

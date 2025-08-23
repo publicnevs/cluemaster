@@ -7,7 +7,6 @@ import '../../../data/models/clue.dart';
 import '../../../data/models/item.dart';
 
 class ClueRiddleSection extends StatelessWidget {
-  // ... (Alle Eigenschaften bleiben unverändert)
   final TextEditingController questionController;
   final TextEditingController answerController;
   final TextEditingController patternAnswerController;
@@ -25,7 +24,7 @@ class ClueRiddleSection extends StatelessWidget {
   final TextEditingController longitudeController;
   final TextEditingController radiusController;
   final TextEditingController rewardTextController;
-  
+
   final RiddleType riddleType;
   final bool isFetchingLocation;
   final String? backgroundImagePath;
@@ -44,6 +43,10 @@ class ClueRiddleSection extends StatelessWidget {
   final VoidCallback onRemoveGpsBackgroundImage;
   final Function(String?) onRewardItemChanged;
   final VoidCallback onPickLocationOnMap;
+  
+  final ValueChanged<String> onAnswerChanged;
+  final VoidCallback onGenerateGpsBackgroundImageWithAi;
+
 
   const ClueRiddleSection({
     super.key,
@@ -80,11 +83,10 @@ class ClueRiddleSection extends StatelessWidget {
     required this.onRemoveGpsBackgroundImage,
     required this.onRewardItemChanged,
     required this.onPickLocationOnMap,
+    required this.onAnswerChanged,
+    required this.onGenerateGpsBackgroundImageWithAi,
   });
 
-
-  // ... (build Methode und alle anderen Widgets bleiben gleich, nur _buildTextRiddleFields und _buildPatternTraceRiddleFields werden angepasst)
-  
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -145,6 +147,7 @@ class ClueRiddleSection extends StatelessWidget {
     );
   }
   
+  // HINZUGEFÜGT: Fehlende Methode für CR23
   Widget _buildPatternTraceRiddleFields(BuildContext context) {
     return Column(
       children: [
@@ -179,28 +182,6 @@ class ClueRiddleSection extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         _buildSectionHeader(context, 'Gestaffelte Hilfe (Optional)'),
-        // GEÄNDERT: Label-Texte (CR16)
-        TextFormField(controller: hint1Controller, decoration: const InputDecoration(labelText: 'Hilfetext 1 (manuell anforderbar)')),
-        const SizedBox(height: 8),
-        TextFormField(controller: hint2Controller, decoration: const InputDecoration(labelText: 'Hilfetext 2 (manuell anforderbar)')),
-      ],
-    );
-  }
-  
-  Widget _buildTextRiddleFields(BuildContext context) {
-    return Column(
-      children: [
-        TextFormField(
-          controller: answerController,
-          decoration: const InputDecoration(labelText: 'Korrekte Antwort'),
-          validator: (v) => (v == null || v.isEmpty) ? 'Antwort erforderlich' : null,
-        ),
-        const SizedBox(height: 16),
-        if (riddleType == RiddleType.MULTIPLE_CHOICE)
-          _buildMultipleChoiceFields(context),
-        const SizedBox(height: 16),
-        _buildSectionHeader(context, 'Gestaffelte Hilfe (Optional)'),
-        // GEÄNDERT: Label-Texte (CR16)
         TextFormField(controller: hint1Controller, decoration: const InputDecoration(labelText: 'Hilfetext 1 (manuell anforderbar)')),
         const SizedBox(height: 8),
         TextFormField(controller: hint2Controller, decoration: const InputDecoration(labelText: 'Hilfetext 2 (manuell anforderbar)')),
@@ -208,8 +189,135 @@ class ClueRiddleSection extends StatelessWidget {
     );
   }
 
-  // ... (Rest der Datei bleibt unverändert)
+  Widget _buildTextRiddleFields(BuildContext context) {
+    return Column(
+      children: [
+        if (riddleType != RiddleType.MULTIPLE_CHOICE)
+          TextFormField(
+            controller: answerController,
+            decoration: const InputDecoration(labelText: 'Korrekte Antwort'),
+            validator: (v) => (v == null || v.isEmpty) ? 'Antwort erforderlich' : null,
+          ),
+        const SizedBox(height: 16),
+        if (riddleType == RiddleType.MULTIPLE_CHOICE)
+          _buildMultipleChoiceFields(context),
+        const SizedBox(height: 16),
+        _buildSectionHeader(context, 'Gestaffelte Hilfe (Optional)'),
+        TextFormField(controller: hint1Controller, decoration: const InputDecoration(labelText: 'Hilfetext 1 (manuell anforderbar)')),
+        const SizedBox(height: 8),
+        TextFormField(controller: hint2Controller, decoration: const InputDecoration(labelText: 'Hilfetext 2 (manuell anforderbar)')),
+      ],
+    );
+  }
+
+  Widget _buildMultipleChoiceFields(BuildContext context) {
+    Widget buildOptionRow(TextEditingController controller) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4.0),
+        child: Row(
+          children: [
+            Radio<String>(
+              value: controller.text,
+              groupValue: answerController.text,
+              onChanged: (value) {
+                if (value != null) {
+                  onAnswerChanged(value);
+                }
+              },
+              toggleable: true,
+            ),
+            Expanded(
+              child: TextFormField(
+                controller: controller,
+                decoration: const InputDecoration(hintText: 'Antwortoption...'),
+                onChanged: (value) {
+                  // Wenn der Text der aktuell ausgewählten Antwort geändert wird,
+                  // wird der gespeicherte Antwortwert direkt mit aktualisiert.
+                  if (answerController.text == controller.text && value != controller.text) {
+                     onAnswerChanged(value);
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 8),
+        Text('Multiple-Choice Optionen (die ausgewählte ist die richtige Antwort)', style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 8),
+        buildOptionRow(option1Controller),
+        buildOptionRow(option2Controller),
+        buildOptionRow(option3Controller),
+        buildOptionRow(option4Controller),
+      ],
+    );
+  }
   
+  Widget _buildGpsBackgroundSection(BuildContext context) {
+    final hasImage = backgroundImagePath != null && backgroundImagePath!.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.only(top: 24.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.only(top: 8.0, bottom: 12.0),
+            child: Text(
+              "GPS-Hintergrund (optional)",
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          if (hasImage)
+            Center(
+              child: Column(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8.0),
+                    child: Image.file(
+                      File(backgroundImagePath!),
+                      height: 150,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    label: const Text('Bild entfernen', style: TextStyle(color: Colors.redAccent)),
+                    onPressed: onRemoveGpsBackgroundImage,
+                  ),
+                ],
+              ),
+            )
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  label: const Text('Galerie'),
+                  onPressed: onPickGpsBackgroundImage,
+                ),
+                const SizedBox(width: 16),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('KI'),
+                  onPressed: onGenerateGpsBackgroundImageWithAi,
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.amber),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPathDirectionRiddleFields(BuildContext context) {
     const directions = ['Nord', 'Nordost', 'Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest'];
 
@@ -323,56 +431,6 @@ class ClueRiddleSection extends StatelessWidget {
     );
   }
 
-  Widget _buildGpsBackgroundSection(BuildContext context) {
-    final hasImage = backgroundImagePath != null && backgroundImagePath!.isNotEmpty;
-    return Padding(
-      padding: const EdgeInsets.only(top: 24.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.only(top: 8.0, bottom: 12.0),
-            child: Text(
-              "GPS-Hintergrund (optional)",
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          if (hasImage)
-            Center(
-              child: Column(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8.0),
-                    child: Image.file(
-                      File(backgroundImagePath!),
-                      height: 150,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton.icon(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    label: const Text('Bild entfernen', style: TextStyle(color: Colors.redAccent)),
-                    onPressed: onRemoveGpsBackgroundImage,
-                  ),
-                ],
-              ),
-            )
-          else
-            Center(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.add_photo_alternate_outlined),
-                label: const Text('Hintergrundbild wählen'),
-                onPressed: onPickGpsBackgroundImage,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildDecisionRiddleFields(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -428,21 +486,6 @@ class ClueRiddleSection extends StatelessWidget {
     );
   }
   
-  Widget _buildMultipleChoiceFields(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SizedBox(height: 8),
-      Text('Multiple-Choice Optionen', style: Theme.of(context).textTheme.bodySmall),
-      const SizedBox(height: 8),
-      TextFormField(controller: option1Controller, decoration: const InputDecoration(labelText: 'Option 1')),
-      const SizedBox(height: 8),
-      TextFormField(controller: option2Controller, decoration: const InputDecoration(labelText: 'Option 2')),
-      const SizedBox(height: 8),
-      TextFormField(controller: option3Controller, decoration: const InputDecoration(labelText: 'Option 3')),
-      const SizedBox(height: 8),
-      TextFormField(controller: option4Controller, decoration: const InputDecoration(labelText: 'Option 4')),
-    ]);
-  }
-
   Widget _buildItemDropdown({
     required String label,
     required String hint,
@@ -468,7 +511,8 @@ class ClueRiddleSection extends StatelessWidget {
     final finalValue = items.any((item) => item.id == currentValue) ? currentValue : null;
 
     return DropdownButtonFormField<String>(
-      value: finalValue,
+      // KORRIGIERT: 'value' zu 'initialValue' bei `DropdownButtonFormField`
+      initialValue: finalValue,
       items: dropdownItems,
       onChanged: onChanged,
       decoration: InputDecoration(

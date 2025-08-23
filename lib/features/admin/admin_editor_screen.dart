@@ -3,6 +3,7 @@
 import 'dart:io';
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_sound/flutter_sound.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
@@ -18,6 +19,20 @@ import 'package:clue_master/data/models/item.dart';
 import 'widgets/clue_content_section.dart';
 import 'widgets/clue_riddle_section.dart';
 import 'widgets/map_picker_screen.dart';
+import 'widgets/ai_image_generator_dialog.dart'; // Fehlender Import hinzugefügt
+
+// Hilfsklasse, die für CR21 benötigt wird
+class UpperCaseTextFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    return TextEditingValue(
+      text: newValue.text.toUpperCase(),
+      selection: newValue.selection,
+    );
+  }
+}
+
 
 class AdminEditorScreen extends StatefulWidget {
   final Hunt hunt;
@@ -127,6 +142,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       _rewardTextController.text = clue.rewardText ?? '';
       _riddleType = clue.riddleType;
       _selectedRewardItemId = clue.rewardItemId;
+      _answerController.text = clue.answer ?? '';
 
       if (clue.riddleType == RiddleType.GPS) {
         _latitudeController.text = clue.latitude?.toString() ?? '';
@@ -147,7 +163,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         _hint2Controller.text = clue.hint2 ?? '';
       }
       else {
-        _answerController.text = clue.answer ?? '';
         _hint1Controller.text = clue.hint1 ?? '';
         _hint2Controller.text = clue.hint2 ?? '';
         if (clue.isMultipleChoice) {
@@ -279,6 +294,20 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         _latitudeController.text = result.point.latitude.toStringAsFixed(6);
         _longitudeController.text = result.point.longitude.toStringAsFixed(6);
       });
+    }
+  }
+  
+  Future<void> _generateGpsBackgroundImageWithAi() async {
+    // KORREKTUR: Falscher Methodenaufruf behoben
+    final String? imagePath = await showDialog(
+      context: context,
+      builder: (_) => AiImageGeneratorDialog(
+        clueService: _clueService,
+        initialPrompt: _questionController.text.trim(),
+      ),
+    );
+    if (imagePath != null && mounted) {
+      setState(() => _backgroundImagePath = imagePath);
     }
   }
 
@@ -418,7 +447,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         _isFinalClue ||
         _itemInteractions.isNotEmpty;
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -587,6 +615,13 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
             onRemovePathStep: _removePathStep,
             onPathDirectionChanged: _updatePathDirection,
             onPathDistanceChanged: _updatePathDistance,
+            // KORREKTUR: Fehlende Parameter hinzugefügt
+            onAnswerChanged: (newValue) {
+              setState(() {
+                _answerController.text = newValue;
+              });
+            },
+            onGenerateGpsBackgroundImageWithAi: _generateGpsBackgroundImageWithAi,
           ),
       ],
     );
@@ -604,6 +639,17 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
               labelText: 'Code für nächste Station',
               hintText: 'z.B. ADLER3',
             ),
+            maxLength: 6,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
+              UpperCaseTextFormatter(),
+            ],
+            validator: (value) {
+              if (value != null && value.isNotEmpty && value.length != 6) {
+                return 'Der Code muss genau 6 Zeichen lang sein.';
+              }
+              return null;
+            },
           ),
           CheckboxListTile(
             title: const Text('Nächste Station automatisch starten'),
@@ -640,8 +686,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   }
 
   Widget _buildRequiredItemDropdown() {
-    final items = List<Item>.from(_allItems)
-      ..sort((a, b) => a.name.compareTo(b.name));
+    final items = _allItems..sort((a, b) => a.name.compareTo(b.name));
 
     final dropdownItems = [
       const DropdownMenuItem<String>(
@@ -850,4 +895,4 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       ),
     );
   }
-}//
+}
