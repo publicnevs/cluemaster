@@ -7,7 +7,7 @@ import '../../../data/models/clue.dart';
 import '../../../data/models/item.dart';
 
 class ClueRiddleSection extends StatelessWidget {
-  // Controllers
+  // ... (Alle bisherigen Controller bleiben gleich)
   final TextEditingController questionController;
   final TextEditingController answerController;
   final TextEditingController patternAnswerController;
@@ -25,7 +25,7 @@ class ClueRiddleSection extends StatelessWidget {
   final TextEditingController longitudeController;
   final TextEditingController radiusController;
   final TextEditingController rewardTextController;
-
+  
   // State Variables
   final RiddleType riddleType;
   final bool isFetchingLocation;
@@ -33,13 +33,11 @@ class ClueRiddleSection extends StatelessWidget {
   final String? selectedRewardItemId;
   final List<Item> availableItems;
 
-  // Parameter für die Wegbeschreibung
   final List<PathStep> pathSteps;
   final Function(int, String?) onPathDirectionChanged;
   final Function(int, String) onPathDistanceChanged;
   final VoidCallback onAddPathStep;
   final Function(int) onRemovePathStep;
-
 
   // Callbacks
   final Function(RiddleType?) onRiddleTypeChanged;
@@ -48,10 +46,14 @@ class ClueRiddleSection extends StatelessWidget {
   final VoidCallback onRemoveGpsBackgroundImage;
   final Function(String?) onRewardItemChanged;
 
+  // NEUER CALLBACK für den Map Picker
+  final VoidCallback onPickLocationOnMap;
+
   const ClueRiddleSection({
     super.key,
     required this.questionController,
     required this.answerController,
+    // ... (Alle anderen required Parameter bleiben)
     required this.patternAnswerController,
     required this.hint1Controller,
     required this.hint2Controller,
@@ -72,20 +74,22 @@ class ClueRiddleSection extends StatelessWidget {
     this.backgroundImagePath,
     this.selectedRewardItemId,
     required this.availableItems,
-    required this.onRiddleTypeChanged,
-    required this.onGetCurrentLocation,
-    required this.onPickGpsBackgroundImage,
-    required this.onRemoveGpsBackgroundImage,
-    required this.onRewardItemChanged,
     required this.pathSteps,
     required this.onPathDirectionChanged,
     required this.onPathDistanceChanged,
     required this.onAddPathStep,
     required this.onRemovePathStep,
+    required this.onRiddleTypeChanged,
+    required this.onGetCurrentLocation,
+    required this.onPickGpsBackgroundImage,
+    required this.onRemoveGpsBackgroundImage,
+    required this.onRewardItemChanged,
+    required this.onPickLocationOnMap, // NEUER PARAMETER
   });
 
   @override
   Widget build(BuildContext context) {
+    // ... (build Methode bleibt gleich, nur _buildGpsRiddleFields wird angepasst)
     return Padding(
       padding: const EdgeInsets.only(left: 16.0, top: 8.0),
       child: Column(
@@ -144,6 +148,55 @@ class ClueRiddleSection extends StatelessWidget {
     );
   }
 
+  Widget _buildGpsRiddleFields(BuildContext context) {
+    return Column(
+      children: [
+        // NEU: Der Button für die Kartenauswahl
+        Center(
+          child: ElevatedButton.icon(
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('Ort auf Karte auswählen'),
+            onPressed: onPickLocationOnMap, // Verwendet den neuen Callback
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: latitudeController,
+          decoration: const InputDecoration(labelText: 'Breitengrad (Latitude)'),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          validator: (v) => (v == null || v.isEmpty) ? 'Breitengrad erforderlich' : null,
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: longitudeController,
+          decoration: const InputDecoration(labelText: 'Längengrad (Longitude)'),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          validator: (v) => (v == null || v.isEmpty) ? 'Längengrad erforderlich' : null,
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: radiusController,
+          decoration: const InputDecoration(labelText: 'Radius in Metern', hintText: 'z.B. 20'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          validator: (v) => (v == null || v.isEmpty) ? 'Radius erforderlich' : null,
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: isFetchingLocation
+              ? const CircularProgressIndicator()
+              : OutlinedButton.icon(
+                  icon: const Icon(Icons.my_location),
+                  label: const Text('Aktuellen Standort eintragen'),
+                  onPressed: onGetCurrentLocation,
+                ),
+        ),
+        _buildGpsBackgroundSection(context),
+      ],
+    );
+  }
+  
+  // ... (Der Rest der Datei bleibt unverändert)
   Widget _buildPathDirectionRiddleFields(BuildContext context) {
     const directions = ['Nord', 'Nordost', 'Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest'];
 
@@ -247,45 +300,6 @@ class ClueRiddleSection extends StatelessWidget {
         TextFormField(controller: hint1Controller, decoration: const InputDecoration(labelText: 'Hilfe nach 2 Fehlversuchen')),
         const SizedBox(height: 8),
         TextFormField(controller: hint2Controller, decoration: const InputDecoration(labelText: 'Hilfe nach 4 Fehlversuchen')),
-      ],
-    );
-  }
-
-  Widget _buildGpsRiddleFields(BuildContext context) {
-    return Column(
-      children: [
-        TextFormField(
-          controller: latitudeController,
-          decoration: const InputDecoration(labelText: 'Breitengrad (Latitude)'),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          validator: (v) => (v == null || v.isEmpty) ? 'Breitengrad erforderlich' : null,
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: longitudeController,
-          decoration: const InputDecoration(labelText: 'Längengrad (Longitude)'),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          validator: (v) => (v == null || v.isEmpty) ? 'Längengrad erforderlich' : null,
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: radiusController,
-          decoration: const InputDecoration(labelText: 'Radius in Metern', hintText: 'z.B. 20'),
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          validator: (v) => (v == null || v.isEmpty) ? 'Radius erforderlich' : null,
-        ),
-        const SizedBox(height: 16),
-        Center(
-          child: isFetchingLocation
-              ? const CircularProgressIndicator()
-              : ElevatedButton.icon(
-                  icon: const Icon(Icons.my_location),
-                  label: const Text('Aktuellen Standort eintragen'),
-                  onPressed: onGetCurrentLocation,
-                ),
-        ),
-        _buildGpsBackgroundSection(context),
       ],
     );
   }

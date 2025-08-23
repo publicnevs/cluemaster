@@ -5,6 +5,7 @@ import 'package:clue_master/data/models/hunt.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sound/flutter_sound.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart'; // NEUER IMPORT
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:geolocator/geolocator.dart';
@@ -16,8 +17,10 @@ import 'package:clue_master/data/models/clue.dart';
 import 'package:clue_master/data/models/item.dart';
 import 'widgets/clue_content_section.dart';
 import 'widgets/clue_riddle_section.dart';
+import 'widgets/map_picker_screen.dart'; // NEUER IMPORT
 
 class AdminEditorScreen extends StatefulWidget {
+  // ... ( bleibt unverändert )
   final Hunt hunt;
   final String? codeToEdit;
   final Clue? existingClue;
@@ -35,9 +38,9 @@ class AdminEditorScreen extends StatefulWidget {
   State<AdminEditorScreen> createState() => _AdminEditorScreenState();
 }
 
-// NEU: SingleTickerProviderStateMixin für den TabController hinzugefügt
 class _AdminEditorScreenState extends State<AdminEditorScreen>
     with SingleTickerProviderStateMixin {
+  // ... (Alle State-Variablen und Controller bleiben unverändert)
   final _formKey = GlobalKey<FormState>();
   final _imagePicker = ImagePicker();
   final _uuid = const Uuid();
@@ -49,11 +52,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   List<Item> _allItems = [];
   bool _isLoadingItems = true;
-
-  // NEU: TabController für die Reiter-Navigation
+  
   late TabController _tabController;
-
-  // Controller
+  
   final _nameController = TextEditingController();
   final _codeController = TextEditingController();
   final _nextClueCodeController = TextEditingController();
@@ -91,10 +92,35 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   List<ItemInteraction> _itemInteractions = [];
   List<PathStep> _pathSteps = [];
 
+  // NEUE METHODE zum Öffnen des Map Pickers für GPS-Rätsel
+  Future<void> _pickLocationOnMap() async {
+    final initialLat = double.tryParse(_latitudeController.text);
+    final initialLon = double.tryParse(_longitudeController.text);
+
+    final result = await Navigator.push<MapPickerResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MapPickerScreen(
+          initialPoint: (initialLat != null && initialLon != null)
+              ? LatLng(initialLat, initialLon)
+              : null,
+          initialRadius: null, // Kein Radius für GPS-Rätsel
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        _latitudeController.text = result.point.latitude.toStringAsFixed(6);
+        _longitudeController.text = result.point.longitude.toStringAsFixed(6);
+      });
+    }
+  }
+
+  // ... (Alle anderen Methoden wie initState, dispose, _save etc. bleiben unverändert)
   @override
   void initState() {
     super.initState();
-    // NEU: Initialisierung des TabControllers
     _tabController = TabController(length: 3, vsync: this);
 
     _initializeRecorder();
@@ -171,7 +197,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   @override
   void dispose() {
-    _tabController.dispose(); // NEU: Controller aufräumen
+    _tabController.dispose();
     _audioRecorder.closeRecorder();
     _codeController.dispose();
     _nameController.dispose();
@@ -356,10 +382,11 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fehler beim Speichern des Bildes: $e')));
     }
   }
-  
-  // NEU: Die gesamte Build-Methode wurde refaktorier, um die Tab-Struktur zu verwenden
+
+
   @override
   Widget build(BuildContext context) {
+    // ... (build Methode bleibt gleich, aber im "Rätsel"-Tab wird die neue Methode übergeben)
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.codeToEdit != null ? 'Station bearbeiten' : 'Neue Station'),
@@ -371,7 +398,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
               key: _formKey,
               child: Column(
                 children: [
-                  // Fester Header über den Tabs
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                     child: Column(
@@ -399,7 +425,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                       ],
                     ),
                   ),
-                  // Die Tab-Leiste
                   TabBar(
                     controller: _tabController,
                     tabs: const [
@@ -408,7 +433,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                       Tab(icon: Icon(Icons.alt_route_outlined), text: 'Logik'),
                     ],
                   ),
-                  // Die Inhalte der Tabs
                   Expanded(
                     child: TabBarView(
                       controller: _tabController,
@@ -425,7 +449,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 
-  // NEU: Eigene Build-Methode für den "Inhalt"-Tab
   Widget _buildContentTab() {
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -452,7 +475,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 
-  // NEU: Eigene Build-Methode für den "Rätsel & Belohnung"-Tab
   Widget _buildRiddleTab() {
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -467,6 +489,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         ),
         if (_isRiddle)
           ClueRiddleSection(
+            // ... (Alle bisherigen Parameter bleiben gleich)
+            // NEU: Die neue Methode wird hier an das Widget übergeben
+            onPickLocationOnMap: _pickLocationOnMap, 
             questionController: _questionController,
             answerController: _answerController,
             patternAnswerController: _patternAnswerController,
@@ -503,8 +528,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       ],
     );
   }
-
-  // NEU: Eigene Build-Methode für den "Logik & Verknüpfung"-Tab
+  // ... (Der Rest der Datei bleibt unverändert)
   Widget _buildLogicTab() {
     return ListView(
       padding: const EdgeInsets.all(16),

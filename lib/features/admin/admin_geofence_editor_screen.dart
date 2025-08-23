@@ -3,9 +3,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/models/hunt.dart';
+import 'widgets/map_picker_screen.dart'; // NEUER IMPORT
 
 class AdminGeofenceEditorScreen extends StatefulWidget {
   final GeofenceTrigger? existingTrigger;
@@ -44,7 +46,6 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   void initState() {
     super.initState();
     final trigger = widget.existingTrigger;
-    // Generiert nur eine neue ID, wenn ein neuer Trigger erstellt wird
     _idController = TextEditingController(text: trigger?.id ?? _uuid.v4().substring(0, 8));
     _messageController = TextEditingController(text: trigger?.message ?? '');
     _latitudeController =
@@ -66,7 +67,37 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     super.dispose();
   }
 
+  // NEUE METHODE: Öffnet den Map Picker
+  Future<void> _openMapPicker() async {
+    final initialLat = double.tryParse(_latitudeController.text);
+    final initialLon = double.tryParse(_longitudeController.text);
+    final initialRad = double.tryParse(_radiusController.text);
+
+    final result = await Navigator.push<MapPickerResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MapPickerScreen(
+          initialPoint: (initialLat != null && initialLon != null)
+              ? LatLng(initialLat, initialLon)
+              : null,
+          initialRadius: initialRad ?? 50.0,
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        _latitudeController.text = result.point.latitude.toStringAsFixed(6);
+        _longitudeController.text = result.point.longitude.toStringAsFixed(6);
+        if (result.radius != null) {
+          _radiusController.text = result.radius!.toInt().toString();
+        }
+      });
+    }
+  }
+
   Future<void> _getCurrentLocation() async {
+    // ... (Diese Methode bleibt unverändert)
     setState(() => _isFetchingLocation = true);
     try {
       var permission = await Permission.location.request();
@@ -127,9 +158,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // ============================================================
-            // GEÄNDERT: ID-Feld ist jetzt bearbeitbar und wird validiert
-            // ============================================================
+            // ... (ID und Nachrichtenfeld bleiben unverändert)
             TextFormField(
               controller: _idController,
               decoration: const InputDecoration(
@@ -144,7 +173,6 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
                 if (id.contains(' ')) {
                   return 'Die ID darf keine Leerzeichen enthalten.';
                 }
-                // Prüft auf Einzigartigkeit, erlaubt aber die eigene ID bei der Bearbeitung
                 final otherIds = List<String>.from(widget.existingTriggerIds);
                 if (_isEditing) {
                   otherIds.remove(widget.existingTrigger!.id);
@@ -171,6 +199,15 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
             Text('Standort & Radius',
                 style: Theme.of(context).textTheme.titleLarge),
             const Divider(),
+            const SizedBox(height: 16),
+            // NEU: Button zum Öffnen der Karte
+            Center(
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.map_outlined),
+                label: const Text('Ort auf Karte auswählen'),
+                onPressed: _openMapPicker,
+              ),
+            ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _latitudeController,
@@ -209,7 +246,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
             Center(
               child: _isFetchingLocation
                   ? const CircularProgressIndicator()
-                  : ElevatedButton.icon(
+                  : OutlinedButton.icon( // GEÄNDERT: Button-Stil zur Unterscheidung
                       icon: const Icon(Icons.my_location),
                       label: const Text('Aktuellen Standort eintragen'),
                       onPressed: _getCurrentLocation,
@@ -228,6 +265,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   }
 
   Widget _buildItemDropdown() {
+    // ... (Diese Methode bleibt unverändert)
     final items = widget.hunt.items.values.toList()
       ..sort((a, b) => a.name.compareTo(b.name));
 
@@ -259,4 +297,3 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     );
   }
 }
-//Werkzeugkiste
