@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../core/services/clue_service.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
+import '../../data/models/hunt_progress.dart';
+import '../clue/clue_detail_screen.dart';
 import 'admin_editor_screen.dart';
 import 'admin_item_list_screen.dart';
 import 'admin_geofence_list_screen.dart';
@@ -126,6 +128,40 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
+  // NEU: Logik zum Testen einer einzelnen Station
+  Future<void> _testClue(String code) async {
+    final clueToTest = _currentHunt.clues[code];
+    if (clueToTest == null || !mounted) return;
+
+    // Erstelle einen "God Mode"-Spielstand für den Test
+    final globalItems = await _clueService.loadGlobalItems();
+    final allItemIds = {
+      ..._currentHunt.items.keys,
+      ...globalItems.map((item) => item.id),
+    };
+
+    final testProgress = HuntProgress(
+      huntName: _currentHunt.name,
+      startTime: DateTime.now(),
+      collectedItemIds: allItemIds,
+    );
+
+    // Navigiere zum Detail-Screen mit dem Test-Spielstand
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ClueDetailScreen(
+          hunt: _currentHunt,
+          clue: clueToTest,
+          huntProgress: testProgress,
+        ),
+      ),
+    );
+    
+    // Lade die Missionsdaten neu, falls sich etwas geändert hat (unwahrscheinlich, aber sicher ist sicher)
+    await _refreshHunt();
+  }
+
   Future<void> _resetProgress() async {
     final updatedClues = Map<String, Clue>.from(_currentHunt.clues);
     for (var clue in updatedClues.values) {
@@ -235,6 +271,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // NEU: Test-Button hinzugefügt
+                      IconButton(
+                        icon: const Icon(Icons.science_outlined, color: Colors.cyan),
+                        tooltip: 'Station testen',
+                        onPressed: () => _testClue(code),
+                      ),
                       IconButton(
                         icon: const Icon(Icons.copy_outlined, color: Colors.blueGrey),
                         tooltip: 'Station kopieren',
@@ -274,4 +316,3 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 }
-//
