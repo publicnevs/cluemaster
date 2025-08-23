@@ -5,7 +5,7 @@ import 'package:clue_master/data/models/hunt.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sound/flutter_sound.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:latlong2/latlong.dart'; // NEUER IMPORT
+import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:geolocator/geolocator.dart';
@@ -17,10 +17,9 @@ import 'package:clue_master/data/models/clue.dart';
 import 'package:clue_master/data/models/item.dart';
 import 'widgets/clue_content_section.dart';
 import 'widgets/clue_riddle_section.dart';
-import 'widgets/map_picker_screen.dart'; // NEUER IMPORT
+import 'widgets/map_picker_screen.dart';
 
 class AdminEditorScreen extends StatefulWidget {
-  // ... ( bleibt unverändert )
   final Hunt hunt;
   final String? codeToEdit;
   final Clue? existingClue;
@@ -40,7 +39,6 @@ class AdminEditorScreen extends StatefulWidget {
 
 class _AdminEditorScreenState extends State<AdminEditorScreen>
     with SingleTickerProviderStateMixin {
-  // ... (Alle State-Variablen und Controller bleiben unverändert)
   final _formKey = GlobalKey<FormState>();
   final _imagePicker = ImagePicker();
   final _uuid = const Uuid();
@@ -52,13 +50,20 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   List<Item> _allItems = [];
   bool _isLoadingItems = true;
-  
+
   late TabController _tabController;
-  
+
+  // Controller
   final _nameController = TextEditingController();
   final _codeController = TextEditingController();
   final _nextClueCodeController = TextEditingController();
-  bool _autoTriggerNextClue = true;
+  
+  // GEÄNDERT: Standardwert für autoTrigger (CR9)
+  bool _autoTriggerNextClue = false; 
+  
+  // NEU: State-Variable für skipCodeEntryScreen (CR11)
+  bool _skipCodeEntryScreen = false;
+
   String _type = 'text';
   final _contentController = TextEditingController();
   final _descriptionController = TextEditingController();
@@ -92,36 +97,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   List<ItemInteraction> _itemInteractions = [];
   List<PathStep> _pathSteps = [];
 
-  // NEUE METHODE zum Öffnen des Map Pickers für GPS-Rätsel
-  Future<void> _pickLocationOnMap() async {
-    final initialLat = double.tryParse(_latitudeController.text);
-    final initialLon = double.tryParse(_longitudeController.text);
-
-    final result = await Navigator.push<MapPickerResult>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => MapPickerScreen(
-          initialPoint: (initialLat != null && initialLon != null)
-              ? LatLng(initialLat, initialLon)
-              : null,
-          initialRadius: null, // Kein Radius für GPS-Rätsel
-        ),
-      ),
-    );
-
-    if (result != null && mounted) {
-      setState(() {
-        _latitudeController.text = result.point.latitude.toStringAsFixed(6);
-        _longitudeController.text = result.point.longitude.toStringAsFixed(6);
-      });
-    }
-  }
-
-  // ... (Alle anderen Methoden wie initState, dispose, _save etc. bleiben unverändert)
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    // Listener sorgt dafür, dass die UI (z.B. Indikatoren) bei Tab-Wechsel aktualisiert wird
+    _tabController.addListener(() => setState(() {})); 
 
     _initializeRecorder();
     _loadAllItems();
@@ -135,6 +116,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _codeController.text = clue.code;
     _nextClueCodeController.text = clue.nextClueCode ?? '';
     _autoTriggerNextClue = clue.autoTriggerNextClue;
+    _skipCodeEntryScreen = clue.skipCodeEntryScreen;
     _type = clue.type;
     _contentController.text = clue.content;
     _descriptionController.text = clue.description ?? '';
@@ -255,9 +237,10 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
         isFinalClue: _isFinalClue,
         imageEffect: _type == 'image' ? _imageEffect : ImageEffect.NONE,
-        textEffect: _type == 'text' ? _textEffect : TextEffect.NONE,
+        textEffect: _textEffect,
         nextClueCode: !_isFinalClue && _riddleType != RiddleType.DECISION && _nextClueCodeController.text.trim().isNotEmpty ? _nextClueCodeController.text.trim() : null,
         autoTriggerNextClue: _autoTriggerNextClue,
+        skipCodeEntryScreen: _skipCodeEntryScreen,
         requiredItemId: _selectedRequiredItemId,
         question: _isRiddle ? _questionController.text.trim() : null,
         rewardText: _isRiddle && _rewardTextController.text.trim().isNotEmpty ? _rewardTextController.text.trim() : null,
@@ -279,6 +262,30 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
       final updatedMap = {clue.code: clue};
       Navigator.pop(context, updatedMap);
+    }
+  }
+
+  Future<void> _pickLocationOnMap() async {
+    final initialLat = double.tryParse(_latitudeController.text);
+    final initialLon = double.tryParse(_longitudeController.text);
+
+    final result = await Navigator.push<MapPickerResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MapPickerScreen(
+          initialPoint: (initialLat != null && initialLon != null)
+              ? LatLng(initialLat, initialLon)
+              : null,
+          initialRadius: null,
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        _latitudeController.text = result.point.latitude.toStringAsFixed(6);
+        _longitudeController.text = result.point.longitude.toStringAsFixed(6);
+      });
     }
   }
 
@@ -383,10 +390,35 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
 
+  // METHODEN FÜR DIE VALIDIERUNG DER TABS (CR15)
+  bool _isContentTabValid() {
+    if (_codeController.text.trim().isEmpty) return false;
+    // Inhalt ist nur Pflicht, wenn es kein Rätsel ist (CR8)
+    if (!_isRiddle && _contentController.text.trim().isEmpty) return false;
+    return true;
+  }
+
+  bool _isRiddleTabValid() {
+    // Wenn ein Rätsel aktiv ist, muss eine Frage vorhanden sein
+    if(_isRiddle && _questionController.text.trim().isEmpty) return false;
+    
+    // Prüft, ob bei einer Entscheidung auch Ziel-Codes angegeben sind
+    if (_isRiddle && _riddleType == RiddleType.DECISION) {
+      if (_option1Controller.text.isNotEmpty && _decisionCode1Controller.text.isEmpty) return false;
+      if (_option2Controller.text.isNotEmpty && _decisionCode2Controller.text.isEmpty) return false;
+      if (_option3Controller.text.isNotEmpty && _decisionCode3Controller.text.isEmpty) return false;
+      if (_option4Controller.text.isNotEmpty && _decisionCode4Controller.text.isEmpty) return false;
+    }
+    return true;
+  }
+
+  bool _isLogicTabValid() {
+    // Hier gibt es keine harten Pflichtfelder, daher immer gültig
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) {
-    // ... (build Methode bleibt gleich, aber im "Rätsel"-Tab wird die neue Methode übergeben)
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.codeToEdit != null ? 'Station bearbeiten' : 'Neue Station'),
@@ -396,6 +428,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _formKey,
+              // `onChanged` sorgt dafür, dass die Indikatoren live aktualisiert werden
+              onChanged: () => setState(() {}),
               child: Column(
                 children: [
                   Padding(
@@ -404,16 +438,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                       children: [
                         TextFormField(
                           controller: _nameController,
-                          decoration: const InputDecoration(
-                            labelText: 'Stations-Name (optional)',
-                            hintText: 'z.B. Am alten Brunnen',
-                          ),
-                          maxLength: 30,
+                          decoration: const InputDecoration(labelText: 'Stations-Name (optional)'),
                         ),
                         const SizedBox(height: 8),
                         TextFormField(
                           controller: _codeController,
-                          decoration: const InputDecoration(labelText: 'Eindeutiger Stations-Code'),
+                          decoration: const InputDecoration(labelText: 'Eindeutiger Stations-Code *'),
                           validator: (value) {
                             final code = value?.trim() ?? '';
                             if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
@@ -427,10 +457,10 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                   ),
                   TabBar(
                     controller: _tabController,
-                    tabs: const [
-                      Tab(icon: Icon(Icons.wysiwyg_outlined), text: 'Inhalt'),
-                      Tab(icon: Icon(Icons.extension_outlined), text: 'Rätsel'),
-                      Tab(icon: Icon(Icons.alt_route_outlined), text: 'Logik'),
+                    tabs: [
+                      _buildTabWithIndicator('Inhalt', Icons.wysiwyg_outlined, _isContentTabValid()),
+                      _buildTabWithIndicator('Rätsel', Icons.extension_outlined, _isRiddleTabValid()),
+                      _buildTabWithIndicator('Logik', Icons.alt_route_outlined, _isLogicTabValid()),
                     ],
                   ),
                   Expanded(
@@ -446,6 +476,38 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildTabWithIndicator(String text, IconData icon, bool isValid) {
+    return Tab(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon),
+              const SizedBox(width: 8),
+              Text(text),
+            ],
+          ),
+          if (!isValid)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: const BoxDecoration(
+                  color: Colors.redAccent,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.star, size: 10, color: Colors.white),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -489,9 +551,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         ),
         if (_isRiddle)
           ClueRiddleSection(
-            // ... (Alle bisherigen Parameter bleiben gleich)
-            // NEU: Die neue Methode wird hier an das Widget übergeben
-            onPickLocationOnMap: _pickLocationOnMap, 
+            onPickLocationOnMap: _pickLocationOnMap,
             questionController: _questionController,
             answerController: _answerController,
             patternAnswerController: _patternAnswerController,
@@ -528,31 +588,36 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       ],
     );
   }
-  // ... (Der Rest der Datei bleibt unverändert)
+
   Widget _buildLogicTab() {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // GEÄNDERT: Reihenfolge CR14
         _buildSectionHeader('Nächster Schritt'),
-        CheckboxListTile(
-          title: const Text('Dies ist die finale Station der Mission'),
-          value: _isFinalClue,
-          onChanged: (value) => setState(() => _isFinalClue = value ?? false),
-          controlAffinity: ListTileControlAffinity.leading,
-          contentPadding: EdgeInsets.zero,
-        ),
         if (!_isFinalClue && _riddleType != RiddleType.DECISION) ...[
           TextFormField(
             controller: _nextClueCodeController,
             decoration: const InputDecoration(
-              labelText: 'Code für nächste Station (optional)',
+              labelText: 'Code für nächste Station',
               hintText: 'z.B. ADLER3',
             ),
           ),
           CheckboxListTile(
             title: const Text('Nächste Station automatisch starten'),
             value: _autoTriggerNextClue,
-            onChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
+            onChanged: (value) => setState(() => _autoTriggerNextClue = value ?? false),
+            controlAffinity: ListTileControlAffinity.leading,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+          ),
+          CheckboxListTile(
+            title: const Text('Code-Eingabe überspringen'),
+            subtitle: const Text('Direkt zur nächsten Station springen'),
+            value: _skipCodeEntryScreen,
+            onChanged: _autoTriggerNextClue
+                ? (value) => setState(() => _skipCodeEntryScreen = value ?? false)
+                : null,
             controlAffinity: ListTileControlAffinity.leading,
             dense: true,
             contentPadding: EdgeInsets.zero,
@@ -560,6 +625,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         ],
         const Divider(height: 40, thickness: 1),
         _buildItemInteractionsSection(),
+        const Divider(height: 40, thickness: 1),
+        CheckboxListTile(
+          title: const Text('Dies ist die finale Station der Mission'),
+          value: _isFinalClue,
+          onChanged: (value) => setState(() => _isFinalClue = value ?? false),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+        ),
       ],
     );
   }
@@ -596,7 +669,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader('Interaktive Gegenstände (Optional)'),
+        // GEÄNDERT: "Optional" entfernt CR14
+        _buildSectionHeader('Interaktive Gegenstände'),
         Text(
           'Definiere hier, was passiert, wenn ein Spieler einen Gegenstand auf dieses Bild anwendet.',
           style: Theme.of(context).textTheme.bodySmall,
@@ -776,4 +850,3 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 }
-//

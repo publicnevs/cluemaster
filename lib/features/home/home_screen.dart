@@ -7,7 +7,7 @@ import 'package:clue_master/features/shared/game_header.dart';
 import 'package:clue_master/features/shared/qr_scanner_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart'; // NEUER IMPORT
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:pinput/pinput.dart';
 import 'package:vibration/vibration.dart';
@@ -238,7 +238,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               builder: (context) => AlertDialog(
                 title: const Text('Nachricht entdeckt!'),
                 content: SingleChildScrollView(
-                  // GEÄNDERT: Markdown anstelle von Column
                   child: MarkdownBody(
                     data: trigger.message + (rewardMessage != null ? '\n\n$rewardMessage' : ''),
                   ),
@@ -339,9 +338,26 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       });
 
       final nextCodeToProcess = nextCodeFromClue ?? clue.nextClueCode;
+      
+      // HIER IST DIE NEUE LOGIK FÜR CR11
       if (nextCodeToProcess != null && nextCodeToProcess.isNotEmpty) {
         final previousClue = _currentHunt.clues[originalCode]!;
-        if (previousClue.autoTriggerNextClue) {
+        final nextClue = _currentHunt.clues[_normalizedMap[nextCodeToProcess.toLowerCase()]];
+
+        if (nextClue != null && previousClue.skipCodeEntryScreen) {
+          // Direkt zur nächsten Station navigieren, ohne Animation
+          if (!mounted) return;
+          // Wir müssen den State hier kurz freigeben, damit die Navigation klappt
+          setState(() => _isBusy = false); 
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => ClueDetailScreen(
+              hunt: _currentHunt,
+              clue: nextClue,
+              huntProgress: _huntProgress,
+            )),
+          );
+        } else if (previousClue.autoTriggerNextClue) {
           _startCodeAnimation(nextCodeToProcess);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
