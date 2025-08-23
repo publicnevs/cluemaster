@@ -11,13 +11,13 @@ import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
 import '../inventory/inventory_screen.dart';
 import 'notebook_screen.dart';
+import '../admin/admin_login_screen.dart'; // NEUER IMPORT
 
 class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   final Hunt hunt;
   final HuntProgress huntProgress;
   final Duration elapsedTime;
   
-  // HINZUGEFÜGT: Callback, um die Skip-Funktion auszulösen
   final VoidCallback? onSkipRiddle;
 
   const GameHeader({
@@ -25,7 +25,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     required this.hunt,
     required this.huntProgress,
     required this.elapsedTime,
-    this.onSkipRiddle, // HINZUGEFÜGT
+    this.onSkipRiddle,
   });
 
   @override
@@ -192,9 +192,13 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
           );
-        // HINZUGEFÜGT: Löst den Callback aus, wenn der Spieler "Überspringen" wählt
         } else if (value == 'skip_riddle') {
           onSkipRiddle?.call();
+        } else if (value == 'admin_menu') { // NEUE LOGIK
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
+          );
         }
       },
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
@@ -212,7 +216,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
             title: Text('Logbuch'),
           ),
         ),
-        // HINZUGEFÜGT: Zeigt den Menüpunkt nur an, wenn er in den Settings aktiviert ist
         if (hunt.allowRiddleSkips && onSkipRiddle != null) ...[
           const PopupMenuDivider(),
           const PopupMenuItem<String>(
@@ -223,6 +226,15 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
         ],
+        // NEUER MENÜPUNKT
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'admin_menu',
+          child: ListTile(
+            leading: Icon(Icons.admin_panel_settings_outlined),
+            title: Text('Admin-Menü'),
+          ),
+        ),
       ],
     );
   }
