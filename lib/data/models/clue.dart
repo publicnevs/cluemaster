@@ -127,6 +127,10 @@ class Clue {
   // HINZUGEFÜGT: Das neue Feld für die Wegbeschreibung
   final List<PathStep> pathSteps;
 
+  // NEU: Eigenschaft für CR11
+  final bool skipCodeEntryScreen;
+
+
   Clue({
     required this.code,
     this.name,
@@ -162,6 +166,7 @@ class Clue {
     this.decisionNextClueCodes,
     this.itemInteractions = const [],
     this.pathSteps = const [], // HINZUGEFÜGT
+    this.skipCodeEntryScreen = false, // NEU: Standardwert im Konstruktor
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -229,6 +234,8 @@ class Clue {
               .map((stepJson) => PathStep.fromJson(stepJson))
               .toList()
           : [],
+      // NEU: Aus JSON lesen
+      skipCodeEntryScreen: json['skipCodeEntryScreen'] ?? false,
     );
   }
 
@@ -268,6 +275,8 @@ class Clue {
       'itemInteractions': itemInteractions.map((i) => i.toJson()).toList(),
       // HINZUGEFÜGT: Logik zum Speichern in der JSON-Datei
       'pathSteps': pathSteps.map((s) => s.toJson()).toList(),
+      // NEU: In JSON schreiben
+      'skipCodeEntryScreen': skipCodeEntryScreen,
     };
   }
 }

@@ -32,16 +32,12 @@ class ClueContentSection extends StatelessWidget {
     required this.onToggleRecording,
   });
 
+
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Stationsinhalt',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
-        ),
-        const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           value: type,
           items: const [
@@ -55,6 +51,19 @@ class ClueContentSection extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         _buildMediaContentField(),
+        
+        // GEÄNDERT: Diese Felder werden jetzt für alle Typen einheitlich hier angezeigt
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: descriptionController,
+          // GEÄNDERT: Label-Text (CR12)
+          decoration: const InputDecoration(labelText: 'Zusatzinformation'),
+        ),
+        const SizedBox(height: 8),
+
+        if (type == 'image') _buildImageEffectField(),
+
+        _buildTextEffectField(),
       ],
     );
   }
@@ -63,17 +72,11 @@ class ClueContentSection extends StatelessWidget {
     return Column(
       children: [
         if (type == 'text')
-          ...[
-            TextFormField(
-              controller: contentController,
-              decoration: const InputDecoration(labelText: 'Inhalt (Text)'),
-              maxLines: 3,
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'Inhalt erforderlich' : null,
-            ),
-            const SizedBox(height: 8),
-            _buildTextEffectField(),
-            TextFormField(controller: descriptionController, decoration: const InputDecoration(labelText: 'Beschreibung (optional)')),
-          ]
+          TextFormField(
+            controller: contentController,
+            decoration: const InputDecoration(labelText: 'Inhalt (Text)'),
+            maxLines: 3,
+          )
         else
           ...[
             TextFormField(
@@ -101,10 +104,6 @@ class ClueContentSection extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
-            if (type == 'image')
-              _buildImageEffectField(),
-            TextFormField(controller: descriptionController, decoration: const InputDecoration(labelText: 'Beschreibung (optional)')),
           ]
       ],
     );
@@ -116,7 +115,7 @@ class ClueContentSection extends StatelessWidget {
       child: DropdownButtonFormField<ImageEffect>(
         value: imageEffect,
         items: const [
-          DropdownMenuItem(value: ImageEffect.NONE, child: Text('Kein Effekt')),
+          DropdownMenuItem(value: ImageEffect.NONE, child: Text('Kein Bild-Effekt')),
           DropdownMenuItem(value: ImageEffect.PUZZLE, child: Text('Puzzle (9 Teile)')),
           DropdownMenuItem(value: ImageEffect.INVERT_COLORS, child: Text('Farben invertieren')),
           DropdownMenuItem(value: ImageEffect.BLACK_AND_WHITE, child: Text('Schwarz-Weiß')),
@@ -140,7 +139,8 @@ class ClueContentSection extends StatelessWidget {
           DropdownMenuItem(value: TextEffect.MIRROR_WORDS, child: Text('Wörter spiegeln')),
         ],
         onChanged: onTextEffectChanged,
-        decoration: const InputDecoration(labelText: 'Optionaler Text-Effekt'),
+        // GEÄNDERT: Label-Text (CR12)
+        decoration: const InputDecoration(labelText: 'Texteffekt Z.Info'),
       ),
     );
   }
