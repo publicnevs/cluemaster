@@ -7,7 +7,6 @@ import '../shared/media_widgets.dart';
 import '../shared/widgets/flashlight_widget.dart';
 import '../shared/widgets/info_item_widgets.dart';
 import '../shared/widgets/caesar_cipher_widget.dart';
-
 class ItemDetailScreen extends StatelessWidget {
   final Item item;
 
@@ -25,6 +24,7 @@ class ItemDetailScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Center(
+              // Diese Methode zeigt das Bild bereits groß an.
               child: _buildMediaWidgetForItem(item),
             ),
             const SizedBox(height: 24),
@@ -37,6 +37,11 @@ class ItemDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 24),
             ],
+            
+            // ============================================================
+            // ÄNDERUNG: Dieser Block wird entfernt
+            // ============================================================
+            /*
             if (item.examineText != null && item.examineText!.isNotEmpty) ...[
               _buildSectionHeader(context, 'Bei genauerer Betrachtung...'),
               const SizedBox(height: 8),
@@ -59,12 +64,14 @@ class ItemDetailScreen extends StatelessWidget {
                 ),
               ),
             ],
+            */
+
           ],
         ),
       ),
     );
   }
-
+  
   Widget _buildSectionHeader(BuildContext context, String title) {
     return Text(
       title,

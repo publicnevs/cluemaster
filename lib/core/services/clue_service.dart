@@ -178,6 +178,7 @@ class ClueService {
     debugPrint("💾 Alle Missionen gespeichert.");
   }
 
+
   Future<void> resetHuntProgress(Hunt hunt) async {
     final allHunts = await loadHunts();
     final huntIndex = allHunts.indexWhere((h) => h.name == hunt.name);
@@ -187,6 +188,12 @@ class ClueService {
         clue.solved = false;
         clue.hasBeenViewed = false;
         clue.viewedTimestamp = null;
+        
+        // HIER IST DIE KORREKTUR:
+        // Diese Schleife setzt den Zustand jeder einzelnen Item-Interaktion zurück.
+        for (var interaction in clue.itemInteractions) {
+          interaction.hasBeenUsed = false;
+        }
       });
       for (var trigger in allHunts[huntIndex].geofenceTriggers) {
         trigger.hasBeenTriggered = false;

@@ -62,14 +62,26 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // KORREKTUR: Baut die Liste der gesammelten Items aus der kombinierten Map.
     final List<Item> collectedItems = widget.huntProgress.collectedItemIds
-        .map((itemId) => _allCollectableItems[itemId]) // Sucht in der kombinierten Map
-        .where((item) => item != null) // Filtert ungültige IDs heraus
+        .map((itemId) => _allCollectableItems[itemId])
+        .where((item) => item != null)
         .cast<Item>()
         .toList();
 
-    collectedItems.sort((a, b) => a.name.compareTo(b.name));
+    // ============================================================
+    // ÄNDERUNG 1: Verbesserte Sortierung
+    // ============================================================
+    collectedItems.sort((a, b) {
+      // Interaktive Items kommen immer zuerst
+      if (a.itemCategory == ItemCategory.INTERACTIVE && b.itemCategory != ItemCategory.INTERACTIVE) {
+        return -1; // a kommt vor b
+      }
+      if (b.itemCategory == ItemCategory.INTERACTIVE && a.itemCategory != ItemCategory.INTERACTIVE) {
+        return 1; // b kommt vor a
+      }
+      // Ansonsten alphabetisch nach Namen sortieren
+      return a.name.compareTo(b.name);
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -82,7 +94,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
               : _buildItemGrid(context, collectedItems),
     );
   }
-
   Widget _buildEmptyState() {
     return const Center(
       child: Padding(
@@ -127,8 +138,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 
   Widget _buildItemTile(BuildContext context, Item item) {
-    final isGlobal = item.itemCategory != ItemCategory.REGULAR;
-
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -149,11 +158,19 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 color: Colors.black.withOpacity(0.3),
                 child: Padding(
                   padding: const EdgeInsets.all(8.0),
-                  // KORREKTUR: Zeigt ein passendes Icon für Werkzeuge
-                  child: Icon(
-                    isGlobal ? Icons.construction : Icons.inventory_2_outlined,
-                    size: 40,
-                    color: Colors.amber[200],
+                  // ============================================================
+                  // ÄNDERUNG 2: Bild statt Icon anzeigen
+                  // ============================================================
+                  // Image.asset kann direkt mit dem thumbnailPath umgehen.
+                  // Wenn kein Bild definiert ist, wird automatisch der
+                  // placeholder aus dem ImageAssetService geladen.
+                  child: Image.asset(
+                    item.thumbnailPath,
+                    fit: BoxFit.contain,
+                    // Fallback, falls das Bild nicht geladen werden kann
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Icon(Icons.broken_image_outlined, size: 40);
+                    },
                   ),
                 ),
               ),
@@ -174,4 +191,3 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
   }
 }
-//weiter 
