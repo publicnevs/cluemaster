@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Dict, Tuple, List
 
 # --- Einstellungen ---
-ROOT = Path(__file__).resolve().parent.parent  # Repo-Root = Ordner über /tools
-OUT_DIR = ROOT / "llm_export"
+ROOT = Path(__file__).resolve().parent.parent # Repo-Root = Ordner über /tools
+OUT_DIR = Path("C:/Users/mail2/snap")
 TS = time.strftime("%Y%m%d_%H%M%S")            # Zeitstempel für Dateinamen-Prefix
 TREE_FILE = OUT_DIR / f"{TS}_TREE.md"
 

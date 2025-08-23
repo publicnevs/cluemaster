@@ -23,13 +23,12 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
 
   double _distanceInMeters = double.infinity;
   double? _heading = 0;
+  double? _bearing;
   bool _isNearby = false;
 
   bool _isLoading = true;
   String? _errorMessage;
-
-  // HINZUGEFÜGT: Für die Debug-Anzeige
-  final bool _showDebugInfo = true;
+  
   Position? _currentPosition;
 
   @override
@@ -107,8 +106,14 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
         Geolocator.getPositionStream(locationSettings: locationSettings)
             .listen((Position? position) {
       if (position != null && widget.clue.latitude != null && widget.clue.longitude != null && mounted) {
+        final newBearing = Geolocator.bearingBetween(
+            position.latitude,
+            position.longitude,
+            widget.clue.latitude!,
+            widget.clue.longitude!,
+        );
+
         setState(() {
-          // HINZUGEFÜGT: Speichert die aktuelle Position für die Debug-Anzeige
           _currentPosition = position;
           _distanceInMeters = Geolocator.distanceBetween(
             position.latitude,
@@ -116,6 +121,7 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
             widget.clue.latitude!,
             widget.clue.longitude!,
           );
+          _bearing = newBearing;
           _isNearby = _distanceInMeters <= (widget.clue.radius ?? 15);
         });
       }
@@ -136,9 +142,8 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final backgroundImage = widget.clue.backgroundImagePath != null && widget.clue.backgroundImagePath!.isNotEmpty
-        ? FileImage(File(widget.clue.backgroundImagePath!))
-        : null;
+    // GEÄNDERT: Die Logik wird hier vorbereitet, aber die Zuweisung erfolgt direkt im Widget.
+    final hasCustomBackground = widget.clue.backgroundImagePath != null && widget.clue.backgroundImagePath!.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -149,28 +154,16 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
       extendBodyBehindAppBar: true,
       body: Container(
         decoration: BoxDecoration(
-          image: backgroundImage != null 
-            ? DecorationImage(
-                image: backgroundImage,
+          // GEÄNDERT: Die Zuweisung der bedingten Logik erfolgt jetzt direkt hier, um den Typfehler zu beheben.
+          image: DecorationImage(
+                image: hasCustomBackground
+                    ? FileImage(File(widget.clue.backgroundImagePath!))
+                    : const AssetImage('assets/images/default_gps_background.jpg'),
                 fit: BoxFit.cover,
                 colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.5), BlendMode.darken),
               )
-            : null,
-          gradient: backgroundImage == null 
-            ? LinearGradient(
-                colors: [Colors.blue.shade900, Colors.black],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              )
-            : null,
         ),
-        // HINZUGEFÜGT: Stack, um die Debug-Anzeige über alles zu legen
-        child: Stack(
-          children: [
-            _buildBody(),
-            if (_showDebugInfo) _buildDebugInfo(),
-          ],
-        ),
+        child: _buildBody(),
       ),
     );
   }
@@ -217,16 +210,30 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          _distanceInMeters == double.infinity 
-              ? 'suche Signal...' 
-              : '${_distanceInMeters.toStringAsFixed(0)} Meter',
-          style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                color: _getDistanceColor(),
-                fontWeight: FontWeight.w900,
-                shadows: [const Shadow(blurRadius: 10, color: Colors.black)],
+        _distanceInMeters == double.infinity 
+            ? Column(
+                children: [
+                  Text(
+                    'Suche GPS-Signal...',
+                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                       color: Colors.white70,
+                     ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Für besseren Empfang unter freien Himmel begeben.',
+                    style: TextStyle(fontSize: 12, color: Colors.white54),
+                  ),
+                ],
+              )
+            : Text(
+                '${_distanceInMeters.toStringAsFixed(0)} Meter',
+                style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                      color: _getDistanceColor(),
+                      fontWeight: FontWeight.w900,
+                      shadows: [const Shadow(blurRadius: 10, color: Colors.black)],
+                    ),
               ),
-        ),
         const Spacer(),
         Stack(
           alignment: Alignment.center,
@@ -241,9 +248,9 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
               ),
             ),
             Transform.rotate(
-              angle: ((_heading ?? 0) * (pi / 180) * -1),
+              angle: (((_bearing ?? 0) - (_heading ?? 0)) * (pi / 180)),
               child: Image.asset(
-                'assets/images/compass_needle.png',
+                'assets/images/target_arrow.png',
                 width: 250,
                 height: 250,
               ),
@@ -267,27 +274,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
           ),
         const SizedBox(height: 60),
       ],
-    );
-  }
-
-  // HINZUGEFÜGT: Das neue Widget für die Debug-Anzeige
-  Widget _buildDebugInfo() {
-    return Positioned(
-      bottom: 0,
-      left: 0,
-      right: 0,
-      child: Container(
-        color: Colors.black.withOpacity(0.7),
-        padding: const EdgeInsets.all(8.0),
-        child: Column(
-          children: [
-            const Text("--- DEBUG INFO ---", style: TextStyle(color: Colors.yellow, fontWeight: FontWeight.bold)),
-            Text("Aktuell: Lat=${_currentPosition?.latitude.toStringAsFixed(6) ?? 'N/A'}, Lon=${_currentPosition?.longitude.toStringAsFixed(6) ?? 'N/A'}", style: const TextStyle(fontSize: 10)),
-            Text("Ziel:    Lat=${widget.clue.latitude?.toStringAsFixed(6) ?? 'N/A'}, Lon=${widget.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}", style: const TextStyle(fontSize: 10)),
-            Text("Heading: ${_heading?.toStringAsFixed(2) ?? 'N/A'}", style: const TextStyle(fontSize: 10)),
-          ],
-        ),
-      ),
     );
   }
 }
