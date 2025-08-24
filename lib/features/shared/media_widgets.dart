@@ -23,39 +23,50 @@ Widget buildMediaWidgetForClue({required Clue clue}) {
       break;
 
     case 'image':
-      final image = clue.content.startsWith('file://')
-          ? Image.file(File(clue.content.replaceFirst('file://', '')))
-          : Image.asset(clue.content);
+      // ============================================================
+      // GEÄNDERT: Logik für Puzzle-Anzeige
+      // ============================================================
+      if (clue.imageEffect == ImageEffect.PUZZLE) {
+        // Das Widget erhält jetzt die Liste der vorgeschnittenen Teile
+        mediaWidget = ImagePuzzleWidget(
+          puzzlePiecePaths: clue.puzzlePiecePaths,
+        );
+      } else {
+        final image = clue.content.startsWith('file://')
+            ? Image.file(File(clue.content.replaceFirst('file://', '')))
+            : Image.asset(clue.content);
 
-      switch (clue.imageEffect) {
-        case ImageEffect.BLACK_AND_WHITE:
-          mediaWidget = ColorFiltered(
-            colorFilter: const ColorFilter.matrix([
-              0.2126, 0.7152, 0.0722, 0, 0,
-              0.2126, 0.7152, 0.0722, 0, 0,
-              0.2126, 0.7152, 0.0722, 0, 0,
-              0,      0,      0,      1, 0,
-            ]),
-            child: image,
-          );
-          break;
-        case ImageEffect.INVERT_COLORS:
-          mediaWidget = ColorFiltered(
-            colorFilter: const ColorFilter.matrix([
-              -1, 0,  0,  0, 255,
-               0,-1,  0,  0, 255,
-               0, 0, -1,  0, 255,
-               0, 0,  0,  1, 0,
-            ]),
-            child: image,
-          );
-          break;
-        case ImageEffect.PUZZLE:
-          mediaWidget = ImagePuzzleWidget(imagePath: clue.content);
-          break;
-        case ImageEffect.NONE:
-        default:
-          mediaWidget = image;
+        switch (clue.imageEffect) {
+          case ImageEffect.BLACK_AND_WHITE:
+            mediaWidget = ColorFiltered(
+              colorFilter: const ColorFilter.matrix([
+                0.2126, 0.7152, 0.0722, 0, 0,
+                0.2126, 0.7152, 0.0722, 0, 0,
+                0.2126, 0.7152, 0.0722, 0, 0,
+                0,      0,      0,      1, 0,
+              ]),
+              child: image,
+            );
+            break;
+          case ImageEffect.INVERT_COLORS:
+            mediaWidget = ColorFiltered(
+              colorFilter: const ColorFilter.matrix([
+                -1, 0,  0,  0, 255,
+                 0,-1,  0,  0, 255,
+                 0, 0, -1,  0, 255,
+                 0, 0,  0,  1, 0,
+              ]),
+              child: image,
+            );
+            break;
+          case ImageEffect.PUZZLE:
+             // Dieser Fall wird oben bereits abgefangen, aber zur Sicherheit...
+            mediaWidget = ImagePuzzleWidget(puzzlePiecePaths: clue.puzzlePiecePaths);
+            break;
+          case ImageEffect.NONE:
+          default:
+            mediaWidget = image;
+        }
       }
       break;
     case 'audio':
@@ -209,72 +220,56 @@ class _MorseCodeWidgetState extends State<MorseCodeWidget> {
   }
 }
 
+// ============================================================
+// KOMPLETT ÜBERARBEITETES WIDGET FÜR CR3
+// ============================================================
 class ImagePuzzleWidget extends StatefulWidget {
-  final String imagePath;
-  const ImagePuzzleWidget({super.key, required this.imagePath});
+  final List<String> puzzlePiecePaths;
+  const ImagePuzzleWidget({super.key, required this.puzzlePiecePaths});
 
   @override
   State<ImagePuzzleWidget> createState() => _ImagePuzzleWidgetState();
 }
 
 class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
-  List<Uint8List>? _puzzlePieces;
+  // Speichert die Indizes der Teile, um ihre Positionen zu verfolgen
+  late List<int> _pieceIndices;
   int? _selectedPieceIndex;
 
   @override
   void initState() {
     super.initState();
-    _createPuzzle();
+    // Initialisiert die Liste der Indizes von 0 bis 8
+    _pieceIndices = List.generate(9, (index) => index);
+    // Mischt die Teile beim Start
+    _pieceIndices.shuffle(Random());
   }
 
-  Future<void> _createPuzzle() async {
-    Uint8List imageBytes;
-    if (widget.imagePath.startsWith('file://')) {
-      imageBytes =
-          await File(widget.imagePath.replaceFirst('file://', '')).readAsBytes();
-    } else {
-      final byteData = await rootBundle.load(widget.imagePath);
-      imageBytes = byteData.buffer.asUint8List();
-    }
-
-    final originalImage = img.decodeImage(imageBytes);
-    if (originalImage == null) return;
-
-    final pieceWidth = originalImage.width ~/ 3;
-    final pieceHeight = originalImage.height ~/ 3;
-    final pieces = <Uint8List>[];
-    for (int y = 0; y < 3; y++) {
-      for (int x = 0; x < 3; x++) {
-        final piece = img.copyCrop(originalImage,
-            x: x * pieceWidth, y: y * pieceHeight, width: pieceWidth, height: pieceHeight);
-        pieces.add(Uint8List.fromList(img.encodePng(piece)));
-      }
-    }
-
-    pieces.shuffle(Random());
-
-    setState(() {
-      _puzzlePieces = pieces;
-    });
-  }
-
-  void _onPieceTap(int index) {
+  void _onPieceTap(int tappedIndex) {
     setState(() {
       if (_selectedPieceIndex == null) {
-        _selectedPieceIndex = index;
+        // Erstes Teil ausgewählt
+        _selectedPieceIndex = tappedIndex;
       } else {
-        final temp = _puzzlePieces![_selectedPieceIndex!];
-        _puzzlePieces![_selectedPieceIndex!] = _puzzlePieces![index];
-        _puzzlePieces![index] = temp;
-        _selectedPieceIndex = null;
+        // Zweites Teil ausgewählt -> Tauschen
+        final temp = _pieceIndices[_selectedPieceIndex!];
+        _pieceIndices[_selectedPieceIndex!] = _pieceIndices[tappedIndex];
+        _pieceIndices[tappedIndex] = temp;
+        _selectedPieceIndex = null; // Auswahl zurücksetzen
       }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_puzzlePieces == null) {
-      return const Center(child: CircularProgressIndicator());
+    // Wenn aus irgendeinem Grund keine 9 Teile vorhanden sind, zeige einen Fehler an.
+    if (widget.puzzlePiecePaths.length != 9) {
+      return const Center(
+        child: Text(
+          'Fehler: Puzzle-Daten sind unvollständig.',
+          style: TextStyle(color: Colors.redAccent),
+        ),
+      );
     }
 
     return Column(
@@ -282,22 +277,34 @@ class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
         AspectRatio(
           aspectRatio: 1.0,
           child: GridView.builder(
+            physics: const NeverScrollableScrollPhysics(), // Verhindert Scrollen
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
-              mainAxisSpacing: 4,
-              crossAxisSpacing: 4,
+              // Visueller Fix: Kein Abstand mehr zwischen den Kacheln
+              mainAxisSpacing: 0,
+              crossAxisSpacing: 0,
             ),
             itemCount: 9,
             itemBuilder: (context, index) {
+              // Holt den korrekten Bildpfad basierend auf der gemischten Indexliste
+              final piecePath = widget.puzzlePiecePaths[_pieceIndices[index]];
+              
               return GestureDetector(
                 onTap: () => _onPieceTap(index),
                 child: Container(
                   decoration: BoxDecoration(
-                    border: _selectedPieceIndex == index
-                        ? Border.all(color: Colors.amber, width: 4)
-                        : null,
+                    // Visueller Fix: Ein feiner Rand simuliert die "Risse"
+                    border: Border.all(
+                      color: _selectedPieceIndex == index ? Colors.amber : Colors.black,
+                      width: _selectedPieceIndex == index ? 3 : 1.5,
+                    ),
                   ),
-                  child: Image.memory(_puzzlePieces![index], fit: BoxFit.cover),
+                  child: Image.file(
+                    File(piecePath.replaceFirst('file://', '')),
+                    fit: BoxFit.cover,
+                    // Wichtig für schnelle Ladezeiten
+                    gaplessPlayback: true,
+                  ),
                 ),
               );
             },
@@ -354,9 +361,6 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     super.dispose();
   }
   
-  // ============================================================
-  // NEU: Hilfsfunktion zur Formatierung der Zeit
-  // ============================================================
   String _formatDuration(Duration? d) {
     if (d == null) return "--:--";
     final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -381,9 +385,6 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
           const Text("Audio-Hinweis", style: TextStyle(fontSize: 16)),
           const SizedBox(height: 16),
           
-          // ============================================================
-          // NEU: StreamBuilder für die Fortschrittsanzeige (Slider)
-          // ============================================================
           StreamBuilder<Duration?>(
             stream: _player.positionStream,
             builder: (context, snapshot) {
@@ -402,9 +403,6 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
             },
           ),
           
-          // ============================================================
-          // NEU: Anzeige für aktuelle Zeit und Gesamtdauer
-          // ============================================================
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: Row(
@@ -421,9 +419,6 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
           
           const SizedBox(height: 8),
 
-          // ============================================================
-          // GEÄNDERT: Play/Pause/Replay Button
-          // ============================================================
           StreamBuilder<PlayerState>(
             stream: _player.playerStateStream,
             builder: (context, snapshot) {
@@ -516,14 +511,10 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                   constraints: const BoxConstraints(maxHeight: 400),
                   child: AspectRatio(
                     aspectRatio: _controller.value.aspectRatio,
-                    // ============================================================
-                    // NEU: Stack für die Überlagerung der Steuerelemente
-                    // ============================================================
                     child: Stack(
                       alignment: Alignment.bottomCenter,
                       children: [
                         VideoPlayer(_controller),
-                        // Play/Pause Button in der Mitte
                         Center(
                           child: IconButton(
                             iconSize: 60,
@@ -542,7 +533,6 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                             ),
                           ),
                         ),
-                        // Fortschrittsanzeige am unteren Rand
                         VideoProgressIndicator(
                           _controller,
                           allowScrubbing: true,
@@ -564,9 +554,6 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
           ),
         ),
         const SizedBox(height: 16),
-        // ============================================================
-        // NEU: Replay-Button, der nur am Ende erscheint
-        // ============================================================
         if (_controller.value.isInitialized && _controller.value.position >= _controller.value.duration)
           ElevatedButton.icon(
             icon: const Icon(Icons.replay),
@@ -580,4 +567,3 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     );
   }
 }
-//
