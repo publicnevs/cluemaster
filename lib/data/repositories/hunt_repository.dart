@@ -17,12 +17,12 @@ class HuntRepository {
   static const String _ongoingProgressFileName = 'ongoing_progress.json';
   static const String _globalItemsFileName = 'global_items.json';
 
-  // *** NEU: Standard-Items jetzt mit Bildpfaden und Icons ***
+  // *** ÜBERARBEITET: Standard-Items nach Kategorien sortiert ***
   static final List<Item> _defaultGlobalItems = [
+    // === INTERAKTIVE WERKZEUGE ===
     Item(
       id: 'tool_flashlight',
       name: 'Taschenlampe',
-      // Icon-Platzhalter, da es ein interaktives Widget ist
       thumbnailPath: 'ICON:highlight', 
       contentType: ItemContentType.interactive_widget,
       content: 'flashlight',
@@ -32,30 +32,42 @@ class HuntRepository {
     Item(
       id: 'tool_caesar_cipher',
       name: 'Caesar-Chiffre',
-      // Icon-Platzhalter
       thumbnailPath: 'ICON:password', 
       contentType: ItemContentType.interactive_widget,
       content: 'caesar_cipher',
       description: 'Ein Werkzeug zum Ver- und Entschlüsseln von Caesar-Chiffren.',
       itemCategory: ItemCategory.INTERACTIVE,
     ),
+    
+    // === NACHSCHLAGEWERKE ===
     Item(
       id: 'info_morse_alphabet',
       name: 'Morse-Alphabet',
-      // Bildpfad aus deinen Assets
       thumbnailPath: 'assets/images/item_crumpled_note.png', 
       contentType: ItemContentType.text,
-      content: 'A=.- B=-... C=-.-. ...',
+      content: 'A=.- B=-... C=-.-. D=-.. E=. F=..-. G=--. H=.... I=.. J=.--- K=-.- L=.-.. M=-- N=-. O=--- P=.--. Q=--.- R=.-. S=... T=- U=..- V=...- W=.-- X=-..- Y=-.-- Z=--.. 0=----- 1=.---- 2=..--- 3=...-- 4=....- 5=..... 6=-.... 7=--... 8=---.. 9=----.',
       description: 'Eine Referenztabelle für das internationale Morse-Alphabet.',
       itemCategory: ItemCategory.INFO,
     ),
-     Item(
+    
+    // === ATMOSPHÄRISCHE GEGENSTÄNDE ===
+    Item(
       id: 'item_worn_coin',
       name: 'Abgenutzte Münze',
       thumbnailPath: 'assets/images/item_worn_coin.png',
       contentType: ItemContentType.image,
       content: 'assets/images/item_worn_coin.png',
       description: 'Eine alte, abgenutzte Münze. Auf einer Seite ist ein seltsames Symbol eingraviert.',
+      itemCategory: ItemCategory.REGULAR,
+    ),
+    Item(
+      id: 'item_lighter',
+      name: 'Antikes Feuerzeug',
+      thumbnailPath: 'assets/images/item_lighter.png',
+      contentType: ItemContentType.image,
+      content: 'assets/images/item_lighter.png',
+      description: 'Ein schweres, messingfarbenes Feuerzeug mit gravierten Initialen. Es riecht noch schwach nach Benzin.',
+      examineText: 'Die Initialen "R.M." sind auf einer Seite eingraviert. Am Boden steht eine kleine Seriennummer: 1847.',
       itemCategory: ItemCategory.REGULAR,
     ),
   ];
@@ -72,7 +84,7 @@ class HuntRepository {
       final List<dynamic> decodedList = jsonDecode(jsonStr);
       return decodedList.map((json) => Hunt.fromJson(json)).toList();
     } catch (e) {
-      debugPrint("❌ Fehler beim Laden der Mission: $e");
+      debugPrint("⌁ Fehler beim Laden der Mission: $e");
       return [];
     }
   }
@@ -117,7 +129,7 @@ class HuntRepository {
         (key, value) => MapEntry(key, HuntProgress.fromJson(value)),
       );
     } catch (e) {
-      debugPrint("❌ Fehler beim Laden der laufenden Spielstände: $e");
+      debugPrint("⌁ Fehler beim Laden der laufenden Spielstände: $e");
       return {};
     }
   }
@@ -153,7 +165,7 @@ class HuntRepository {
       final List<dynamic> decodedList = jsonDecode(jsonStr);
       return decodedList.map((json) => HuntProgress.fromJson(json)).toList();
     } catch (e) {
-      debugPrint("❌ Fehler beim Laden der Statistik-Historie: $e");
+      debugPrint("⌁ Fehler beim Laden der Statistik-Historie: $e");
       return [];
     }
   }
@@ -178,7 +190,7 @@ class HuntRepository {
 
       return items;
     } catch (e) {
-      debugPrint("❌ Fehler beim Laden der globalen Items: $e");
+      debugPrint("⌁ Fehler beim Laden der globalen Items: $e");
       return [];
     }
   }
