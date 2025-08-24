@@ -319,9 +319,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
       _stopStopwatch();
       await _saveCurrentState();
-
-      // HIER WIRD DIE LOGIK ANGEPASST
-      final resultFromClue = await Navigator.push<dynamic>( // Erwartet jetzt 'dynamic'
+      
+      final resultFromClue = await Navigator.push<dynamic>(
         context,
         MaterialPageRoute(
             builder: (_) => ClueDetailScreen(
@@ -338,6 +337,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         _codeController.clear();
       });
 
+      // KORREKTUR: Logik zur Verarbeitung des Rückgabewerts
       String? nextCodeToProcess;
       bool autoTriggerNext = clue.autoTriggerNextClue;
 
@@ -350,7 +350,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         nextCodeToProcess = resultFromClue;
       }
       
-      // Wenn es keinen expliziten Rückgabewert gab, nimm den Standard 'nextClueCode'
       nextCodeToProcess ??= clue.nextClueCode;
       
       if (nextCodeToProcess != null && nextCodeToProcess.isNotEmpty) {
@@ -395,7 +394,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    // ... (UI bleibt unverändert)
     final defaultPinTheme = PinTheme(
       width: 56,
       height: 56,

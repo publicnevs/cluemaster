@@ -15,6 +15,7 @@ class ClueRiddleSection extends StatelessWidget {
   final VoidCallback onPickLocationOnMap;
   final VoidCallback onGetCurrentLocation;
   final VoidCallback onPickGpsBackgroundImage;
+  final VoidCallback onGenerateAiImage;
 
   const ClueRiddleSection({
     super.key,
@@ -24,6 +25,7 @@ class ClueRiddleSection extends StatelessWidget {
     required this.onPickLocationOnMap,
     required this.onGetCurrentLocation,
     required this.onPickGpsBackgroundImage,
+    required this.onGenerateAiImage,
   });
 
   @override
@@ -49,6 +51,8 @@ class ClueRiddleSection extends StatelessWidget {
 
   Widget _buildRiddleForm(BuildContext context) {
     final clue = model.clue;
+
+    // Debounce-Timer, um nicht bei jedem Tastendruck das Model zu aktualisieren
     Timer? debounce;
     void updateModelWithDebounce(Map<String, dynamic> data) {
       if (debounce?.isActive ?? false) debounce!.cancel();
@@ -195,8 +199,6 @@ class ClueRiddleSection extends StatelessWidget {
                 decoration: InputDecoration(labelText: 'Option ${i + 1}'),
                 onChanged: (value) {
                   final currentAnswer = model.clue.answer;
-                  // Wenn die korrekte Antwort der Text war, der gerade geändert wird,
-                  // aktualisieren wir die Antwort mit.
                   if (currentAnswer == options[i]) {
                     model.updateRiddleData({'answer': value});
                   }
@@ -218,7 +220,6 @@ class ClueRiddleSection extends StatelessWidget {
       );
     }
     
-    // Fallback für normales Text-Rätsel
     return Column(
       children: [
         TextFormField(
@@ -313,36 +314,28 @@ class ClueRiddleSection extends StatelessWidget {
           const Divider(),
           Padding(
             padding: const EdgeInsets.only(top: 8.0, bottom: 12.0),
-            child: Text("GPS-Hintergrund (optional)", style: Theme.of(context).textTheme.titleMedium),
+            child: Text("Hintergrundbild (optional)", style: Theme.of(context).textTheme.titleMedium),
           ),
           if (hasImage)
             Center(
               child: Column(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8.0),
-                    child: Image.file(
-                      File(model.clue.backgroundImagePath!),
-                      height: 150,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
+                  ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.file(File(model.clue.backgroundImagePath!), height: 150, width: double.infinity, fit: BoxFit.cover)),
                   const SizedBox(height: 8),
-                  TextButton.icon(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    label: const Text('Bild entfernen', style: TextStyle(color: Colors.redAccent)),
-                    onPressed: () => model.updateRiddleData({'backgroundImagePath': null}),
-                  ),
+                  TextButton.icon(icon: const Icon(Icons.delete_outline, color: Colors.redAccent), label: const Text('Bild entfernen', style: TextStyle(color: Colors.redAccent)), onPressed: () => model.updateRiddleData({'backgroundImagePath': null})),
                 ],
               ),
             )
           else
             Center(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.add_photo_alternate_outlined),
-                label: const Text('Hintergrundbild wählen'),
-                onPressed: onPickGpsBackgroundImage,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                alignment: WrapAlignment.center,
+                children: [
+                  OutlinedButton.icon(icon: const Icon(Icons.add_photo_alternate_outlined), label: const Text('Galerie'), onPressed: onPickGpsBackgroundImage),
+                  OutlinedButton.icon(icon: const Icon(Icons.auto_awesome), label: const Text('KI-Bild'), onPressed: onGenerateAiImage),
+                ],
               ),
             ),
         ],
@@ -351,15 +344,129 @@ class ClueRiddleSection extends StatelessWidget {
   }
   
   Widget _buildPathDirectionRiddleFields(BuildContext context) {
-    // Implementierung ausgelassen, um die Antwort kurz zu halten.
-    return const Text("Wegbeschreibung hier implementieren");
+    const directions = ['Nord', 'Nordost', 'Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest'];
+    final pathSteps = model.clue.pathSteps;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Schritte der Wegbeschreibung', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        if (pathSteps.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16.0),
+            child: Center(child: Text('Füge den ersten Schritt hinzu.')),
+          ),
+        ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: pathSteps.length,
+          itemBuilder: (context, index) {
+            return Card(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: DropdownButtonFormField<String>(
+                        value: pathSteps[index].direction,
+                        items: directions.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            final newSteps = List<PathStep>.from(pathSteps);
+                            newSteps[index] = PathStep(direction: value, distance: newSteps[index].distance);
+                            model.updateRiddleData({'pathSteps': newSteps});
+                          }
+                        },
+                        decoration: const InputDecoration(labelText: 'Richtung'),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      flex: 2,
+                      child: TextFormField(
+                        initialValue: pathSteps[index].distance.toString(),
+                        onChanged: (value) {
+                           final distance = int.tryParse(value) ?? 0;
+                           final newSteps = List<PathStep>.from(pathSteps);
+                           newSteps[index] = PathStep(direction: newSteps[index].direction, distance: distance);
+                           model.updateRiddleData({'pathSteps': newSteps});
+                        },
+                        decoration: const InputDecoration(labelText: 'Distanz (m)'),
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                      onPressed: () {
+                        final newSteps = List<PathStep>.from(pathSteps)..removeAt(index);
+                        model.updateRiddleData({'pathSteps': newSteps});
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: ElevatedButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('Schritt hinzufügen'),
+            onPressed: () {
+              final newSteps = List<PathStep>.from(pathSteps)..add(PathStep(direction: 'Nord', distance: 10));
+              model.updateRiddleData({'pathSteps': newSteps});
+            },
+          ),
+        ),
+        _buildGpsBackgroundSection(context), // Wiederverwendung für Hintergrundbild
+      ],
+    );
   }
 
   Widget _buildPatternTraceRiddleFields(BuildContext context) {
-    // Implementierung ausgelassen
-    return const Text("Muster-Rätsel hier implementieren");
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.black.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.white12),
+          ),
+          child: const Text(
+            "Punkte-Layout:\n1 - 2 - 3\n4 - 5 - 6\n7 - 8 - 9",
+            style: TextStyle(fontFamily: 'monospace', fontSize: 16, height: 1.5),
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          initialValue: model.clue.patternAnswer ?? '',
+          decoration: const InputDecoration(
+            labelText: 'Korrekte Muster-Sequenz',
+            hintText: 'z.B. 1-3-5-4 (Zahlen 1-9, mit Bindestrich)',
+          ),
+          onChanged: (value) => model.updateRiddleData({'patternAnswer': value}),
+          validator: (v) {
+            if (v == null || v.isEmpty) return 'Muster erforderlich.';
+            final pattern = RegExp(r'^[1-9](-[1-9])*$');
+            if (!pattern.hasMatch(v)) {
+              return 'Ungültiges Format. Nur Zahlen 1-9 mit Bindestrich.';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 16),
+        _buildHintFields(context),
+      ],
+    );
   }
-
+  
   Widget _buildSectionHeader(BuildContext context, String title) => Padding(
       padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
       child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)));
@@ -374,4 +481,4 @@ class ClueRiddleSection extends StatelessWidget {
         onChanged: onChanged,
         decoration: InputDecoration(labelText: label, hintText: hint),
       );
-}//
+}

@@ -11,6 +11,8 @@ class ClueContentSection extends StatelessWidget {
   final bool isRecording;
   final Function(ImageSource, String) onPickMedia;
   final VoidCallback onToggleRecording;
+  // NEU: Der fehlende Parameter
+  final VoidCallback onGenerateAiImage;
 
   const ClueContentSection({
     super.key,
@@ -18,16 +20,18 @@ class ClueContentSection extends StatelessWidget {
     required this.isRecording,
     required this.onPickMedia,
     required this.onToggleRecording,
+    // NEU: Im Konstruktor hinzugefügt
+    required this.onGenerateAiImage,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Controller wird hier nur temporär für die Anzeige erstellt.
-    // Das Model bleibt die "Single Source of Truth".
     final contentController = TextEditingController(text: model.clue.content);
+    contentController.selection = TextSelection.fromPosition(TextPosition(offset: contentController.text.length));
+    
     final descriptionController = TextEditingController(text: model.clue.description ?? '');
+    descriptionController.selection = TextSelection.fromPosition(TextPosition(offset: descriptionController.text.length));
 
-    // Debounce-Timer, um nicht bei jedem Tastendruck das Model zu aktualisieren
     Timer? debounce;
     void updateModelWithDebounce() {
       if (debounce?.isActive ?? false) debounce!.cancel();
@@ -39,7 +43,6 @@ class ClueContentSection extends StatelessWidget {
       });
     }
     
-    // Listener hinzufügen, um das Model zu aktualisieren
     contentController.addListener(updateModelWithDebounce);
     descriptionController.addListener(updateModelWithDebounce);
 
@@ -56,7 +59,7 @@ class ClueContentSection extends StatelessWidget {
           ],
           onChanged: (value) {
             if (value != null) {
-              model.updateContent(type: value, content: ''); // Inhalt zurücksetzen bei Typwechsel
+              model.updateContent(type: value, content: '');
             }
           },
           decoration: const InputDecoration(labelText: 'Typ des Inhalts'),
@@ -100,6 +103,13 @@ class ClueContentSection extends StatelessWidget {
                 ElevatedButton.icon(icon: const Icon(Icons.photo_library), label: const Text('Galerie'), onPressed: () => onPickMedia(ImageSource.gallery, model.clue.type)),
                 ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: const Text('Kamera'), onPressed: () => onPickMedia(ImageSource.camera, model.clue.type)),
               ],
+              // NEU: Der KI-Button für Bild-Hinweise
+              if (model.clue.type == 'image')
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('KI-Bild'),
+                  onPressed: onGenerateAiImage,
+                ),
               if (model.clue.type == 'audio')
                 ElevatedButton.icon(
                   icon: Icon(isRecording ? Icons.stop : Icons.mic),

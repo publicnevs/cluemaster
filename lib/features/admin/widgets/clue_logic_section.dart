@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../../../data/models/clue.dart';
 import '../../../data/models/item.dart';
 import '../state/clue_editor_model.dart';
-import 'dart:async';
 
 class ClueLogicSection extends StatelessWidget {
   final ClueEditorModel model;
@@ -24,24 +23,10 @@ class ClueLogicSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nextClueCodeController = TextEditingController(text: model.clue.nextClueCode ?? '');
-    
-    Timer? debounce;
-    void updateModelWithDebounce(Map<String, dynamic> data) {
-      if (debounce?.isActive ?? false) debounce!.cancel();
-      debounce = Timer(const Duration(milliseconds: 400), () {
-        model.updateLogicData(data);
-      });
-    }
-
-    nextClueCodeController.addListener(() {
-      updateModelWithDebounce({'nextClueCode': nextClueCodeController.text});
-    });
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _buildSectionHeader(context, 'Nächster Schritt'),
+        _buildSectionHeader(context, 'Missions-Verlauf'),
         CheckboxListTile(
           title: const Text('Dies ist die finale Station der Mission'),
           value: model.clue.isFinalClue,
@@ -51,23 +36,7 @@ class ClueLogicSection extends StatelessWidget {
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
-        if (!model.clue.isFinalClue && model.clue.riddleType != RiddleType.DECISION) ...[
-          TextFormField(
-            controller: nextClueCodeController,
-            decoration: const InputDecoration(
-              labelText: 'Code für nächste Station (optional)',
-              hintText: 'z.B. ADLER3',
-            ),
-          ),
-          CheckboxListTile(
-            title: const Text('Nächste Station automatisch starten'),
-            value: model.clue.autoTriggerNextClue,
-            onChanged: (value) => model.updateLogicData({'autoTriggerNextClue': value ?? true}),
-            controlAffinity: ListTileControlAffinity.leading,
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-          ),
-        ],
+        // ENTFERNT: Die Felder für 'nextClueCode' und 'autoTriggerNextClue' sind hier weg
         const Divider(height: 40, thickness: 1),
         _buildItemInteractionsSection(context),
       ],
@@ -75,6 +44,7 @@ class ClueLogicSection extends StatelessWidget {
   }
 
   Widget _buildItemInteractionsSection(BuildContext context) {
+    // Diese Methode bleibt unverändert
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -1,6 +1,6 @@
 // lib/features/admin/admin_editor_screen.dart
 
-import 'dart:io';
+import 'dart:async';
 import 'package:clue_master/core/services/ai_service.dart';
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:clue_master/data/repositories/hunt_repository.dart';
@@ -68,6 +68,23 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     if (_formKey.currentState!.validate()) {
       final updatedMap = {model.clue.code: model.clue};
       Navigator.pop(context, updatedMap);
+    }
+  }
+  
+  Future<void> _handleGenerateAiImage(ClueEditorModel model) async {
+    final imagePath = await showDialog<String>(
+      context: context,
+      builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+    );
+    if (imagePath != null && mounted) {
+      final newPath = 'file://$imagePath';
+      // Prüfen, ob wir im Rätsel-Tab sind und einen Hintergrund setzen wollen
+      if (_tabController.index == 1 && (model.clue.riddleType == RiddleType.GPS || model.clue.riddleType == RiddleType.PATH_DIRECTION)) {
+        model.updateRiddleData({'backgroundImagePath': newPath});
+      } else {
+        // Ansonsten ist es der Haupt-Inhalt
+        model.updateContent(content: newPath);
+      }
     }
   }
 
@@ -159,6 +176,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       builder: (context, editorModel, child) {
         final nameController = TextEditingController(text: editorModel.clue.name ?? '');
         final codeController = TextEditingController(text: editorModel.clue.code);
+        final nextClueCodeController = TextEditingController(text: editorModel.clue.nextClueCode ?? '');
 
         return Scaffold(
           appBar: AppBar(
@@ -193,9 +211,29 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                               },
                               onChanged: editorModel.updateCode,
                             ),
+                            const SizedBox(height: 8),
+                            if (!editorModel.clue.isFinalClue && editorModel.clue.riddleType != RiddleType.DECISION) ...[
+                              TextFormField(
+                                controller: nextClueCodeController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Code für nächste Station (optional)',
+                                  hintText: 'z.B. ADLER3',
+                                ),
+                                onChanged: (value) => editorModel.updateLogicData({'nextClueCode': value}),
+                              ),
+                              CheckboxListTile(
+                                title: const Text('Nächste Station automatisch starten'),
+                                value: editorModel.clue.autoTriggerNextClue,
+                                onChanged: (value) => editorModel.updateLogicData({'autoTriggerNextClue': value ?? true}),
+                                controlAffinity: ListTileControlAffinity.leading,
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ]
                           ],
                         ),
                       ),
+                      const Divider(),
                       TabBar(
                         controller: _tabController,
                         tabs: const [
@@ -216,13 +254,22 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                   isRecording: _isRecording,
                                   onPickMedia: (source, type) => _handlePickMedia(source, type, editorModel),
                                   onToggleRecording: () => _handleToggleRecording(editorModel),
+                                  onGenerateAiImage: () => _handleGenerateAiImage(editorModel),
                                 ),
                                 const SizedBox(height: 16),
                                 _buildRequiredItemDropdown(editorModel),
                               ],
                             ),
                             // ClueRiddleSection wird im nächsten Schritt angepasst
-                            Container(child: Center(child: Text("Riddle Section wird geladen..."))),
+                            ClueRiddleSection(
+                              model: editorModel,
+                              availableItems: _allItems,
+                              isFetchingLocation: _isFetchingLocation,
+                              onPickLocationOnMap: () => _pickLocationOnMap(editorModel),
+                              onGetCurrentLocation: () => _handleGetCurrentLocation(editorModel),
+                              onPickGpsBackgroundImage: () => _handlePickGpsBackgroundImage(editorModel),
+                              onGenerateAiImage: () => _handleGenerateAiImage(editorModel),
+                            ),
                             ClueLogicSection(
                               model: editorModel,
                               allItems: _allItems,
@@ -339,9 +386,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
 
     if (result != null) {
+      final isEditing = existingInteraction != null;
       final currentInteractions = List<ItemInteraction>.from(model.clue.itemInteractions);
       if (isEditing) {
-        // KORREKTUR: Finde den Index über die `itemId`, nicht über eine nicht-existente `id`
         final index = currentInteractions.indexWhere((i) => i.itemId == existingInteraction.itemId);
         if (index != -1) currentInteractions[index] = result;
       } else {
