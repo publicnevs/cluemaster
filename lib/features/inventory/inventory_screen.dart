@@ -118,8 +118,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 
   Widget _buildItemTile(BuildContext context, Item item) {
-    final isGlobal = item.itemCategory != ItemCategory.REGULAR;
-
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -140,11 +138,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 color: Colors.black.withOpacity(0.3),
                 child: Padding(
                   padding: const EdgeInsets.all(8.0),
-                  child: Icon(
-                    isGlobal ? Icons.construction : Icons.inventory_2_outlined,
-                    size: 40,
-                    color: Colors.amber[200],
-                  ),
+                  // *** NEU: Logik zur Anzeige von Bildern oder Icons ***
+                  child: _buildItemThumbnail(item),
                 ),
               ),
             ),
@@ -162,5 +157,31 @@ class _InventoryScreenState extends State<InventoryScreen> {
         ),
       ),
     );
+  }
+
+  // *** NEUE HELFER-METHODE ***
+  Widget _buildItemThumbnail(Item item) {
+    if (item.thumbnailPath.startsWith('ICON:')) {
+      // Zeigt ein Icon an, wenn der Pfad mit "ICON:" beginnt
+      final iconName = item.thumbnailPath.replaceFirst('ICON:', '');
+      IconData iconData;
+      switch (iconName) {
+        case 'highlight':
+          iconData = Icons.highlight;
+          break;
+        case 'password':
+          iconData = Icons.password;
+          break;
+        default:
+          iconData = Icons.construction; // Fallback-Icon
+      }
+      return Icon(iconData, size: 40, color: Colors.amber[200]);
+    } else if (item.thumbnailPath.isNotEmpty) {
+      // Zeigt ein Bild an, wenn ein normaler Pfad vorhanden ist
+      return Image.asset(item.thumbnailPath, fit: BoxFit.contain);
+    } else {
+      // Fallback, falls kein Bild oder Icon definiert ist
+      return Icon(Icons.inventory_2_outlined, size: 40, color: Colors.amber[200]);
+    }
   }
 }

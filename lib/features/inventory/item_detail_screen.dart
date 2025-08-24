@@ -77,11 +77,26 @@ class ItemDetailScreen extends StatelessWidget {
 
   /// Baut das Haupt-Widget für den Item-Inhalt, inklusive der globalen Werkzeuge.
   Widget _buildMediaWidgetForItem(Item item) {
+    // *** NEU: Logik zur Anzeige von Bildern oder Icons für die Detailansicht ***
+    if (item.thumbnailPath.startsWith('ICON:')) {
+      final iconName = item.thumbnailPath.replaceFirst('ICON:', '');
+      IconData iconData;
+      switch (iconName) {
+        case 'highlight':
+          iconData = Icons.highlight;
+          break;
+        case 'password':
+          iconData = Icons.password;
+          break;
+        default:
+          iconData = Icons.construction;
+      }
+      return Icon(iconData, size: 150, color: Colors.amber[200]);
+    }
+
     switch (item.itemCategory) {
       case ItemCategory.INTERACTIVE:
-        // Prüft den 'content'-String für interaktive Widgets
         switch (item.content) {
-          // KORRIGIERT: 'taschenlampe' zu 'flashlight' geändert, um mit der Definition übereinzustimmen
           case 'flashlight':
             return const FlashlightWidget();
           case 'caesar_cipher':
@@ -90,9 +105,7 @@ class ItemDetailScreen extends StatelessWidget {
             return Text('Unbekanntes interaktives Widget: ${item.content}');
         }
       case ItemCategory.INFO:
-        // Prüft die 'id' für Info-Items
         switch (item.id) {
-          // KORRIGIERT: 'morse_alphabet' zu 'info_morse_alphabet' geändert
           case 'info_morse_alphabet':
             return const MorseAlphabetWidget();
           default:
@@ -100,7 +113,6 @@ class ItemDetailScreen extends StatelessWidget {
         }
       case ItemCategory.REGULAR:
       default:
-        // Baut das Widget für normale Items (Bild, Text, etc.)
         switch (item.contentType) {
           case ItemContentType.text:
             return Text(item.content, style: const TextStyle(fontSize: 18), textAlign: TextAlign.center);

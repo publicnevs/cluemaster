@@ -17,11 +17,13 @@ class HuntRepository {
   static const String _ongoingProgressFileName = 'ongoing_progress.json';
   static const String _globalItemsFileName = 'global_items.json';
 
+  // *** NEU: Standard-Items jetzt mit Bildpfaden und Icons ***
   static final List<Item> _defaultGlobalItems = [
     Item(
       id: 'tool_flashlight',
       name: 'Taschenlampe',
-      thumbnailPath: 'assets/items/placeholder.png',
+      // Icon-Platzhalter, da es ein interaktives Widget ist
+      thumbnailPath: 'ICON:highlight', 
       contentType: ItemContentType.interactive_widget,
       content: 'flashlight',
       description: 'Ein helles LED-Licht, um dunkle Ecken zu erleuchten.',
@@ -30,7 +32,8 @@ class HuntRepository {
     Item(
       id: 'tool_caesar_cipher',
       name: 'Caesar-Chiffre',
-      thumbnailPath: 'assets/items/placeholder.png',
+      // Icon-Platzhalter
+      thumbnailPath: 'ICON:password', 
       contentType: ItemContentType.interactive_widget,
       content: 'caesar_cipher',
       description: 'Ein Werkzeug zum Ver- und Entschlüsseln von Caesar-Chiffren.',
@@ -39,11 +42,21 @@ class HuntRepository {
     Item(
       id: 'info_morse_alphabet',
       name: 'Morse-Alphabet',
-      thumbnailPath: 'assets/items/placeholder.png',
+      // Bildpfad aus deinen Assets
+      thumbnailPath: 'assets/images/item_crumpled_note.png', 
       contentType: ItemContentType.text,
       content: 'A=.- B=-... C=-.-. ...',
       description: 'Eine Referenztabelle für das internationale Morse-Alphabet.',
       itemCategory: ItemCategory.INFO,
+    ),
+     Item(
+      id: 'item_worn_coin',
+      name: 'Abgenutzte Münze',
+      thumbnailPath: 'assets/images/item_worn_coin.png',
+      contentType: ItemContentType.image,
+      content: 'assets/images/item_worn_coin.png',
+      description: 'Eine alte, abgenutzte Münze. Auf einer Seite ist ein seltsames Symbol eingraviert.',
+      itemCategory: ItemCategory.REGULAR,
     ),
   ];
 
