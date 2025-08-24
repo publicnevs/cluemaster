@@ -159,6 +159,87 @@ class HuntProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  void updateClueName(String clueCode, String newName) {
+    if (_hunt.clues.containsKey(clueCode)) {
+      final clue = _hunt.clues[clueCode]!;
+      final clueJson = clue.toJson();
+      clueJson['name'] = newName;
+      final updatedClue = Clue.fromJson(clue.code, clueJson);
+      _hunt.clues[clue.code] = updatedClue;
+      saveChanges();
+    }
+  }
+
+  void updateNextClueCode(String clueCode, String? nextClueCode) {
+    if (_hunt.clues.containsKey(clueCode)) {
+      final clue = _hunt.clues[clueCode]!;
+      final clueJson = clue.toJson();
+      clueJson['nextClueCode'] = nextClueCode;
+      final updatedClue = Clue.fromJson(clue.code, clueJson);
+      _hunt.clues[clue.code] = updatedClue;
+      saveChanges();
+    }
+  }
+
+  void updateClue(String oldCode, Map<String, Clue> updatedClueMap) {
+    final newCode = updatedClueMap.keys.first;
+    final updatedClue = updatedClueMap.values.first;
+
+    if (newCode != oldCode) {
+      _hunt.clues.remove(oldCode);
+      final index = _hunt.clueOrder.indexOf(oldCode);
+      if (index != -1) {
+        _hunt.clueOrder[index] = newCode;
+      }
+    }
+    _hunt.clues[newCode] = updatedClue;
+    saveChanges();
+  }
+
+  Future<void> updateHuntSettings(String newName, String? briefingText, String? briefingImagePath) async {
+    _hunt = Hunt(
+      name: newName,
+      briefingText: briefingText,
+      briefingImageUrl: briefingImagePath,
+      clues: _hunt.clues,
+      items: _hunt.items,
+      startingItemIds: _hunt.startingItemIds,
+      geofenceTriggers: _hunt.geofenceTriggers,
+      clueOrder: _hunt.clueOrder,
+      allowRiddleSkips: _hunt.allowRiddleSkips,
+      primaryColorHex: _hunt.primaryColorHex,
+      fontFamily: _hunt.fontFamily,
+      targetTimeInMinutes: _hunt.targetTimeInMinutes,
+    );
+    await saveChanges();
+  }
+
+  Future<Hunt> createNewHunt(String name) async {
+    final newHunt = Hunt(
+      name: name,
+      clues: {
+        'STARTX': Clue(
+          code: 'STARTX',
+          name: 'Startpunkt',
+          type: 'text',
+          content: 'Willkommen zur Mission! Der erste Hinweis lautet FINALE.',
+          nextClueCode: 'FINALE',
+        ),
+        'FINALE': Clue(
+          code: 'FINALE',
+          name: 'Das Ziel',
+          type: 'text',
+          content: 'Herzlichen Glückwunsch! Du hast das Ziel erreicht.',
+          isFinalClue: true,
+        ),
+      },
+    );
+    final allHunts = await _huntRepository.loadHunts();
+    allHunts.add(newHunt);
+    await _huntRepository.saveHunts(allHunts);
+    return newHunt;
+  }
+
   // --- Saving ---
 
   /// Saves all changes made to the hunt.

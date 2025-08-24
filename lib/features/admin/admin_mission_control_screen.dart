@@ -6,11 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
-import '../../data/models/item.dart';
-import '../../data/repositories/hunt_repository.dart';
+import 'state/hunt_provider.dart';
 import 'admin_editor_screen.dart';
-import 'admin_geofence_list_screen.dart';
-import 'admin_item_list_screen.dart';
 import 'state/clue_editor_model.dart';
 
 // Kompakte Layout-Konstanten
@@ -21,26 +18,29 @@ const double _kGridSpacingY = 80.0;
 const double _kPadding = 40.0;
 
 class AdminMissionControlScreen extends StatefulWidget {
-  final Hunt hunt;
-  const AdminMissionControlScreen({super.key, required this.hunt});
+  const AdminMissionControlScreen({super.key});
 
   @override
-  State<AdminMissionControlScreen> createState() => _AdminMissionControlScreenState();
+  State<AdminMissionControlScreen> createState() =>
+      _AdminMissionControlScreenState();
 }
 
 class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
-  late Hunt _currentHunt;
-  final _huntRepository = HuntRepository();
-  final TransformationController _transformationController = TransformationController();
+  final TransformationController _transformationController =
+      TransformationController();
 
   Map<String, Offset> _nodePositions = {};
   _GraphAnalysis _analysis = const _GraphAnalysis();
+  Hunt? _currentHunt;
 
   @override
-  void initState() {
-    super.initState();
-    _currentHunt = widget.hunt;
-    _calculateLayout();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final huntProvider = Provider.of<HuntProvider>(context);
+    if (_currentHunt != huntProvider.hunt) {
+      _currentHunt = huntProvider.hunt;
+      _calculateLayout();
+    }
   }
 
   @override
@@ -50,15 +50,15 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   }
 
   void _calculateLayout() {
-    final calculator = _OptimizedLayoutCalculator(hunt: _currentHunt);
+    if (_currentHunt == null) return;
+    final calculator = _OptimizedLayoutCalculator(hunt: _currentHunt!);
     final result = calculator.calculate();
-    
+
     setState(() {
       _nodePositions = result.positions;
       _analysis = result.analysis;
     });
-    
-    // Verzögerter Fit-to-Content für bessere Performance
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         final view = context.size;
@@ -69,95 +69,61 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     });
   }
 
-  Future<void> _refreshHunt() async {
-    try {
-      final allHunts = await _huntRepository.loadHunts();
-      if (!mounted) return;
-      
-      final updatedHunt = allHunts.firstWhere(
-        (h) => h.name == widget.hunt.name,
-        orElse: () => _currentHunt,
-      );
-      
-      setState(() {
-        _currentHunt = updatedHunt;
-        _calculateLayout();
-      });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Fehler beim Laden: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
-  }
-
   Future<void> _openEditor(String code) async {
-    final result = await Navigator.push<Map<String, Clue>>(
+    final huntProvider = Provider.of<HuntProvider>(context, listen: false);
+    await Navigator.push<Map<String, Clue>>(
       context,
       MaterialPageRoute(
-        builder: (_) => ChangeNotifierProvider(
-          create: (_) => ClueEditorModel()
-            ..initialize(_currentHunt.clues[code]!),
-          child: AdminEditorScreen(
-            hunt: _currentHunt,
-            codeToEdit: code,
-            existingCodes: _currentHunt.clues.keys.toList(),
+        builder: (_) => ChangeNotifierProvider.value(
+          value: huntProvider,
+          child: ChangeNotifierProvider(
+            create: (_) => ClueEditorModel()
+              ..initialize(huntProvider.hunt.clues[code]!),
+            child: AdminEditorScreen(
+              hunt: huntProvider.hunt,
+              codeToEdit: code,
+              existingCodes: huntProvider.hunt.clues.keys.toList(),
+            ),
           ),
         ),
       ),
     );
-
-    if (result != null && mounted) {
-      final allHunts = await _huntRepository.loadHunts();
-      final index = allHunts.indexWhere((h) => h.name == _currentHunt.name);
-      if (index != -1) {
-        final updatedClues = Map<String, Clue>.from(allHunts[index].clues);
-        if (result.keys.first != code) {
-          updatedClues.remove(code);
-        }
-        updatedClues.addAll(result);
-        allHunts[index].clues = updatedClues;
-        await _huntRepository.saveHunts(allHunts);
-        await _refreshHunt();
-      }
-    }
   }
 
   Rect _getContentBounds(Map<String, Offset> positions) {
     if (positions.isEmpty) return const Rect.fromLTWH(0, 0, 900, 600);
-    
+
     double minX = double.infinity, minY = double.infinity;
     double maxX = -double.infinity, maxY = -double.infinity;
-    
+
     positions.forEach((_, offset) {
       minX = min(minX, offset.dx);
       minY = min(minY, offset.dy);
       maxX = max(maxX, offset.dx + _kNodeWidth);
       maxY = max(maxY, offset.dy + _kNodeHeight);
     });
-    
-    return Rect.fromLTRB(minX - _kPadding, minY - _kPadding, maxX + _kPadding, maxY + _kPadding);
+
+    return Rect.fromLTRB(
+        minX - _kPadding, minY - _kPadding, maxX + _kPadding, maxY + _kPadding);
   }
 
   void _fitToContent(Size viewport) {
     if (_nodePositions.isEmpty || viewport.isEmpty) return;
-    
+
     final contentBounds = _getContentBounds(_nodePositions);
-    
+
     final scaleX = viewport.width / contentBounds.width;
     final scaleY = viewport.height / contentBounds.height;
-    final scale = min(scaleX, scaleY) * 0.85; // Etwas mehr Rand
-    
+    final scale = min(scaleX, scaleY) * 0.85;
+
     final scaledContentWidth = contentBounds.width * scale;
     final scaledContentHeight = contentBounds.height * scale;
 
-    final translateX = (viewport.width - scaledContentWidth) / 2 - contentBounds.left * scale;
-    final translateY = (viewport.height - scaledContentHeight) / 2 - contentBounds.top * scale;
-    
+    final translateX =
+        (viewport.width - scaledContentWidth) / 2 - contentBounds.left * scale;
+    final translateY = (viewport.height - scaledContentHeight) / 2 -
+        contentBounds.top * scale;
+
     _transformationController.value = Matrix4.identity()
       ..translate(translateX, translateY)
       ..scale(scale);
@@ -182,29 +148,30 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Aktualisieren',
-            onPressed: _refreshHunt,
+            onPressed: _calculateLayout,
           ),
         ],
       ),
       body: Column(
         children: [
-          // Kompakte Statistik-Leiste
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             color: Colors.black.withOpacity(0.05),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildCompactStat('Stationen', _analysis.allNodes.length, Colors.blue.shade300),
-                _buildCompactStat('Start', _analysis.startNodes.length, Colors.green.shade300),
-                _buildCompactStat('Finale', _analysis.finalNodes.length, Colors.amber.shade300),
+                _buildCompactStat(
+                    'Stationen', _analysis.allNodes.length, Colors.blue.shade300),
+                _buildCompactStat(
+                    'Start', _analysis.startNodes.length, Colors.green.shade300),
+                _buildCompactStat(
+                    'Finale', _analysis.finalNodes.length, Colors.amber.shade300),
                 if (_analysis.unreachable.isNotEmpty)
-                  _buildCompactStat('Fehler', _analysis.unreachable.length, Colors.red.shade300),
+                  _buildCompactStat(
+                      'Fehler', _analysis.unreachable.length, Colors.red.shade300),
               ],
             ),
           ),
-          
-          // Verbesserter Flow Chart
           Expanded(child: _buildOptimizedFlowChart()),
         ],
       ),
@@ -217,7 +184,8 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
       children: [
         Text(
           value.toString(),
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color),
+          style: TextStyle(
+              fontSize: 20, fontWeight: FontWeight.bold, color: color),
         ),
         Text(label, style: const TextStyle(fontSize: 11)),
       ],
@@ -230,7 +198,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     }
 
     final contentBounds = _getContentBounds(_nodePositions);
-    
+
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: Colors.grey.shade700),
@@ -247,21 +215,18 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
           height: contentBounds.height,
           child: Stack(
             children: [
-              // Connections Layer
               CustomPaint(
                 size: Size(contentBounds.width, contentBounds.height),
                 painter: _OptimizedConnectionPainter(
-                  hunt: _currentHunt,
+                  hunt: _currentHunt!,
                   nodePositions: _nodePositions,
                   contentBounds: contentBounds,
                 ),
               ),
-              
-              // Nodes Layer
               ..._nodePositions.entries.map((entry) {
-                final clue = _currentHunt.clues[entry.key];
+                final clue = _currentHunt!.clues[entry.key];
                 if (clue == null) return const SizedBox.shrink();
-                
+
                 return Positioned(
                   left: entry.value.dx - contentBounds.left,
                   top: entry.value.dy - contentBounds.top,
@@ -590,4 +555,4 @@ class _LayoutResult {
   final Map<String, Offset> positions;
   final _GraphAnalysis analysis;
   const _LayoutResult({required this.positions, required this.analysis});
-}////
+}

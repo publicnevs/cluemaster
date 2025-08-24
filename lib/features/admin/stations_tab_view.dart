@@ -50,22 +50,10 @@ class StationsTabView extends StatelessWidget {
                 isDeadEnd: huntProvider.deadEndCodes.contains(code),
                 isUnreachable: huntProvider.unreachableCodes.contains(code),
                 canDrag: !isFixed,
-                onNameChanged: (newName) {
-                  // This logic will be moved to the provider later.
-                  final clueJson = clue.toJson();
-                  clueJson['name'] = newName;
-                  final updatedClue = Clue.fromJson(clue.code, clueJson);
-                  hunt.clues[clue.code] = updatedClue;
-                  huntProvider.saveChanges();
-                },
-                onNextClueChanged: (nextCode) {
-                  // This logic will be moved to the provider later.
-                  final clueJson = clue.toJson();
-                  clueJson['nextClueCode'] = nextCode;
-                  final updatedClue = Clue.fromJson(clue.code, clueJson);
-                  hunt.clues[clue.code] = updatedClue;
-                  huntProvider.saveChanges();
-                },
+                onNameChanged: (newName) =>
+                    huntProvider.updateClueName(clue.code, newName),
+                onNextClueChanged: (nextCode) =>
+                    huntProvider.updateNextClueCode(clue.code, nextCode),
                 onEdit: () => _openEditor(context, huntProvider, code),
                 onDuplicate: () => huntProvider.duplicateStation(clue),
                 onDelete: () => _deleteStation(context, huntProvider, code),
@@ -110,8 +98,7 @@ class StationsTabView extends StatelessWidget {
   /// Helper method to open the editor screen.
   void _openEditor(
       BuildContext context, HuntProvider provider, String code) async {
-    // The logic for handling the result of the editor will be refactored later.
-    await Navigator.push<Map<String, Clue>>(
+    final result = await Navigator.push<Map<String, Clue>>(
       context,
       MaterialPageRoute(
         builder: (_) => ChangeNotifierProvider.value(
@@ -128,8 +115,9 @@ class StationsTabView extends StatelessWidget {
         ),
       ),
     );
-    // After the editor is closed, we re-validate the stations.
-    provider.validateStations();
+    if (result != null) {
+      provider.updateClue(code, result);
+    }
   }
 
   /// Helper method to build the insert station button.

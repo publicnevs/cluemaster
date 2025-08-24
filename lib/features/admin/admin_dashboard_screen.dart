@@ -55,13 +55,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           body: TabBarView(
             controller: _tabController,
             children: [
-              AdminHuntSettingsScreen(
-                hunt: huntProvider.hunt,
-                existingHuntNames: const [],
-                onHuntSaved: () {},
-              ),
+              const AdminHuntSettingsScreen(),
               const StationsTabView(),
-              AdminMissionControlScreen(hunt: huntProvider.hunt),
+              const AdminMissionControlScreen(),
             ],
           ),
         );

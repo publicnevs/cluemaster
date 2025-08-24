@@ -2,14 +2,16 @@
 
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../../core/services/import_export_service.dart';
 import '../../data/models/hunt.dart';
 import '../../data/repositories/hunt_repository.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
-import 'admin_hunt_settings_screen.dart';
 import 'admin_global_item_list_screen.dart';
 import 'admin_ai_generator_screen.dart';
+import 'state/hunt_provider.dart';
 
 class AdminHuntListScreen extends StatefulWidget {
   const AdminHuntListScreen({super.key});
@@ -36,29 +38,39 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     }
   }
 
-  Future<void> _navigateToNewHuntSettings() async {
-    // Navigate to a standalone settings screen for creation
-    final huntWasCreated = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Neue Mission erstellen')),
-          body: AdminHuntSettingsScreen(
-            hunt: null, // Explicitly creating a new one
-            existingHuntNames: _hunts.map((h) => h.name).toList(),
-            onHuntSaved: () {
-              // This callback is used to pop the screen with a success result
-              if (mounted) {
-                Navigator.pop(context, true);
+  Future<void> _navigateToNewHunt() async {
+    final huntProvider = Provider.of<HuntProvider>(context, listen: false);
+    final nameController = TextEditingController();
+    final newHuntName = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Neue Mission erstellen'),
+        content: TextField(
+          controller: nameController,
+          decoration: const InputDecoration(hintText: 'Name der Mission'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () {
+              if (nameController.text.isNotEmpty) {
+                Navigator.pop(context, nameController.text);
               }
             },
+            child: const Text('Erstellen'),
           ),
-        ),
+        ],
       ),
     );
 
-    if (huntWasCreated == true) {
-      _loadHunts();
+    if (newHuntName != null) {
+      final newHunt = await huntProvider.createNewHunt(newHuntName);
+      if (mounted) {
+        _navigateToDashboard(newHunt);
+      }
     }
   }
 
@@ -263,7 +275,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         floatingActionButton: PopupMenuButton<String>(
           onSelected: (value) {
             if (value == 'new') {
-              _navigateToNewHuntSettings();
+              _navigateToNewHunt();
             } else if (value == 'import') {
               _importHunt();
             } else if (value == 'ai') {

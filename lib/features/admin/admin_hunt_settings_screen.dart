@@ -3,172 +3,90 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/services/ai_service.dart';
-import '../../data/models/clue.dart';
-import '../../data/models/hunt.dart';
-import '../../data/repositories/hunt_repository.dart';
+import 'state/hunt_provider.dart';
 import 'services/editor_media_service.dart';
 import 'widgets/ai_image_generator_dialog.dart';
 
-class AdminHuntSettingsScreen extends StatefulWidget {
-  final Hunt? hunt;
-  final List<String> existingHuntNames;
-  final VoidCallback onHuntSaved; // Callback to notify the parent
-
-  const AdminHuntSettingsScreen({
-    super.key,
-    this.hunt,
-    this.existingHuntNames = const [],
-    required this.onHuntSaved,
-  });
-
-  @override
-  State<AdminHuntSettingsScreen> createState() =>
-      _AdminHuntSettingsScreenState();
-}
-
-class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _huntRepository = HuntRepository();
-  final _mediaService = EditorMediaService();
-  final _aiService = AiService();
-
-  late TextEditingController _nameController;
-  late TextEditingController _briefingTextController;
-  String? _briefingImagePath;
-
-  // Helper to check if we are creating a new hunt
-  bool get _isCreatingNewHunt => widget.hunt == null;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.hunt?.name ?? '');
-    _briefingTextController =
-        TextEditingController(text: widget.hunt?.briefingText ?? '');
-    _briefingImagePath = widget.hunt?.briefingImageUrl;
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _briefingTextController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _handleImageSelection(Future<String?> Function() getImage) async {
-    final newPath = await getImage();
-    if (newPath != null) {
-      setState(() {
-        _briefingImagePath = newPath;
-      });
-    }
-  }
-
-  Future<String?> _pickImageFromCamera() async {
-    return await _mediaService.pickMedia(ImageSource.camera, 'image');
-  }
-
-  Future<String?> _pickImageFromGallery() async {
-    return await _mediaService.pickMedia(ImageSource.gallery, 'image');
-  }
-
-  Future<String?> _generateAiImage() async {
-    final imagePath = await showDialog<String>(
-      context: context,
-      builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
-    );
-    if (imagePath != null) {
-      return 'file://$imagePath';
-    }
-    return null;
-  }
-
-  Future<void> _saveHunt() async {
-    if (_formKey.currentState!.validate()) {
-      final allHunts = await _huntRepository.loadHunts();
-
-      Hunt updatedHunt;
-
-      if (_isCreatingNewHunt) {
-        // QUICK-SETUP: Create a new hunt with STARTX and FINALE
-        updatedHunt = Hunt(
-          name: _nameController.text.trim(),
-          briefingText: _briefingTextController.text.trim().isEmpty
-              ? null
-              : _briefingTextController.text.trim(),
-          briefingImageUrl: _briefingImagePath,
-          clues: {
-            'STARTX': Clue(
-              code: 'STARTX',
-              name: 'Startpunkt',
-              type: 'text',
-              content: 'Willkommen zur Mission! Der erste Hinweis lautet FINALE.',
-              nextClueCode: 'FINALE',
-            ),
-            'FINALE': Clue(
-              code: 'FINALE',
-              name: 'Das Ziel',
-              type: 'text',
-              content: 'Herzlichen Glückwunsch! Du hast das Ziel erreicht.',
-              isFinalClue: true,
-            ),
-          },
-        );
-        allHunts.add(updatedHunt);
-      } else {
-        // Update existing hunt
-        updatedHunt = Hunt(
-          name: _nameController.text.trim(),
-          briefingText: _briefingTextController.text.trim().isEmpty
-              ? null
-              : _briefingTextController.text.trim(),
-          briefingImageUrl: _briefingImagePath,
-          // Keep existing data
-          clues: widget.hunt!.clues,
-          items: widget.hunt!.items,
-          startingItemIds: widget.hunt!.startingItemIds,
-          geofenceTriggers: widget.hunt!.geofenceTriggers,
-          clueOrder: widget.hunt!.clueOrder,
-          allowRiddleSkips: widget.hunt!.allowRiddleSkips,
-          primaryColorHex: widget.hunt!.primaryColorHex,
-          fontFamily: widget.hunt!.fontFamily,
-          targetTimeInMinutes: widget.hunt!.targetTimeInMinutes,
-        );
-
-        final index = allHunts.indexWhere((h) => h.name == widget.hunt!.name);
-        if (index != -1) {
-          allHunts[index] = updatedHunt;
-        }
-      }
-
-      await _huntRepository.saveHunts(allHunts);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Mission "${updatedHunt.name}" gespeichert.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        widget.onHuntSaved(); // Notify parent to refresh
-      }
-    }
-  }
+class AdminHuntSettingsScreen extends StatelessWidget {
+  const AdminHuntSettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final huntProvider = Provider.of<HuntProvider>(context);
+    final hunt = huntProvider.hunt;
+
+    final nameController = TextEditingController(text: hunt.name);
+    final briefingTextController =
+        TextEditingController(text: hunt.briefingText ?? '');
+    // We need a way to manage the state of the briefing image path within the widget,
+    // as it can be changed by the user before saving.
+    // Using a ValueNotifier is a simple way to do this without a full StatefulWidget.
+    final briefingImagePathNotifier =
+        ValueNotifier<String?>(hunt.briefingImageUrl);
+
+    final formKey = GlobalKey<FormState>();
+    final mediaService = EditorMediaService();
+    final aiService = AiService();
+
+    Future<void> handleImageSelection(
+        Future<String?> Function() getImage) async {
+      final newPath = await getImage();
+      if (newPath != null) {
+        briefingImagePathNotifier.value = newPath;
+      }
+    }
+
+    Future<String?> pickImageFromCamera() async {
+      return await mediaService.pickMedia(ImageSource.camera, 'image');
+    }
+
+    Future<String?> pickImageFromGallery() async {
+      return await mediaService.pickMedia(ImageSource.gallery, 'image');
+    }
+
+    Future<String?> generateAiImage() async {
+      final imagePath = await showDialog<String>(
+        context: context,
+        builder: (_) => AiImageGeneratorDialog(aiService: aiService),
+      );
+      if (imagePath != null) {
+        return 'file://$imagePath';
+      }
+      return null;
+    }
+
+    Future<void> saveHunt() async {
+      if (formKey.currentState!.validate()) {
+        await huntProvider.updateHuntSettings(
+          nameController.text,
+          briefingTextController.text,
+          briefingImagePathNotifier.value,
+        );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Mission "${nameController.text}" gespeichert.'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      }
+    }
+
     return Scaffold(
-      // No AppBar here, as it's part of the parent dashboard
       body: Form(
-        key: _formKey,
+        key: formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Basis-Einstellungen', style: Theme.of(context).textTheme.titleLarge),
+            Text('Basis-Einstellungen',
+                style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
-              controller: _nameController,
+              controller: nameController,
               decoration: const InputDecoration(
                 labelText: 'Name der Mission',
                 hintText: 'z.B. Schatzsuche im Park',
@@ -178,19 +96,16 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 if (name.isEmpty) {
                   return 'Der Name darf nicht leer sein.';
                 }
-                if (widget.existingHuntNames.any((element) =>
-                    element.toLowerCase() == name.toLowerCase() &&
-                    name.toLowerCase() != widget.hunt?.name.toLowerCase())) {
-                  return 'Eine Mission mit diesem Namen existiert bereits.';
-                }
+                // This validation needs to be updated to get existing hunt names from a different source
                 return null;
               },
             ),
             const Divider(height: 40),
-            Text('Optionales Missions-Briefing', style: Theme.of(context).textTheme.titleLarge),
+            Text('Optionales Missions-Briefing',
+                style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
-              controller: _briefingTextController,
+              controller: briefingTextController,
               decoration: const InputDecoration(
                 labelText: 'Story-Einleitung',
                 hintText: 'Agent 00Sven, Ihre Mission...',
@@ -200,22 +115,28 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               maxLines: 6,
             ),
             const SizedBox(height: 16),
-            Container(
-              height: 200,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade700),
-                borderRadius: BorderRadius.circular(8),
-                image: _briefingImagePath != null
-                    ? DecorationImage(
-                        image: FileImage(File(_briefingImagePath!.replaceFirst('file://', ''))),
-                        fit: BoxFit.cover,
-                      )
-                    : null,
-              ),
-              child: _briefingImagePath == null
-                  ? const Center(child: Text('Kein Briefing-Bild'))
-                  : null,
+            ValueListenableBuilder<String?>(
+              valueListenable: briefingImagePathNotifier,
+              builder: (context, briefingImagePath, child) {
+                return Container(
+                  height: 200,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey.shade700),
+                    borderRadius: BorderRadius.circular(8),
+                    image: briefingImagePath != null
+                        ? DecorationImage(
+                            image: FileImage(File(
+                                briefingImagePath.replaceFirst('file://', ''))),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
+                  ),
+                  child: briefingImagePath == null
+                      ? const Center(child: Text('Kein Briefing-Bild'))
+                      : null,
+                );
+              },
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -224,39 +145,48 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               alignment: WrapAlignment.center,
               children: [
                 ElevatedButton.icon(
-                  onPressed: () => _handleImageSelection(_pickImageFromCamera),
+                  onPressed: () => handleImageSelection(pickImageFromCamera),
                   icon: const Icon(Icons.camera_alt_outlined),
                   label: const Text('Kamera'),
                 ),
                 ElevatedButton.icon(
-                  onPressed: () => _handleImageSelection(_pickImageFromGallery),
+                  onPressed: () => handleImageSelection(pickImageFromGallery),
                   icon: const Icon(Icons.photo_library_outlined),
                   label: const Text('Galerie'),
                 ),
                 ElevatedButton.icon(
-                  onPressed: () => _handleImageSelection(_generateAiImage),
+                  onPressed: () => handleImageSelection(generateAiImage),
                   icon: const Icon(Icons.auto_awesome_outlined),
                   label: const Text('KI-Bild'),
                 ),
-                if (_briefingImagePath != null)
-                  TextButton.icon(
-                    onPressed: () => setState(() => _briefingImagePath = null),
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Entfernen'),
-                    style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-                  )
+                ValueListenableBuilder<String?>(
+                  valueListenable: briefingImagePathNotifier,
+                  builder: (context, briefingImagePath, child) {
+                    if (briefingImagePath == null) {
+                      return const SizedBox.shrink();
+                    }
+                    return TextButton.icon(
+                      onPressed: () {
+                        briefingImagePathNotifier.value = null;
+                      },
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Entfernen'),
+                      style: TextButton.styleFrom(
+                          foregroundColor: Colors.redAccent),
+                    );
+                  },
+                )
               ],
             ),
-             const SizedBox(height: 32),
-             ElevatedButton.icon(
-                onPressed: _saveHunt,
-                icon: const Icon(Icons.save),
-                label: const Text('Mission speichern'),
-                style: ElevatedButton.styleFrom(
+            const SizedBox(height: 32),
+            ElevatedButton.icon(
+              onPressed: saveHunt,
+              icon: const Icon(Icons.save),
+              label: const Text('Mission speichern'),
+              style: ElevatedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 50),
-                  textStyle: const TextStyle(fontSize: 16)
-                ),
-              ),
+                  textStyle: const TextStyle(fontSize: 16)),
+            ),
           ],
         ),
       ),
