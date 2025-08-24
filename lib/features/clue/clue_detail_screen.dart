@@ -463,6 +463,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
   
+  // == WUNSCH 1: ENTSCHEIDUNGS-RÄTSEL LOGIK ==
   Future<void> _makeDecision(int choiceIndex) async {
     if (!mounted) return;
 
@@ -475,8 +476,20 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     if (widget.clue.decisionNextClueCodes != null && widget.clue.decisionNextClueCodes!.length > choiceIndex) {
       nextCode = widget.clue.decisionNextClueCodes![choiceIndex];
     }
+
+    // Prüfen, ob für diese Entscheidung Auto-Trigger aktiviert ist
+    bool shouldAutoTrigger = true; // Standardwert
+    if (widget.clue.decisionAutoTriggers != null && widget.clue.decisionAutoTriggers!.length > choiceIndex) {
+      shouldAutoTrigger = widget.clue.decisionAutoTriggers![choiceIndex];
+    }
     
-    if (mounted) Navigator.of(context).pop(nextCode);
+    // Anstelle eines Strings geben wir jetzt eine Map zurück
+    final result = {
+      'code': nextCode,
+      'autoTrigger': shouldAutoTrigger,
+    };
+    
+    if (mounted) Navigator.of(context).pop(result);
   }
 
   void _awardItemReward() {

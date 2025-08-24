@@ -320,7 +320,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       _stopStopwatch();
       await _saveCurrentState();
 
-      final nextCodeFromClue = await Navigator.push<String>(
+      // HIER WIRD DIE LOGIK ANGEPASST
+      final resultFromClue = await Navigator.push<dynamic>( // Erwartet jetzt 'dynamic'
         context,
         MaterialPageRoute(
             builder: (_) => ClueDetailScreen(
@@ -337,10 +338,23 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         _codeController.clear();
       });
 
-      final nextCodeToProcess = nextCodeFromClue ?? clue.nextClueCode;
+      String? nextCodeToProcess;
+      bool autoTriggerNext = clue.autoTriggerNextClue;
+
+      if (resultFromClue is Map) {
+        // Fall 1: Rückgabe von einem Entscheidungs-Rätsel
+        nextCodeToProcess = resultFromClue['code'];
+        autoTriggerNext = resultFromClue['autoTrigger'] ?? true;
+      } else if (resultFromClue is String) {
+        // Fall 2: Rückgabe von einem normalen Rätsel (oder Zurück-Button)
+        nextCodeToProcess = resultFromClue;
+      }
+      
+      // Wenn es keinen expliziten Rückgabewert gab, nimm den Standard 'nextClueCode'
+      nextCodeToProcess ??= clue.nextClueCode;
+      
       if (nextCodeToProcess != null && nextCodeToProcess.isNotEmpty) {
-        final previousClue = _currentHunt.clues[originalCode]!;
-        if (previousClue.autoTriggerNextClue) {
+        if (autoTriggerNext) {
           _startCodeAnimation(nextCodeToProcess);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -381,6 +395,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
+    // ... (UI bleibt unverändert)
     final defaultPinTheme = PinTheme(
       width: 56,
       height: 56,

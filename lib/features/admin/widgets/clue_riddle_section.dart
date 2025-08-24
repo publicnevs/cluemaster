@@ -15,7 +15,7 @@ class ClueRiddleSection extends StatelessWidget {
   final VoidCallback onPickLocationOnMap;
   final VoidCallback onGetCurrentLocation;
   final VoidCallback onPickGpsBackgroundImage;
-  
+
   const ClueRiddleSection({
     super.key,
     required this.model,
@@ -49,24 +49,6 @@ class ClueRiddleSection extends StatelessWidget {
 
   Widget _buildRiddleForm(BuildContext context) {
     final clue = model.clue;
-    final questionController = TextEditingController(text: clue.question ?? '');
-    final answerController = TextEditingController(text: clue.answer ?? '');
-    final patternAnswerController = TextEditingController(text: clue.patternAnswer ?? '');
-    final hint1Controller = TextEditingController(text: clue.hint1 ?? '');
-    final hint2Controller = TextEditingController(text: clue.hint2 ?? '');
-    final rewardTextController = TextEditingController(text: clue.rewardText ?? '');
-    final latitudeController = TextEditingController(text: clue.latitude?.toString() ?? '');
-    final longitudeController = TextEditingController(text: clue.longitude?.toString() ?? '');
-    final radiusController = TextEditingController(text: clue.radius?.toString() ?? '20');
-    final option1Controller = TextEditingController(text: (clue.options?.isNotEmpty ?? false) ? clue.options![0] : '');
-    final option2Controller = TextEditingController(text: (clue.options?.length ?? 0) > 1 ? clue.options![1] : '');
-    final option3Controller = TextEditingController(text: (clue.options?.length ?? 0) > 2 ? clue.options![2] : '');
-    final option4Controller = TextEditingController(text: (clue.options?.length ?? 0) > 3 ? clue.options![3] : '');
-    final decisionCode1Controller = TextEditingController(text: (clue.decisionNextClueCodes?.isNotEmpty ?? false) ? clue.decisionNextClueCodes![0] : '');
-    final decisionCode2Controller = TextEditingController(text: (clue.decisionNextClueCodes?.length ?? 0) > 1 ? clue.decisionNextClueCodes![1] : '');
-    final decisionCode3Controller = TextEditingController(text: (clue.decisionNextClueCodes?.length ?? 0) > 2 ? clue.decisionNextClueCodes![2] : '');
-    final decisionCode4Controller = TextEditingController(text: (clue.decisionNextClueCodes?.length ?? 0) > 3 ? clue.decisionNextClueCodes![3] : '');
-
     Timer? debounce;
     void updateModelWithDebounce(Map<String, dynamic> data) {
       if (debounce?.isActive ?? false) debounce!.cancel();
@@ -75,43 +57,15 @@ class ClueRiddleSection extends StatelessWidget {
       });
     }
 
-    // Add listeners to controllers
-    questionController.addListener(() => updateModelWithDebounce({'question': questionController.text}));
-    answerController.addListener(() => updateModelWithDebounce({'answer': answerController.text}));
-    patternAnswerController.addListener(() => updateModelWithDebounce({'patternAnswer': patternAnswerController.text}));
-    hint1Controller.addListener(() => updateModelWithDebounce({'hint1': hint1Controller.text}));
-    hint2Controller.addListener(() => updateModelWithDebounce({'hint2': hint2Controller.text}));
-    rewardTextController.addListener(() => updateModelWithDebounce({'rewardText': rewardTextController.text}));
-    latitudeController.addListener(() => updateModelWithDebounce({'latitude': double.tryParse(latitudeController.text)}));
-    longitudeController.addListener(() => updateModelWithDebounce({'longitude': double.tryParse(longitudeController.text)}));
-    radiusController.addListener(() => updateModelWithDebounce({'radius': double.tryParse(radiusController.text)}));
-    
-    void updateOptions() {
-      final options = [option1Controller.text, option2Controller.text, option3Controller.text, option4Controller.text];
-      updateModelWithDebounce({'options': options});
-    }
-    option1Controller.addListener(updateOptions);
-    option2Controller.addListener(updateOptions);
-    option3Controller.addListener(updateOptions);
-    option4Controller.addListener(updateOptions);
-
-    void updateDecisionCodes() {
-      final codes = [decisionCode1Controller.text, decisionCode2Controller.text, decisionCode3Controller.text, decisionCode4Controller.text];
-      updateModelWithDebounce({'decisionNextClueCodes': codes});
-    }
-    decisionCode1Controller.addListener(updateDecisionCodes);
-    decisionCode2Controller.addListener(updateDecisionCodes);
-    decisionCode3Controller.addListener(updateDecisionCodes);
-    decisionCode4Controller.addListener(updateDecisionCodes);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader(context, 'Rätsel-Details'),
         TextFormField(
-          controller: questionController,
+          initialValue: clue.question ?? '',
           decoration: const InputDecoration(labelText: 'Aufgabenstellung / Frage', hintText: 'z.B. Folge der alten Piratenkarte!'),
           validator: (v) => (v == null || v.isEmpty) ? 'Aufgabenstellung erforderlich' : null,
+          onChanged: (value) => updateModelWithDebounce({'question': value}),
         ),
         const SizedBox(height: 16),
         DropdownButtonFormField<RiddleType>(
@@ -131,13 +85,13 @@ class ClueRiddleSection extends StatelessWidget {
         if (clue.riddleType == RiddleType.PATH_DIRECTION)
           _buildPathDirectionRiddleFields(context)
         else if (clue.riddleType == RiddleType.GPS)
-          _buildGpsRiddleFields(context, latitudeController, longitudeController, radiusController)
+          _buildGpsRiddleFields(context)
         else if (clue.riddleType == RiddleType.DECISION)
-          _buildDecisionRiddleFields(context, option1Controller, option2Controller, option3Controller, option4Controller, decisionCode1Controller, decisionCode2Controller, decisionCode3Controller, decisionCode4Controller)
+          _buildDecisionRiddleFields(context)
         else if (clue.riddleType == RiddleType.PATTERN_TRACE)
-          _buildPatternTraceRiddleFields(context, patternAnswerController, hint1Controller, hint2Controller)
+          _buildPatternTraceRiddleFields(context)
         else
-          _buildTextRiddleFields(context, answerController, hint1Controller, hint2Controller, option1Controller, option2Controller, option3Controller, option4Controller),
+          _buildTextRiddleFields(context),
         const Divider(height: 40, thickness: 1),
         _buildSectionHeader(context, 'Belohnung bei Rätsel-Lösung'),
         _buildItemDropdown(
@@ -148,18 +102,158 @@ class ClueRiddleSection extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         TextFormField(
-          controller: rewardTextController,
-          decoration: const InputDecoration(
-            labelText: 'Belohnungs-Text (optional)',
-            hintText: 'z.B. Gut gemacht, Agent!',
-          ),
+          initialValue: clue.rewardText ?? '',
+          decoration: const InputDecoration(labelText: 'Belohnungs-Text (optional)', hintText: 'z.B. Gut gemacht, Agent!'),
           maxLines: 3,
+          onChanged: (value) => updateModelWithDebounce({'rewardText': value}),
         ),
       ],
     );
   }
 
-  Widget _buildGpsRiddleFields(BuildContext context, TextEditingController lat, TextEditingController lon, TextEditingController rad) {
+  Widget _buildDecisionRiddleFields(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Entscheidungs-Optionen & Ziel-Codes', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        for (int i = 0; i < 4; i++) _buildDecisionOptionRow(i),
+      ],
+    );
+  }
+
+  Widget _buildDecisionOptionRow(int index) {
+    final clue = model.clue;
+    final text = (clue.options?.length ?? 0) > index ? clue.options![index] : '';
+    final code = (clue.decisionNextClueCodes?.length ?? 0) > index ? clue.decisionNextClueCodes![index] : '';
+    final autoTrigger = (clue.decisionAutoTriggers?.length ?? 0) > index ? clue.decisionAutoTriggers![index] : true;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            flex: 2,
+            child: TextFormField(
+              initialValue: code,
+              decoration: InputDecoration(labelText: 'Ziel-Code ${index + 1}'),
+              onChanged: (value) {
+                final codes = List<String>.from(clue.decisionNextClueCodes ?? List.filled(4, ''));
+                codes[index] = value;
+                model.updateRiddleData({'decisionNextClueCodes': codes});
+              },
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            flex: 3,
+            child: TextFormField(
+              initialValue: text,
+              decoration: InputDecoration(labelText: 'Text für Option ${index + 1}'),
+              onChanged: (value) {
+                final options = List<String>.from(clue.options ?? List.filled(4, ''));
+                options[index] = value;
+                model.updateRiddleData({'options': options});
+              },
+            ),
+          ),
+          Tooltip(
+            message: 'Nächste Station automatisch starten',
+            child: Checkbox(
+              value: autoTrigger,
+              onChanged: (value) {
+                final triggers = List<bool>.from(clue.decisionAutoTriggers ?? List.filled(4, true));
+                triggers[index] = value ?? true;
+                model.updateRiddleData({'decisionAutoTriggers': triggers});
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTextRiddleFields(BuildContext context) {
+    if (model.clue.riddleType == RiddleType.MULTIPLE_CHOICE) {
+      final clue = model.clue;
+      final options = List<String>.from(clue.options ?? []);
+      while (options.length < 6) {
+        options.add('');
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Optionen & Korrekte Antwort', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          for (int i = 0; i < 6; i++)
+            RadioListTile<String>(
+              contentPadding: EdgeInsets.zero,
+              title: TextFormField(
+                initialValue: options[i],
+                decoration: InputDecoration(labelText: 'Option ${i + 1}'),
+                onChanged: (value) {
+                  final currentAnswer = model.clue.answer;
+                  // Wenn die korrekte Antwort der Text war, der gerade geändert wird,
+                  // aktualisieren wir die Antwort mit.
+                  if (currentAnswer == options[i]) {
+                    model.updateRiddleData({'answer': value});
+                  }
+                  options[i] = value;
+                  model.updateRiddleData({'options': options});
+                },
+              ),
+              value: options[i],
+              groupValue: clue.answer,
+              onChanged: (value) {
+                if (value != null && value.isNotEmpty) {
+                  model.updateRiddleData({'answer': value});
+                }
+              },
+            ),
+          const SizedBox(height: 16),
+          _buildHintFields(context),
+        ],
+      );
+    }
+    
+    // Fallback für normales Text-Rätsel
+    return Column(
+      children: [
+        TextFormField(
+          initialValue: model.clue.answer ?? '',
+          decoration: const InputDecoration(labelText: 'Korrekte Antwort'),
+          onChanged: (value) => model.updateRiddleData({'answer': value}),
+          validator: (v) => (v == null || v.isEmpty) ? 'Antwort erforderlich' : null,
+        ),
+        const SizedBox(height: 16),
+        _buildHintFields(context),
+      ],
+    );
+  }
+
+  Widget _buildHintFields(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(context, 'Gestaffelte Hilfe (Optional)'),
+        TextFormField(
+          initialValue: model.clue.hint1 ?? '',
+          decoration: const InputDecoration(labelText: 'Hilfe nach 2 Fehlversuchen'),
+          onChanged: (value) => model.updateRiddleData({'hint1': value})
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          initialValue: model.clue.hint2 ?? '',
+          decoration: const InputDecoration(labelText: 'Hilfe nach 4 Fehlversuchen'),
+          onChanged: (value) => model.updateRiddleData({'hint2': value})
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGpsRiddleFields(BuildContext context) {
     return Column(
       children: [
         Center(
@@ -170,14 +264,39 @@ class ClueRiddleSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        TextFormField(controller: lat, decoration: const InputDecoration(labelText: 'Breitengrad (Latitude)'), keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: (v) => (v == null || v.isEmpty) ? 'Breitengrad erforderlich' : null),
+        TextFormField(
+          initialValue: model.clue.latitude?.toString() ?? '',
+          decoration: const InputDecoration(labelText: 'Breitengrad (Latitude)'),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (v) => model.updateRiddleData({'latitude': double.tryParse(v)}),
+          validator: (v) => (v == null || v.isEmpty || double.tryParse(v) == null) ? 'Breitengrad erforderlich' : null,
+        ),
         const SizedBox(height: 8),
-        TextFormField(controller: lon, decoration: const InputDecoration(labelText: 'Längengrad (Longitude)'), keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: (v) => (v == null || v.isEmpty) ? 'Längengrad erforderlich' : null),
+        TextFormField(
+          initialValue: model.clue.longitude?.toString() ?? '',
+          decoration: const InputDecoration(labelText: 'Längengrad (Longitude)'),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (v) => model.updateRiddleData({'longitude': double.tryParse(v)}),
+          validator: (v) => (v == null || v.isEmpty || double.tryParse(v) == null) ? 'Längengrad erforderlich' : null,
+        ),
         const SizedBox(height: 8),
-        TextFormField(controller: rad, decoration: const InputDecoration(labelText: 'Radius in Metern', hintText: 'z.B. 20'), keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], validator: (v) => (v == null || v.isEmpty) ? 'Radius erforderlich' : null),
+        TextFormField(
+          initialValue: model.clue.radius?.toString() ?? '20',
+          decoration: const InputDecoration(labelText: 'Radius in Metern'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          onChanged: (v) => model.updateRiddleData({'radius': double.tryParse(v)}),
+          validator: (v) => (v == null || v.isEmpty || int.tryParse(v) == null) ? 'Radius erforderlich' : null,
+        ),
         const SizedBox(height: 16),
         Center(
-          child: isFetchingLocation ? const CircularProgressIndicator() : OutlinedButton.icon(icon: const Icon(Icons.my_location), label: const Text('Aktuellen Standort eintragen'), onPressed: onGetCurrentLocation),
+          child: isFetchingLocation
+              ? const CircularProgressIndicator()
+              : OutlinedButton.icon(
+                  icon: const Icon(Icons.my_location),
+                  label: const Text('Aktuellen Standort eintragen'),
+                  onPressed: onGetCurrentLocation,
+                ),
         ),
         _buildGpsBackgroundSection(context),
       ],
@@ -200,39 +319,59 @@ class ClueRiddleSection extends StatelessWidget {
             Center(
               child: Column(
                 children: [
-                  ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.file(File(model.clue.backgroundImagePath!), height: 150, width: double.infinity, fit: BoxFit.cover)),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8.0),
+                    child: Image.file(
+                      File(model.clue.backgroundImagePath!),
+                      height: 150,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
                   const SizedBox(height: 8),
-                  TextButton.icon(icon: const Icon(Icons.delete_outline, color: Colors.redAccent), label: const Text('Bild entfernen', style: TextStyle(color: Colors.redAccent)), onPressed: () => model.updateRiddleData({'backgroundImagePath': null})),
+                  TextButton.icon(
+                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    label: const Text('Bild entfernen', style: TextStyle(color: Colors.redAccent)),
+                    onPressed: () => model.updateRiddleData({'backgroundImagePath': null}),
+                  ),
                 ],
               ),
             )
           else
-            Center(child: OutlinedButton.icon(icon: const Icon(Icons.add_photo_alternate_outlined), label: const Text('Hintergrundbild wählen'), onPressed: onPickGpsBackgroundImage)),
+            Center(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                label: const Text('Hintergrundbild wählen'),
+                onPressed: onPickGpsBackgroundImage,
+              ),
+            ),
         ],
       ),
     );
   }
-
+  
   Widget _buildPathDirectionRiddleFields(BuildContext context) {
-    // Implementierung ausgelassen, um die Antwort kurz zu halten. Kann bei Bedarf nachgereicht werden.
+    // Implementierung ausgelassen, um die Antwort kurz zu halten.
     return const Text("Wegbeschreibung hier implementieren");
   }
 
-  Widget _buildPatternTraceRiddleFields(BuildContext context, TextEditingController pattern, TextEditingController h1, TextEditingController h2) {
+  Widget _buildPatternTraceRiddleFields(BuildContext context) {
     // Implementierung ausgelassen
     return const Text("Muster-Rätsel hier implementieren");
   }
 
-  Widget _buildDecisionRiddleFields(BuildContext context, TextEditingController o1, TextEditingController o2, TextEditingController o3, TextEditingController o4, TextEditingController d1, TextEditingController d2, TextEditingController d3, TextEditingController d4) {
-    // Implementierung ausgelassen
-    return const Text("Entscheidungs-Rätsel hier implementieren");
-  }
-
-  Widget _buildTextRiddleFields(BuildContext context, TextEditingController answer, TextEditingController h1, TextEditingController h2, TextEditingController o1, TextEditingController o2, TextEditingController o3, TextEditingController o4) {
-    // Implementierung ausgelassen
-    return const Text("Text-Rätsel hier implementieren");
-  }
-
-  Widget _buildSectionHeader(BuildContext context, String title) => Padding(padding: const EdgeInsets.only(top: 16.0, bottom: 8.0), child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)));
-  Widget _buildItemDropdown({required String label, required String hint, required String? currentValue, required ValueChanged<String?> onChanged}) => DropdownButtonFormField<String>(value: availableItems.any((i) => i.id == currentValue) ? currentValue : null, items: [const DropdownMenuItem<String>(value: null, child: Text('Kein Item', style: TextStyle(fontStyle: FontStyle.italic))), ...availableItems.map((item) => DropdownMenuItem<String>(value: item.id, child: Text(item.name)))], onChanged: onChanged, decoration: InputDecoration(labelText: label, hintText: hint));
+  Widget _buildSectionHeader(BuildContext context, String title) => Padding(
+      padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
+      child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)));
+      
+  Widget _buildItemDropdown({required String label, required String hint, required String? currentValue, required ValueChanged<String?> onChanged}) =>
+      DropdownButtonFormField<String>(
+        value: availableItems.any((i) => i.id == currentValue) ? currentValue : null,
+        items: [
+          const DropdownMenuItem<String>(value: null, child: Text('Kein Item', style: TextStyle(fontStyle: FontStyle.italic))),
+          ...availableItems.map((item) => DropdownMenuItem<String>(value: item.id, child: Text(item.name)))
+        ],
+        onChanged: onChanged,
+        decoration: InputDecoration(labelText: label, hintText: hint),
+      );
 }

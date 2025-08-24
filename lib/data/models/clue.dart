@@ -70,7 +70,7 @@ enum RiddleType {
   GPS,
   DECISION,
   PATTERN_TRACE,
-  PATH_DIRECTION, // HINZUGEFÜGT: Der neue Rätseltyp
+  PATH_DIRECTION,
 }
 
 enum ImageEffect {
@@ -123,9 +123,10 @@ class Clue {
   final String? timedTriggerRewardItemId;
   final String? timedTriggerNextClueCode;
   final List<ItemInteraction> itemInteractions;
-
-  // HINZUGEFÜGT: Das neue Feld für die Wegbeschreibung
   final List<PathStep> pathSteps;
+
+  // NEU: Speichert für jede Entscheidung, ob sie automatisch weiterleitet.
+  final List<bool>? decisionAutoTriggers;
 
   Clue({
     required this.code,
@@ -161,7 +162,8 @@ class Clue {
     this.timedTriggerNextClueCode,
     this.decisionNextClueCodes,
     this.itemInteractions = const [],
-    this.pathSteps = const [], // HINZUGEFÜGT
+    this.pathSteps = const [],
+    this.decisionAutoTriggers, // NEU im Konstruktor
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -169,7 +171,6 @@ class Clue {
   bool get isMultipleChoice => isRiddle && riddleType == RiddleType.MULTIPLE_CHOICE;
   bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.DECISION;
   bool get isPatternTraceRiddle => isRiddle && riddleType == RiddleType.PATTERN_TRACE;
-  // HINZUGEFÜGT: Getter für den neuen Typ
   bool get isPathDirectionRiddle => isRiddle && riddleType == RiddleType.PATH_DIRECTION;
 
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
@@ -203,6 +204,8 @@ class Clue {
       patternAnswer: json['patternAnswer'],
       options: json['options'] != null ? List<String>.from(json['options']) : null,
       decisionNextClueCodes: json['decisionNextClueCodes'] != null ? List<String>.from(json['decisionNextClueCodes']) : null,
+      // NEU: Liest die Auto-Trigger-Flags aus der JSON
+      decisionAutoTriggers: json['decisionAutoTriggers'] != null ? List<bool>.from(json['decisionAutoTriggers']) : null,
       hint1: json['hint1'],
       hint2: json['hint2'],
       latitude: json['latitude'],
@@ -223,7 +226,6 @@ class Clue {
               .map((interactionJson) => ItemInteraction.fromJson(interactionJson))
               .toList()
           : [],
-      // HINZUGEFÜGT: Logik zum Einlesen aus der JSON-Datei
       pathSteps: json['pathSteps'] != null
           ? (json['pathSteps'] as List)
               .map((stepJson) => PathStep.fromJson(stepJson))
@@ -250,6 +252,8 @@ class Clue {
       if (patternAnswer != null) 'patternAnswer': patternAnswer,
       if (options != null) 'options': options,
       if (decisionNextClueCodes != null) 'decisionNextClueCodes': decisionNextClueCodes,
+      // NEU: Schreibt die Auto-Trigger-Flags in die JSON
+      if (decisionAutoTriggers != null) 'decisionAutoTriggers': decisionAutoTriggers,
       if (hint1 != null) 'hint1': hint1,
       if (hint2 != null) 'hint2': hint2,
       if (latitude != null) 'latitude': latitude,
@@ -266,7 +270,6 @@ class Clue {
       if (timedTriggerRewardItemId != null) 'timedTriggerRewardItemId': timedTriggerRewardItemId,
       if (timedTriggerNextClueCode != null) 'timedTriggerNextClueCode': timedTriggerNextClueCode,
       'itemInteractions': itemInteractions.map((i) => i.toJson()).toList(),
-      // HINZUGEFÜGT: Logik zum Speichern in der JSON-Datei
       'pathSteps': pathSteps.map((s) => s.toJson()).toList(),
     };
   }
