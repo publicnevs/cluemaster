@@ -1,23 +1,23 @@
 // lib/features/shared/game_header.dart
 
-import 'package:clue_master/core/services/sound_service.dart';
 import 'package:flutter/material.dart';
-
-import 'package:clue_master/features/home/home_screen.dart';
-import 'package:clue_master/features/clue/clue_list_screen.dart';
-
+import 'package:clue_master/core/services/sound_service.dart';
 
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
+import '../home/home_screen.dart';
+import '../clue/clue_list_screen.dart';
 import '../inventory/inventory_screen.dart';
 import 'notebook_screen.dart';
+
+import '../admin/admin_login_screen.dart'; // NEU
 
 class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   final Hunt hunt;
   final HuntProgress huntProgress;
   final Duration elapsedTime;
-  
-  // HINZUGEFÜGT: Callback, um die Skip-Funktion auszulösen
+
+  // Optionaler Callback für "Rätsel überspringen"
   final VoidCallback? onSkipRiddle;
 
   const GameHeader({
@@ -25,7 +25,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     required this.hunt,
     required this.huntProgress,
     required this.elapsedTime,
-    this.onSkipRiddle, // HINZUGEFÜGT
+    this.onSkipRiddle,
   });
 
   @override
@@ -36,7 +36,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     final int itemCount = huntProgress.collectedItemIds.length;
     final String formattedTime =
         '${elapsedTime.inHours.toString().padLeft(2, '0')}:${(elapsedTime.inMinutes % 60).toString().padLeft(2, '0')}:${(elapsedTime.inSeconds % 60).toString().padLeft(2, '0')}';
-    
+
     final double progressValue = totalClues > 0 ? viewedClues / totalClues : 0.0;
 
     return AppBar(
@@ -56,7 +56,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   hunt.name,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 16, 
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
                     fontFamily: 'SpecialElite',
                   ),
@@ -64,7 +64,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                 ),
               ),
               const SizedBox(height: 8),
-
               LinearProgressIndicator(
                 value: progressValue,
                 backgroundColor: Colors.grey[800],
@@ -72,7 +71,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                 minHeight: 2,
               ),
               const SizedBox(height: 8),
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -118,7 +116,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       ],
     );
   }
-  
+
   Widget _buildNotebookButton(BuildContext context, SoundService soundService) {
     return IconButton(
       icon: const Icon(Icons.edit_note_outlined),
@@ -138,7 +136,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _buildInventoryButton(BuildContext context, int itemCount, SoundService soundService) {
-     return Badge(
+    return Badge(
       label: Text(itemCount.toString()),
       isLabelVisible: itemCount > 0,
       backgroundColor: Colors.blueAccent,
@@ -164,7 +162,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
   }
-  
+
   Widget _buildMenuButton(BuildContext context, SoundService soundService) {
     return PopupMenuButton<String>(
       icon: const Icon(Icons.menu),
@@ -192,9 +190,16 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
           );
-        // HINZUGEFÜGT: Löst den Callback aus, wenn der Spieler "Überspringen" wählt
         } else if (value == 'skip_riddle') {
           onSkipRiddle?.call();
+        } else if (value == 'admin') {
+          // NEU: Admin aus der laufenden Mission heraus öffnen (Deep-Link)
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AdminLoginScreen(targetHuntName: hunt.name),
+            ),
+          );
         }
       },
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
@@ -212,7 +217,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
             title: Text('Logbuch'),
           ),
         ),
-        // HINZUGEFÜGT: Zeigt den Menüpunkt nur an, wenn er in den Settings aktiviert ist
         if (hunt.allowRiddleSkips && onSkipRiddle != null) ...[
           const PopupMenuDivider(),
           const PopupMenuItem<String>(
@@ -223,6 +227,14 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
         ],
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'admin',
+          child: ListTile(
+            leading: Icon(Icons.admin_panel_settings_outlined),
+            title: Text('Admin'),
+          ),
+        ),
       ],
     );
   }
