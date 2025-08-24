@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -14,7 +13,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/models/hunt_progress.dart';
-import 'api_keys.dart';
+import 'api_keys.dart'; // WICHTIG: Nutzt jetzt die neue, sichere api_keys.dart
 import '../../data/models/hunt.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/item.dart';
@@ -384,11 +383,14 @@ class ClueService {
     await file.writeAsString(jsonEncode(settings));
     debugPrint("🔑 Admin-Passwort aktualisiert.");
   }
-/// **TEXT-ASSISTENT:** Generiert eine komplette Mission basierend auf einem Prompt.
+  
+  /// **TEXT-ASSISTENT:** Generiert eine komplette Mission basierend auf einem Prompt.
   Future<String?> generateMissionWithAi(String prompt) async {
-    if (geminiApiKey.isEmpty || geminiApiKey == "DEIN_GEMINI_API_KEY") {
-      throw Exception('Gemini API Key ist nicht konfiguriert.');
+    // *** ÄNDERUNG START ***
+    if (geminiApiKey.isEmpty) { // Vereinfachte Prüfung
+      throw Exception('Gemini API Key ist nicht in der .env-Datei konfiguriert.');
     }
+    // *** ÄNDERUNG ENDE ***
     
     final model = GenerativeModel(model: 'gemini-1.5-flash-latest', apiKey: geminiApiKey);
     final content = [Content.text(prompt)];
@@ -406,12 +408,12 @@ class ClueService {
   Future<File?> generateAndSaveImage(String prompt) async {
     debugPrint("🤖 Starte DALL-E 2 Bildgenerierung für Prompt: '$prompt'");
 
-    // Liest den Schlüssel sicher aus der .env-Datei
-    final openAiApiKey = dotenv.env['OPENAI_API_KEY'];
-
-    if (openAiApiKey == null || openAiApiKey.isEmpty) {
+    // *** ÄNDERUNG START ***
+    // Liest den Schlüssel jetzt aus der zentralen, sicheren api_keys.dart
+    if (openAiApiKey.isEmpty) {
       throw Exception('OpenAI API Key nicht in .env-Datei gefunden.');
     }
+    // *** ÄNDERUNG ENDE ***
 
     final url = Uri.parse('https://api.openai.com/v1/images/generations');
 
@@ -428,7 +430,7 @@ class ClueService {
         url,
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer $openAiApiKey',
+          'Authorization': 'Bearer $openAiApiKey', // Verwendet die neue Variable
         },
         body: requestBody,
       );
