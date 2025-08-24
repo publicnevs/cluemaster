@@ -7,7 +7,8 @@ import 'package:clue_master/data/repositories/hunt_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sound/flutter_sound.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:latlong2/latlong2.dart';
+// KORREKTUR 1: Falscher Import-Pfad korrigiert
+import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:geolocator/geolocator.dart';
@@ -298,6 +299,35 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
       final updatedMap = {clue.code: clue};
       Navigator.pop(context, updatedMap);
+    }
+  }
+
+  // KORREKTUR 2: Fehlende Methode hier eingefügt
+  Future<void> _pickLocationOnMap() async {
+    final initialLat = double.tryParse(_latitudeController.text);
+    final initialLon = double.tryParse(_longitudeController.text);
+    final initialRad = double.tryParse(_radiusController.text);
+
+    final result = await Navigator.push<MapPickerResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MapPickerScreen(
+          initialPoint: (initialLat != null && initialLon != null)
+              ? LatLng(initialLat, initialLon)
+              : null,
+          initialRadius: initialRad ?? 50.0,
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        _latitudeController.text = result.point.latitude.toStringAsFixed(6);
+        _longitudeController.text = result.point.longitude.toStringAsFixed(6);
+        if (result.radius != null) {
+          _radiusController.text = result.radius!.toInt().toString();
+        }
+      });
     }
   }
 
