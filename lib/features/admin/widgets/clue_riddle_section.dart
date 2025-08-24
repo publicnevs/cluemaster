@@ -30,19 +30,35 @@ class ClueRiddleSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    // Using a ListView to prevent potential overflow issues within the tab.
+    return ListView(
+      padding: const EdgeInsets.all(16.0),
       children: [
         CheckboxListTile(
           title: const Text('Optionalen Rätseltyp hinzufügen'),
           subtitle: const Text('Spieler muss eine Aufgabe lösen.'),
           value: model.clue.isRiddle,
-          onChanged: (value) => model.updateRiddleData({'isRiddle': value ?? false}),
+          onChanged: (value) {
+            // BUG FIX: The 'isRiddle' property is a getter based on 'question'.
+            // To enable/disable the riddle, we must modify the 'question' field.
+            if (value == true) {
+              // If enabling the riddle and the question is currently empty,
+              // provide a default value to make 'isRiddle' return true.
+              if (model.clue.question == null || model.clue.question!.isEmpty) {
+                model.updateRiddleData({'question': 'Neue Frage'});
+              }
+            } else {
+              // To disable the riddle, we set the question to null.
+              // This will make 'isRiddle' return false and hide the form.
+              model.updateRiddleData({'question': null});
+            }
+          },
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
         if (model.clue.isRiddle)
           Padding(
-            padding: const EdgeInsets.only(left: 16.0, top: 8.0),
+            padding: const EdgeInsets.only(top: 8.0),
             child: _buildRiddleForm(context),
           ),
       ],
@@ -52,7 +68,7 @@ class ClueRiddleSection extends StatelessWidget {
   Widget _buildRiddleForm(BuildContext context) {
     final clue = model.clue;
 
-    // Debounce-Timer, um nicht bei jedem Tastendruck das Model zu aktualisieren
+    // Debounce timer to avoid updating the model on every keystroke
     Timer? debounce;
     void updateModelWithDebounce(Map<String, dynamic> data) {
       if (debounce?.isActive ?? false) debounce!.cancel();
