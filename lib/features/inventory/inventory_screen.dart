@@ -73,7 +73,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         body: _buildEmptyState(),
       );
     }
-
+//
     // Items nach Kategorien sortieren
     final Map<ItemCategory, List<Item>> categorizedItems = {
       ItemCategory.INTERACTIVE: [],
