@@ -12,13 +12,15 @@ import 'package:archive/archive_io.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
+import 'package:image/image.dart' as img; // NEUER IMPORT für Bildbearbeitung
+import 'package:path/path.dart' as path; // NEUER IMPORT für Pfad-Operationen
 
 import '../../data/models/hunt_progress.dart';
 import 'api_keys.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/item.dart';
-import 'image_asset_service.dart'; // NEUER IMPORT
+import 'image_asset_service.dart';
 
 class ClueService {
   static const String _huntsFileName = 'hunts.json';
@@ -28,9 +30,7 @@ class ClueService {
   static const String _globalItemsFileName = 'global_items.json';
   static const _uuid = Uuid();
 
-  // GEÄNDERT: Die thumbnailPath-Werte werden jetzt dynamisch vom ImageAssetService geholt.
   static final List<Item> _defaultGlobalItems = [
-    // --- Interaktive Werkzeuge ---
     Item(
       id: 'tool_flashlight',
       name: 'Taschenlampe',
@@ -49,7 +49,6 @@ class ClueService {
       description: 'Ein Werkzeug zum Ver- und Entschlüsseln von Caesar-Chiffren.',
       itemCategory: ItemCategory.INTERACTIVE,
     ),
-    // --- Info-Items ---
     Item(
       id: 'info_morse_alphabet',
       name: 'Morse-Alphabet',
@@ -59,7 +58,6 @@ class ClueService {
       description: 'Eine Referenztabelle für das internationale Morse-Alphabet.',
       itemCategory: ItemCategory.INFO,
     ),
-    // --- Flavor-Items & Red Herrings ---
     Item(
       id: 'flavor_water_bottle',
       name: 'Wasserflasche',
@@ -152,6 +150,57 @@ class ClueService {
     ),
   ];
 
+  // ============================================================
+  // NEUE METHODE für CR3: Schneidet ein Bild in 9 Teile
+  // ============================================================
+  /// Nimmt den Pfad zu einem Bild, schneidet es in ein 3x3-Raster,
+  /// speichert jedes Teil als eigene Datei und gibt eine Liste der neuen Dateipfade zurück.
+  Future<List<String>> createPuzzlePieces(String imagePath) async {
+    try {
+      final imageFile = File(imagePath.replaceFirst('file://', ''));
+      if (!await imageFile.exists()) {
+        throw Exception("Original-Bild für Puzzle nicht gefunden: $imagePath");
+      }
+
+      final imageBytes = await imageFile.readAsBytes();
+      final originalImage = img.decodeImage(imageBytes);
+      if (originalImage == null) {
+        throw Exception("Bildformat konnte nicht dekodiert werden.");
+      }
+
+      final pieceWidth = originalImage.width ~/ 3;
+      final pieceHeight = originalImage.height ~/ 3;
+      final piecePaths = <String>[];
+      final appDir = await getApplicationDocumentsDirectory();
+
+      for (int y = 0; y < 3; y++) {
+        for (int x = 0; x < 3; x++) {
+          final piece = img.copyCrop(
+            originalImage,
+            x: x * pieceWidth,
+            y: y * pieceHeight,
+            width: pieceWidth,
+            height: pieceHeight,
+          );
+          
+          final pieceBytes = img.encodePng(piece);
+          final pieceFileName = 'puzzle_${_uuid.v4()}.png';
+          final pieceFile = File(path.join(appDir.path, pieceFileName));
+          await pieceFile.writeAsBytes(pieceBytes);
+          
+          piecePaths.add('file://${pieceFile.path}');
+        }
+      }
+      
+      debugPrint("🧩 Puzzle mit 9 Teilen erfolgreich erstellt.");
+      return piecePaths;
+
+    } catch (e) {
+      debugPrint("❌ Fehler beim Erstellen der Puzzle-Teile: $e");
+      rethrow; // Fehler weitergeben, damit der Editor ihn anzeigen kann
+    }
+  }
+
   Future<List<Hunt>> loadHunts() async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_huntsFileName');
@@ -189,8 +238,6 @@ class ClueService {
         clue.hasBeenViewed = false;
         clue.viewedTimestamp = null;
         
-        // HIER IST DIE KORREKTUR:
-        // Diese Schleife setzt den Zustand jeder einzelnen Item-Interaktion zurück.
         for (var interaction in clue.itemInteractions) {
           interaction.hasBeenUsed = false;
         }

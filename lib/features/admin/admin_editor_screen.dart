@@ -87,10 +87,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   bool _isFetchingLocation = false;
   String? _backgroundImagePath;
   bool _isFinalClue = false;
-
-  // ============================================================
-  // NEU: State für die Autoplay-Checkbox
-  // ============================================================
   bool _autoplayMedia = false;
 
   List<ItemInteraction> _itemInteractions = [];
@@ -126,8 +122,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _isFinalClue = clue.isFinalClue;
     _itemInteractions = clue.itemInteractions.map((i) => ItemInteraction.fromJson(i.toJson())).toList();
     _pathSteps = clue.pathSteps.map((s) => PathStep(direction: s.direction, distance: s.distance)).toList();
-    
-    // NEU: Wert aus dem existierenden Clue laden
     _autoplayMedia = clue.autoplayMedia;
 
     if (clue.isRiddle) {
@@ -225,8 +219,29 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
   
-  void _save() {
+  // ============================================================
+  // GEÄNDERT: Die _save Methode ist jetzt async
+  // ============================================================
+  Future<void> _save() async {
     if (_formKey.currentState!.validate()) {
+      List<String> piecePaths = [];
+
+      // ============================================================
+      // NEU: Logik zum Erstellen der Puzzleteile beim Speichern
+      // ============================================================
+      if (_type == 'image' && _imageEffect == ImageEffect.PUZZLE && _contentController.text.isNotEmpty) {
+        try {
+          piecePaths = await _clueService.createPuzzlePieces(_contentController.text);
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Fehler beim Erstellen des Puzzles: $e'), backgroundColor: Colors.red),
+            );
+          }
+          return; // Speichern abbrechen bei Fehler
+        }
+      }
+
       final options = [_option1Controller.text.trim(), _option2Controller.text.trim(), _option3Controller.text.trim(), _option4Controller.text.trim()].where((o) => o.isNotEmpty).toList();
       final decisionCodes = [_decisionCode1Controller.text.trim(), _decisionCode2Controller.text.trim(), _decisionCode3Controller.text.trim(), _decisionCode4Controller.text.trim()].sublist(0, options.length);
 
@@ -259,8 +274,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         backgroundImagePath: _isRiddle && _riddleType == RiddleType.GPS ? _backgroundImagePath : null,
         itemInteractions: _itemInteractions,
         pathSteps: _isRiddle && _riddleType == RiddleType.PATH_DIRECTION ? _pathSteps : [],
-        // NEU: Wert beim Speichern übergeben
         autoplayMedia: _autoplayMedia,
+        puzzlePiecePaths: piecePaths, // NEU: Pfade übergeben
       );
 
       final updatedMap = {clue.code: clue};
@@ -544,9 +559,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           onPickMedia: _pickMedia,
           onToggleRecording: _toggleRecording,
         ),
-        // ============================================================
-        // NEU: Die Autoplay-Checkbox
-        // ============================================================
         if (_type == 'audio' || _type == 'video') ...[
           const SizedBox(height: 16),
           CheckboxListTile(

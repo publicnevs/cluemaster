@@ -125,11 +125,12 @@ class Clue {
   final List<ItemInteraction> itemInteractions;
   final List<PathStep> pathSteps;
   final bool skipCodeEntryScreen;
+  final bool autoplayMedia;
 
   // ============================================================
-  // NEU: Eigenschaft für CR1
+  // NEU: Eigenschaft für CR3 (Puzzle-Optimierung)
   // ============================================================
-  final bool autoplayMedia;
+  final List<String> puzzlePiecePaths;
 
 
   Clue({
@@ -168,7 +169,8 @@ class Clue {
     this.itemInteractions = const [],
     this.pathSteps = const [],
     this.skipCodeEntryScreen = false,
-    this.autoplayMedia = false, // NEU: Standardwert im Konstruktor
+    this.autoplayMedia = false,
+    this.puzzlePiecePaths = const [], // NEU: Standardwert im Konstruktor
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -235,8 +237,11 @@ class Clue {
               .toList()
           : [],
       skipCodeEntryScreen: json['skipCodeEntryScreen'] ?? false,
-      // NEU: Aus JSON lesen
       autoplayMedia: json['autoplayMedia'] ?? false,
+      // NEU: Aus JSON lesen
+      puzzlePiecePaths: json['puzzlePiecePaths'] != null
+          ? List<String>.from(json['puzzlePiecePaths'])
+          : [],
     );
   }
 
@@ -276,8 +281,9 @@ class Clue {
       'itemInteractions': itemInteractions.map((i) => i.toJson()).toList(),
       'pathSteps': pathSteps.map((s) => s.toJson()).toList(),
       'skipCodeEntryScreen': skipCodeEntryScreen,
-      // NEU: In JSON schreiben
       'autoplayMedia': autoplayMedia,
+      // NEU: In JSON schreiben
+      'puzzlePiecePaths': puzzlePiecePaths,
     };
   }
 }
