@@ -36,21 +36,28 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     }
   }
 
-  Future<void> _navigateToHuntSettings(Hunt? hunt) async {
-    final result = await Navigator.push<bool>(
+  Future<void> _navigateToNewHuntSettings() async {
+    // Navigate to a standalone settings screen for creation
+    final huntWasCreated = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => AdminHuntSettingsScreen(
-          hunt: hunt,
-          existingHuntNames: _hunts
-              .where((h) => h.name != hunt?.name)
-              .map((h) => h.name)
-              .toList(),
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Neue Mission erstellen')),
+          body: AdminHuntSettingsScreen(
+            hunt: null, // Explicitly creating a new one
+            existingHuntNames: _hunts.map((h) => h.name).toList(),
+            onHuntSaved: () {
+              // This callback is used to pop the screen with a success result
+              if (mounted) {
+                Navigator.pop(context, true);
+              }
+            },
+          ),
         ),
       ),
     );
 
-    if (result == true) {
+    if (huntWasCreated == true) {
       _loadHunts();
     }
   }
@@ -96,16 +103,10 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Import abgebrochen.')),
       );
-    } else if (result == "EXISTS") {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Fehler: Eine Mission mit diesem Namen existiert bereits.'),
-            backgroundColor: Colors.orange),
-      );
     } else if (result == "ERROR") {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Fehler: Die Datei konnte nicht importiert werden. Bitte stelle sicher, dass es eine gültige .cluemaster-Datei ist.'),
+            content: Text('Fehler: Die Datei konnte nicht importiert werden.'),
             backgroundColor: Colors.red),
       );
     } else {
@@ -158,10 +159,11 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
+    return PopScope(
+      canPop: false,
+      onPopInvoked: (didPop) {
+        if (didPop) return;
         Navigator.of(context).pop(true);
-        return false;
       },
       child: Scaffold(
         appBar: AppBar(
@@ -237,13 +239,8 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                                         onPressed: () => _exportHuntWithFeedback(hunt),
                                       ),
                                       IconButton(
-                                        icon: const Icon(Icons.settings),
-                                        tooltip: 'Missions-Einstellungen',
-                                        onPressed: () => _navigateToHuntSettings(hunt),
-                                      ),
-                                      IconButton(
                                         icon: const Icon(Icons.edit),
-                                        tooltip: 'Stationen bearbeiten',
+                                        tooltip: 'Mission bearbeiten',
                                         onPressed: () => _navigateToDashboard(hunt),
                                       ),
                                       IconButton(
@@ -266,7 +263,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         floatingActionButton: PopupMenuButton<String>(
           onSelected: (value) {
             if (value == 'new') {
-              _navigateToHuntSettings(null);
+              _navigateToNewHuntSettings();
             } else if (value == 'import') {
               _importHunt();
             } else if (value == 'ai') {
@@ -296,10 +293,10 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
               ),
             ),
           ],
-          child: FloatingActionButton.extended(
+          child: const FloatingActionButton.extended(
             onPressed: null,
-            label: const Text('Hinzufügen'),
-            icon: const Icon(Icons.add),
+            label: Text('Hinzufügen'),
+            icon: Icon(Icons.add),
           ),
         ),
       ),
