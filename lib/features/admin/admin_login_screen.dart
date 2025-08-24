@@ -7,10 +7,17 @@ import 'package:local_auth/local_auth.dart';
 
 import '../../core/services/auth_service.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../../data/repositories/hunt_repository.dart'; // NEU
+import '../../data/models/hunt.dart'; // NEU
 import 'admin_hunt_list_screen.dart';
+import 'admin_dashboard_screen.dart'; // NEU
 
 class AdminLoginScreen extends StatefulWidget {
-  const AdminLoginScreen({super.key});
+  /// Optional: Wenn gesetzt, wird nach erfolgreichem Login direkt
+  /// das Dashboard dieser Mission geöffnet (Deep-Link).
+  final String? targetHuntName; // NEU
+
+  const AdminLoginScreen({super.key, this.targetHuntName});
 
   @override
   State<AdminLoginScreen> createState() => _AdminLoginScreenState();
@@ -21,6 +28,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   final _settingsRepository = SettingsRepository();
   final AuthService _authService = AuthService();
   final LocalAuthentication _localAuth = LocalAuthentication();
+
+  // NEU: Repository um ggf. direkt in ein Hunt-Dashboard zu springen
+  final HuntRepository _huntRepository = HuntRepository();
 
   String? _passwordErrorText;
   bool _isBiometricsAvailable = false;
@@ -33,7 +43,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   Future<void> _checkSessionAndBiometrics() async {
     if (_authService.isSessionValid()) {
-      _navigateToAdminArea();
+      await _navigateToAdminArea();
       return;
     }
 
@@ -49,10 +59,43 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
   }
 
-  void _navigateToAdminArea() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const AdminHuntListScreen()),
-    );
+  /// Navigiert nach erfolgreichem Login in den Admin-Bereich.
+  /// Wenn [widget.targetHuntName] gesetzt ist und ein passender Hunt existiert,
+  /// wird direkt das Dashboard dieses Hunts geöffnet. Andernfalls die Hunt-Liste.
+  Future<void> _navigateToAdminArea() async {
+    final String? targetName = widget.targetHuntName?.trim();
+
+    if (targetName != null && targetName.isNotEmpty) {
+      try {
+        final List<Hunt> hunts = await _huntRepository.loadHunts();
+        Hunt? target;
+        if (hunts.isEmpty) {
+          target = null; // Fallback: Keine Hunts vorhanden → unten zur Liste
+        } else {
+          // Wenn nicht gefunden, nimm den ersten Hunt als Fallback
+          target = hunts.firstWhere(
+            (h) => h.name.toLowerCase() == targetName.toLowerCase(),
+            orElse: () => hunts.first,
+          );
+        }
+
+        if (mounted && target != null) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => AdminDashboardScreen(hunt: target!)),
+          );
+          return; // Wichtig: hier beenden, damit nicht weiter unten zur Liste navigiert wird
+        }
+      } catch (e) {
+        debugPrint('Konnte Ziel-Hunt für "$targetName" nicht laden: $e');
+        // Fallback unten greift automatisch
+      }
+    }
+
+    if (mounted) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const AdminHuntListScreen()),
+      );
+    }
   }
 
   Future<void> _authenticateWithBiometrics() async {
@@ -69,7 +112,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
       if (didAuthenticate && mounted) {
         _authService.login();
-        _navigateToAdminArea();
+        await _navigateToAdminArea();
       } else if (mounted && !didAuthenticate) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -91,7 +134,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
   }
 
-  void _checkPassword() async {
+  Future<void> _checkPassword() async {
     final enteredPassword = _passwordController.text.trim();
     final storedPassword = await _settingsRepository.loadAdminPassword();
 
@@ -101,11 +144,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
     if (enteredPassword == storedPassword || enteredPassword == backupPassword) {
       _authService.login();
-      _navigateToAdminArea();
+      await _navigateToAdminArea();
     } else {
-      setState(() {
-        _passwordErrorText = 'Falsches Passwort';
-      });
+      if (mounted) {
+        setState(() {
+          _passwordErrorText = 'Falsches Passwort';
+        });
+      }
     }
   }
 
