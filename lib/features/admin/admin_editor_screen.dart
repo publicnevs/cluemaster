@@ -88,6 +88,11 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   String? _backgroundImagePath;
   bool _isFinalClue = false;
 
+  // ============================================================
+  // NEU: State für die Autoplay-Checkbox
+  // ============================================================
+  bool _autoplayMedia = false;
+
   List<ItemInteraction> _itemInteractions = [];
   List<PathStep> _pathSteps = [];
 
@@ -121,6 +126,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _isFinalClue = clue.isFinalClue;
     _itemInteractions = clue.itemInteractions.map((i) => ItemInteraction.fromJson(i.toJson())).toList();
     _pathSteps = clue.pathSteps.map((s) => PathStep(direction: s.direction, distance: s.distance)).toList();
+    
+    // NEU: Wert aus dem existierenden Clue laden
+    _autoplayMedia = clue.autoplayMedia;
 
     if (clue.isRiddle) {
       _questionController.text = clue.question!;
@@ -251,6 +259,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         backgroundImagePath: _isRiddle && _riddleType == RiddleType.GPS ? _backgroundImagePath : null,
         itemInteractions: _itemInteractions,
         pathSteps: _isRiddle && _riddleType == RiddleType.PATH_DIRECTION ? _pathSteps : [],
+        // NEU: Wert beim Speichern übergeben
+        autoplayMedia: _autoplayMedia,
       );
 
       final updatedMap = {clue.code: clue};
@@ -534,6 +544,24 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           onPickMedia: _pickMedia,
           onToggleRecording: _toggleRecording,
         ),
+        // ============================================================
+        // NEU: Die Autoplay-Checkbox
+        // ============================================================
+        if (_type == 'audio' || _type == 'video') ...[
+          const SizedBox(height: 16),
+          CheckboxListTile(
+            title: const Text('Medium automatisch abspielen'),
+            subtitle: const Text('Startet die Wiedergabe, sobald die Station geöffnet wird.'),
+            value: _autoplayMedia,
+            onChanged: (value) {
+              setState(() {
+                _autoplayMedia = value ?? false;
+              });
+            },
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+          ),
+        ],
         const SizedBox(height: 16),
         _buildRequiredItemDropdown(),
       ],
@@ -850,4 +878,4 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       ),
     );
   }
-}//
+}

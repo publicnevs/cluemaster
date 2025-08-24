@@ -61,10 +61,16 @@ Widget buildMediaWidgetForClue({required Clue clue}) {
       }
       break;
     case 'audio':
-      mediaWidget = AudioPlayerWidget(path: clue.content);
+      // ============================================================
+      // NEU: Das autoplayMedia-Flag wird an das Widget übergeben
+      // ============================================================
+      mediaWidget = AudioPlayerWidget(path: clue.content, autoplay: clue.autoplayMedia);
       break;
     case 'video':
-      mediaWidget = VideoPlayerWidget(path: clue.content);
+      // ============================================================
+      // NEU: Das autoplayMedia-Flag wird an das Widget übergeben
+      // ============================================================
+      mediaWidget = VideoPlayerWidget(path: clue.content, autoplay: clue.autoplayMedia);
       break;
     default:
       mediaWidget = const Center(child: Text('Unbekannter Inhaltstyp'));
@@ -320,7 +326,10 @@ class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
 
 class AudioPlayerWidget extends StatefulWidget {
   final String path;
-  const AudioPlayerWidget({super.key, required this.path});
+  // NEU: Autoplay-Eigenschaft
+  final bool autoplay;
+
+  const AudioPlayerWidget({super.key, required this.path, this.autoplay = false});
 
   @override
   State<AudioPlayerWidget> createState() => _AudioPlayerWidgetState();
@@ -342,6 +351,10 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
         await _player.setFilePath(filePath);
       } else {
         await _player.setAsset(widget.path);
+      }
+      // NEU: Prüft das Flag und startet die Wiedergabe
+      if (widget.autoplay) {
+        _player.play();
       }
     } catch (e) {
       debugPrint("Fehler beim Laden der Audio-Datei: $e");
@@ -401,7 +414,10 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
 
 class VideoPlayerWidget extends StatefulWidget {
   final String path;
-  const VideoPlayerWidget({super.key, required this.path});
+  // NEU: Autoplay-Eigenschaft
+  final bool autoplay;
+
+  const VideoPlayerWidget({super.key, required this.path, this.autoplay = false});
 
   @override
   State<VideoPlayerWidget> createState() => _VideoPlayerWidgetState();
@@ -416,7 +432,16 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     super.initState();
     final videoFile = File(widget.path.replaceFirst('file://', ''));
     _controller = VideoPlayerController.file(videoFile);
-    _initializeVideoPlayerFuture = _controller.initialize();
+    
+    // NEU: Die Logik wird in einen .then()-Block verschoben, um sicherzustellen,
+    // dass play() erst nach der Initialisierung aufgerufen wird.
+    _initializeVideoPlayerFuture = _controller.initialize().then((_) {
+      if (widget.autoplay && mounted) {
+        _controller.play();
+        setState(() {}); // UI aktualisieren, um den Play-Status zu zeigen
+      }
+    });
+
     _controller.setLooping(false);
     _controller.addListener(() {
       if (mounted) {

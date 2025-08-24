@@ -123,12 +123,13 @@ class Clue {
   final String? timedTriggerRewardItemId;
   final String? timedTriggerNextClueCode;
   final List<ItemInteraction> itemInteractions;
-
-  // HINZUGEFÜGT: Das neue Feld für die Wegbeschreibung
   final List<PathStep> pathSteps;
-
-  // NEU: Eigenschaft für CR11
   final bool skipCodeEntryScreen;
+
+  // ============================================================
+  // NEU: Eigenschaft für CR1
+  // ============================================================
+  final bool autoplayMedia;
 
 
   Clue({
@@ -165,8 +166,9 @@ class Clue {
     this.timedTriggerNextClueCode,
     this.decisionNextClueCodes,
     this.itemInteractions = const [],
-    this.pathSteps = const [], // HINZUGEFÜGT
-    this.skipCodeEntryScreen = false, // NEU: Standardwert im Konstruktor
+    this.pathSteps = const [],
+    this.skipCodeEntryScreen = false,
+    this.autoplayMedia = false, // NEU: Standardwert im Konstruktor
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -174,7 +176,6 @@ class Clue {
   bool get isMultipleChoice => isRiddle && riddleType == RiddleType.MULTIPLE_CHOICE;
   bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.DECISION;
   bool get isPatternTraceRiddle => isRiddle && riddleType == RiddleType.PATTERN_TRACE;
-  // HINZUGEFÜGT: Getter für den neuen Typ
   bool get isPathDirectionRiddle => isRiddle && riddleType == RiddleType.PATH_DIRECTION;
 
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
@@ -228,14 +229,14 @@ class Clue {
               .map((interactionJson) => ItemInteraction.fromJson(interactionJson))
               .toList()
           : [],
-      // HINZUGEFÜGT: Logik zum Einlesen aus der JSON-Datei
       pathSteps: json['pathSteps'] != null
           ? (json['pathSteps'] as List)
               .map((stepJson) => PathStep.fromJson(stepJson))
               .toList()
           : [],
-      // NEU: Aus JSON lesen
       skipCodeEntryScreen: json['skipCodeEntryScreen'] ?? false,
+      // NEU: Aus JSON lesen
+      autoplayMedia: json['autoplayMedia'] ?? false,
     );
   }
 
@@ -273,10 +274,10 @@ class Clue {
       if (timedTriggerRewardItemId != null) 'timedTriggerRewardItemId': timedTriggerRewardItemId,
       if (timedTriggerNextClueCode != null) 'timedTriggerNextClueCode': timedTriggerNextClueCode,
       'itemInteractions': itemInteractions.map((i) => i.toJson()).toList(),
-      // HINZUGEFÜGT: Logik zum Speichern in der JSON-Datei
       'pathSteps': pathSteps.map((s) => s.toJson()).toList(),
-      // NEU: In JSON schreiben
       'skipCodeEntryScreen': skipCodeEntryScreen,
+      // NEU: In JSON schreiben
+      'autoplayMedia': autoplayMedia,
     };
   }
 }
