@@ -20,12 +20,8 @@ class Item {
   final String content;
   final String? description;
   final String? examineText;
-
-  // ============================================================
-  // NEU: Die Kategorie des Items
-  // ============================================================
   final ItemCategory itemCategory;
-
+  final bool isDefaultStartingItem; // NEU: Standardmäßig Start-Item
 
   const Item({
     required this.id,
@@ -35,7 +31,8 @@ class Item {
     required this.content,
     this.description,
     this.examineText,
-    this.itemCategory = ItemCategory.REGULAR, // NEU im Konstruktor
+    this.itemCategory = ItemCategory.REGULAR,
+    this.isDefaultStartingItem = false, // NEU im Konstruktor
   });
 
   factory Item.fromJson(Map<String, dynamic> json) {
@@ -55,6 +52,7 @@ class Item {
         (e) => e.toString() == json['itemCategory'],
         orElse: () => ItemCategory.REGULAR,
       ),
+      isDefaultStartingItem: json['isDefaultStartingItem'] ?? false, // NEU: Liest den Wert
     );
   }
 
@@ -69,6 +67,7 @@ class Item {
       'examineText': examineText,
       // NEU: Schreibt die Kategorie in die JSON
       'itemCategory': itemCategory.toString(),
+      'isDefaultStartingItem': isDefaultStartingItem, // NEU: Schreibt den Wert
     };
   }
 }

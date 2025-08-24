@@ -29,6 +29,7 @@ class _AdminGlobalItemEditorScreenState
   late TextEditingController _descriptionController;
   late TextEditingController _contentController;
   late ItemCategory _selectedCategory;
+  late bool _isDefaultStartingItem; // NEU
 
   bool get _isEditing => widget.existingItem != null;
 
@@ -42,6 +43,7 @@ class _AdminGlobalItemEditorScreenState
         TextEditingController(text: item?.description ?? '');
     _contentController = TextEditingController(text: item?.content ?? '');
     _selectedCategory = item?.itemCategory ?? ItemCategory.INFO;
+    _isDefaultStartingItem = item?.isDefaultStartingItem ?? false; // NEU
   }
 
   @override
@@ -65,6 +67,7 @@ class _AdminGlobalItemEditorScreenState
         content: _contentController.text.trim(),
         description: _descriptionController.text.trim(),
         itemCategory: _selectedCategory,
+        isDefaultStartingItem: _isDefaultStartingItem, // NEU
       );
 
       widget.onSave(newItem);
@@ -168,6 +171,19 @@ class _AdminGlobalItemEditorScreenState
                   hintText: 'z.B. Ein Standard-Alphabet zur Morsetelegrafie.',
                 ),
                 maxLines: 2,
+              ),
+              const SizedBox(height: 16),
+              CheckboxListTile(
+                title: const Text('Standardmäßig Start-Item'),
+                subtitle: const Text('Wird neuen Missionen automatisch als Start-Item hinzugefügt.'),
+                value: _isDefaultStartingItem,
+                onChanged: (value) {
+                  setState(() {
+                    _isDefaultStartingItem = value ?? false;
+                  });
+                },
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
               ),
             ],
           ),

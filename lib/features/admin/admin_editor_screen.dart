@@ -49,7 +49,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   late TextEditingController _targetTimeController;
   late bool _allowRiddleSkips;
-  late List<String> _selectedStartingItemIds;
 
   bool _isRecording = false;
   bool _isFetchingLocation = false;
@@ -64,7 +63,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _targetTimeController = TextEditingController(
         text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
     _allowRiddleSkips = widget.hunt.allowRiddleSkips;
-    _selectedStartingItemIds = List.from(widget.hunt.startingItemIds);
   }
 
   @override
@@ -118,6 +116,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           'longitude': result.point.longitude,
           'radius': result.radius,
         });
+        debugPrint('AdminEditorScreen: Map location updated to ${result.point.latitude}, ${result.point.longitude}');
       }
     });
   }
@@ -129,6 +128,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         'latitude': position.latitude,
         'longitude': position.longitude,
       });
+      debugPrint('AdminEditorScreen: GPS location updated to ${position.latitude}, ${position.longitude}');
     }).catchError((e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -187,7 +187,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       huntProvider.hunt.briefingImageUrl,
       int.tryParse(_targetTimeController.text),
       _allowRiddleSkips,
-      _selectedStartingItemIds,
     );
   }
 
@@ -315,6 +314,33 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 
+  Widget _buildRequiredItemDropdown(ClueEditorModel model) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Benötigtes Item (optional):',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: model.clue.requiredItemId,
+          items: [
+            const DropdownMenuItem(value: null, child: Text('Kein Item benötigt')),
+            ..._allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
+          ],
+          onChanged: (value) {
+            model.updateLogicData({'requiredItemId': value});
+          },
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildMissionSettingsSection(HuntProvider huntProvider) {
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -343,77 +369,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
-        const SizedBox(height: 16),
-        _buildStartingItemsSection(huntProvider),
-      ],
-    );
-  }
-
-  Widget _buildStartingItemsSection(HuntProvider huntProvider) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Start-Items im Inventar:', style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8.0,
-          runSpacing: 4.0,
-          children: _selectedStartingItemIds.map((itemId) {
-            final item = _allItems.firstWhere(
-              (element) => element.id == itemId,
-              orElse: () => const Item(
-                id: 'unknown',
-                name: 'Unbekanntes Item',
-                thumbnailPath: '',
-                contentType: ItemContentType.text,
-                content: '',
-              ),
-            );
-            return Chip(
-              label: Text(item.name),
-              onDeleted: () {
-                setState(() {
-                  _selectedStartingItemIds.remove(itemId);
-                });
-                _updateHuntSettings(huntProvider);
-              },
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 8),
-        ElevatedButton(
-          onPressed: () async {
-            final List<String>? result = await showDialog<List<String>>(
-              context: context,
-              builder: (context) {
-                return MultiSelectDialog(
-                  allItems: _allItems,
-                  initialSelection: _selectedStartingItemIds,
-                );
-              },
-            );
-            if (result != null) {
-              setState(() {
-                _selectedStartingItemIds = result;
-              });
-              _updateHuntSettings(huntProvider);
-            }
-          },
-          child: const Text('Start-Items auswählen'),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRequiredItemDropdown(ClueEditorModel model) {
-    return DropdownButtonFormField<String>(
-      value: _allItems.any((i) => i.id == model.clue.requiredItemId) ? model.clue.requiredItemId : null,
-      items: [
-        const DropdownMenuItem<String>(value: null, child: Text('Kein Item erforderlich', style: TextStyle(fontStyle: FontStyle.italic))),
-        ..._allItems.map((item) => DropdownMenuItem<String>(value: item.id, child: Text(item.name)))
-      ],
-      onChanged: (itemId) => model.updateRequiredItemId(itemId),
-      decoration: const InputDecoration(labelText: 'Benötigtes Item (optional)'),
+        ],
     );
   }
 
@@ -510,70 +466,5 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       }
       model.updateItemInteractions(currentInteractions);
     }
-  }
-}
-
-class MultiSelectDialog extends StatefulWidget {
-  final List<Item> allItems;
-  final List<String> initialSelection;
-
-  const MultiSelectDialog({
-    super.key,
-    required this.allItems,
-    required this.initialSelection,
-  });
-
-  @override
-  State<MultiSelectDialog> createState() => _MultiSelectDialogState();
-}
-
-class _MultiSelectDialogState extends State<MultiSelectDialog> {
-  late List<String> _selectedItems;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedItems = List.from(widget.initialSelection);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Start-Items auswählen'),
-      content: SingleChildScrollView(
-        child: ListBody(
-          children: widget.allItems.map((item) {
-            final isSelected = _selectedItems.contains(item.id);
-            return CheckboxListTile(
-              value: isSelected,
-              title: Text(item.name),
-              onChanged: (bool? selected) {
-                setState(() {
-                  if (selected != null && selected) {
-                    _selectedItems.add(item.id);
-                  } else {
-                    _selectedItems.remove(item.id);
-                  }
-                });
-              },
-            );
-          }).toList(),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-          },
-          child: const Text('Abbrechen'),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            Navigator.pop(context, _selectedItems);
-          },
-          child: const Text('Auswählen'),
-        ),
-      ],
-    );
   }
 }

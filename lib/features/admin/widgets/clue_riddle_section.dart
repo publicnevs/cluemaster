@@ -57,6 +57,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     super.didUpdateWidget(oldWidget);
     // Wenn das Model von außen geändert wird (z.B. Map Picker), aktualisiere die Controller
     if (widget.model.clue != oldWidget.model.clue) {
+      debugPrint('ClueRiddleSection: didUpdateWidget - Clue model changed. New latitude: ${widget.model.clue.latitude}, longitude: ${widget.model.clue.longitude}');
       _updateControllers(widget.model.clue);
     }
   }
@@ -85,6 +86,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     if (_latitudeController.text != (clue.latitude?.toString() ?? '')) _latitudeController.text = clue.latitude?.toString() ?? '';
     if (_longitudeController.text != (clue.longitude?.toString() ?? '')) _longitudeController.text = clue.longitude?.toString() ?? '';
     if (_radiusController.text != (clue.radius?.toString() ?? '20')) _radiusController.text = clue.radius?.toString() ?? '20';
+    debugPrint('ClueRiddleSection: _updateControllers - Set latitude controller to ${_latitudeController.text}, longitude controller to ${_longitudeController.text}');
   }
   
   void _addListeners() {

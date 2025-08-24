@@ -202,7 +202,6 @@ class HuntProvider with ChangeNotifier {
     String? briefingImagePath,
     int? newTargetTimeInMinutes,
     bool? newAllowRiddleSkips,
-    List<String>? newStartingItemIds,
   ) async {
     _hunt = Hunt(
       name: newName,
@@ -210,7 +209,7 @@ class HuntProvider with ChangeNotifier {
       briefingImageUrl: briefingImagePath,
       clues: _hunt.clues,
       items: _hunt.items,
-      startingItemIds: newStartingItemIds ?? _hunt.startingItemIds,
+      startingItemIds: _hunt.startingItemIds,
       geofenceTriggers: _hunt.geofenceTriggers,
       clueOrder: _hunt.clueOrder,
       allowRiddleSkips: newAllowRiddleSkips ?? _hunt.allowRiddleSkips,

@@ -1,10 +1,12 @@
 // lib/features/admin/items/admin_item_manager_screen.dart
 
 import 'package:flutter/material.dart';
+import 'dart:io';
 import '../../../data/models/hunt.dart';
 import '../../../data/models/item.dart';
 import '../../../data/repositories/hunt_repository.dart';
 import '../admin_item_editor_screen.dart';
+import 'package:clue_master/features/admin/items/admin_item_detail_view.dart';
 
 class AdminItemManagerScreen extends StatefulWidget {
   final Hunt hunt;
@@ -20,11 +22,13 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
   late Map<String, Item> _items;
   List<Item> _globalItems = [];
   bool _isLoading = true;
+  late Set<String> _selectedStartingItemIds; // NEU
 
   @override
   void initState() {
     super.initState();
     _items = Map.from(widget.hunt.items);
+    _selectedStartingItemIds = Set<String>.from(widget.hunt.startingItemIds); // NEU
     _loadGlobalItems();
   }
 
@@ -51,7 +55,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
         briefingImageUrl: widget.hunt.briefingImageUrl,
         targetTimeInMinutes: widget.hunt.targetTimeInMinutes,
         items: _items, // Aktualisierte Items
-        startingItemIds: widget.hunt.startingItemIds,
+        startingItemIds: _selectedStartingItemIds.toList(),
         geofenceTriggers: widget.hunt.geofenceTriggers,
         clueOrder: widget.hunt.clueOrder,
         primaryColorHex: widget.hunt.primaryColorHex,
@@ -109,8 +113,8 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('LÖSCHEN'),
             style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            child: const Text('LÖSCHEN'),
           ),
         ],
       ),
@@ -146,11 +150,12 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
       ),
       body: Column(
         children: [
+          _buildStartingItemsSection(), // <-- Add this here
           // Global Items Section
           if (_globalItems.isNotEmpty) ...[
             Container(
               padding: const EdgeInsets.all(16),
-              color: Colors.blue.withOpacity(0.1),
+              color: Colors.blue.withAlpha(25),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -176,7 +181,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                               size: 16,
                             ),
                             label: Text(item.name),
-                            backgroundColor: Colors.blue.withOpacity(0.2),
+                            backgroundColor: Colors.blue.withAlpha(51),
                           ),
                         );
                       },
@@ -203,10 +208,18 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                     itemBuilder: (context, index) {
                       final item = sortedItems[index];
                       return ListTile(
-                        leading: Icon(
-                          _getItemIcon(item),
-                          size: 40,
-                          color: _getItemColor(item),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => AdminItemDetailView(item: item),
+                            ),
+                          );
+                        },
+                        leading: SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: _buildItemThumbnailWidget(item),
                         ),
                         title: Text(item.name),
                         subtitle: Text('ID: ${item.id}'),
@@ -244,7 +257,6 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
       case ItemCategory.INFO:
         return Icons.info_outline;
       case ItemCategory.REGULAR:
-      default:
         return Icons.inventory_2_outlined;
     }
   }
@@ -256,8 +268,88 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
       case ItemCategory.INFO:
         return Colors.green.shade300;
       case ItemCategory.REGULAR:
-      default:
         return Colors.white70;
     }
+  }
+
+  Widget _buildItemThumbnailWidget(Item item) {
+    if (item.thumbnailPath.startsWith('ICON:')) {
+      final iconName = item.thumbnailPath.replaceFirst('ICON:', '');
+      IconData iconData;
+      switch (iconName) {
+        case 'highlight':
+          iconData = Icons.highlight;
+          break;
+        case 'password':
+          iconData = Icons.password;
+          break;
+        default:
+          iconData = Icons.construction;
+      }
+      return Icon(iconData, size: 40, color: _getItemColor(item));
+    } else if (item.thumbnailPath.isNotEmpty) {
+      // Check if it's a file path or asset path
+      if (item.thumbnailPath.startsWith('file://')) {
+        return Image.file(File(item.thumbnailPath.replaceFirst('file://', '')), width: 40, height: 40, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image, size: 40, color: Colors.redAccent));
+      } else {
+        return Image.asset(item.thumbnailPath, width: 40, height: 40, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image, size: 40, color: Colors.redAccent));
+      }
+    } else {
+      return Icon(_getItemIcon(item), size: 40, color: _getItemColor(item));
+    }
+  }
+
+  Widget _buildStartingItemsSection() {
+    // Combine mission-specific and global items for display
+    final allDisplayItems = <Item>[];
+    allDisplayItems.addAll(_items.values); // Mission-specific items
+    allDisplayItems.addAll(_globalItems); // Global items
+
+    // Sort for consistent display
+    allDisplayItems.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8.0),
+          child: Text(
+            'Start-Items für diese Mission:',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+        ),
+        if (allDisplayItems.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(8.0),
+            child: Text('Keine Items verfügbar, um sie als Start-Items zu markieren.'),
+          )
+        else
+          ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(), // Important for nested ListView
+            itemCount: allDisplayItems.length,
+            itemBuilder: (context, index) {
+              final item = allDisplayItems[index];
+              final isSelected = _selectedStartingItemIds.contains(item.id);
+              return CheckboxListTile(
+                title: Text(item.name),
+                subtitle: Text(item.itemCategory == ItemCategory.REGULAR ? 'Missions-Item' : 'Globales Item'),
+                value: isSelected,
+                onChanged: (bool? selected) {
+                  setState(() {
+                    if (selected != null && selected) {
+                      _selectedStartingItemIds.add(item.id);
+                    } else {
+                      _selectedStartingItemIds.remove(item.id);
+                    }
+                  });
+                  _saveChanges(); // Save changes immediately
+                },
+              );
+            },
+          ),
+        const Divider(height: 24), // Separator
+      ],
+    );
   }
 }

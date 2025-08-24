@@ -42,6 +42,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   late TextEditingController _examineTextController;
   late TextEditingController _contentController;
   late ItemContentType _selectedContentType;
+  late bool _isDefaultStartingItem; // NEU
 
   bool get _isEditing => widget.existingItem != null;
 
@@ -56,6 +57,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _examineTextController = TextEditingController(text: item?.examineText ?? '');
     _contentController = TextEditingController(text: item?.content ?? '');
     _selectedContentType = item?.contentType ?? ItemContentType.text;
+    _isDefaultStartingItem = item?.isDefaultStartingItem ?? false; // NEU
   }
 
   Future<void> _initializeRecorder() async {
@@ -133,6 +135,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
         examineText: _examineTextController.text.trim().isEmpty
             ? null
             : _examineTextController.text.trim(),
+        isDefaultStartingItem: _isDefaultStartingItem, // NEU
       );
 
       widget.onSave(newItem);
@@ -236,6 +239,19 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
                       'z.B. Bei genauerer Betrachtung siehst du die Gravur "Keller".',
                 ),
                 maxLines: 2,
+              ),
+              const SizedBox(height: 16),
+              CheckboxListTile(
+                title: const Text('Standardmäßig Start-Item'),
+                subtitle: const Text('Wird neuen Missionen automatisch als Start-Item hinzugefügt.'),
+                value: _isDefaultStartingItem,
+                onChanged: (value) {
+                  setState(() {
+                    _isDefaultStartingItem = value ?? false;
+                  });
+                },
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
               ),
             ],
           ),

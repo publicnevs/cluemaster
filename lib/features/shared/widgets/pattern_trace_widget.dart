@@ -84,8 +84,14 @@ class _PatternTraceWidgetState extends State<PatternTraceWidget> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: GestureDetector(
+              onPanDown: (details) {
+                _handlePanStart(DragStartDetails(localPosition: details.localPosition));
+              },
               onPanStart: _handlePanStart,
               onPanUpdate: _handlePanUpdate,
+              onPanEnd: (details) {
+                _checkPattern();
+              },
               // ===== ÄNDERUNG 2: Scroll-Verhalten beheben =====
               // Diese Zeile sorgt dafür, dass das Widget die "Zieh"-Geste sofort
               // für sich beansprucht und sie nicht an den Scroll-Container weitergibt.

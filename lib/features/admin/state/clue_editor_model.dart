@@ -62,6 +62,7 @@ class ClueEditorModel extends ChangeNotifier {
       }
     });
     _clue = Clue.fromJson(_clue.code, json);
+    debugPrint('ClueEditorModel: updateRiddleData called. New clue latitude: ${_clue.latitude}, longitude: ${_clue.longitude}');
     notifyListeners();
   }
 

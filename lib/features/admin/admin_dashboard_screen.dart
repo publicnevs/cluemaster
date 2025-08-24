@@ -7,6 +7,7 @@ import '../../data/models/hunt.dart';
 import 'admin_hunt_settings_screen.dart';
 import 'admin_mission_control_screen.dart';
 import 'state/hunt_provider.dart';
+import 'package:clue_master/features/admin/items/admin_item_manager_screen.dart';
 import 'stations_tab_view.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -25,7 +26,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -48,6 +49,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               tabs: const [
                 Tab(icon: Icon(Icons.settings_outlined), text: 'Mission'),
                 Tab(icon: Icon(Icons.list_alt_outlined), text: 'Stationen'),
+                Tab(icon: Icon(Icons.inventory_2_outlined), text: 'Items'),
                 Tab(icon: Icon(Icons.hub_outlined), text: 'Flow'),
               ],
             ),
@@ -57,6 +59,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             children: [
               const AdminHuntSettingsScreen(),
               const StationsTabView(),
+              AdminItemManagerScreen(hunt: huntProvider.hunt),
               const AdminMissionControlScreen(),
             ],
           ),
