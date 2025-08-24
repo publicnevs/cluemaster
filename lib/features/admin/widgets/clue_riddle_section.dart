@@ -82,10 +82,10 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     if (_hint1Controller.text != (clue.hint1 ?? '')) _hint1Controller.text = clue.hint1 ?? '';
     if (_hint2Controller.text != (clue.hint2 ?? '')) _hint2Controller.text = clue.hint2 ?? '';
     if (_rewardTextController.text != (clue.rewardText ?? '')) _rewardTextController.text = clue.rewardText ?? '';
-    if (_latitudeController.text != (clue.latitude?.toString() ?? '')) _latitudeController.text = clue.latitude?.toString() ?? '';
-    if (_longitudeController.text != (clue.longitude?.toString() ?? '')) _longitudeController.text = clue.longitude?.toString() ?? '';
-    if (_radiusController.text != (clue.radius?.toString() ?? '20')) _radiusController.text = clue.radius?.toString() ?? '20';
-  }
+    _latitudeController.text = clue.latitude?.toString() ?? '';
+  _longitudeController.text = clue.longitude?.toString() ?? '';
+  _radiusController.text = clue.radius?.toString() ?? '20';
+}
   
   void _addListeners() {
     _questionController.addListener(() => _updateModelWithDebounce({'question': _questionController.text}));
@@ -100,11 +100,15 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   }
 
   void _updateModelWithDebounce(Map<String, dynamic> data) {
-    if (_debounce?.isActive ?? false) _debounce!.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), () {
-      widget.model.updateRiddleData(data);
-    });
-  }
+  if (_debounce?.isActive ?? false) _debounce!.cancel();
+  _debounce = Timer(const Duration(milliseconds: 400), () {
+    // FEHLERHAFT - doppelte Prüfung auf null:
+    // widget.model.updateRiddleData({'latitude': double.tryParse(_latitudeController.text)});
+    
+    // KORRIGIERT - direkte Übergabe der Werte:
+    widget.model.updateRiddleData(data);
+  });
+}
 
   @override
   void dispose() {

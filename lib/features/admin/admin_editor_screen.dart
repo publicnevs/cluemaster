@@ -111,23 +111,30 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
 
-  Future<void> _handleGetCurrentLocation(ClueEditorModel model) async {
-    setState(() => _isFetchingLocation = true);
-    try {
-      final position = await _mediaService.getCurrentLocation();
-      model.updateRiddleData({
-        'latitude': position.latitude,
-        'longitude': position.longitude,
-      });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(e.toString()), backgroundColor: Colors.red));
-      }
-    } finally {
-      if (mounted) setState(() => _isFetchingLocation = false);
+Future<void> _handleGetCurrentLocation(ClueEditorModel model) async {
+  setState(() => _isFetchingLocation = true);
+  try {
+    final position = await _mediaService.getCurrentLocation();
+    // WICHTIG: Korrekte Datenstruktur für updateRiddleData
+    model.updateRiddleData({
+      'latitude': position.latitude,
+      'longitude': position.longitude,
+      // Optional: Radius beibehalten oder Standard setzen
+      'radius': model.clue.radius ?? 50.0,
+    });
+
+     debugPrint('GPS-Koordinaten gesetzt: ${position.latitude}, ${position.longitude}');
+    
+  } catch (e) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red));
     }
+  } finally {
+    if (mounted) setState(() => _isFetchingLocation = false);
   }
+}
+  
 
   Future<void> _handlePickMedia(ImageSource source, String type, ClueEditorModel model) async {
     final newPath = await _mediaService.pickMedia(source, type);
