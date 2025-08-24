@@ -590,4 +590,4 @@ class _LayoutResult {
   final Map<String, Offset> positions;
   final _GraphAnalysis analysis;
   const _LayoutResult({required this.positions, required this.analysis});
-}
+}//
