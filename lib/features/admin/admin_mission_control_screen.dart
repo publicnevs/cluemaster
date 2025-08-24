@@ -3,10 +3,10 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
 
-import '../../core/services/clue_service.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/item.dart';
+import '../../data/repositories/hunt_repository.dart';
 import 'admin_editor_screen.dart';
 import 'admin_geofence_list_screen.dart';
 import 'admin_item_list_screen.dart';
@@ -16,8 +16,8 @@ const double _kNodeWidth = 148.0;
 const double _kNodeHeight = 66.0;
 const double _kHorizontalSpacing = 36.0;
 const double _kVerticalSpacing = 68.0;
-const double _kSectionSpacing = 120.0; // Abstand zwischen Haupt- und Nebensektionen
-const EdgeInsets _kBoundary = EdgeInsets.all(2000.0); // Sicherer, endlicher Rand
+const double _kSectionSpacing = 120.0;
+const EdgeInsets _kBoundary = EdgeInsets.all(2000.0);
 
 class AdminMissionControlScreen extends StatefulWidget {
   final Hunt hunt;
@@ -29,7 +29,7 @@ class AdminMissionControlScreen extends StatefulWidget {
 
 class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   late Hunt _currentHunt;
-  final ClueService _clueService = ClueService();
+  final _huntRepository = HuntRepository();
   final TransformationController _transformationController = TransformationController();
 
   Map<String, Offset> _nodePositions = {};
@@ -69,7 +69,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
 
   Future<void> _refreshHunt() async {
     try {
-      final allHunts = await _clueService.loadHunts();
+      final allHunts = await _huntRepository.loadHunts();
       if (!mounted) return;
       
       final updatedHunt = allHunts.firstWhere(
@@ -107,7 +107,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     );
 
     if (result != null && mounted) {
-      final allHunts = await _clueService.loadHunts();
+      final allHunts = await _huntRepository.loadHunts();
       final index = allHunts.indexWhere((h) => h.name == _currentHunt.name);
       if (index != -1) {
         final updatedClues = Map<String, Clue>.from(allHunts[index].clues);
@@ -116,7 +116,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
         }
         updatedClues.addAll(result);
         allHunts[index].clues = updatedClues;
-        await _clueService.saveHunts(allHunts);
+        await _huntRepository.saveHunts(allHunts);
         await _refreshHunt();
       }
     }
@@ -186,7 +186,6 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // VERSCHOBEN: Statistiken jetzt oben
             _buildStatsSection(),
             const SizedBox(height: 24),
 
@@ -432,7 +431,6 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
       case ItemCategory.REGULAR: return Icon(Icons.inventory, color: Colors.blue.shade300);
       case ItemCategory.INFO: return Icon(Icons.info_outline, color: Colors.green.shade300);
       case ItemCategory.INTERACTIVE: return Icon(Icons.construction, color: Colors.orange.shade300);
-      default: return const Icon(Icons.help_outline, color: Colors.grey);
     }
   }
 }
@@ -588,7 +586,7 @@ class _HierarchicalLayoutCalculator {
     for (var root in roots) {
       if (!visited.contains(root)) {
         final componentVisited = <String>{};
-        final width = _recursiveLayout(root, 0, 0, positions, componentVisited, graph);
+        _recursiveLayout(root, 0, 0, positions, componentVisited, graph);
         _addPositions(positions, componentVisited, currentX, currentY);
         visited.addAll(componentVisited);
         currentY += _getMaxYForComponent(componentVisited, positions) + _kSectionSpacing;

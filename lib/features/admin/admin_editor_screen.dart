@@ -1,7 +1,9 @@
 // lib/features/admin/admin_editor_screen.dart
 
 import 'dart:io';
+import 'package:clue_master/core/services/ai_service.dart';
 import 'package:clue_master/data/models/hunt.dart';
+import 'package:clue_master/data/repositories/hunt_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sound/flutter_sound.dart';
 import 'package:image_picker/image_picker.dart';
@@ -12,10 +14,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
 
-import 'package:clue_master/core/services/ai_service.dart';
 import 'package:clue_master/data/models/clue.dart';
 import 'package:clue_master/data/models/item.dart';
-import 'package:clue_master/data/repositories/hunt_repository.dart';
+import 'widgets/ai_image_generator_dialog.dart';
 import 'widgets/clue_content_section.dart';
 import 'widgets/clue_riddle_section.dart';
 import 'widgets/map_picker_screen.dart';
@@ -44,7 +45,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   final _imagePicker = ImagePicker();
   final _uuid = const Uuid();
   final _huntRepository = HuntRepository();
-  final _aiService = AiService(); // NEU
+  final _aiService = AiService();
 
   final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
   bool _isRecorderInitialized = false;
@@ -52,12 +53,11 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   List<Item> _allItems = [];
   bool _isLoadingItems = true;
-  
+
   late TabController _tabController;
-  
+
   final _nameController = TextEditingController();
   final _codeController = TextEditingController();
-  // ... (restliche Controller bleiben unverändert) ...
   final _nextClueCodeController = TextEditingController();
   bool _autoTriggerNextClue = true;
   String _type = 'text';
@@ -93,9 +93,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   List<ItemInteraction> _itemInteractions = [];
   List<PathStep> _pathSteps = [];
 
-  // (Alle Methoden von _pickLocationOnMap bis _showInteractionEditorDialog bleiben unverändert)
-  // ...
-  
   @override
   void initState() {
     super.initState();
@@ -108,27 +105,35 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
 
-    Future<void> _loadAllItems() async {
-    setState(() => _isLoadingItems = true);
-    final globalItems = await _huntRepository.loadGlobalItems();
-    final huntItems = widget.hunt.items.values.toList();
-    
-    final allItemsMap = { for (var item in huntItems) item.id : item };
-    for (var gItem in globalItems) {
-      allItemsMap.putIfAbsent(gItem.id, () => gItem);
-    }
-
-    if (mounted) {
-      setState(() {
-        _allItems = allItemsMap.values.toList();
-        _isLoadingItems = false;
-      });
-    }
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _audioRecorder.closeRecorder();
+    _codeController.dispose();
+    _nameController.dispose();
+    _contentController.dispose();
+    _descriptionController.dispose();
+    _questionController.dispose();
+    _answerController.dispose();
+    _patternAnswerController.dispose();
+    _option1Controller.dispose();
+    _option2Controller.dispose();
+    _option3Controller.dispose();
+    _option4Controller.dispose();
+    _hint1Controller.dispose();
+    _hint2Controller.dispose();
+    _rewardTextController.dispose();
+    _nextClueCodeController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
+    _radiusController.dispose();
+    _decisionCode1Controller.dispose();
+    _decisionCode2Controller.dispose();
+    _decisionCode3Controller.dispose();
+    _decisionCode4Controller.dispose();
+    super.dispose();
   }
-  
-  // (Alle anderen Methoden hier einfügen, sie bleiben unverändert)
-  
-  // ... (Hier der unveränderte Code für die Methoden von _pickLocationOnMap bis _buildSectionHeader)
+
   Future<void> _pickLocationOnMap() async {
     final initialLat = double.tryParse(_latitudeController.text);
     final initialLon = double.tryParse(_longitudeController.text);
@@ -167,8 +172,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _backgroundImagePath = clue.backgroundImagePath;
     _selectedRequiredItemId = clue.requiredItemId;
     _isFinalClue = clue.isFinalClue;
-    _itemInteractions = clue.itemInteractions.map((i) => ItemInteraction.fromJson(i.toJson())).toList();
-    _pathSteps = clue.pathSteps.map((s) => PathStep(direction: s.direction, distance: s.distance)).toList();
+    _itemInteractions = clue.itemInteractions
+        .map((i) => ItemInteraction.fromJson(i.toJson()))
+        .toList();
+    _pathSteps = clue.pathSteps
+        .map((s) => PathStep(direction: s.direction, distance: s.distance))
+        .toList();
 
     if (clue.isRiddle) {
       _questionController.text = clue.question!;
@@ -183,27 +192,41 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       } else if (clue.isDecisionRiddle) {
         _option1Controller.text = clue.options![0];
         _decisionCode1Controller.text = clue.decisionNextClueCodes![0];
-        _option2Controller.text = clue.options!.length > 1 ? clue.options![1] : '';
-        _decisionCode2Controller.text = clue.decisionNextClueCodes!.length > 1 ? clue.decisionNextClueCodes![1] : '';
-        _option3Controller.text = clue.options!.length > 2 ? clue.options![2] : '';
-        _decisionCode3Controller.text = clue.decisionNextClueCodes!.length > 2 ? clue.decisionNextClueCodes![2] : '';
-        _option4Controller.text = clue.options!.length > 3 ? clue.options![3] : '';
-        _decisionCode4Controller.text = clue.decisionNextClueCodes!.length > 3 ? clue.decisionNextClueCodes![3] : '';
+        _option2Controller.text =
+            clue.options!.length > 1 ? clue.options![1] : '';
+        _decisionCode2Controller.text =
+            clue.decisionNextClueCodes!.length > 1
+                ? clue.decisionNextClueCodes![1]
+                : '';
+        _option3Controller.text =
+            clue.options!.length > 2 ? clue.options![2] : '';
+        _decisionCode3Controller.text =
+            clue.decisionNextClueCodes!.length > 2
+                ? clue.decisionNextClueCodes![2]
+                : '';
+        _option4Controller.text =
+            clue.options!.length > 3 ? clue.options![3] : '';
+        _decisionCode4Controller.text =
+            clue.decisionNextClueCodes!.length > 3
+                ? clue.decisionNextClueCodes![3]
+                : '';
       } else if (clue.isPatternTraceRiddle) {
         _patternAnswerController.text = clue.patternAnswer ?? '';
         _hint1Controller.text = clue.hint1 ?? '';
         _hint2Controller.text = clue.hint2 ?? '';
-      }
-      else {
+      } else {
         _answerController.text = clue.answer ?? '';
         _hint1Controller.text = clue.hint1 ?? '';
         _hint2Controller.text = clue.hint2 ?? '';
         if (clue.isMultipleChoice) {
           _riddleType = RiddleType.MULTIPLE_CHOICE;
           _option1Controller.text = clue.options![0];
-          _option2Controller.text = clue.options!.length > 1 ? clue.options![1] : '';
-          _option3Controller.text = clue.options!.length > 2 ? clue.options![2] : '';
-          _option4Controller.text = clue.options!.length > 3 ? clue.options![3] : '';
+          _option2Controller.text =
+              clue.options!.length > 1 ? clue.options![1] : '';
+          _option3Controller.text =
+              clue.options!.length > 2 ? clue.options![2] : '';
+          _option4Controller.text =
+              clue.options!.length > 3 ? clue.options![3] : '';
         }
       }
     }
@@ -218,68 +241,108 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     setState(() => _isRecorderInitialized = true);
   }
 
-  @override
-  void dispose() {
-    _tabController.dispose();
-    _audioRecorder.closeRecorder();
-    _codeController.dispose();
-    _nameController.dispose();
-    _contentController.dispose();
-    _descriptionController.dispose();
-    _questionController.dispose();
-    _answerController.dispose();
-    _patternAnswerController.dispose();
-    _option1Controller.dispose();
-    _option2Controller.dispose();
-    _option3Controller.dispose();
-    _option4Controller.dispose();
-    _hint1Controller.dispose();
-    _hint2Controller.dispose();
-    _rewardTextController.dispose();
-    _nextClueCodeController.dispose();
-    _latitudeController.dispose();
-    _longitudeController.dispose();
-    _radiusController.dispose();
-    _decisionCode1Controller.dispose();
-    _decisionCode2Controller.dispose();
-    _decisionCode3Controller.dispose();
-    _decisionCode4Controller.dispose();
-    super.dispose();
+  Future<void> _loadAllItems() async {
+    setState(() => _isLoadingItems = true);
+    final globalItems = await _huntRepository.loadGlobalItems();
+    final huntItems = widget.hunt.items.values.toList();
+
+    final allItemsMap = {for (var item in huntItems) item.id: item};
+    for (var gItem in globalItems) {
+      allItemsMap.putIfAbsent(gItem.id, () => gItem);
+    }
+
+    if (mounted) {
+      setState(() {
+        _allItems = allItemsMap.values.toList();
+        _isLoadingItems = false;
+      });
+    }
   }
-  
+
   void _save() {
     if (_formKey.currentState!.validate()) {
-      final options = [_option1Controller.text.trim(), _option2Controller.text.trim(), _option3Controller.text.trim(), _option4Controller.text.trim()].where((o) => o.isNotEmpty).toList();
-      final decisionCodes = [_decisionCode1Controller.text.trim(), _decisionCode2Controller.text.trim(), _decisionCode3Controller.text.trim(), _decisionCode4Controller.text.trim()].sublist(0, options.length);
+      final options = [
+        _option1Controller.text.trim(),
+        _option2Controller.text.trim(),
+        _option3Controller.text.trim(),
+        _option4Controller.text.trim()
+      ].where((o) => o.isNotEmpty).toList();
+      final decisionCodes = [
+        _decisionCode1Controller.text.trim(),
+        _decisionCode2Controller.text.trim(),
+        _decisionCode3Controller.text.trim(),
+        _decisionCode4Controller.text.trim()
+      ].sublist(0, options.length);
 
       final clue = Clue(
         code: _codeController.text.trim(),
-        name: _nameController.text.trim().isEmpty ? null : _nameController.text.trim(),
+        name: _nameController.text.trim().isEmpty
+            ? null
+            : _nameController.text.trim(),
         type: _type,
         content: _contentController.text.trim(),
-        description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
+        description: _descriptionController.text.trim().isEmpty
+            ? null
+            : _descriptionController.text.trim(),
         isFinalClue: _isFinalClue,
         imageEffect: _type == 'image' ? _imageEffect : ImageEffect.NONE,
         textEffect: _type == 'text' ? _textEffect : TextEffect.NONE,
-        nextClueCode: !_isFinalClue && _riddleType != RiddleType.DECISION && _nextClueCodeController.text.trim().isNotEmpty ? _nextClueCodeController.text.trim() : null,
+        nextClueCode: !_isFinalClue &&
+                _riddleType != RiddleType.DECISION &&
+                _nextClueCodeController.text.trim().isNotEmpty
+            ? _nextClueCodeController.text.trim()
+            : null,
         autoTriggerNextClue: _autoTriggerNextClue,
         requiredItemId: _selectedRequiredItemId,
         question: _isRiddle ? _questionController.text.trim() : null,
-        rewardText: _isRiddle && _rewardTextController.text.trim().isNotEmpty ? _rewardTextController.text.trim() : null,
+        rewardText: _isRiddle && _rewardTextController.text.trim().isNotEmpty
+            ? _rewardTextController.text.trim()
+            : null,
         rewardItemId: _isRiddle ? _selectedRewardItemId : null,
         riddleType: _isRiddle ? _riddleType : RiddleType.TEXT,
-        answer: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION && _riddleType != RiddleType.PATTERN_TRACE ? _answerController.text.trim() : null,
-        patternAnswer: _isRiddle && _riddleType == RiddleType.PATTERN_TRACE ? _patternAnswerController.text.trim() : null,
-        options: _isRiddle && (_riddleType == RiddleType.MULTIPLE_CHOICE || _riddleType == RiddleType.DECISION) ? options : null,
-        decisionNextClueCodes: _isRiddle && _riddleType == RiddleType.DECISION ? decisionCodes : null,
-        hint1: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION && _hint1Controller.text.trim().isNotEmpty ? _hint1Controller.text.trim() : null,
-        hint2: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION && _hint2Controller.text.trim().isNotEmpty ? _hint2Controller.text.trim() : null,
-        latitude: _isRiddle && _riddleType == RiddleType.GPS ? double.tryParse(_latitudeController.text) : null,
-        longitude: _isRiddle && _riddleType == RiddleType.GPS ? double.tryParse(_longitudeController.text) : null,
-        radius: _isRiddle && _riddleType == RiddleType.GPS ? double.tryParse(_radiusController.text) : null,
-        backgroundImagePath: _isRiddle && _riddleType == RiddleType.GPS ? _backgroundImagePath : null,
+        answer: _isRiddle &&
+                _riddleType != RiddleType.GPS &&
+                _riddleType != RiddleType.DECISION &&
+                _riddleType != RiddleType.PATTERN_TRACE
+            ? _answerController.text.trim()
+            : null,
+        patternAnswer: _isRiddle && _riddleType == RiddleType.PATTERN_TRACE
+            ? _patternAnswerController.text.trim()
+            : null,
+        options: _isRiddle &&
+                (_riddleType == RiddleType.MULTIPLE_CHOICE ||
+                    _riddleType == RiddleType.DECISION)
+            ? options
+            : null,
+        decisionNextClueCodes:
+            _isRiddle && _riddleType == RiddleType.DECISION ? decisionCodes : null,
+        hint1: _isRiddle &&
+                _riddleType != RiddleType.GPS &&
+                _riddleType != RiddleType.DECISION &&
+                _hint1Controller.text.trim().isNotEmpty
+            ? _hint1Controller.text.trim()
+            : null,
+        hint2: _isRiddle &&
+                _riddleType != RiddleType.GPS &&
+                _riddleType != RiddleType.DECISION &&
+                _hint2Controller.text.trim().isNotEmpty
+            ? _hint2Controller.text.trim()
+            : null,
+        latitude: _isRiddle && _riddleType == RiddleType.GPS
+            ? double.tryParse(_latitudeController.text)
+            : null,
+        longitude: _isRiddle && _riddleType == RiddleType.GPS
+            ? double.tryParse(_longitudeController.text)
+            : null,
+        radius: _isRiddle && _riddleType == RiddleType.GPS
+            ? double.tryParse(_radiusController.text)
+            : null,
+        backgroundImagePath:
+            _isRiddle && _riddleType == RiddleType.GPS ? _backgroundImagePath : null,
         itemInteractions: _itemInteractions,
-        pathSteps: _isRiddle && _riddleType == RiddleType.PATH_DIRECTION ? _pathSteps : [],
+        pathSteps: _isRiddle && _riddleType == RiddleType.PATH_DIRECTION
+            ? _pathSteps
+            : [],
       );
 
       final updatedMap = {clue.code: clue};
@@ -302,14 +365,16 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   void _updatePathDirection(int index, String? newDirection) {
     if (newDirection != null) {
       setState(() {
-        _pathSteps[index] = PathStep(direction: newDirection, distance: _pathSteps[index].distance);
+        _pathSteps[index] = PathStep(
+            direction: newDirection, distance: _pathSteps[index].distance);
       });
     }
   }
 
   void _updatePathDistance(int index, String newDistance) {
     final distance = int.tryParse(newDistance) ?? 0;
-    _pathSteps[index] = PathStep(direction: _pathSteps[index].direction, distance: distance);
+    _pathSteps[index] =
+        PathStep(direction: _pathSteps[index].direction, distance: distance);
   }
 
   Future<void> _getCurrentLocation() async {
@@ -317,17 +382,22 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     try {
       var permission = await Permission.location.request();
       if (permission.isGranted) {
-        Position position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+        Position position = await Geolocator.getCurrentPosition(
+            desiredAccuracy: LocationAccuracy.high);
         setState(() {
           _latitudeController.text = position.latitude.toString();
           _longitudeController.text = position.longitude.toString();
         });
       } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Standort-Berechtigung wurde verweigert.'), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Standort-Berechtigung wurde verweigert.'),
+            backgroundColor: Colors.red));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Standort konnte nicht abgerufen werden: $e'), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Standort konnte nicht abgerufen werden: $e'),
+            backgroundColor: Colors.red));
       }
     } finally {
       if (mounted) setState(() => _isFetchingLocation = false);
@@ -352,7 +422,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     if (_audioRecorder.isRecording) {
       final pathValue = await _audioRecorder.stopRecorder();
       if (pathValue != null) {
-        await _saveMediaFile(pathValue, 'audio_aufnahme.m4a', _contentController);
+        await _saveMediaFile(
+            pathValue, 'audio_aufnahme.m4a', _contentController);
       }
       if (mounted) setState(() => _isRecording = false);
     } else {
@@ -363,7 +434,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
 
-  Future<void> _saveMediaFile(String originalPath, String originalName, TextEditingController controller) async {
+  Future<void> _saveMediaFile(String originalPath, String originalName,
+      TextEditingController controller) async {
     final dir = await getApplicationDocumentsDirectory();
     final fileName = '${DateTime.now().millisecondsSinceEpoch}_$originalName';
     final newPath = path.join(dir.path, fileName);
@@ -374,7 +446,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   }
 
   Future<void> _pickGpsBackgroundImage() async {
-    final XFile? image = await _imagePicker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    final XFile? image =
+        await _imagePicker.pickImage(source: ImageSource.gallery, imageQuality: 80);
     if (image == null) return;
     try {
       final Directory appDir = await getApplicationDocumentsDirectory();
@@ -384,16 +457,19 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       await File(image.path).copy(savedImagePath);
       if (mounted) setState(() => _backgroundImagePath = savedImagePath);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fehler beim Speichern des Bildes: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Fehler beim Speichern des Bildes: $e')));
+      }
     }
   }
-
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.codeToEdit != null ? 'Station bearbeiten' : 'Neue Station'),
+        title:
+            Text(widget.codeToEdit != null ? 'Station bearbeiten' : 'Neue Station'),
         actions: [IconButton(onPressed: _save, icon: const Icon(Icons.save))],
       ),
       body: _isLoadingItems
@@ -417,12 +493,22 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                         const SizedBox(height: 8),
                         TextFormField(
                           controller: _codeController,
-                          decoration: const InputDecoration(labelText: 'Eindeutiger Stations-Code'),
+                          decoration: const InputDecoration(
+                              labelText: 'Eindeutiger Stations-Code'),
                           validator: (value) {
                             final code = value?.trim() ?? '';
-                            if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
-                            if (widget.codeToEdit == null && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
-                            if (widget.codeToEdit != null && code != widget.codeToEdit && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                            if (code.isEmpty) {
+                              return 'Der Code ist ein Pflichtfeld.';
+                            }
+                            if (widget.codeToEdit == null &&
+                                widget.existingCodes.contains(code)) {
+                              return 'Dieser Code existiert bereits.';
+                            }
+                            if (widget.codeToEdit != null &&
+                                code != widget.codeToEdit &&
+                                widget.existingCodes.contains(code)) {
+                              return 'Dieser Code existiert bereits.';
+                            }
                             return null;
                           },
                         ),
@@ -493,7 +579,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         ),
         if (_isRiddle)
           ClueRiddleSection(
-            onPickLocationOnMap: _pickLocationOnMap, 
+            onPickLocationOnMap: _pickLocationOnMap,
             questionController: _questionController,
             answerController: _answerController,
             patternAnswerController: _patternAnswerController,
@@ -519,8 +605,10 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
             onRiddleTypeChanged: (value) => setState(() => _riddleType = value!),
             onGetCurrentLocation: _getCurrentLocation,
             onPickGpsBackgroundImage: _pickGpsBackgroundImage,
-            onRemoveGpsBackgroundImage: () => setState(() => _backgroundImagePath = null),
-            onRewardItemChanged: (itemId) => setState(() => _selectedRewardItemId = itemId),
+            onRemoveGpsBackgroundImage: () =>
+                setState(() => _backgroundImagePath = null),
+            onRewardItemChanged: (itemId) =>
+                setState(() => _selectedRewardItemId = itemId),
             pathSteps: _pathSteps,
             onAddPathStep: _addPathStep,
             onRemovePathStep: _removePathStep,
@@ -530,6 +618,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       ],
     );
   }
+
   Widget _buildLogicTab() {
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -553,7 +642,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           CheckboxListTile(
             title: const Text('Nächste Station automatisch starten'),
             value: _autoTriggerNextClue,
-            onChanged: (value) => setState(() => _autoTriggerNextClue = value ?? true),
+            onChanged: (value) =>
+                setState(() => _autoTriggerNextClue = value ?? true),
             controlAffinity: ListTileControlAffinity.leading,
             dense: true,
             contentPadding: EdgeInsets.zero,
@@ -572,18 +662,22 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     final dropdownItems = [
       const DropdownMenuItem<String>(
         value: null,
-        child: Text('Kein Item erforderlich', style: TextStyle(fontStyle: FontStyle.italic)),
+        child: Text('Kein Item erforderlich',
+            style: TextStyle(fontStyle: FontStyle.italic)),
       ),
       ...items.map((item) => DropdownMenuItem<String>(
-          value: item.id,
-          child: Text(item.name),
-        )),
+            value: item.id,
+            child: Text(item.name),
+          )),
     ];
-    
-    final finalValue = items.any((item) => item.id == _selectedRequiredItemId) ? _selectedRequiredItemId : null;
+
+    final finalValue = items.any((item) => item.id == _selectedRequiredItemId)
+        ? _selectedRequiredItemId
+        : null;
 
     return DropdownButtonFormField<String>(
-      value: finalValue,
+      // KORREKTUR: deprecated 'value' zu 'initialValue' geändert
+      initialValue: finalValue,
       items: dropdownItems,
       onChanged: (itemId) => setState(() => _selectedRequiredItemId = itemId),
       decoration: const InputDecoration(
@@ -604,34 +698,46 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         ),
         const SizedBox(height: 16),
         if (_itemInteractions.isEmpty)
-          const Center(child: Padding(
+          const Center(
+              child: Padding(
             padding: EdgeInsets.symmetric(vertical: 8.0),
             child: Text('Noch keine Interaktionen definiert.'),
           )),
         ..._itemInteractions.map((interaction) {
-          final item = _allItems.firstWhere((i) => i.id == interaction.itemId, orElse: () => Item(id: '?', name: 'Unbekannt', thumbnailPath: '', contentType: ItemContentType.text, content: ''));
+          final item = _allItems.firstWhere(
+              (i) => i.id == interaction.itemId,
+              orElse: () => const Item(
+                  id: '?',
+                  name: 'Unbekannt',
+                  thumbnailPath: '',
+                  contentType: ItemContentType.text,
+                  content: ''));
           return Card(
             margin: const EdgeInsets.symmetric(vertical: 4),
             child: ListTile(
               leading: const Icon(Icons.touch_app_outlined),
               title: Text('Wenn benutzt: "${item.name}"'),
-              subtitle: Text('Neuer Inhalt: ${interaction.successContent.split('/').last}'),
+              subtitle:
+                  Text('Neuer Inhalt: ${interaction.successContent.split('/').last}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
                     icon: const Icon(Icons.edit_note_outlined),
-                    onPressed: () => _showInteractionEditorDialog(existingInteraction: interaction),
+                    onPressed: () =>
+                        _showInteractionEditorDialog(existingInteraction: interaction),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    onPressed: () => setState(() => _itemInteractions.remove(interaction)),
+                    icon:
+                        const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    onPressed: () =>
+                        setState(() => _itemInteractions.remove(interaction)),
                   ),
                 ],
               ),
             ),
           );
-        }).toList(),
+        }),
         const SizedBox(height: 16),
         Center(
           child: OutlinedButton.icon(
@@ -644,19 +750,25 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 
-  Future<void> _showInteractionEditorDialog({ItemInteraction? existingInteraction}) async {
+  Future<void> _showInteractionEditorDialog(
+      {ItemInteraction? existingInteraction}) async {
     final isEditing = existingInteraction != null;
-    
-    String? selectedItemId = isEditing ? existingInteraction.itemId : null;
-    final successContentController = TextEditingController(text: isEditing ? existingInteraction.successContent : '');
-    final successDescriptionController = TextEditingController(text: isEditing ? existingInteraction.successDescription : '');
-    final failureMessageController = TextEditingController(text: isEditing ? existingInteraction.failureMessage : '');
-    String successContentType = isEditing ? existingInteraction.successContentType : 'image';
 
-    Future<void> pickSuccessImage(ImageSource source) async {
+    String? selectedItemId = isEditing ? existingInteraction.itemId : null;
+    final successContentController =
+        TextEditingController(text: isEditing ? existingInteraction.successContent : '');
+    final successDescriptionController = TextEditingController(
+        text: isEditing ? existingInteraction.successDescription : '');
+    final failureMessageController = TextEditingController(
+        text: isEditing ? existingInteraction.failureMessage : '');
+    String successContentType =
+        isEditing ? existingInteraction.successContentType : 'image';
+
+    Future<void> pickSuccessImage(ImageSource source,
+        {required TextEditingController controller}) async {
       final XFile? mediaFile = await _imagePicker.pickImage(source: source);
       if (mediaFile != null) {
-        await _saveMediaFile(mediaFile.path, mediaFile.name, successContentController);
+        await _saveMediaFile(mediaFile.path, mediaFile.name, controller);
       }
     }
 
@@ -672,67 +784,110 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     DropdownButtonFormField<String>(
-                      value: selectedItemId,
-                      items: _allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
-                      onChanged: (value) => setDialogState(() => selectedItemId = value),
-                      decoration: const InputDecoration(labelText: 'Auslöser-Item'),
+                      initialValue: _allItems.any((it) => it.id == selectedItemId) ? selectedItemId : null,
+                      items: _allItems
+                          .map((item) => DropdownMenuItem(
+                              value: item.id, child: Text(item.name)))
+                          .toList(),
+                      onChanged: (value) =>
+                          setDialogState(() => selectedItemId = value),
+                      decoration:
+                          const InputDecoration(labelText: 'Auslöser-Item'),
                     ),
                     const SizedBox(height: 24),
-                    const Text('Ergebnis bei Erfolg', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const Text('Ergebnis bei Erfolg',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                     DropdownButtonFormField<String>(
-                      value: successContentType,
+                      // KORREKTUR: deprecated 'value' zu 'initialValue'
+                      initialValue: successContentType,
                       items: const [
                         DropdownMenuItem(value: 'image', child: Text('Neues Bild')),
                         DropdownMenuItem(value: 'text', child: Text('Neuer Text')),
                       ],
-                      onChanged: (value) => setDialogState(() => successContentType = value!),
-                      decoration: const InputDecoration(labelText: 'Neuer Inhaltstyp'),
+                      onChanged: (value) =>
+                          setDialogState(() => successContentType = value!),
+                      decoration:
+                          const InputDecoration(labelText: 'Neuer Inhaltstyp'),
                     ),
-                    
                     if (successContentType == 'image')
                       Column(
                         children: [
                           TextFormField(
                             controller: successContentController,
                             readOnly: true,
-                            decoration: const InputDecoration(labelText: 'Neuer Bildpfad'),
+                            decoration:
+                                const InputDecoration(labelText: 'Neuer Bildpfad'),
                           ),
                           const SizedBox(height: 8),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [
-                              IconButton(icon: const Icon(Icons.photo_library), tooltip: 'Galerie', onPressed: () => pickSuccessImage(ImageSource.gallery)),
-                              IconButton(icon: const Icon(Icons.camera_alt), tooltip: 'Kamera', onPressed: () => pickSuccessImage(ImageSource.camera)),
+                              IconButton(
+                                  icon: const Icon(Icons.photo_library),
+                                  tooltip: 'Galerie',
+                                  onPressed: () => pickSuccessImage(
+                                      ImageSource.gallery,
+                                      controller: successContentController)),
+                              IconButton(
+                                  icon: const Icon(Icons.camera_alt),
+                                  tooltip: 'Kamera',
+                                  onPressed: () => pickSuccessImage(
+                                      ImageSource.camera,
+                                      controller: successContentController)),
+                              IconButton(
+                                icon: const Icon(Icons.auto_awesome),
+                                tooltip: 'KI-Bild erstellen',
+                                onPressed: () async {
+                                  final imagePath =
+                                      await showDialog<String>(
+                                    context: context,
+                                    builder: (_) => AiImageGeneratorDialog(
+                                        aiService: _aiService),
+                                  );
+                                  if (imagePath != null && mounted) {
+                                    setDialogState(() {
+                                      successContentController.text =
+                                          'file://$imagePath';
+                                    });
+                                  }
+                                },
+                              ),
                             ],
                           )
                         ],
                       )
-                    else 
+                    else
                       TextFormField(
                         controller: successContentController,
                         decoration: const InputDecoration(labelText: 'Neuer Text'),
                       ),
-
                     TextFormField(
                       controller: successDescriptionController,
-                      decoration: const InputDecoration(labelText: 'Neue Beschreibung (optional)'),
+                      decoration: const InputDecoration(
+                          labelText: 'Neue Beschreibung (optional)'),
                     ),
                     const SizedBox(height: 24),
-                    const Text('Ergebnis bei Misserfolg (Optional)', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const Text('Ergebnis bei Misserfolg (Optional)',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                     TextFormField(
                       controller: failureMessageController,
-                      decoration: const InputDecoration(labelText: 'Fehlermeldung'),
+                      decoration:
+                          const InputDecoration(labelText: 'Fehlermeldung'),
                     ),
                   ],
                 ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
+                TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Abbrechen')),
                 ElevatedButton(
                   onPressed: () {
-                    if (selectedItemId == null || successContentController.text.isEmpty) {
-                       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('Bitte Item und Erfolgs-Inhalt festlegen.'),
+                    if (selectedItemId == null ||
+                        successContentController.text.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content:
+                            Text('Bitte Item und Erfolgs-Inhalt festlegen.'),
                         backgroundColor: Colors.red,
                       ));
                       return;
@@ -741,8 +896,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                       itemId: selectedItemId!,
                       successContent: successContentController.text,
                       successContentType: successContentType,
-                      failureMessage: failureMessageController.text.trim().isEmpty ? null : failureMessageController.text.trim(),
-                      successDescription: successDescriptionController.text.trim().isEmpty ? null : successDescriptionController.text.trim(),
+                      failureMessage:
+                          failureMessageController.text.trim().isEmpty
+                              ? null
+                              : failureMessageController.text.trim(),
+                      successDescription:
+                          successDescriptionController.text.trim().isEmpty
+                              ? null
+                              : successDescriptionController.text.trim(),
                     );
                     Navigator.pop(context, newInteraction);
                   },

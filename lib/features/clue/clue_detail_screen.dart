@@ -8,18 +8,16 @@ import 'package:clue_master/features/clue/gps_navigation_screen.dart';
 import 'package:clue_master/features/clue/path_direction_screen.dart';
 import 'package:clue_master/features/shared/game_header.dart';
 import 'package:clue_master/features/clue/mission_evaluation_screen.dart';
-import '../../core/services/clue_service.dart';
 import '../../core/services/sound_service.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
 import '../../data/models/item.dart';
+import '../../data/repositories/hunt_repository.dart';
 import '../shared/media_widgets.dart';
-// NEUE IMPORTE für die ausgelagerten Widgets
 import 'widgets/access_denied_widget.dart';
 import 'widgets/riddle_display_widget.dart';
 import 'widgets/reward_widget.dart';
-
 
 class ClueDetailScreen extends StatefulWidget {
   final Hunt hunt;
@@ -39,7 +37,7 @@ class ClueDetailScreen extends StatefulWidget {
 
 class _ClueDetailScreenState extends State<ClueDetailScreen> {
   final _answerController = TextEditingController();
-  final _clueService = ClueService();
+  final _huntRepository = HuntRepository();
   final _scrollController = ScrollController();
   final _soundService = SoundService();
 
@@ -47,7 +45,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   bool _isSolved = false;
   String? _errorMessage;
   bool _contentVisible = false;
-  int _localFailedAttempts = 0;
   
   bool _hint1Triggered = false;
   bool _hint2Triggered = false;
@@ -101,7 +98,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Future<void> _loadAllItems() async {
-    final globalItems = await _clueService.loadGlobalItems();
+    final globalItems = await _huntRepository.loadGlobalItems();
     final huntItems = widget.hunt.items;
     final allItemsMap = Map<String, Item>.from(huntItems);
     for (var gItem in globalItems) {
@@ -137,7 +134,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Future<void> _saveHuntProgressInHuntFile(Clue clueToSave) async {
-    final allHunts = await _clueService.loadHunts();
+    final allHunts = await _huntRepository.loadHunts();
     final huntIndex = allHunts.indexWhere((h) => h.name == widget.hunt.name);
     if (huntIndex != -1) {
       final clueKey = clueToSave.code;
@@ -145,7 +142,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         clueToSave.itemInteractions.clear();
         clueToSave.itemInteractions.addAll(_itemInteractions);
         allHunts[huntIndex].clues[clueKey] = clueToSave;
-        await _clueService.saveHunts(allHunts);
+        await _huntRepository.saveHunts(allHunts);
       }
     }
   }
@@ -319,22 +316,20 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                       const Divider(height: 24, thickness: 1, color: Colors.white24),
                       if (_isSolved && !widget.clue.isDecisionRiddle)
                         RewardWidget(rewardText: widget.clue.rewardText)
-                      else
-                        widget.clue.isRiddle 
-                          ? RiddleDisplayWidget(
-                              clue: widget.clue,
-                              answerController: _answerController,
-                              errorMessage: _errorMessage,
-                              hint1Triggered: _hint1Triggered,
-                              hint2Triggered: _hint2Triggered,
-                              isHint2ButtonVisible: _isHint2ButtonVisible,
-                              onCheckAnswer: _checkAnswer,
-                              onShowHint: _showHintConfirmationDialog,
-                              onStartGpsNavigation: _startGpsNavigation,
-                              onStartPathDirectionNavigation: _startPathDirectionNavigation,
-                              onMakeDecision: _makeDecision,
-                            )
-                          : const SizedBox.shrink(), // Placeholder for _buildHintSection if needed for interactions
+                      else if (widget.clue.isRiddle)
+                        RiddleDisplayWidget(
+                          clue: widget.clue,
+                          answerController: _answerController,
+                          errorMessage: _errorMessage,
+                          hint1Triggered: _hint1Triggered,
+                          hint2Triggered: _hint2Triggered,
+                          isHint2ButtonVisible: _isHint2ButtonVisible,
+                          onCheckAnswer: _checkAnswer,
+                          onShowHint: _showHintConfirmationDialog,
+                          onStartGpsNavigation: _startGpsNavigation,
+                          onStartPathDirectionNavigation: _startPathDirectionNavigation,
+                          onMakeDecision: _makeDecision,
+                        )
                     ]
                   ],
                 ),
@@ -396,7 +391,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       Vibration.vibrate(pattern: [0, 200, 100, 200]);
       _soundService.playSound(SoundEffect.failure);
       setState(() {
-        _localFailedAttempts++;
         widget.huntProgress.failedAttempts++;
         _errorMessage = 'Leider falsch. Versuch es nochmal!';
       });

@@ -1,8 +1,8 @@
 // lib/features/admin/admin_global_item_list_screen.dart
 
 import 'package:flutter/material.dart';
-import '../../core/services/clue_service.dart';
 import '../../data/models/item.dart';
+import '../../data/repositories/hunt_repository.dart';
 import 'admin_global_item_editor_screen.dart';
 
 class AdminGlobalItemListScreen extends StatefulWidget {
@@ -14,7 +14,7 @@ class AdminGlobalItemListScreen extends StatefulWidget {
 }
 
 class _AdminGlobalItemListScreenState extends State<AdminGlobalItemListScreen> {
-  final ClueService _clueService = ClueService();
+  final _huntRepository = HuntRepository();
   List<Item> _globalItems = [];
   bool _isLoading = true;
 
@@ -26,7 +26,7 @@ class _AdminGlobalItemListScreenState extends State<AdminGlobalItemListScreen> {
 
   Future<void> _loadItems() async {
     setState(() => _isLoading = true);
-    final items = await _clueService.loadGlobalItems();
+    final items = await _huntRepository.loadGlobalItems();
     if (mounted) {
       setState(() {
         _globalItems = items;
@@ -52,7 +52,7 @@ class _AdminGlobalItemListScreenState extends State<AdminGlobalItemListScreen> {
                 _globalItems.add(newItem);
               }
             });
-            await _clueService.saveGlobalItems(_globalItems);
+            await _huntRepository.saveGlobalItems(_globalItems);
           },
         ),
       ),
@@ -80,7 +80,7 @@ class _AdminGlobalItemListScreenState extends State<AdminGlobalItemListScreen> {
       setState(() {
         _globalItems.removeWhere((i) => i.id == item.id);
       });
-      await _clueService.saveGlobalItems(_globalItems);
+      await _huntRepository.saveGlobalItems(_globalItems);
     }
   }
 

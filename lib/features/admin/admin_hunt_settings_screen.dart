@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
-import '../../core/services/clue_service.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/item.dart';
+import '../../data/repositories/hunt_repository.dart';
 
 class AdminHuntSettingsScreen extends StatefulWidget {
   final Hunt? hunt;
@@ -26,7 +26,7 @@ class AdminHuntSettingsScreen extends StatefulWidget {
 
 class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _clueService = ClueService();
+  final _huntRepository = HuntRepository();
   final _imagePicker = ImagePicker();
 
   late TextEditingController _nameController;
@@ -36,7 +36,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   String? _briefingImagePath;
   String? _selectedFontFamily;
   
-  // HINZUGEFÜGT: State für die neue Checkbox
   late bool _allowRiddleSkips;
 
   List<Item> _allAvailableItems = [];
@@ -58,7 +57,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _selectedStartItemIds = Set<String>.from(widget.hunt?.startingItemIds ?? []);
     _selectedFontFamily = widget.hunt?.fontFamily;
     
-    // HINZUGEFÜGT: Initialisiert den Wert der Checkbox
     _allowRiddleSkips = widget.hunt?.allowRiddleSkips ?? false;
 
     _loadAllItems();
@@ -67,7 +65,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   Future<void> _loadAllItems() async {
     setState(() => _isLoadingItems = true);
     
-    final globalItems = await _clueService.loadGlobalItems();
+    final globalItems = await _huntRepository.loadGlobalItems();
     final huntItems = widget.hunt?.items.values.toList() ?? [];
 
     final allItemsMap = { for (var item in huntItems) item.id : item };
@@ -110,7 +108,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
 
   Future<void> _saveHunt() async {
     if (_formKey.currentState!.validate()) {
-      final allHunts = await _clueService.loadHunts();
+      final allHunts = await _huntRepository.loadHunts();
 
       final targetTimeText = _targetTimeController.text.trim();
       final int? targetTime =
@@ -130,7 +128,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         primaryColorHex: _primaryColorController.text.trim(),
         fontFamily: _selectedFontFamily,
         clueOrder: widget.hunt?.clueOrder ?? [],
-        // HINZUGEFÜGT: Speichert den Wert der Checkbox
         allowRiddleSkips: _allowRiddleSkips,
       );
 
@@ -143,7 +140,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         }
       }
 
-      await _clueService.saveHunts(allHunts);
+      await _huntRepository.saveHunts(allHunts);
       if (mounted) {
         Navigator.pop(context, true);
       }
@@ -200,7 +197,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
             
-            // HINZUGEFÜGT: Die neue Checkbox für die Gameplay-Einstellung
             const SizedBox(height: 8),
             CheckboxListTile(
               title: const Text('Spielern das Überspringen von Rätseln erlauben'),
