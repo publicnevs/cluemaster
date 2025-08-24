@@ -75,6 +75,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
       point: _currentCenter,
       radius: _isGeofenceMode ? _currentRadius : null,
     );
+    debugPrint('Popping from map picker with result: ${result.point.latitude}, ${result.point.longitude}');
     Navigator.of(context).pop(result);
   }
 

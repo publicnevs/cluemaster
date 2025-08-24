@@ -90,7 +90,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   Future<void> _pickLocationOnMap(ClueEditorModel model) async {
     final clue = model.clue;
-    final result = await Navigator.push<MapPickerResult>(
+    Navigator.push<MapPickerResult>(
       context,
       MaterialPageRoute(
         builder: (_) => MapPickerScreen(
@@ -100,33 +100,32 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           initialRadius: clue.radius ?? 50.0,
         ),
       ),
-    );
-
-    if (result != null && mounted) {
-      model.updateRiddleData({
-        'latitude': result.point.latitude,
-        'longitude': result.point.longitude,
-        'radius': result.radius,
-      });
-    }
+    ).then((result) {
+      if (result != null && mounted) {
+        model.updateRiddleData({
+          'latitude': result.point.latitude,
+          'longitude': result.point.longitude,
+          'radius': result.radius,
+        });
+      }
+    });
   }
 
   Future<void> _handleGetCurrentLocation(ClueEditorModel model) async {
     setState(() => _isFetchingLocation = true);
-    try {
-      final position = await _mediaService.getCurrentLocation();
+    _mediaService.getCurrentLocation().then((position) {
       model.updateRiddleData({
         'latitude': position.latitude,
         'longitude': position.longitude,
       });
-    } catch (e) {
+    }).catchError((e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(e.toString()), backgroundColor: Colors.red));
       }
-    } finally {
+    }).whenComplete(() {
       if (mounted) setState(() => _isFetchingLocation = false);
-    }
+    });
   }
 
   Future<void> _handlePickMedia(ImageSource source, String type, ClueEditorModel model) async {

@@ -85,6 +85,8 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
       ),
     );
 
+    debugPrint('MapPicker result: ${result?.point.latitude}, ${result?.point.longitude}');
+
     if (result != null && mounted) {
       setState(() {
         _latitudeController.text = result.point.latitude.toStringAsFixed(6);
