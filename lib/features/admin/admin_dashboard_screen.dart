@@ -1,10 +1,10 @@
 // lib/features/admin/admin_dashboard_screen.dart
 
 import 'package:flutter/material.dart';
-import '../../core/services/clue_service.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
+import '../../data/repositories/hunt_repository.dart';
 import '../clue/clue_detail_screen.dart';
 import 'admin_editor_screen.dart';
 import 'admin_item_list_screen.dart';
@@ -21,7 +21,7 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
-  final ClueService _clueService = ClueService();
+  final _huntRepository = HuntRepository();
   late Hunt _currentHunt;
 
   @override
@@ -31,7 +31,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _refreshHunt() async {
-    final allHunts = await _clueService.loadHunts();
+    final allHunts = await _huntRepository.loadHunts();
     if (mounted) {
       setState(() {
         _currentHunt = allHunts.firstWhere((h) => h.name == widget.hunt.name, orElse: () => _currentHunt);
@@ -40,11 +40,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _saveClueChanges(Map<String, Clue> updatedClues) async {
-    final allHunts = await _clueService.loadHunts();
+    final allHunts = await _huntRepository.loadHunts();
     final index = allHunts.indexWhere((h) => h.name == _currentHunt.name);
     if (index != -1) {
       allHunts[index].clues = updatedClues;
-      await _clueService.saveHunts(allHunts);
+      await _huntRepository.saveHunts(allHunts);
       await _refreshHunt();
     }
   }
@@ -128,13 +128,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  // NEU: Logik zum Testen einer einzelnen Station
   Future<void> _testClue(String code) async {
     final clueToTest = _currentHunt.clues[code];
     if (clueToTest == null || !mounted) return;
 
-    // Erstelle einen "God Mode"-Spielstand für den Test
-    final globalItems = await _clueService.loadGlobalItems();
+    final globalItems = await _huntRepository.loadGlobalItems();
     final allItemIds = {
       ..._currentHunt.items.keys,
       ...globalItems.map((item) => item.id),
@@ -146,7 +144,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       collectedItemIds: allItemIds,
     );
 
-    // Navigiere zum Detail-Screen mit dem Test-Spielstand
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -158,7 +155,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
     
-    // Lade die Missionsdaten neu, falls sich etwas geändert hat (unwahrscheinlich, aber sicher ist sicher)
     await _refreshHunt();
   }
 
@@ -271,7 +267,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // NEU: Test-Button hinzugefügt
                       IconButton(
                         icon: const Icon(Icons.science_outlined, color: Colors.cyan),
                         tooltip: 'Station testen',

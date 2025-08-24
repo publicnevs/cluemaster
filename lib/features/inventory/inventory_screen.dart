@@ -1,13 +1,12 @@
 // lib/features/inventory/inventory_screen.dart
 
 import 'package:flutter/material.dart';
-import '../../core/services/clue_service.dart';
 import '../../data/models/hunt_progress.dart';
 import '../../data/models/item.dart';
 import '../../data/models/hunt.dart';
+import '../../data/repositories/hunt_repository.dart';
 import 'item_detail_screen.dart';
 
-// WICHTIG: In ein StatefulWidget umgewandelt, um Daten laden zu können.
 class InventoryScreen extends StatefulWidget {
   final Hunt hunt;
   final HuntProgress huntProgress;
@@ -23,9 +22,8 @@ class InventoryScreen extends StatefulWidget {
 }
 
 class _InventoryScreenState extends State<InventoryScreen> {
-  final ClueService _clueService = ClueService();
+  final _huntRepository = HuntRepository();
   
-  // Speichert ALLE Items (lokal + global)
   Map<String, Item> _allCollectableItems = {}; 
   bool _isLoading = true;
 
@@ -35,18 +33,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
     _loadAllItems();
   }
 
-  // KORREKTUR: Diese Methode lädt jetzt BEIDE Item-Listen und kombiniert sie.
   Future<void> _loadAllItems() async {
     setState(() => _isLoading = true);
 
-    // 1. Lade die globalen Items
-    final globalItems = await _clueService.loadGlobalItems();
-    
-    // 2. Nimm die Items aus der aktuellen Mission
+    final globalItems = await _huntRepository.loadGlobalItems();
     final huntItems = widget.hunt.items;
 
-    // 3. Kombiniere beide Listen in einer Map.
-    // Die Map verhindert Duplikate, falls eine ID in beiden Listen vorkommen sollte.
     final allItemsMap = Map<String, Item>.from(huntItems);
     for (var gItem in globalItems) {
       allItemsMap.putIfAbsent(gItem.id, () => gItem);
@@ -62,10 +54,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // KORREKTUR: Baut die Liste der gesammelten Items aus der kombinierten Map.
     final List<Item> collectedItems = widget.huntProgress.collectedItemIds
-        .map((itemId) => _allCollectableItems[itemId]) // Sucht in der kombinierten Map
-        .where((item) => item != null) // Filtert ungültige IDs heraus
+        .map((itemId) => _allCollectableItems[itemId])
+        .where((item) => item != null)
         .cast<Item>()
         .toList();
 
@@ -149,7 +140,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 color: Colors.black.withOpacity(0.3),
                 child: Padding(
                   padding: const EdgeInsets.all(8.0),
-                  // KORREKTUR: Zeigt ein passendes Icon für Werkzeuge
                   child: Icon(
                     isGlobal ? Icons.construction : Icons.inventory_2_outlined,
                     size: 40,
@@ -174,4 +164,3 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
   }
 }
-//weiter 

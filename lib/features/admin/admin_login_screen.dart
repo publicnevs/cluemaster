@@ -6,7 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:local_auth/local_auth.dart';
 
 import '../../core/services/auth_service.dart';
-import '../../core/services/clue_service.dart';
+import '../../data/repositories/settings_repository.dart';
 import 'admin_hunt_list_screen.dart';
 
 class AdminLoginScreen extends StatefulWidget {
@@ -18,7 +18,7 @@ class AdminLoginScreen extends StatefulWidget {
 
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
   final TextEditingController _passwordController = TextEditingController();
-  final ClueService _clueService = ClueService();
+  final _settingsRepository = SettingsRepository();
   final AuthService _authService = AuthService();
   final LocalAuthentication _localAuth = LocalAuthentication();
 
@@ -55,7 +55,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     );
   }
 
-  /// KORRIGIERT: Authentifiziert den Benutzer und gibt besseres Feedback.
   Future<void> _authenticateWithBiometrics() async {
     bool didAuthenticate = false;
     try {
@@ -63,7 +62,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         localizedReason:
             'Bitte authentifiziere dich, um den Admin-Bereich zu betreten',
         options: const AuthenticationOptions(
-          stickyAuth: true, // Wichtig für Android
+          stickyAuth: true,
           biometricOnly: true,
         ),
       );
@@ -72,7 +71,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         _authService.login();
         _navigateToAdminArea();
       } else if (mounted && !didAuthenticate) {
-        // Zeigt eine Meldung an, wenn der Benutzer den Vorgang abbricht.
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Authentifizierung abgebrochen.'),
@@ -83,7 +81,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     } on PlatformException catch (e) {
       debugPrint("Biometrie-Fehler: $e");
       if (mounted) {
-        // Zeigt eine spezifische Fehlermeldung an.
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Fehler bei der Authentifizierung: ${e.message}'),
@@ -96,7 +93,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   void _checkPassword() async {
     final enteredPassword = _passwordController.text.trim();
-    final storedPassword = await _clueService.loadAdminPassword();
+    final storedPassword = await _settingsRepository.loadAdminPassword();
 
     final today = DateTime.now();
     final formattedDate = DateFormat('ddMMyyyy').format(today);

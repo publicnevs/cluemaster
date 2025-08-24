@@ -2,19 +2,11 @@
 
 import 'dart:io';
 import 'package:flutter/material.dart';
-import '../../../core/services/clue_service.dart';
+import '../../../core/services/ai_service.dart';
 
-/// Ein Dialogfenster zur Erzeugung von Bildern mittels einer KI.
-///
-/// Dieses StatefulWidget kapselt die gesamte Logik:
-/// - Eingabe eines Prompts (Textbeschreibung).
-/// - Auswahl eines vordefinierten Stils.
-/// - Anzeige eines Ladezustands während der API-Anfrage.
-/// - Darstellung des generierten Bildes oder einer Fehlermeldung.
-/// - Rückgabe des Dateipfads des erfolgreich gespeicherten Bildes.
 class AiImageGeneratorDialog extends StatefulWidget {
-  final ClueService clueService;
-  const AiImageGeneratorDialog({super.key, required this.clueService});
+  final AiService aiService;
+  const AiImageGeneratorDialog({super.key, required this.aiService});
 
   @override
   State<AiImageGeneratorDialog> createState() => _AiImageGeneratorDialogState();
@@ -25,26 +17,23 @@ class _AiImageGeneratorDialogState extends State<AiImageGeneratorDialog> {
   bool _isLoading = false;
   String? _errorMessage;
   File? _generatedImageFile;
-  String _selectedStyle = 'Foto'; // Standard-Stil
+  String _selectedStyle = 'Foto';
 
-  /// Startet den Prozess der Bildgenerierung.
   Future<void> _generateImage() async {
     if (_promptController.text.trim().isEmpty) {
       setState(() => _errorMessage = 'Bitte beschreibe das gewünschte Bild.');
       return;
     }
-    // UI in den Ladezustand versetzen
     setState(() {
       _isLoading = true;
       _errorMessage = null;
       _generatedImageFile = null;
     });
 
-    // Kombiniert den User-Prompt mit dem ausgewählten Stil
     final fullPrompt = '${_promptController.text.trim()}, im Stil: $_selectedStyle';
 
     try {
-      final file = await widget.clueService.generateAndSaveImage(fullPrompt);
+      final file = await widget.aiService.generateAndSaveImage(fullPrompt);
       if (mounted) {
         setState(() {
           _generatedImageFile = file;
@@ -73,12 +62,10 @@ class _AiImageGeneratorDialogState extends State<AiImageGeneratorDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Zeigt eine Fehlermeldung an, falls vorhanden
             if (_errorMessage != null) ...[
               Text(_errorMessage!, style: const TextStyle(color: Colors.redAccent)),
               const SizedBox(height: 16),
             ],
-            // Der Container für das Bild oder die Ladeanzeige
             SizedBox(
               height: 250,
               width: 250,
@@ -92,7 +79,6 @@ class _AiImageGeneratorDialogState extends State<AiImageGeneratorDialog> {
                         ),
             ),
             const SizedBox(height: 16),
-            // Eingabefeld für die Bildbeschreibung
             TextField(
               controller: _promptController,
               decoration: const InputDecoration(
@@ -102,7 +88,6 @@ class _AiImageGeneratorDialogState extends State<AiImageGeneratorDialog> {
               maxLines: 3,
             ),
             const SizedBox(height: 16),
-            // Auswahl der Stilvorlagen
             Wrap(
               spacing: 8.0,
               children: ['Foto', 'Zeichnung', 'Fantasy'].map((style) {
@@ -121,7 +106,6 @@ class _AiImageGeneratorDialogState extends State<AiImageGeneratorDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
         ElevatedButton(
-          // Der Button ändert seine Funktion: erst generieren, dann verwenden
           onPressed: _isLoading 
               ? null 
               : (_generatedImageFile != null 

@@ -5,22 +5,22 @@ import 'package:clue_master/data/models/hunt.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sound/flutter_sound.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:latlong2/latlong.dart'; // NEUER IMPORT
+import 'package:latlong2/latlong2.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
 
-import 'package:clue_master/core/services/clue_service.dart';
+import 'package:clue_master/core/services/ai_service.dart';
 import 'package:clue_master/data/models/clue.dart';
 import 'package:clue_master/data/models/item.dart';
+import 'package:clue_master/data/repositories/hunt_repository.dart';
 import 'widgets/clue_content_section.dart';
 import 'widgets/clue_riddle_section.dart';
-import 'widgets/map_picker_screen.dart'; // NEUER IMPORT
+import 'widgets/map_picker_screen.dart';
 
 class AdminEditorScreen extends StatefulWidget {
-  // ... ( bleibt unverändert )
   final Hunt hunt;
   final String? codeToEdit;
   final Clue? existingClue;
@@ -40,11 +40,11 @@ class AdminEditorScreen extends StatefulWidget {
 
 class _AdminEditorScreenState extends State<AdminEditorScreen>
     with SingleTickerProviderStateMixin {
-  // ... (Alle State-Variablen und Controller bleiben unverändert)
   final _formKey = GlobalKey<FormState>();
   final _imagePicker = ImagePicker();
   final _uuid = const Uuid();
-  final _clueService = ClueService();
+  final _huntRepository = HuntRepository();
+  final _aiService = AiService(); // NEU
 
   final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
   bool _isRecorderInitialized = false;
@@ -57,6 +57,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   
   final _nameController = TextEditingController();
   final _codeController = TextEditingController();
+  // ... (restliche Controller bleiben unverändert) ...
   final _nextClueCodeController = TextEditingController();
   bool _autoTriggerNextClue = true;
   String _type = 'text';
@@ -92,7 +93,42 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   List<ItemInteraction> _itemInteractions = [];
   List<PathStep> _pathSteps = [];
 
-  // NEUE METHODE zum Öffnen des Map Pickers für GPS-Rätsel
+  // (Alle Methoden von _pickLocationOnMap bis _showInteractionEditorDialog bleiben unverändert)
+  // ...
+  
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+
+    _initializeRecorder();
+    _loadAllItems();
+    if (widget.existingClue != null) {
+      _populateFieldsFromClue(widget.existingClue!);
+    }
+  }
+
+    Future<void> _loadAllItems() async {
+    setState(() => _isLoadingItems = true);
+    final globalItems = await _huntRepository.loadGlobalItems();
+    final huntItems = widget.hunt.items.values.toList();
+    
+    final allItemsMap = { for (var item in huntItems) item.id : item };
+    for (var gItem in globalItems) {
+      allItemsMap.putIfAbsent(gItem.id, () => gItem);
+    }
+
+    if (mounted) {
+      setState(() {
+        _allItems = allItemsMap.values.toList();
+        _isLoadingItems = false;
+      });
+    }
+  }
+  
+  // (Alle anderen Methoden hier einfügen, sie bleiben unverändert)
+  
+  // ... (Hier der unveränderte Code für die Methoden von _pickLocationOnMap bis _buildSectionHeader)
   Future<void> _pickLocationOnMap() async {
     final initialLat = double.tryParse(_latitudeController.text);
     final initialLon = double.tryParse(_longitudeController.text);
@@ -104,7 +140,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           initialPoint: (initialLat != null && initialLon != null)
               ? LatLng(initialLat, initialLon)
               : null,
-          initialRadius: null, // Kein Radius für GPS-Rätsel
+          initialRadius: null,
         ),
       ),
     );
@@ -114,19 +150,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         _latitudeController.text = result.point.latitude.toStringAsFixed(6);
         _longitudeController.text = result.point.longitude.toStringAsFixed(6);
       });
-    }
-  }
-
-  // ... (Alle anderen Methoden wie initState, dispose, _save etc. bleiben unverändert)
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-
-    _initializeRecorder();
-    _loadAllItems();
-    if (widget.existingClue != null) {
-      _populateFieldsFromClue(widget.existingClue!);
     }
   }
 
@@ -222,24 +245,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _decisionCode3Controller.dispose();
     _decisionCode4Controller.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadAllItems() async {
-    setState(() => _isLoadingItems = true);
-    final globalItems = await _clueService.loadGlobalItems();
-    final huntItems = widget.hunt.items.values.toList();
-    
-    final allItemsMap = { for (var item in huntItems) item.id : item };
-    for (var gItem in globalItems) {
-      allItemsMap.putIfAbsent(gItem.id, () => gItem);
-    }
-
-    if (mounted) {
-      setState(() {
-        _allItems = allItemsMap.values.toList();
-        _isLoadingItems = false;
-      });
-    }
   }
   
   void _save() {
@@ -386,7 +391,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   @override
   Widget build(BuildContext context) {
-    // ... (build Methode bleibt gleich, aber im "Rätsel"-Tab wird die neue Methode übergeben)
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.codeToEdit != null ? 'Station bearbeiten' : 'Neue Station'),
@@ -489,8 +493,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         ),
         if (_isRiddle)
           ClueRiddleSection(
-            // ... (Alle bisherigen Parameter bleiben gleich)
-            // NEU: Die neue Methode wird hier an das Widget übergeben
             onPickLocationOnMap: _pickLocationOnMap, 
             questionController: _questionController,
             answerController: _answerController,
@@ -528,7 +530,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       ],
     );
   }
-  // ... (Der Rest der Datei bleibt unverändert)
   Widget _buildLogicTab() {
     return ListView(
       padding: const EdgeInsets.all(16),

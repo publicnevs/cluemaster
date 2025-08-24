@@ -3,9 +3,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
-import '../../core/services/clue_service.dart';
+import '../../core/services/ai_service.dart';
 import '../../data/models/hunt.dart';
 import '../../core/services/api_keys.dart';
+import '../../data/repositories/hunt_repository.dart';
 
 class AdminAiGeneratorScreen extends StatefulWidget {
   const AdminAiGeneratorScreen({super.key});
@@ -16,7 +17,8 @@ class AdminAiGeneratorScreen extends StatefulWidget {
 
 class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _clueService = ClueService();
+  final _aiService = AiService();
+  final _huntRepository = HuntRepository();
 
   // Controller für die Felder
   final _themaController = TextEditingController();
@@ -24,19 +26,19 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
   final _elementeController = TextEditingController();
   String _selectedStimmung = 'Spannend';
   double _stationenAnzahl = 5;
-  String _selectedAgeGroup = 'Jugendliche (10-14)'; // NEU
+  String _selectedAgeGroup = 'Jugendliche (10-14)';
 
   bool _isLoading = false;
   String? _errorMessage;
 
   final List<String> _stimmungen = ['Spannend', 'Humorvoll', 'Mysteriös', 'Action-geladen', 'Märchenhaft', 'Gruselig'];
-  final List<String> _ageGroups = ['Kinder (6-9)', 'Jugendliche (10-14)', 'Erwachsene (15+)']; // NEU
+  final List<String> _ageGroups = ['Kinder (6-9)', 'Jugendliche (10-14)', 'Erwachsene (15+)'];
 
   Future<void> _generateMission() async {
     if (!_formKey.currentState!.validate()) return;
     
-    if (geminiApiKey == "DEIN_GEMINI_API_KEY" || geminiApiKey.isEmpty) {
-      setState(() => _errorMessage = 'Bitte füge deinen Gemini API Key in die Datei "lib/core/services/api_keys.dart" ein.');
+    if (geminiApiKey.isEmpty) {
+      setState(() => _errorMessage = 'Bitte füge deinen Gemini API Key in die Datei ".env" ein.');
       return;
     }
 
@@ -46,19 +48,18 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
     });
 
     try {
-      final model = GenerativeModel(model: 'gemini-1.5-flash-latest', apiKey: geminiApiKey);
       final fullPrompt = _buildFullPrompt();
-      final response = await model.generateContent([Content.text(fullPrompt)]);
+      final responseText = await _aiService.generateMissionWithAi(fullPrompt);
 
-      if (response.text == null) {
+      if (responseText == null) {
         throw Exception('Die KI hat keine gültige Antwort geliefert.');
       }
 
-      String jsonString = response.text!.replaceAll('```json', '').replaceAll('```', '').trim();
+      String jsonString = responseText.replaceAll('```json', '').replaceAll('```', '').trim();
       final jsonResponse = jsonDecode(jsonString);
       final generatedHunt = Hunt.fromJson(jsonResponse);
 
-      final allHunts = await _clueService.loadHunts();
+      final allHunts = await _huntRepository.loadHunts();
       
       String finalName = generatedHunt.name;
       int counter = 1;
@@ -78,7 +79,7 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
       );
 
       allHunts.add(huntToSave);
-      await _clueService.saveHunts(allHunts);
+      await _huntRepository.saveHunts(allHunts);
 
       if (mounted) {
         Navigator.pop(context, true);
@@ -296,4 +297,3 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
     );
   }
 }
-//.

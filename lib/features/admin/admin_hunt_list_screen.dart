@@ -2,8 +2,9 @@
 
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
-import '../../core/services/clue_service.dart';
+import '../../core/services/import_export_service.dart';
 import '../../data/models/hunt.dart';
+import '../../data/repositories/hunt_repository.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
 import 'admin_hunt_settings_screen.dart';
@@ -18,7 +19,8 @@ class AdminHuntListScreen extends StatefulWidget {
 }
 
 class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
-  final ClueService _clueService = ClueService();
+  final _huntRepository = HuntRepository();
+  final _importExportService = ImportExportService();
   List<Hunt> _hunts = [];
 
   @override
@@ -28,7 +30,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
   }
 
   Future<void> _loadHunts() async {
-    final loadedHunts = await _clueService.loadHunts();
+    final loadedHunts = await _huntRepository.loadHunts();
     if (mounted) {
       setState(() => _hunts = loadedHunts);
     }
@@ -81,13 +83,13 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
 
     if (confirm == true) {
       _hunts.removeWhere((hunt) => hunt.name == huntToDelete.name);
-      await _clueService.saveHunts(_hunts);
+      await _huntRepository.saveHunts(_hunts);
       _loadHunts();
     }
   }
 
   Future<void> _importHunt() async {
-    final result = await _clueService.importHunt();
+    final result = await _importExportService.importHunt();
     if (!mounted) return;
 
     if (result == null) {
@@ -141,7 +143,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     );
 
     try {
-      await _clueService.exportHunt(hunt, context);
+      await _importExportService.exportHunt(hunt, context);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -295,7 +297,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
             ),
           ],
           child: FloatingActionButton.extended(
-            onPressed: null, // Wird durch PopupMenuButton gesteuert
+            onPressed: null,
             label: const Text('Hinzufügen'),
             icon: const Icon(Icons.add),
           ),

@@ -7,15 +7,15 @@ import 'package:clue_master/features/shared/game_header.dart';
 import 'package:clue_master/features/shared/qr_scanner_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart'; // NEUER IMPORT
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:pinput/pinput.dart';
 import 'package:vibration/vibration.dart';
 
-import '../../core/services/clue_service.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
+import '../../data/repositories/hunt_repository.dart';
 import '../clue/clue_detail_screen.dart';
 import '../../main.dart';
 
@@ -51,7 +51,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with RouteAware {
   final TextEditingController _codeController = TextEditingController();
   final FocusNode _codeFocusNode = FocusNode();
-  final ClueService _clueService = ClueService();
+  final _huntRepository = HuntRepository();
   final SoundService _soundService = SoundService();
 
   late Hunt _currentHunt;
@@ -123,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   }
 
   Future<void> _refreshHuntData() async {
-    final allHunts = await _clueService.loadHunts();
+    final allHunts = await _huntRepository.loadHunts();
     if (!mounted) return;
     final updatedHunt = allHunts.firstWhere((h) => h.name == widget.hunt.name,
         orElse: () => _currentHunt);
@@ -150,16 +150,16 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   }
 
   Future<void> _saveCurrentState() async {
-    final allHunts = await _clueService.loadHunts();
+    final allHunts = await _huntRepository.loadHunts();
     final index = allHunts.indexWhere((h) => h.name == _currentHunt.name);
     if (index != -1) {
       allHunts[index] = _currentHunt;
-      await _clueService.saveHunts(allHunts);
+      await _huntRepository.saveHunts(allHunts);
     }
 
-    final allProgress = await _clueService.loadOngoingProgress();
+    final allProgress = await _huntRepository.loadOngoingProgress();
     allProgress[_huntProgress.huntName] = _huntProgress;
-    await _clueService.saveOngoingProgress(allProgress);
+    await _huntRepository.saveOngoingProgress(allProgress);
   }
 
   Future<void> _startDistanceAndGeofenceTracking() async {
@@ -238,7 +238,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               builder: (context) => AlertDialog(
                 title: const Text('Nachricht entdeckt!'),
                 content: SingleChildScrollView(
-                  // GEÄNDERT: Markdown anstelle von Column
                   child: MarkdownBody(
                     data: trigger.message + (rewardMessage != null ? '\n\n$rewardMessage' : ''),
                   ),
