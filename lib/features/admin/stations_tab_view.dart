@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/models/clue.dart';
 import 'state/hunt_provider.dart';
-import 'admin_editor_screen.dart';
+import 'package:clue_master/features/admin/admin_editor_screen.dart';
 import 'state/clue_editor_model.dart';
 import 'widgets/station_card.dart';
 
@@ -30,9 +30,9 @@ class StationsTabView extends StatelessWidget {
 
           if (clue == null) {
             return Card(
-                key: ValueKey(code),
                 child: ListTile(
-                    title: Text('Fehler: Station $code nicht gefunden!')));
+                    title: Text('Fehler: Station $code nicht gefunden!')),
+                key: ValueKey(code));
           }
 
           final isFixed =

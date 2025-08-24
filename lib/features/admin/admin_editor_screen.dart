@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
+import 'state/hunt_provider.dart';
 import 'services/editor_media_service.dart';
 import 'package:clue_master/data/models/clue.dart';
 import 'package:clue_master/data/models/item.dart';
@@ -46,21 +47,31 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   bool _isLoadingItems = true;
   late TabController _tabController;
 
+  late TextEditingController _targetTimeController;
+  late bool _allowRiddleSkips;
+  late List<String> _selectedStartingItemIds;
+
   bool _isRecording = false;
   bool _isFetchingLocation = false;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _mediaService.initializeRecorder();
     _loadAllItems();
+
+    _targetTimeController = TextEditingController(
+        text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
+    _allowRiddleSkips = widget.hunt.allowRiddleSkips;
+    _selectedStartingItemIds = List.from(widget.hunt.startingItemIds);
   }
 
   @override
   void dispose() {
     _tabController.dispose();
     _mediaService.dispose();
+    _targetTimeController.dispose();
     super.dispose();
   }
 
@@ -169,6 +180,17 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
 
+  void _updateHuntSettings(HuntProvider huntProvider) {
+    huntProvider.updateHuntSettings(
+      huntProvider.hunt.name,
+      huntProvider.hunt.briefingText,
+      huntProvider.hunt.briefingImageUrl,
+      int.tryParse(_targetTimeController.text),
+      _allowRiddleSkips,
+      _selectedStartingItemIds,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<ClueEditorModel>(
@@ -176,6 +198,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         final nameController = TextEditingController(text: editorModel.clue.name ?? '');
         final codeController = TextEditingController(text: editorModel.clue.code);
         final nextClueCodeController = TextEditingController(text: editorModel.clue.nextClueCode ?? '');
+
+        final huntProvider = Provider.of<HuntProvider>(context, listen: false);
 
         return Scaffold(
           appBar: AppBar(
@@ -239,6 +263,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                           Tab(icon: Icon(Icons.wysiwyg_outlined), text: 'Inhalt'),
                           Tab(icon: Icon(Icons.extension_outlined), text: 'Rätsel'),
                           Tab(icon: Icon(Icons.alt_route_outlined), text: 'Logik'),
+                          Tab(icon: Icon(Icons.settings), text: 'Mission'),
                         ],
                       ),
                       Expanded(
@@ -259,7 +284,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 _buildRequiredItemDropdown(editorModel),
                               ],
                             ),
-                            // ClueRiddleSection wird im nächsten Schritt angepasst
                             ClueRiddleSection(
                               model: editorModel,
                               availableItems: _allItems,
@@ -279,6 +303,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 editorModel.updateItemInteractions(updatedInteractions);
                               },
                             ),
+                            _buildMissionSettingsSection(huntProvider),
                           ],
                         ),
                       ),
@@ -287,6 +312,96 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                 ),
         );
       },
+    );
+  }
+
+  Widget _buildMissionSettingsSection(HuntProvider huntProvider) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        TextFormField(
+          controller: _targetTimeController,
+          decoration: const InputDecoration(
+            labelText: 'Zielzeit in Minuten (optional)',
+            hintText: 'z.B. 60',
+          ),
+          keyboardType: TextInputType.number,
+          onChanged: (value) {
+            _updateHuntSettings(huntProvider);
+          },
+        ),
+        const SizedBox(height: 16),
+        CheckboxListTile(
+          title: const Text('Rätsel überspringbar machen'),
+          value: _allowRiddleSkips,
+          onChanged: (value) {
+            setState(() {
+              _allowRiddleSkips = value ?? false;
+            });
+            _updateHuntSettings(huntProvider);
+          },
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+        ),
+        const SizedBox(height: 16),
+        _buildStartingItemsSection(huntProvider),
+      ],
+    );
+  }
+
+  Widget _buildStartingItemsSection(HuntProvider huntProvider) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Start-Items im Inventar:', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8.0,
+          runSpacing: 4.0,
+          children: _selectedStartingItemIds.map((itemId) {
+            final item = _allItems.firstWhere(
+              (element) => element.id == itemId,
+              orElse: () => const Item(
+                id: 'unknown',
+                name: 'Unbekanntes Item',
+                thumbnailPath: '',
+                contentType: ItemContentType.text,
+                content: '',
+              ),
+            );
+            return Chip(
+              label: Text(item.name),
+              onDeleted: () {
+                setState(() {
+                  _selectedStartingItemIds.remove(itemId);
+                });
+                _updateHuntSettings(huntProvider);
+              },
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 8),
+        ElevatedButton(
+          onPressed: () async {
+            final List<String>? result = await showDialog<List<String>>(
+              context: context,
+              builder: (context) {
+                return MultiSelectDialog(
+                  allItems: _allItems,
+                  initialSelection: _selectedStartingItemIds,
+                );
+              },
+            );
+            if (result != null) {
+              setState(() {
+                _selectedStartingItemIds = result;
+              });
+              _updateHuntSettings(huntProvider);
+            }
+          },
+          child: const Text('Start-Items auswählen'),
+        ),
+      ],
     );
   }
 
@@ -395,5 +510,70 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       }
       model.updateItemInteractions(currentInteractions);
     }
+  }
+}
+
+class MultiSelectDialog extends StatefulWidget {
+  final List<Item> allItems;
+  final List<String> initialSelection;
+
+  const MultiSelectDialog({
+    super.key,
+    required this.allItems,
+    required this.initialSelection,
+  });
+
+  @override
+  State<MultiSelectDialog> createState() => _MultiSelectDialogState();
+}
+
+class _MultiSelectDialogState extends State<MultiSelectDialog> {
+  late List<String> _selectedItems;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedItems = List.from(widget.initialSelection);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Start-Items auswählen'),
+      content: SingleChildScrollView(
+        child: ListBody(
+          children: widget.allItems.map((item) {
+            final isSelected = _selectedItems.contains(item.id);
+            return CheckboxListTile(
+              value: isSelected,
+              title: Text(item.name),
+              onChanged: (bool? selected) {
+                setState(() {
+                  if (selected != null && selected) {
+                    _selectedItems.add(item.id);
+                  } else {
+                    _selectedItems.remove(item.id);
+                  }
+                });
+              },
+            );
+          }).toList(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            Navigator.pop(context);
+          },
+          child: const Text('Abbrechen'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            Navigator.pop(context, _selectedItems);
+          },
+          child: const Text('Auswählen'),
+        ),
+      ],
+    );
   }
 }

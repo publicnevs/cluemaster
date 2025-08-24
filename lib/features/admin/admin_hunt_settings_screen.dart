@@ -64,6 +64,9 @@ class AdminHuntSettingsScreen extends StatelessWidget {
           nameController.text,
           briefingTextController.text,
           briefingImagePathNotifier.value,
+          hunt.targetTimeInMinutes,
+          hunt.allowRiddleSkips,
+          hunt.startingItemIds,
         );
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

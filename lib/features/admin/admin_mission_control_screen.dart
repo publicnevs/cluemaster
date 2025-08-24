@@ -3,11 +3,12 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
 import 'package:provider/provider.dart';
+import 'package:vector_math/vector_math_64.dart' as math hide Colors;
 
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import 'state/hunt_provider.dart';
-import 'admin_editor_screen.dart';
+import 'package:clue_master/features/admin/admin_editor_screen.dart';
 import 'state/clue_editor_model.dart';
 
 // Kompakte Layout-Konstanten
@@ -125,8 +126,8 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
         contentBounds.top * scale;
 
     _transformationController.value = Matrix4.identity()
-      ..translate(translateX, translateY)
-      ..scale(scale);
+      ..setTranslation(math.Vector3(translateX, translateY, 0.0))
+      ..scale(scale, scale, scale);
   }
 
   @override
@@ -156,7 +157,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withAlpha((255 * 0.05).round()),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [

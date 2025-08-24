@@ -196,20 +196,27 @@ class HuntProvider with ChangeNotifier {
     saveChanges();
   }
 
-  Future<void> updateHuntSettings(String newName, String? briefingText, String? briefingImagePath) async {
+  Future<void> updateHuntSettings(
+    String newName,
+    String? briefingText,
+    String? briefingImagePath,
+    int? newTargetTimeInMinutes,
+    bool? newAllowRiddleSkips,
+    List<String>? newStartingItemIds,
+  ) async {
     _hunt = Hunt(
       name: newName,
       briefingText: briefingText,
       briefingImageUrl: briefingImagePath,
       clues: _hunt.clues,
       items: _hunt.items,
-      startingItemIds: _hunt.startingItemIds,
+      startingItemIds: newStartingItemIds ?? _hunt.startingItemIds,
       geofenceTriggers: _hunt.geofenceTriggers,
       clueOrder: _hunt.clueOrder,
-      allowRiddleSkips: _hunt.allowRiddleSkips,
+      allowRiddleSkips: newAllowRiddleSkips ?? _hunt.allowRiddleSkips,
       primaryColorHex: _hunt.primaryColorHex,
       fontFamily: _hunt.fontFamily,
-      targetTimeInMinutes: _hunt.targetTimeInMinutes,
+      targetTimeInMinutes: newTargetTimeInMinutes ?? _hunt.targetTimeInMinutes,
     );
     await saveChanges();
   }

@@ -39,7 +39,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
   }
 
   Future<void> _navigateToNewHunt() async {
-    final huntProvider = Provider.of<HuntProvider>(context, listen: false);
+    print('[_navigateToNewHunt] - Start');
     final nameController = TextEditingController();
     final newHuntName = await showDialog<String>(
       context: context,
@@ -51,13 +51,19 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () {
+              print('[_navigateToNewHunt] - Dialog: Abbrechen pressed');
+              Navigator.pop(context);
+            },
             child: const Text('Abbrechen'),
           ),
           TextButton(
             onPressed: () {
               if (nameController.text.isNotEmpty) {
+                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with name: ${nameController.text}');
                 Navigator.pop(context, nameController.text);
+              } else {
+                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with empty name');
               }
             },
             child: const Text('Erstellen'),
@@ -66,13 +72,43 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
       ),
     );
 
+    print('[_navigateToNewHunt] - newHuntName: $newHuntName');
+
     if (newHuntName != null) {
-      final newHunt = await huntProvider.createNewHunt(newHuntName);
+      final newHuntProvider = HuntProvider(); // Create a new instance
+      print('[_navigateToNewHunt] - Calling createNewHunt on new provider');
+      final newHunt = await newHuntProvider.createNewHunt(newHuntName);
+      newHuntProvider.loadHunt(newHunt); // Load the newly created hunt into the provider
+      print('[_navigateToNewHunt] - createNewHunt returned: ${newHunt.name}');
       if (mounted) {
-        _navigateToDashboard(newHunt);
+        print('[_navigateToNewHunt] - Navigating to Dashboard with new provider');
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChangeNotifierProvider.value(
+              value: newHuntProvider,
+              child: AdminDashboardScreen(hunt: newHunt),
+            ),
+          ),
+        ).then((_) => _loadHunts());
+      } else {
+        print('[_navigateToNewHunt] - Widget not mounted, cannot navigate');
       }
+    } else {
+      print('[_navigateToNewHunt] - newHuntName is null, user cancelled or entered empty name');
     }
+    print('[_navigateToNewHunt] - End');
   }
+
+  // Removed _navigateToDashboard as it's now inlined for new hunt creation
+  // void _navigateToDashboard(Hunt hunt) {
+  //   Navigator.push(
+  //     context,
+  //     MaterialPageRoute(
+  //       builder: (_) => AdminDashboardScreen(hunt: hunt),
+  //     ),
+  //   ).then((_) => _loadHunts());
+  // }
 
   void _navigateToDashboard(Hunt hunt) {
     Navigator.push(

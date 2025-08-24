@@ -70,18 +70,22 @@ class Hunt {
 
   Hunt({
     required this.name,
-    this.clues = const {},
     this.briefingText,
     this.briefingImageUrl,
     this.targetTimeInMinutes,
-    this.items = const {},
-    this.startingItemIds = const [],
-    this.geofenceTriggers = const [],
-    this.clueOrder = const [],
+    Map<String, Clue>? clues,
+    Map<String, Item>? items,
+    List<String>? startingItemIds,
+    List<GeofenceTrigger>? geofenceTriggers,
+    List<String>? clueOrder,
     this.primaryColorHex,
     this.fontFamily,
-    this.allowRiddleSkips = false, // HINZUGEFÜGT: Standardmäßig deaktiviert
-  });
+    this.allowRiddleSkips = false,
+  })  : clues = clues ?? {},
+        items = items ?? {},
+        startingItemIds = startingItemIds ?? [],
+        geofenceTriggers = geofenceTriggers ?? [],
+        clueOrder = clueOrder ?? [];
 
   factory Hunt.fromJson(Map<String, dynamic> json) {
     final cluesData = json['clues'] as Map<String, dynamic>;
