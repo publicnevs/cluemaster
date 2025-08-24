@@ -30,7 +30,6 @@ class _StationsTabViewState extends State<StationsTabView> {
   final _huntRepository = HuntRepository();
 
   // State for validation
-  Set<String> _duplicateCodes = {};
   Set<String> _deadEndCodes = {};
   Set<String> _unreachableCodes = {};
 
@@ -38,30 +37,62 @@ class _StationsTabViewState extends State<StationsTabView> {
   void initState() {
     super.initState();
     _currentHunt = widget.hunt;
+    // Initialisiere die Reihenfolge, falls sie leer oder inkonsistent ist
+    _ensureClueOrder();
     _validateStations();
   }
 
-  // When the parent dashboard refreshes the hunt, update this widget's state
   @override
   void didUpdateWidget(covariant StationsTabView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.hunt != oldWidget.hunt) {
       setState(() {
         _currentHunt = widget.hunt;
+        _ensureClueOrder();
         _validateStations();
       });
     }
   }
 
-  /// Analyzes all stations and updates the validation sets.
+  void _ensureClueOrder() {
+    final clueKeys = _currentHunt.clues.keys.toSet();
+    final orderKeys = _currentHunt.clueOrder.toSet();
+
+    // Wenn die Reihenfolge nicht mit den tatsächlichen Stationen übereinstimmt, neu generieren
+    if (clueKeys.length != orderKeys.length || !clueKeys.containsAll(orderKeys)) {
+      final sortedKeys = clueKeys.toList()
+        ..sort((a, b) {
+          if (a.toUpperCase() == 'STARTX') return -1;
+          if (b.toUpperCase() == 'STARTX') return 1;
+          if (a.toUpperCase() == 'FINALE') return 1;
+          if (b.toUpperCase() == 'FINALE') return -1;
+          return a.compareTo(b);
+        });
+      
+      // Stelle sicher, dass STARTX und FINALE existieren und an den richtigen Stellen sind
+      final hasStart = sortedKeys.any((k) => k.toUpperCase() == 'STARTX');
+      final hasFinale = sortedKeys.any((k) => k.toUpperCase() == 'FINALE');
+
+      if(hasStart) {
+        sortedKeys.removeWhere((k) => k.toUpperCase() == 'STARTX');
+        sortedKeys.insert(0, 'STARTX');
+      }
+       if(hasFinale) {
+        sortedKeys.removeWhere((k) => k.toUpperCase() == 'FINALE');
+        sortedKeys.add('FINALE');
+      }
+
+      _currentHunt.clueOrder.clear();
+      _currentHunt.clueOrder.addAll(sortedKeys);
+    }
+  }
+
   void _validateStations() {
     final clues = _currentHunt.clues;
     final allCodes = clues.keys.toList();
-    final codeCounts = <String, int>{};
     final allTargets = <String>{};
 
     for (var code in allCodes) {
-      codeCounts[code] = (codeCounts[code] ?? 0) + 1;
       final clue = clues[code]!;
       if (clue.nextClueCode != null && clue.nextClueCode!.isNotEmpty) {
         allTargets.add(clue.nextClueCode!);
@@ -72,11 +103,6 @@ class _StationsTabViewState extends State<StationsTabView> {
     }
 
     setState(() {
-      _duplicateCodes = codeCounts.entries
-          .where((e) => e.value > 1)
-          .map((e) => e.key)
-          .toSet();
-
       _deadEndCodes = allCodes.where((code) {
         final clue = clues[code]!;
         final hasNoTarget = (clue.nextClueCode == null || clue.nextClueCode!.isEmpty) &&
@@ -85,39 +111,43 @@ class _StationsTabViewState extends State<StationsTabView> {
       }).toSet();
 
       _unreachableCodes = allCodes
-          .where((code) => !allTargets.contains(code) && code != 'STARTX')
+          .where((code) => !allTargets.contains(code) && code.toUpperCase() != 'STARTX')
           .toSet();
     });
   }
 
-  /// Saves the entire hunt object to the repository.
   Future<void> _saveChanges() async {
     final allHunts = await _huntRepository.loadHunts();
     final index = allHunts.indexWhere((h) => h.name == _currentHunt.name);
     if (index != -1) {
-      allHunts[index] = _currentHunt;
+      // Stelle sicher, dass das Hunt-Objekt mit der aktualisierten clueOrder gespeichert wird
+      final huntToSave = Hunt.fromJson(_currentHunt.toJson());
+      huntToSave.clueOrder.clear();
+      huntToSave.clueOrder.addAll(_currentHunt.clueOrder);
+      allHunts[index] = huntToSave;
+
       await _huntRepository.saveHunts(allHunts);
     }
     _validateStations();
-    widget.onHuntUpdated(); // Notify dashboard to refresh itself and other tabs
+    widget.onHuntUpdated();
   }
 
-  /// Adds a new station with a unique code.
-  void _addNewStation() {
+  void _addNewStationToEnd() {
+    // Fügt vor der FINALE-Station ein, falls vorhanden
+    final finaleIndex = _currentHunt.clueOrder.indexWhere((c) => c.toUpperCase() == 'FINALE');
+    _insertNewStation(finaleIndex != -1 ? finaleIndex : _currentHunt.clueOrder.length);
+  }
+
+  void _insertNewStation(int index) {
     final newCode = CodeGeneratorService.generateUniqueCode(_currentHunt.clues.keys.toList());
-    final newClue = Clue(
-      code: newCode,
-      name: 'Neue Station',
-      type: 'text',
-      content: 'Dies ist eine neue Station.',
-    );
+    final newClue = Clue(code: newCode, name: 'Neue Station', type: 'text', content: 'Inhalt...');
     setState(() {
       _currentHunt.clues[newCode] = newClue;
+      _currentHunt.clueOrder.insert(index, newCode);
     });
     _saveChanges();
   }
 
-  /// Deletes a station after confirmation.
   void _deleteStation(String code) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -133,31 +163,43 @@ class _StationsTabViewState extends State<StationsTabView> {
     if (confirm == true) {
       setState(() {
         _currentHunt.clues.remove(code);
+        _currentHunt.clueOrder.remove(code);
       });
       _saveChanges();
     }
   }
 
-  /// Duplicates a station with a new unique code.
   void _duplicateStation(Clue clueToDuplicate) {
     final newCode = CodeGeneratorService.generateUniqueCode(_currentHunt.clues.keys.toList());
     final clueJson = clueToDuplicate.toJson();
-
-    // Modify the JSON map before creating the new Clue object
     clueJson['name'] = '${clueToDuplicate.name ?? clueToDuplicate.code} (Kopie)';
-    clueJson['solved'] = false;
-    clueJson['hasBeenViewed'] = false;
-    clueJson['viewedTimestamp'] = null;
-
     final newClue = Clue.fromJson(newCode, clueJson);
     
     setState(() {
+      final originalIndex = _currentHunt.clueOrder.indexOf(clueToDuplicate.code);
       _currentHunt.clues[newCode] = newClue;
+      _currentHunt.clueOrder.insert(originalIndex + 1, newCode);
     });
     _saveChanges();
   }
-
-  /// Opens the detailed editor screen for a specific station.
+  
+  void _onReorder(int oldIndex, int newIndex) {
+    // STARTX (Index 0) und FINALE (letzter Index) sind fixiert
+    final finalIndex = _currentHunt.clueOrder.length - 1;
+    if (oldIndex == 0 || oldIndex == finalIndex) return;
+    // Verhindern, dass etwas an die erste oder nach der letzten Position verschoben wird
+    if (newIndex == 0 || newIndex > finalIndex) return;
+    
+    setState(() {
+      if (newIndex > oldIndex) {
+        newIndex -= 1;
+      }
+      final item = _currentHunt.clueOrder.removeAt(oldIndex);
+      _currentHunt.clueOrder.insert(newIndex, item);
+    });
+    _saveChanges();
+  }
+  
   void _openEditor(String code) async {
      final result = await Navigator.push<Map<String, Clue>>(
       context,
@@ -176,9 +218,14 @@ class _StationsTabViewState extends State<StationsTabView> {
 
     if (result != null && mounted) {
       final updatedClues = Map<String, Clue>.from(_currentHunt.clues);
-      // If the code was changed in the editor, remove the old entry
-      if (result.keys.first != code) {
+      final newCode = result.keys.first;
+
+      if (newCode != code) {
         updatedClues.remove(code);
+        final index = _currentHunt.clueOrder.indexOf(code);
+        if(index != -1) {
+          _currentHunt.clueOrder[index] = newCode;
+        }
       }
       updatedClues.addAll(result);
       setState(() {
@@ -188,59 +235,75 @@ class _StationsTabViewState extends State<StationsTabView> {
     }
   }
 
+  Widget _buildInsertStationButton(int index) {
+    return Center(
+      child: IconButton(
+        icon: const Icon(Icons.add_circle_outline, color: Colors.amber, size: 28),
+        tooltip: 'Neue Station hier einfügen',
+        onPressed: () => _insertNewStation(index),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Define a consistent order for the stations
-    final stationOrder = ['STARTX', ..._currentHunt.clues.keys.where((k) => k != 'STARTX' && k != 'FINALE').toList()..sort(), 'FINALE'];
-    final availableClues = stationOrder.where((code) => _currentHunt.clues.containsKey(code)).toList();
-
     return Scaffold(
-      body: ListView.builder(
+      body: ReorderableListView.builder(
         padding: const EdgeInsets.all(16.0),
-        itemCount: availableClues.length,
+        itemCount: _currentHunt.clueOrder.length,
+        onReorder: _onReorder,
         itemBuilder: (context, index) {
-          final code = availableClues[index];
-          final clue = _currentHunt.clues[code]!;
-          
-          return StationCard(
-            key: ValueKey(clue.code), // Important for state management
-            clue: clue,
-            allClueCodes: _currentHunt.clues.keys.toList(),
-            isDuplicateCode: _duplicateCodes.contains(code),
-            isDeadEnd: _deadEndCodes.contains(code),
-            isUnreachable: _unreachableCodes.contains(code),
-            onNameChanged: (newName) {
-              // CORRECT WAY: Create a new Clue object with the updated name
-              final clueJson = clue.toJson();
-              clueJson['name'] = newName;
-              final updatedClue = Clue.fromJson(clue.code, clueJson);
-              setState(() {
-                _currentHunt.clues[clue.code] = updatedClue;
-              });
-              _saveChanges();
-            },
-            onNextClueChanged: (nextCode) {
-              // CORRECT WAY: Create a new Clue object with the updated nextClueCode
-              final clueJson = clue.toJson();
-              clueJson['nextClueCode'] = nextCode;
-              final updatedClue = Clue.fromJson(clue.code, clueJson);
-              setState(() {
-                _currentHunt.clues[clue.code] = updatedClue;
-              });
-              _saveChanges();
-            },
-            onEdit: () => _openEditor(code),
-            onDuplicate: () => _duplicateStation(clue),
-            onDelete: () => _deleteStation(code),
+          final code = _currentHunt.clueOrder[index];
+          final clue = _currentHunt.clues[code];
+
+          if (clue == null) {
+            // Fallback, falls ein Code in der Order-Liste ist, aber nicht in der Map
+            return Card(key: ValueKey(code), child: ListTile(title: Text('Fehler: Station $code nicht gefunden!')));
+          }
+
+          final isFixed = code.toUpperCase() == 'STARTX' || code.toUpperCase() == 'FINALE';
+
+          return Column(
+            key: ValueKey(code), // Wichtig für ReorderableListView
+            children: [
+              // Zeige den Einfüge-Button nur zwischen den Karten und nicht vor der ersten
+              if(index > 0)
+                _buildInsertStationButton(index),
+
+              StationCard(
+                clue: clue,
+                allClueCodes: _currentHunt.clues.keys.toList(),
+                isDuplicateCode: false,
+                isDeadEnd: _deadEndCodes.contains(code),
+                isUnreachable: _unreachableCodes.contains(code),
+                canDrag: !isFixed,
+                onNameChanged: (newName) {
+                    final clueJson = clue.toJson();
+                    clueJson['name'] = newName;
+                    final updatedClue = Clue.fromJson(clue.code, clueJson);
+                    setState(() => _currentHunt.clues[clue.code] = updatedClue);
+                    _saveChanges();
+                },
+                onNextClueChanged: (nextCode) {
+                    final clueJson = clue.toJson();
+                    clueJson['nextClueCode'] = nextCode;
+                    final updatedClue = Clue.fromJson(clue.code, clueJson);
+                    setState(() => _currentHunt.clues[clue.code] = updatedClue);
+                    _saveChanges();
+                },
+                onEdit: () => _openEditor(code),
+                onDuplicate: () => _duplicateStation(clue),
+                onDelete: () => _deleteStation(code),
+              ),
+            ],
           );
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addNewStation,
+        onPressed: _addNewStationToEnd,
         icon: const Icon(Icons.add),
-        label: const Text('Neue Station'),
+        label: const Text('Station hinzufügen'),
       ),
     );
   }
 }
-//
