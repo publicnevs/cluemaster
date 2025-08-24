@@ -13,13 +13,12 @@ import 'admin_geofence_list_screen.dart';
 import 'admin_item_list_screen.dart';
 import 'state/clue_editor_model.dart';
 
-// Layout-Konstanten
-const double _kNodeWidth = 148.0;
-const double _kNodeHeight = 66.0;
-const double _kHorizontalSpacing = 36.0;
-const double _kVerticalSpacing = 68.0;
-const double _kSectionSpacing = 120.0;
-const EdgeInsets _kBoundary = EdgeInsets.all(2000.0);
+// Kompakte Layout-Konstanten
+const double _kNodeWidth = 140.0;
+const double _kNodeHeight = 60.0;
+const double _kGridSpacingX = 180.0;
+const double _kGridSpacingY = 80.0;
+const double _kPadding = 40.0;
 
 class AdminMissionControlScreen extends StatefulWidget {
   final Hunt hunt;
@@ -51,7 +50,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   }
 
   void _calculateLayout() {
-    final calculator = _HierarchicalLayoutCalculator(hunt: _currentHunt);
+    final calculator = _OptimizedLayoutCalculator(hunt: _currentHunt);
     final result = calculator.calculate();
     
     setState(() {
@@ -59,6 +58,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
       _analysis = result.analysis;
     });
     
+    // Verzögerter Fit-to-Content für bessere Performance
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         final view = context.size;
@@ -140,17 +140,17 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
       maxY = max(maxY, offset.dy + _kNodeHeight);
     });
     
-    return Rect.fromLTRB(minX, minY, maxX, maxY);
+    return Rect.fromLTRB(minX - _kPadding, minY - _kPadding, maxX + _kPadding, maxY + _kPadding);
   }
 
   void _fitToContent(Size viewport) {
     if (_nodePositions.isEmpty || viewport.isEmpty) return;
     
-    final contentBounds = _getContentBounds(_nodePositions).inflate(100.0);
+    final contentBounds = _getContentBounds(_nodePositions);
     
     final scaleX = viewport.width / contentBounds.width;
     final scaleY = viewport.height / contentBounds.height;
-    final scale = min(scaleX, scaleY) * 0.9;
+    final scale = min(scaleX, scaleY) * 0.85; // Etwas mehr Rand
     
     final scaledContentWidth = contentBounds.width * scale;
     final scaledContentHeight = contentBounds.height * scale;
@@ -170,8 +170,8 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
         title: const Text('Missionflow'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.fit_screen),
-            tooltip: 'Auf Inhalt einpassen',
+            icon: const Icon(Icons.center_focus_strong),
+            tooltip: 'Zentrieren',
             onPressed: () {
               final view = context.size;
               if (view != null) {
@@ -186,65 +186,52 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildStatsSection(),
-            const SizedBox(height: 24),
-
-            _buildSectionHeader(context, Icons.alt_route, 'Mission Flow'),
-            _buildFlowChart(),
-            
-            const SizedBox(height: 24),
-            
-            if (_analysis.unreachable.isNotEmpty ||
-                _analysis.sinks.isNotEmpty ||
-                _analysis.sources.isNotEmpty ||
-                _analysis.cycles.isNotEmpty) ...[
-              _buildAnalysisSection(),
-              const SizedBox(height: 24),
-            ],
-            
-            if (_currentHunt.geofenceTriggers.isNotEmpty) ...[
-              _buildGeofenceSection(context),
-              const SizedBox(height: 24),
-            ],
-            
-            if (_currentHunt.items.isNotEmpty) ...[
-              _buildItemsSection(context),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(BuildContext context, IconData icon, String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16.0),
-      child: Row(
+      body: Column(
         children: [
-          Icon(icon, color: Theme.of(context).primaryColor, size: 28),
-          const SizedBox(width: 12),
-          Text(
-            title,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+          // Kompakte Statistik-Leiste
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: Colors.black.withOpacity(0.05),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildCompactStat('Stationen', _analysis.allNodes.length, Colors.blue.shade300),
+                _buildCompactStat('Start', _analysis.startNodes.length, Colors.green.shade300),
+                _buildCompactStat('Finale', _analysis.finalNodes.length, Colors.amber.shade300),
+                if (_analysis.unreachable.isNotEmpty)
+                  _buildCompactStat('Fehler', _analysis.unreachable.length, Colors.red.shade300),
+              ],
+            ),
           ),
+          
+          // Verbesserter Flow Chart
+          Expanded(child: _buildOptimizedFlowChart()),
         ],
       ),
     );
   }
 
-  Widget _buildFlowChart() {
-    final contentBounds = _getContentBounds(_nodePositions);
-    final canvasSize = Size(contentBounds.width, contentBounds.height);
+  Widget _buildCompactStat(String label, int value, Color color) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value.toString(),
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color),
+        ),
+        Text(label, style: const TextStyle(fontSize: 11)),
+      ],
+    );
+  }
 
+  Widget _buildOptimizedFlowChart() {
+    if (_nodePositions.isEmpty) {
+      return const Center(child: Text('Keine Stationen vorhanden.'));
+    }
+
+    final contentBounds = _getContentBounds(_nodePositions);
+    
     return Container(
-      height: 600,
       decoration: BoxDecoration(
         border: Border.all(color: Colors.grey.shade700),
         borderRadius: BorderRadius.circular(8),
@@ -252,244 +239,69 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
       clipBehavior: Clip.antiAlias,
       child: InteractiveViewer(
         transformationController: _transformationController,
-        minScale: 0.1,
-        maxScale: 3.0,
-        boundaryMargin: _kBoundary,
-        child: Stack(
-          children: [
-            Positioned(
-              left: contentBounds.left,
-              top: contentBounds.top,
-              child: SizedBox(
-                width: canvasSize.width,
-                height: canvasSize.height,
-                child: Stack(
-                  children: [
-                    CustomPaint(
-                      size: canvasSize,
-                      painter: _ConnectionPainter(
-                        hunt: _currentHunt,
-                        nodePositions: _nodePositions,
-                        offset: Offset(-contentBounds.left, -contentBounds.top),
-                      ),
-                    ),
-                    ..._nodePositions.entries.map((entry) {
-                      final clue = _currentHunt.clues[entry.key];
-                      if (clue == null) return const SizedBox.shrink();
-                      return Positioned(
-                        left: entry.value.dx - contentBounds.left,
-                        top: entry.value.dy - contentBounds.top,
-                        child: _FlowNode(
-                          clue: clue,
-                          onTap: () => _openEditor(clue.code),
-                        ),
-                      );
-                    }),
-                  ],
+        minScale: 0.2,
+        maxScale: 2.0,
+        constrained: false,
+        child: SizedBox(
+          width: contentBounds.width,
+          height: contentBounds.height,
+          child: Stack(
+            children: [
+              // Connections Layer
+              CustomPaint(
+                size: Size(contentBounds.width, contentBounds.height),
+                painter: _OptimizedConnectionPainter(
+                  hunt: _currentHunt,
+                  nodePositions: _nodePositions,
+                  contentBounds: contentBounds,
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatsSection() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _buildStatItem('Gesamt', _analysis.allNodes.length, Colors.blue.shade300),
-            _buildStatItem('Start', _analysis.startNodes.length, Colors.green.shade300),
-            _buildStatItem('Finale', _analysis.finalNodes.length, Colors.amber.shade300),
-            _buildStatItem('Zyklen', _analysis.cycles.length, Colors.purple.shade300),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatItem(String label, int value, Color color) {
-    return Column(
-      children: [
-        Text(
-          value.toString(),
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: color,
-          ),
-        ),
-        Text(label, style: const TextStyle(fontSize: 12)),
-      ],
-    );
-  }
-
-  Widget _buildAnalysisSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader(context, Icons.analytics_outlined, 'Flow-Analyse'),
-        if (_analysis.unreachable.isNotEmpty) ...[
-          _buildAnalysisCard('Unerreichbare Stationen', _analysis.unreachable, Icons.block, Colors.red.shade400),
-          const SizedBox(height: 8),
-        ],
-        if (_analysis.sinks.isNotEmpty) ...[
-          _buildAnalysisCard('Sackgassen (ohne Ausgang)', _analysis.sinks, Icons.stop_circle_outlined, Colors.orange.shade400),
-          const SizedBox(height: 8),
-        ],
-        if (_analysis.sources.isNotEmpty) ...[
-          _buildAnalysisCard('Zusätzliche Startpunkte', _analysis.sources, Icons.play_circle_outline, Colors.lightGreen.shade400),
-          const SizedBox(height: 8),
-        ],
-        if (_analysis.cycles.isNotEmpty) _buildCyclesCard(),
-      ],
-    );
-  }
-
-  Widget _buildAnalysisCard(String title, List<String> codes, IconData icon, Color color) {
-    return Card(
-      child: ExpansionTile(
-        leading: Icon(icon, color: color),
-        title: Text('$title (${codes.length})'),
-        children: codes.map((code) {
-          final clue = _currentHunt.clues[code];
-          return ListTile(
-            title: Text(clue?.name ?? code),
-            subtitle: Text(code),
-            trailing: const Icon(Icons.edit_note_outlined),
-            onTap: () => _openEditor(code),
-            dense: true,
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildCyclesCard() {
-    return Card(
-      child: ExpansionTile(
-        leading: Icon(Icons.loop, color: Colors.purple.shade400),
-        title: Text('Zyklen erkannt (${_analysis.cycles.length})'),
-        children: _analysis.cycles.map((cycle) {
-          return ListTile(
-            title: Text(cycle.join(' → '), style: const TextStyle(fontFamily: 'monospace')),
-            dense: true,
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildGeofenceSection(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader(context, Icons.location_on_outlined, 'Geofence Trigger'),
-        Card(
-          child: ExpansionTile(
-            leading: const Icon(Icons.location_searching_rounded),
-            title: Text('Trigger (${_currentHunt.geofenceTriggers.length})'),
-            children: [
-              ..._currentHunt.geofenceTriggers.map((trigger) => ListTile(title: Text('ID: ${trigger.id}'), subtitle: Text(trigger.message), dense: true)),
-              TextButton.icon(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AdminGeofenceListScreen(hunt: _currentHunt))).then((_) => _refreshHunt()),
-                icon: const Icon(Icons.edit),
-                label: const Text('Bearbeiten'),
-              ),
+              
+              // Nodes Layer
+              ..._nodePositions.entries.map((entry) {
+                final clue = _currentHunt.clues[entry.key];
+                if (clue == null) return const SizedBox.shrink();
+                
+                return Positioned(
+                  left: entry.value.dx - contentBounds.left,
+                  top: entry.value.dy - contentBounds.top,
+                  child: _OptimizedFlowNode(
+                    clue: clue,
+                    isProblematic: _analysis.unreachable.contains(entry.key),
+                    onTap: () => _openEditor(clue.code),
+                  ),
+                );
+              }),
             ],
           ),
         ),
-      ],
+      ),
     );
-  }
-
-  Widget _buildItemsSection(BuildContext context) {
-    final allItems = _currentHunt.items.values.toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader(context, Icons.inventory_2_outlined, 'Items'),
-        Card(
-          child: ExpansionTile(
-            leading: const Icon(Icons.inventory_2),
-            title: Text('Alle Items (${allItems.length})'),
-            children: [
-              ...allItems.map((item) => ListTile(title: Text(item.name), subtitle: Text('ID: ${item.id}'), trailing: _getItemIcon(item), dense: true)),
-              TextButton.icon(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AdminItemListScreen(hunt: _currentHunt))).then((_) => _refreshHunt()),
-                icon: const Icon(Icons.edit),
-                label: const Text('Bearbeiten'),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _getItemIcon(Item item) {
-    switch (item.itemCategory) {
-      case ItemCategory.REGULAR: return Icon(Icons.inventory, color: Colors.blue.shade300);
-      case ItemCategory.INFO: return Icon(Icons.info_outline, color: Colors.green.shade300);
-      case ItemCategory.INTERACTIVE: return Icon(Icons.construction, color: Colors.orange.shade300);
-    }
   }
 }
 
 // =======================================================================
-// GRAPH ANALYSIS & LAYOUT
+// OPTIMIERTE LAYOUT-BERECHNUNG
 // =======================================================================
 
-class _GraphAnalysis {
-  final Set<String> allNodes;
-  final List<String> startNodes;
-  final List<String> finalNodes;
-  final List<String> connected;
-  final List<String> isolated;
-  final List<String> sources;
-  final List<String> sinks;
-  final List<String> unreachable;
-  final List<List<String>> cycles;
-
-  const _GraphAnalysis({
-    this.allNodes = const {},
-    this.startNodes = const [],
-    this.finalNodes = const [],
-    this.connected = const [],
-    this.isolated = const [],
-    this.sources = const [],
-    this.sinks = const [],
-    this.unreachable = const [],
-    this.cycles = const [],
-  });
-}
-
-class _LayoutResult {
-  final Map<String, Offset> positions;
-  final _GraphAnalysis analysis;
-  const _LayoutResult({required this.positions, required this.analysis});
-}
-
-class _HierarchicalLayoutCalculator {
+class _OptimizedLayoutCalculator {
   final Hunt hunt;
   late final Map<String, Clue> _clues;
   late final Map<String, String> _normalizedNames;
 
-  _HierarchicalLayoutCalculator({required this.hunt}) {
+  _OptimizedLayoutCalculator({required this.hunt}) {
     _clues = hunt.clues;
-    _normalizedNames = { for (var key in _clues.keys) key.toLowerCase(): key };
+    _normalizedNames = {for (var key in _clues.keys) key.toLowerCase(): key};
   }
 
   _LayoutResult calculate() {
-    if (_clues.isEmpty) return const _LayoutResult(positions: {}, analysis: _GraphAnalysis());
+    if (_clues.isEmpty) {
+      return const _LayoutResult(positions: {}, analysis: _GraphAnalysis());
+    }
     
     final graph = _buildGraph();
     final analysis = _analyzeGraph(graph);
-    final positions = _calculatePositions(graph, analysis);
+    final positions = _calculateSimpleGridLayout(graph, analysis);
 
     return _LayoutResult(positions: positions, analysis: analysis);
   }
@@ -499,8 +311,13 @@ class _HierarchicalLayoutCalculator {
     for (final entry in _clues.entries) {
       final fromKey = entry.key;
       final clue = entry.value;
-      final rawTargets = clue.isDecisionRiddle ? clue.decisionNextClueCodes ?? [] : (clue.nextClueCode != null ? [clue.nextClueCode!] : []);
-      outgoing[fromKey] = rawTargets.map((t) => _normalizedNames[t.toLowerCase()]).whereType<String>().toList();
+      final rawTargets = clue.isDecisionRiddle 
+          ? clue.decisionNextClueCodes ?? [] 
+          : (clue.nextClueCode != null ? [clue.nextClueCode!] : []);
+      outgoing[fromKey] = rawTargets
+          .map((t) => _normalizedNames[t.toLowerCase()])
+          .whereType<String>()
+          .toList();
     }
     return outgoing;
   }
@@ -510,6 +327,7 @@ class _HierarchicalLayoutCalculator {
     final inDegree = <String, int>{for (final node in allNodes) node: 0};
     final outDegree = <String, int>{};
 
+    // Berechne In- und Out-Degree
     for (final entry in graph.entries) {
       outDegree[entry.key] = entry.value.length;
       for (final target in entry.value) {
@@ -517,33 +335,26 @@ class _HierarchicalLayoutCalculator {
       }
     }
 
-    final startNodes = allNodes.where((n) => n.toLowerCase().contains('start')).toList();
-    final finalNodes = allNodes.where((n) => _clues[n]?.isFinalClue ?? false).toList();
+    final startNodes = allNodes.where((n) => 
+        n.toLowerCase().contains('start') || (inDegree[n] ?? 0) == 0).toList();
+    final finalNodes = allNodes.where((n) => 
+        _clues[n]?.isFinalClue ?? false).toList();
     
-    final isolated = allNodes.where((n) => (inDegree[n] ?? 0) == 0 && (outDegree[n] ?? 0) == 0).toList();
-    final sources = allNodes.where((n) => (inDegree[n] ?? 0) == 0 && (outDegree[n] ?? 0) > 0 && !startNodes.contains(n)).toList();
-    final sinks = allNodes.where((n) => (outDegree[n] ?? 0) == 0 && (inDegree[n] ?? 0) > 0 && !finalNodes.contains(n)).toList();
-    
+    final unreachable = <String>[];
     final reachable = <String>{};
-    final primaryStartNode = startNodes.isNotEmpty ? startNodes.first : (sources.isNotEmpty ? sources.first : null);
-    if (primaryStartNode != null) {
-      _dfsReachable(primaryStartNode, graph, reachable);
+    
+    // Einfache Erreichbarkeitsanalyse
+    if (startNodes.isNotEmpty) {
+      _dfsReachable(startNodes.first, graph, reachable);
+      unreachable.addAll(allNodes.difference(reachable));
     }
-
-    final connected = reachable.toList();
-    final unreachable = allNodes.difference(reachable).difference(isolated.toSet()).toList();
-    final cycles = _findCycles(graph);
 
     return _GraphAnalysis(
       allNodes: allNodes,
       startNodes: startNodes,
       finalNodes: finalNodes,
-      connected: connected,
-      isolated: isolated,
-      sources: sources,
-      sinks: sinks,
+      connected: reachable.toList(),
       unreachable: unreachable,
-      cycles: cycles,
     );
   }
 
@@ -554,135 +365,103 @@ class _HierarchicalLayoutCalculator {
     }
   }
 
-  List<List<String>> _findCycles(Map<String, List<String>> graph) {
-    final cycles = <List<String>>[];
-    final visiting = <String>{};
-    final visited = <String>{};
-
-    void dfs(String node, List<String> path) {
-      visiting.add(node);
-      path.add(node);
-      for (final neighbor in graph[node] ?? []) {
-        if (visiting.contains(neighbor)) {
-          final cycleStart = path.indexOf(neighbor);
-          cycles.add([...path.sublist(cycleStart), neighbor]);
-        } else if (!visited.contains(neighbor)) {
-          dfs(neighbor, path);
+  // VEREINFACHTES GRID-LAYOUT anstelle der komplexen Hierarchie
+  Map<String, Offset> _calculateSimpleGridLayout(
+    Map<String, List<String>> graph, 
+    _GraphAnalysis analysis
+  ) {
+    final positions = <String, Offset>{};
+    final sortedNodes = <String>[];
+    
+    // 1. Start-Knoten zuerst
+    sortedNodes.addAll(analysis.startNodes);
+    
+    // 2. Verbundene Knoten in BFS-Reihenfolge
+    final visited = Set<String>.from(analysis.startNodes);
+    final queue = List<String>.from(analysis.startNodes);
+    
+    while (queue.isNotEmpty) {
+      final current = queue.removeAt(0);
+      final children = graph[current] ?? [];
+      
+      for (final child in children) {
+        if (!visited.contains(child)) {
+          visited.add(child);
+          queue.add(child);
+          sortedNodes.add(child);
         }
       }
-      path.removeLast();
-      visiting.remove(node);
-      visited.add(node);
     }
-
-    for (final node in graph.keys) {
-      if (!visited.contains(node)) dfs(node, []);
-    }
-    return cycles;
-  }
-
-  Map<String, Offset> _calculatePositions(Map<String, List<String>> graph, _GraphAnalysis analysis) {
-    final positions = <String, Offset>{};
-    final visited = <String>{};
-    double currentY = 0;
-    double currentX = 0;
-
-    final roots = [...analysis.startNodes, ...analysis.sources];
-    for (var root in roots) {
-      if (!visited.contains(root)) {
-        final componentVisited = <String>{};
-        _recursiveLayout(root, 0, 0, positions, componentVisited, graph);
-        _addPositions(positions, componentVisited, currentX, currentY);
-        visited.addAll(componentVisited);
-        currentY += _getMaxYForComponent(componentVisited, positions) + _kSectionSpacing;
+    
+    // 3. Unverbundene Knoten am Ende
+    for (final node in analysis.allNodes) {
+      if (!visited.contains(node)) {
+        sortedNodes.add(node);
       }
     }
 
-    final remaining = analysis.allNodes.difference(visited);
-    if (remaining.isNotEmpty) {
-       final isolatedLayout = _layoutGrid(remaining.toList(), currentX, currentY);
-       positions.addAll(isolatedLayout);
-    }
-
-    return positions;
-  }
-
-  double _recursiveLayout(String node, double x, double y, Map<String, Offset> positions, Set<String> visited, Map<String, List<String>> graph) {
-    if (visited.contains(node)) return 0;
-    visited.add(node);
-
-    final children = (graph[node] ?? []).where((child) => !visited.contains(child)).toList();
-    double childrenWidth = 0;
-
-    if (children.isEmpty) {
-      positions[node] = Offset(x, y);
-      return _kNodeWidth;
-    }
-
-    for (final child in children) {
-      final childWidth = _recursiveLayout(child, x + childrenWidth, y + _kNodeHeight + _kVerticalSpacing, positions, visited, graph);
-      childrenWidth += childWidth + _kHorizontalSpacing;
-    }
-    childrenWidth = max(0, childrenWidth - _kHorizontalSpacing);
-
-    final selfX = x + childrenWidth / 2 - _kNodeWidth / 2;
-    positions[node] = Offset(selfX, y);
-
-    return max(_kNodeWidth, childrenWidth);
-  }
-
-  Map<String, Offset> _layoutGrid(List<String> nodes, double startX, double startY) {
-    final positions = <String, Offset>{};
-    const nodesPerRow = 5;
-    final sortedNodes = List<String>.from(nodes)..sort();
+    // 4. Arrange in optimal grid
+    const nodesPerRow = 4;
     for (int i = 0; i < sortedNodes.length; i++) {
       final row = i ~/ nodesPerRow;
       final col = i % nodesPerRow;
-      positions[sortedNodes[i]] = Offset(startX + col * (_kNodeWidth + _kHorizontalSpacing), startY + row * (_kNodeHeight + _kVerticalSpacing));
+      
+      positions[sortedNodes[i]] = Offset(
+        col * _kGridSpacingX,
+        row * _kGridSpacingY,
+      );
     }
+
     return positions;
-  }
-
-  void _addPositions(Map<String, Offset> target, Set<String> component, double offsetX, double offsetY) {
-    for (var key in component) {
-      if (target.containsKey(key)) {
-        target[key] = target[key]!.translate(offsetX, offsetY);
-      }
-    }
-  }
-
-  double _getMaxYForComponent(Set<String> component, Map<String, Offset> positions) {
-    if (component.isEmpty) return 0;
-    return component.map((c) => positions[c]?.dy ?? 0).reduce(max);
   }
 }
 
-// Node Widget
-class _FlowNode extends StatelessWidget {
+// =======================================================================
+// OPTIMIERTE UI-KOMPONENTEN
+// =======================================================================
+
+class _OptimizedFlowNode extends StatelessWidget {
   final Clue clue;
+  final bool isProblematic;
   final VoidCallback onTap;
-  const _FlowNode({required this.clue, required this.onTap});
+  
+  const _OptimizedFlowNode({
+    required this.clue, 
+    required this.isProblematic,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: _kNodeWidth,
       height: _kNodeHeight,
-      child: InkWell(
-        onTap: onTap,
-        child: Card(
-          color: _color(),
-          elevation: 3,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Text(
-                (clue.name != null && clue.name!.isNotEmpty) ? clue.name! : clue.code,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: Colors.white, fontWeight: FontWeight.bold),
-              ),
+      child: Material(
+        color: _getNodeColor(),
+        elevation: 2,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  clue.name?.isNotEmpty == true ? clue.name! : clue.code,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12, 
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                if (isProblematic)
+                  const Icon(Icons.warning, color: Colors.orange, size: 16),
+              ],
             ),
           ),
         ),
@@ -690,62 +469,125 @@ class _FlowNode extends StatelessWidget {
     );
   }
 
-  Color _color() {
-    if (clue.code.toLowerCase().contains('start')) return Colors.green.shade800;
-    if (clue.isFinalClue) return Colors.amber.shade800;
-    if (clue.isDecisionRiddle) return Colors.teal.shade800;
-    return Colors.grey.shade800;
+  Color _getNodeColor() {
+    if (isProblematic) return Colors.red.shade700;
+    if (clue.code.toLowerCase().contains('start')) return Colors.green.shade700;
+    if (clue.isFinalClue) return Colors.amber.shade700;
+    if (clue.isDecisionRiddle) return Colors.purple.shade700;
+    return Colors.grey.shade700;
   }
 }
 
-// Connection Painter
-class _ConnectionPainter extends CustomPainter {
+class _OptimizedConnectionPainter extends CustomPainter {
   final Hunt hunt;
   final Map<String, Offset> nodePositions;
   final Map<String, String> _normalizedNames;
-  final Offset offset;
+  final Rect contentBounds;
 
-  _ConnectionPainter({required this.hunt, required this.nodePositions, this.offset = Offset.zero})
-      : _normalizedNames = { for (var key in hunt.clues.keys) key.toLowerCase(): key };
+  _OptimizedConnectionPainter({
+    required this.hunt, 
+    required this.nodePositions,
+    required this.contentBounds,
+  }) : _normalizedNames = {for (var key in hunt.clues.keys) key.toLowerCase(): key};
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.grey.shade600..strokeWidth = 1.5..style = PaintingStyle.stroke;
-    final arrowPaint = Paint()..color = Colors.grey.shade600..style = PaintingStyle.fill;
+    final paint = Paint()
+      ..color = Colors.grey.shade500
+      ..strokeWidth = 2.0
+      ..style = PaintingStyle.stroke;
+    
+    final arrowPaint = Paint()
+      ..color = Colors.grey.shade500
+      ..style = PaintingStyle.fill;
 
     for (final entry in hunt.clues.entries) {
       final clue = entry.value;
-      final startPosAbs = nodePositions[clue.code];
-      if (startPosAbs == null) continue;
-      final startPos = startPosAbs + offset;
+      final startPos = nodePositions[clue.code];
+      if (startPos == null) continue;
 
-      final rawTargets = clue.isDecisionRiddle ? clue.decisionNextClueCodes ?? [] : (clue.nextClueCode != null ? [clue.nextClueCode!] : []);
-      final targets = rawTargets.map((t) => _normalizedNames[t.toLowerCase()]).whereType<String>().toList();
+      final rawTargets = clue.isDecisionRiddle 
+          ? clue.decisionNextClueCodes ?? [] 
+          : (clue.nextClueCode != null ? [clue.nextClueCode!] : []);
+      
+      final targets = rawTargets
+          .map((t) => _normalizedNames[t.toLowerCase()])
+          .whereType<String>()
+          .toList();
 
       for (final target in targets) {
-        final endPosAbs = nodePositions[target];
-        if (endPosAbs == null) continue;
-        final endPos = endPosAbs + offset;
+        final endPos = nodePositions[target];
+        if (endPos == null) continue;
 
-        final p1 = Offset(startPos.dx + _kNodeWidth / 2, startPos.dy + _kNodeHeight);
-        final p2 = Offset(endPos.dx + _kNodeWidth / 2, endPos.dy);
+        // Berechne Verbindungslinien von Zentrum zu Zentrum
+        final startCenter = Offset(
+          startPos.dx - contentBounds.left + _kNodeWidth / 2,
+          startPos.dy - contentBounds.top + _kNodeHeight / 2,
+        );
         
-        canvas.drawLine(p1, p2, paint);
-
-        final dX = p2.dx - p1.dx, dY = p2.dy - p1.dy;
-        final angle = atan2(dY, dX);
-        const arrowSize = 8.0;
+        final endCenter = Offset(
+          endPos.dx - contentBounds.left + _kNodeWidth / 2,
+          endPos.dy - contentBounds.top + _kNodeHeight / 2,
+        );
         
-        final path = Path()
-          ..moveTo(p2.dx - arrowSize * cos(angle - pi / 6), p2.dy - arrowSize * sin(angle - pi / 6))
-          ..lineTo(p2.dx, p2.dy)
-          ..lineTo(p2.dx - arrowSize * cos(angle + pi / 6), p2.dy - arrowSize * sin(angle + pi / 6))
-          ..close();
-        canvas.drawPath(path, arrowPaint);
+        // Zeichne Linie
+        canvas.drawLine(startCenter, endCenter, paint);
+        
+        // Zeichne Pfeilspitze
+        _drawArrowHead(canvas, startCenter, endCenter, arrowPaint);
       }
     }
+  }
+  
+  void _drawArrowHead(Canvas canvas, Offset start, Offset end, Paint paint) {
+    final direction = (end - start).direction;
+    const arrowSize = 8.0;
+    
+    final arrowP1 = Offset(
+      end.dx - arrowSize * cos(direction - pi / 6),
+      end.dy - arrowSize * sin(direction - pi / 6),
+    );
+    
+    final arrowP2 = Offset(
+      end.dx - arrowSize * cos(direction + pi / 6),
+      end.dy - arrowSize * sin(direction + pi / 6),
+    );
+    
+    final path = Path()
+      ..moveTo(arrowP1.dx, arrowP1.dy)
+      ..lineTo(end.dx, end.dy)
+      ..lineTo(arrowP2.dx, arrowP2.dy)
+      ..close();
+      
+    canvas.drawPath(path, paint);
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+// =======================================================================
+// DATENKLASSEN (vereinfacht)
+// =======================================================================
+
+class _GraphAnalysis {
+  final Set<String> allNodes;
+  final List<String> startNodes;
+  final List<String> finalNodes;
+  final List<String> connected;
+  final List<String> unreachable;
+
+  const _GraphAnalysis({
+    this.allNodes = const {},
+    this.startNodes = const [],
+    this.finalNodes = const [],
+    this.connected = const [],
+    this.unreachable = const [],
+  });
+}
+
+class _LayoutResult {
+  final Map<String, Offset> positions;
+  final _GraphAnalysis analysis;
+  const _LayoutResult({required this.positions, required this.analysis});
 }
