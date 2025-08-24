@@ -1,6 +1,9 @@
 // lib/features/admin/admin_dashboard_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'state/clue_editor_model.dart';
+
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
@@ -91,11 +94,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     updatedClues[newCode] = newClue;
     await _saveClueChanges(updatedClues);
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Station als "$newCode" kopiert.')),
-      );
-    }
+    // KORREKTUR: mounted-Check hinzugefügt
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Station als "$newCode" kopiert.')),
+    );
   }
 
   Future<void> _openEditor({String? codeToEdit}) async {
@@ -104,14 +107,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final result = await Navigator.push<Map<String, Clue>>(
       context,
       MaterialPageRoute(
-        builder: (BuildContext context) {
-          return AdminEditorScreen(
+        builder: (_) => ChangeNotifierProvider(
+          create: (_) => ClueEditorModel()
+            ..initialize(
+              codeToEdit != null
+                  ? _currentHunt.clues[codeToEdit]!
+                  : Clue(code: '', type: 'text', content: ''),
+            ),
+          child: AdminEditorScreen(
             hunt: _currentHunt,
             codeToEdit: codeToEdit,
-            existingClue: codeToEdit != null ? _currentHunt.clues[codeToEdit] : null,
             existingCodes: _currentHunt.clues.keys.toList(),
-          );
-        },
+          ),
+        ),
       ),
     );
 

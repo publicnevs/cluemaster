@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'dart:math';
+import 'package:provider/provider.dart';
 
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
@@ -10,6 +11,7 @@ import '../../data/repositories/hunt_repository.dart';
 import 'admin_editor_screen.dart';
 import 'admin_geofence_list_screen.dart';
 import 'admin_item_list_screen.dart';
+import 'state/clue_editor_model.dart';
 
 // Layout-Konstanten
 const double _kNodeWidth = 148.0;
@@ -97,11 +99,14 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     final result = await Navigator.push<Map<String, Clue>>(
       context,
       MaterialPageRoute(
-        builder: (_) => AdminEditorScreen(
-          hunt: _currentHunt,
-          codeToEdit: code,
-          existingClue: _currentHunt.clues[code],
-          existingCodes: _currentHunt.clues.keys.toList(),
+        builder: (_) => ChangeNotifierProvider(
+          create: (_) => ClueEditorModel()
+            ..initialize(_currentHunt.clues[code]!),
+          child: AdminEditorScreen(
+            hunt: _currentHunt,
+            codeToEdit: code,
+            existingCodes: _currentHunt.clues.keys.toList(),
+          ),
         ),
       ),
     );
@@ -123,7 +128,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   }
 
   Rect _getContentBounds(Map<String, Offset> positions) {
-    if (positions.isEmpty) return Rect.fromLTWH(0, 0, 900, 600);
+    if (positions.isEmpty) return const Rect.fromLTWH(0, 0, 900, 600);
     
     double minX = double.infinity, minY = double.infinity;
     double maxX = -double.infinity, maxY = -double.infinity;

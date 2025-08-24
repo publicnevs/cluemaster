@@ -1,33 +1,33 @@
 // lib/features/admin/admin_editor_screen.dart
 
+import 'dart:io';
 import 'package:clue_master/core/services/ai_service.dart';
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:clue_master/data/repositories/hunt_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
 
 import 'services/editor_media_service.dart';
 import 'package:clue_master/data/models/clue.dart';
 import 'package:clue_master/data/models/item.dart';
+import 'state/clue_editor_model.dart';
 import 'widgets/ai_image_generator_dialog.dart';
 import 'widgets/clue_content_section.dart';
 import 'widgets/clue_logic_section.dart';
 import 'widgets/clue_riddle_section.dart';
 import 'widgets/map_picker_screen.dart';
 
-
 class AdminEditorScreen extends StatefulWidget {
   final Hunt hunt;
   final String? codeToEdit;
-  final Clue? existingClue;
   final List<String> existingCodes;
 
   const AdminEditorScreen({
     super.key,
     required this.hunt,
     this.codeToEdit,
-    this.existingClue,
     required this.existingCodes,
   });
 
@@ -42,22 +42,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   final _aiService = AiService();
   final _mediaService = EditorMediaService();
 
-  final _contentSectionKey = GlobalKey<ClueContentSectionState>();
-  final _riddleSectionKey = GlobalKey<ClueRiddleSectionState>();
-  final _logicSectionKey = GlobalKey<ClueLogicSectionState>();
-
   List<Item> _allItems = [];
   bool _isLoadingItems = true;
   late TabController _tabController;
 
-  final _nameController = TextEditingController();
-  final _codeController = TextEditingController();
-  String? _selectedRequiredItemId;
-  
   bool _isRecording = false;
   bool _isFetchingLocation = false;
-
-  late Clue _initialClue;
 
   @override
   void initState() {
@@ -65,105 +55,53 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _tabController = TabController(length: 3, vsync: this);
     _mediaService.initializeRecorder();
     _loadAllItems();
-
-    _initialClue = widget.existingClue ?? Clue(code: '', type: 'text', content: '');
-
-    _nameController.text = _initialClue.name ?? '';
-    _codeController.text = _initialClue.code;
-    _selectedRequiredItemId = _initialClue.requiredItemId;
   }
 
   @override
   void dispose() {
     _tabController.dispose();
     _mediaService.dispose();
-    _nameController.dispose();
-    _codeController.dispose();
     super.dispose();
   }
 
-  void _save() {
+  void _save(ClueEditorModel model) {
     if (_formKey.currentState!.validate()) {
-      final contentData = _contentSectionKey.currentState!.getUpdatedData();
-      final riddleData = _riddleSectionKey.currentState!.getUpdatedData();
-      final logicData = _logicSectionKey.currentState!.getUpdatedData();
-
-      // Das finale Clue-Objekt aus allen Teilen zusammensetzen
-      final clue = Clue(
-        code: _codeController.text.trim(),
-        name: _nameController.text.trim().isEmpty ? null : _nameController.text.trim(),
-        requiredItemId: _selectedRequiredItemId,
-        
-        type: contentData['type'],
-        content: contentData['content'],
-        description: contentData['description'],
-        imageEffect: contentData['imageEffect'],
-        textEffect: contentData['textEffect'],
-
-        question: riddleData['question'],
-        riddleType: riddleData['riddleType'],
-        answer: riddleData['answer'],
-        patternAnswer: riddleData['patternAnswer'],
-        options: riddleData['options'],
-        decisionNextClueCodes: riddleData['decisionNextClueCodes'],
-        hint1: riddleData['hint1'],
-        hint2: riddleData['hint2'],
-        latitude: riddleData['latitude'],
-        longitude: riddleData['longitude'],
-        radius: riddleData['radius'],
-        backgroundImagePath: riddleData['backgroundImagePath'],
-        rewardText: riddleData['rewardText'],
-        rewardItemId: riddleData['rewardItemId'],
-        pathSteps: riddleData['pathSteps'],
-
-        isFinalClue: logicData['isFinalClue'],
-        nextClueCode: logicData['nextClueCode'],
-        autoTriggerNextClue: logicData['autoTriggerNextClue'],
-        itemInteractions: logicData['itemInteractions'],
-      );
-
-      final updatedMap = {clue.code: clue};
+      final updatedMap = {model.clue.code: model.clue};
       Navigator.pop(context, updatedMap);
     }
   }
 
-  Future<void> _pickLocationOnMap() async {
-    final riddleState = _riddleSectionKey.currentState;
-    if (riddleState == null) return;
-
-    // KORREKTUR: Greift auf die jetzt öffentlichen Controller im State des Kind-Widgets zu
-    final initialLat = double.tryParse(riddleState.latitudeController.text);
-    final initialLon = double.tryParse(riddleState.longitudeController.text);
-    final initialRad = double.tryParse(riddleState.radiusController.text);
-
+  Future<void> _pickLocationOnMap(ClueEditorModel model) async {
+    final clue = model.clue;
     final result = await Navigator.push<MapPickerResult>(
       context,
       MaterialPageRoute(
         builder: (_) => MapPickerScreen(
-          initialPoint: (initialLat != null && initialLon != null) ? LatLng(initialLat, initialLon) : null,
-          initialRadius: initialRad ?? 50.0,
+          initialPoint: (clue.latitude != null && clue.longitude != null)
+              ? LatLng(clue.latitude!, clue.longitude!)
+              : null,
+          initialRadius: clue.radius ?? 50.0,
         ),
       ),
     );
 
     if (result != null && mounted) {
-      riddleState.setGpsLocation(
-        result.point.latitude.toStringAsFixed(6),
-        result.point.longitude.toStringAsFixed(6),
-        result.radius?.toInt().toString(),
-      );
+      model.updateRiddleData({
+        'latitude': result.point.latitude,
+        'longitude': result.point.longitude,
+        'radius': result.radius,
+      });
     }
   }
 
-  Future<void> _handleGetCurrentLocation() async {
+  Future<void> _handleGetCurrentLocation(ClueEditorModel model) async {
     setState(() => _isFetchingLocation = true);
     try {
       final position = await _mediaService.getCurrentLocation();
-      _riddleSectionKey.currentState?.setGpsLocation(
-        position.latitude.toString(),
-        position.longitude.toString(),
-        null,
-      );
+      model.updateRiddleData({
+        'latitude': position.latitude,
+        'longitude': position.longitude,
+      });
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -174,28 +112,28 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
 
-  Future<void> _handlePickMedia(ImageSource source, String type) async {
+  Future<void> _handlePickMedia(ImageSource source, String type, ClueEditorModel model) async {
     final newPath = await _mediaService.pickMedia(source, type);
     if (newPath != null) {
-      _contentSectionKey.currentState?.setContentPath(newPath);
+      model.updateContent(content: newPath);
     }
   }
 
-  Future<void> _handleToggleRecording() async {
+  Future<void> _handleToggleRecording(ClueEditorModel model) async {
     setState(() => _isRecording = true);
     final newPath = await _mediaService.toggleRecording();
     if (newPath != null) {
-      _contentSectionKey.currentState?.setContentPath(newPath);
+      model.updateContent(content: newPath);
     }
     if (mounted) {
       setState(() => _isRecording = _mediaService.isRecording);
     }
   }
-  
-  Future<void> _handlePickGpsBackgroundImage() async {
+
+  Future<void> _handlePickGpsBackgroundImage(ClueEditorModel model) async {
     final newPath = await _mediaService.pickGpsBackgroundImage();
     if (newPath != null) {
-      _riddleSectionKey.currentState?.setBackgroundImagePath(newPath);
+      model.updateRiddleData({'backgroundImagePath': newPath});
     }
   }
 
@@ -217,179 +155,199 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.codeToEdit != null ? 'Station bearbeiten' : 'Neue Station'),
-        actions: [IconButton(onPressed: _save, icon: const Icon(Icons.save))],
-      ),
-      body: _isLoadingItems
-          ? const Center(child: CircularProgressIndicator())
-          : Form(
-              key: _formKey,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: Column(
-                      children: [
-                        TextFormField(
-                          controller: _nameController,
-                          decoration: const InputDecoration(
-                            labelText: 'Stations-Name (optional)',
-                            hintText: 'z.B. Am alten Brunnen',
-                          ),
-                          maxLength: 30,
-                        ),
-                        const SizedBox(height: 8),
-                        TextFormField(
-                          controller: _codeController,
-                          decoration: const InputDecoration(
-                              labelText: 'Eindeutiger Stations-Code'),
-                          validator: (value) {
-                            final code = value?.trim() ?? '';
-                            if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
-                            if (widget.codeToEdit == null &&
-                                widget.existingCodes.contains(code)) {
-                              return 'Dieser Code existiert bereits.';
-                            }
-                            if (widget.codeToEdit != null &&
-                                code != widget.codeToEdit &&
-                                widget.existingCodes.contains(code)) {
-                              return 'Dieser Code existiert bereits.';
-                            }
-                            return null;
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                  TabBar(
-                    controller: _tabController,
-                    tabs: const [
-                      Tab(icon: Icon(Icons.wysiwyg_outlined), text: 'Inhalt'),
-                      Tab(icon: Icon(Icons.extension_outlined), text: 'Rätsel'),
-                      Tab(icon: Icon(Icons.alt_route_outlined), text: 'Logik'),
-                    ],
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        ListView(
-                          padding: const EdgeInsets.all(16),
+    return Consumer<ClueEditorModel>(
+      builder: (context, editorModel, child) {
+        final nameController = TextEditingController(text: editorModel.clue.name ?? '');
+        final codeController = TextEditingController(text: editorModel.clue.code);
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(widget.codeToEdit != null ? 'Station bearbeiten' : 'Neue Station'),
+            actions: [IconButton(onPressed: () => _save(editorModel), icon: const Icon(Icons.save))],
+          ),
+          body: _isLoadingItems
+              ? const Center(child: CircularProgressIndicator())
+              : Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                        child: Column(
                           children: [
-                            ClueContentSection(
-                              key: _contentSectionKey,
-                              initialClue: _initialClue,
-                              isRecording: _isRecording,
-                              onPickMedia: _handlePickMedia,
-                              onToggleRecording: _handleToggleRecording,
+                            TextFormField(
+                              controller: nameController,
+                              decoration: const InputDecoration(labelText: 'Stations-Name (optional)'),
+                              onChanged: editorModel.updateName,
                             ),
-                            const SizedBox(height: 16),
-                            _buildRequiredItemDropdown(),
+                            const SizedBox(height: 8),
+                            TextFormField(
+                              controller: codeController,
+                              decoration: const InputDecoration(labelText: 'Eindeutiger Stations-Code'),
+                              validator: (value) {
+                                final code = value?.trim() ?? '';
+                                if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
+                                if (widget.codeToEdit == null && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                                if (widget.codeToEdit != null && code != widget.codeToEdit && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                                return null;
+                              },
+                              onChanged: editorModel.updateCode,
+                            ),
                           ],
                         ),
-                        ClueRiddleSection(
-                          key: _riddleSectionKey,
-                          initialClue: _initialClue,
-                          availableItems: _allItems,
-                          isFetchingLocation: _isFetchingLocation,
-                          onPickLocationOnMap: _pickLocationOnMap,
-                          onGetCurrentLocation: _handleGetCurrentLocation,
-                          onPickGpsBackgroundImage: _handlePickGpsBackgroundImage,
+                      ),
+                      TabBar(
+                        controller: _tabController,
+                        tabs: const [
+                          Tab(icon: Icon(Icons.wysiwyg_outlined), text: 'Inhalt'),
+                          Tab(icon: Icon(Icons.extension_outlined), text: 'Rätsel'),
+                          Tab(icon: Icon(Icons.alt_route_outlined), text: 'Logik'),
+                        ],
+                      ),
+                      Expanded(
+                        child: TabBarView(
+                          controller: _tabController,
+                          children: [
+                            ListView(
+                              padding: const EdgeInsets.all(16),
+                              children: [
+                                ClueContentSection(
+                                  model: editorModel,
+                                  isRecording: _isRecording,
+                                  onPickMedia: (source, type) => _handlePickMedia(source, type, editorModel),
+                                  onToggleRecording: () => _handleToggleRecording(editorModel),
+                                ),
+                                const SizedBox(height: 16),
+                                _buildRequiredItemDropdown(editorModel),
+                              ],
+                            ),
+                            // ClueRiddleSection wird im nächsten Schritt angepasst
+                            Container(child: Center(child: Text("Riddle Section wird geladen..."))),
+                            ClueLogicSection(
+                              model: editorModel,
+                              allItems: _allItems,
+                              onAddItemInteraction: () => _showInteractionEditorDialog(model: editorModel),
+                              onEditItemInteraction: (interaction) => _showInteractionEditorDialog(existingInteraction: interaction, model: editorModel),
+                              onRemoveItemInteraction: (interaction) {
+                                final updatedInteractions = List<ItemInteraction>.from(editorModel.clue.itemInteractions)..remove(interaction);
+                                editorModel.updateItemInteractions(updatedInteractions);
+                              },
+                            ),
+                          ],
                         ),
-                        ClueLogicSection(
-                          key: _logicSectionKey,
-                          initialClue: _initialClue,
-                          allItems: _allItems,
-                          onAddItemInteraction: () =>
-                              _showInteractionEditorDialog(logicState: _logicSectionKey.currentState),
-                          onEditItemInteraction: (interaction) =>
-                              _showInteractionEditorDialog(
-                                  existingInteraction: interaction, logicState: _logicSectionKey.currentState),
-                          onRemoveItemInteraction: (interaction) {
-                            final state = _logicSectionKey.currentState;
-                            if (state != null) {
-                               // KORREKTUR: Greift auf die öffentliche Variable zu
-                               final updatedInteractions = List<ItemInteraction>.from(state.itemInteractions)..remove(interaction);
-                               state.updateItemInteractions(updatedInteractions);
-                            }
-                          }
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
+        );
+      },
     );
   }
 
-  Widget _buildRequiredItemDropdown() {
-    final items = List<Item>.from(_allItems)
-      ..sort((a, b) => a.name.compareTo(b.name));
-
-    final dropdownItems = [
-      const DropdownMenuItem<String>(
-        value: null,
-        child: Text('Kein Item erforderlich',
-            style: TextStyle(fontStyle: FontStyle.italic)),
-      ),
-      ...items.map((item) => DropdownMenuItem<String>(
-            value: item.id,
-            child: Text(item.name),
-          )),
-    ];
-
-    final finalValue = items.any((item) => item.id == _selectedRequiredItemId)
-        ? _selectedRequiredItemId
-        : null;
-
+  Widget _buildRequiredItemDropdown(ClueEditorModel model) {
     return DropdownButtonFormField<String>(
-      value: finalValue,
-      items: dropdownItems,
-      onChanged: (itemId) => setState(() => _selectedRequiredItemId = itemId),
-      decoration: const InputDecoration(
-        labelText: 'Benötigtes Item (optional)',
-        hintText: 'Spieler muss dieses Item besitzen',
-      ),
+      value: _allItems.any((i) => i.id == model.clue.requiredItemId) ? model.clue.requiredItemId : null,
+      items: [
+        const DropdownMenuItem<String>(value: null, child: Text('Kein Item erforderlich', style: TextStyle(fontStyle: FontStyle.italic))),
+        ..._allItems.map((item) => DropdownMenuItem<String>(value: item.id, child: Text(item.name)))
+      ],
+      onChanged: (itemId) => model.updateRequiredItemId(itemId),
+      decoration: const InputDecoration(labelText: 'Benötigtes Item (optional)'),
     );
   }
 
-  Future<void> _showInteractionEditorDialog(
-      {ItemInteraction? existingInteraction, required ClueLogicSectionState? logicState}) async {
-    if (logicState == null) return;
+  Future<void> _showInteractionEditorDialog({ItemInteraction? existingInteraction, required ClueEditorModel model}) async {
+    final isEditing = existingInteraction != null;
+    String? selectedItemId = isEditing ? existingInteraction.itemId : null;
+    final successContentController = TextEditingController(text: isEditing ? existingInteraction.successContent : '');
+    final successDescriptionController = TextEditingController(text: isEditing ? existingInteraction.successDescription ?? '' : '');
+    final failureMessageController = TextEditingController(text: isEditing ? existingInteraction.failureMessage ?? '' : '');
+    String successContentType = isEditing ? existingInteraction.successContentType : 'image';
 
     final result = await showDialog<ItemInteraction?>(
       context: context,
       builder: (context) {
-        // Da dieser Dialog komplex ist, würde eine vollständige Auslagerung
-        // in ein eigenes Widget den Rahmen sprengen. Fürs Erste bleibt er hier.
-        // Wichtig ist, dass er am Ende den State des `ClueLogicSection` aktualisiert.
-        
-        // Temporärer Platzhalter für den Dialog
-        return AlertDialog(
-          title: Text(existingInteraction != null ? 'Interaktion bearbeiten' : 'Neue Interaktion'),
-          content: const Text('Hier würde der komplexe Dialog zur Bearbeitung der Item-Interaktion erscheinen.'),
-          actions: [
-             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
-             // In einer echten Implementierung würde dieser Button das `ItemInteraction`-Objekt zurückgeben
-             ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('Speichern')),
-          ],
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(isEditing ? 'Interaktion bearbeiten' : 'Neue Interaktion'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      value: _allItems.any((it) => it.id == selectedItemId) ? selectedItemId : null,
+                      items: _allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
+                      onChanged: (value) => setDialogState(() => selectedItemId = value),
+                      decoration: const InputDecoration(labelText: 'Auslöser-Item'),
+                    ),
+                    const SizedBox(height: 24),
+                    const Text('Ergebnis bei Erfolg', style: TextStyle(fontWeight: FontWeight.bold)),
+                    DropdownButtonFormField<String>(
+                      value: successContentType,
+                      items: const [
+                        DropdownMenuItem(value: 'image', child: Text('Neues Bild')),
+                        DropdownMenuItem(value: 'text', child: Text('Neuer Text')),
+                      ],
+                      onChanged: (value) => setDialogState(() => successContentType = value!),
+                      decoration: const InputDecoration(labelText: 'Neuer Inhaltstyp'),
+                    ),
+                    if (successContentType == 'image')
+                      Column(
+                        children: [
+                          TextFormField(controller: successContentController, readOnly: true, decoration: const InputDecoration(labelText: 'Neuer Bildpfad')),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              IconButton(icon: const Icon(Icons.photo_library), tooltip: 'Galerie', onPressed: () async { final newPath = await _mediaService.pickMedia(ImageSource.gallery, 'image'); if (newPath != null) { setDialogState(() => successContentController.text = newPath); } }),
+                              IconButton(icon: const Icon(Icons.camera_alt), tooltip: 'Kamera', onPressed: () async { final newPath = await _mediaService.pickMedia(ImageSource.camera, 'image'); if (newPath != null) { setDialogState(() => successContentController.text = newPath); } }),
+                              IconButton(icon: const Icon(Icons.auto_awesome), tooltip: 'KI-Bild erstellen', onPressed: () async { final imagePath = await showDialog<String>(context: context, builder: (_) => AiImageGeneratorDialog(aiService: _aiService)); if (imagePath != null) { setDialogState(() => successContentController.text = 'file://$imagePath'); } }),
+                            ],
+                          )
+                        ],
+                      )
+                    else
+                      TextFormField(controller: successContentController, decoration: const InputDecoration(labelText: 'Neuer Text')),
+                    TextFormField(controller: successDescriptionController, decoration: const InputDecoration(labelText: 'Neue Beschreibung (optional)')),
+                    const SizedBox(height: 24),
+                    const Text('Ergebnis bei Misserfolg (Optional)', style: TextStyle(fontWeight: FontWeight.bold)),
+                    TextFormField(controller: failureMessageController, decoration: const InputDecoration(labelText: 'Fehlermeldung')),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
+                ElevatedButton(
+                  onPressed: () {
+                    if (selectedItemId == null || successContentController.text.isEmpty) { return; }
+                    final newInteraction = ItemInteraction(
+                      itemId: selectedItemId!,
+                      successContent: successContentController.text,
+                      successContentType: successContentType,
+                      failureMessage: failureMessageController.text.trim().isEmpty ? null : failureMessageController.text.trim(),
+                      successDescription: successDescriptionController.text.trim().isEmpty ? null : successDescriptionController.text.trim(),
+                    );
+                    Navigator.pop(context, newInteraction);
+                  },
+                  child: const Text('Speichern'),
+                ),
+              ],
+            );
+          },
         );
       },
     );
 
     if (result != null) {
-      final isEditing = existingInteraction != null;
-      final currentInteractions = List<ItemInteraction>.from(logicState.itemInteractions);
+      final currentInteractions = List<ItemInteraction>.from(model.clue.itemInteractions);
       if (isEditing) {
-        final index = currentInteractions.indexOf(existingInteraction);
+        // KORREKTUR: Finde den Index über die `itemId`, nicht über eine nicht-existente `id`
+        final index = currentInteractions.indexWhere((i) => i.itemId == existingInteraction.itemId);
         if (index != -1) currentInteractions[index] = result;
       } else {
         currentInteractions.add(result);
       }
-      logicState.updateItemInteractions(currentInteractions);
+      model.updateItemInteractions(currentInteractions);
     }
   }
 }
