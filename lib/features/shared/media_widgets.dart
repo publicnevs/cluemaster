@@ -15,8 +15,6 @@ Widget buildMediaWidgetForClue({required Clue clue}) {
   Widget mediaWidget;
   switch (clue.type) {
     case 'text':
-      // Bei reinem Text-Hinweis ist der "content" der Hauptteil.
-      // Die Zusatzinformation wird unten einheitlich für alle Typen hinzugefügt.
       mediaWidget = Text(
         clue.content,
         style: const TextStyle(fontSize: 18),
@@ -61,23 +59,15 @@ Widget buildMediaWidgetForClue({required Clue clue}) {
       }
       break;
     case 'audio':
-      // ============================================================
-      // NEU: Das autoplayMedia-Flag wird an das Widget übergeben
-      // ============================================================
       mediaWidget = AudioPlayerWidget(path: clue.content, autoplay: clue.autoplayMedia);
       break;
     case 'video':
-      // ============================================================
-      // NEU: Das autoplayMedia-Flag wird an das Widget übergeben
-      // ============================================================
       mediaWidget = VideoPlayerWidget(path: clue.content, autoplay: clue.autoplayMedia);
       break;
     default:
       mediaWidget = const Center(child: Text('Unbekannter Inhaltstyp'));
   }
 
-  // KORREKTUR: Die Zusatzinformation (ehem. Beschreibung) wird jetzt für ALLE
-  // Medientypen hier am Ende hinzugefügt und der ausgewählte Texteffekt wird darauf angewendet.
   return Column(
     children: [
       mediaWidget,
@@ -85,7 +75,6 @@ Widget buildMediaWidgetForClue({required Clue clue}) {
         const SizedBox(height: 24),
         const Divider(thickness: 1, color: Colors.white24),
         const SizedBox(height: 24),
-        // Wendet den Effekt auf die Zusatzinformation an
         MorseCodeWidget(text: clue.description!, effect: clue.textEffect),
       ],
     ],
@@ -326,7 +315,6 @@ class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
 
 class AudioPlayerWidget extends StatefulWidget {
   final String path;
-  // NEU: Autoplay-Eigenschaft
   final bool autoplay;
 
   const AudioPlayerWidget({super.key, required this.path, this.autoplay = false});
@@ -352,7 +340,6 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
       } else {
         await _player.setAsset(widget.path);
       }
-      // NEU: Prüft das Flag und startet die Wiedergabe
       if (widget.autoplay) {
         _player.play();
       }
@@ -366,55 +353,116 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     _player.dispose();
     super.dispose();
   }
+  
+  // ============================================================
+  // NEU: Hilfsfunktion zur Formatierung der Zeit
+  // ============================================================
+  String _formatDuration(Duration? d) {
+    if (d == null) return "--:--";
+    final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return "$minutes:$seconds";
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Icon(Icons.audiotrack, size: 120, color: Colors.amber),
-        const SizedBox(height: 24),
-        StreamBuilder<PlayerState>(
-          stream: _player.playerStateStream,
-          builder: (context, snapshot) {
-            final playerState = snapshot.data;
-            final processingState = playerState?.processingState;
-            final playing = playerState?.playing;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.audiotrack, size: 80, color: Colors.amber),
+          const SizedBox(height: 16),
+          const Text("Audio-Hinweis", style: TextStyle(fontSize: 16)),
+          const SizedBox(height: 16),
+          
+          // ============================================================
+          // NEU: StreamBuilder für die Fortschrittsanzeige (Slider)
+          // ============================================================
+          StreamBuilder<Duration?>(
+            stream: _player.positionStream,
+            builder: (context, snapshot) {
+              final position = snapshot.data ?? Duration.zero;
+              final duration = _player.duration ?? Duration.zero;
+              return Slider(
+                value: position.inMilliseconds.toDouble().clamp(0.0, duration.inMilliseconds.toDouble()),
+                min: 0.0,
+                max: duration.inMilliseconds.toDouble(),
+                onChanged: (value) {
+                  _player.seek(Duration(milliseconds: value.toInt()));
+                },
+                activeColor: Colors.amber,
+                inactiveColor: Colors.white30,
+              );
+            },
+          ),
+          
+          // ============================================================
+          // NEU: Anzeige für aktuelle Zeit und Gesamtdauer
+          // ============================================================
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                StreamBuilder<Duration?>(
+                  stream: _player.positionStream,
+                  builder: (context, snapshot) => Text(_formatDuration(snapshot.data)),
+                ),
+                Text(_formatDuration(_player.duration)),
+              ],
+            ),
+          ),
+          
+          const SizedBox(height: 8),
 
-            if (processingState == ProcessingState.loading ||
-                processingState == ProcessingState.buffering) {
-              return const CircularProgressIndicator();
-            } else if (playing != true) {
-              return IconButton(
-                icon: const Icon(Icons.play_circle_fill, size: 80),
-                color: Colors.amber,
-                onPressed: _player.play,
-              );
-            } else if (processingState != ProcessingState.completed) {
-              return IconButton(
-                icon: const Icon(Icons.pause_circle_filled, size: 80),
-                color: Colors.amber,
-                onPressed: _player.pause,
-              );
-            } else {
-              return IconButton(
-                icon: const Icon(Icons.replay_circle_filled, size: 80),
-                color: Colors.amber,
-                onPressed: () => _player.seek(Duration.zero),
-              );
-            }
-          },
-        ),
-        const SizedBox(height: 8),
-        const Text("Audio-Hinweis abspielen"),
-      ],
+          // ============================================================
+          // GEÄNDERT: Play/Pause/Replay Button
+          // ============================================================
+          StreamBuilder<PlayerState>(
+            stream: _player.playerStateStream,
+            builder: (context, snapshot) {
+              final playerState = snapshot.data;
+              final processingState = playerState?.processingState;
+              final playing = playerState?.playing;
+
+              if (processingState == ProcessingState.loading ||
+                  processingState == ProcessingState.buffering) {
+                return const CircularProgressIndicator();
+              } else if (playing != true) {
+                return IconButton(
+                  icon: const Icon(Icons.play_arrow_rounded, size: 60),
+                  color: Colors.amber,
+                  onPressed: _player.play,
+                );
+              } else if (processingState != ProcessingState.completed) {
+                return IconButton(
+                  icon: const Icon(Icons.pause_rounded, size: 60),
+                  color: Colors.amber,
+                  onPressed: _player.pause,
+                );
+              } else {
+                return IconButton(
+                  icon: const Icon(Icons.replay_rounded, size: 60),
+                  color: Colors.amber,
+                  onPressed: () => _player.seek(Duration.zero),
+                );
+              }
+            },
+          ),
+        ],
+      ),
     );
   }
 }
 
 class VideoPlayerWidget extends StatefulWidget {
   final String path;
-  // NEU: Autoplay-Eigenschaft
   final bool autoplay;
 
   const VideoPlayerWidget({super.key, required this.path, this.autoplay = false});
@@ -433,12 +481,10 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     final videoFile = File(widget.path.replaceFirst('file://', ''));
     _controller = VideoPlayerController.file(videoFile);
     
-    // NEU: Die Logik wird in einen .then()-Block verschoben, um sicherzustellen,
-    // dass play() erst nach der Initialisierung aufgerufen wird.
     _initializeVideoPlayerFuture = _controller.initialize().then((_) {
       if (widget.autoplay && mounted) {
         _controller.play();
-        setState(() {}); // UI aktualisieren, um den Play-Status zu zeigen
+        setState(() {});
       }
     });
 
@@ -470,7 +516,45 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                   constraints: const BoxConstraints(maxHeight: 400),
                   child: AspectRatio(
                     aspectRatio: _controller.value.aspectRatio,
-                    child: VideoPlayer(_controller),
+                    // ============================================================
+                    // NEU: Stack für die Überlagerung der Steuerelemente
+                    // ============================================================
+                    child: Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        VideoPlayer(_controller),
+                        // Play/Pause Button in der Mitte
+                        Center(
+                          child: IconButton(
+                            iconSize: 60,
+                            color: Colors.white.withOpacity(0.8),
+                            onPressed: () {
+                              setState(() {
+                                if (_controller.value.isPlaying) {
+                                  _controller.pause();
+                                } else {
+                                  _controller.play();
+                                }
+                              });
+                            },
+                            icon: Icon(
+                              _controller.value.isPlaying ? Icons.pause_circle_outline : Icons.play_circle_outline,
+                            ),
+                          ),
+                        ),
+                        // Fortschrittsanzeige am unteren Rand
+                        VideoProgressIndicator(
+                          _controller,
+                          allowScrubbing: true,
+                          padding: const EdgeInsets.all(8.0),
+                          colors: const VideoProgressColors(
+                            playedColor: Colors.amber,
+                            bufferedColor: Colors.white38,
+                            backgroundColor: Colors.black45,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               } else {
@@ -479,32 +563,20 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
             },
           ),
         ),
-        const SizedBox(height: 24),
-        FloatingActionButton(
-          backgroundColor: Colors.amber,
-          foregroundColor: Colors.black,
-          onPressed: () {
-            setState(() {
-              if (_controller.value.position >= _controller.value.duration) {
-                _controller.seekTo(Duration.zero);
-                _controller.play();
-              } else if (_controller.value.isPlaying) {
-                _controller.pause();
-              } else {
-                _controller.play();
-              }
-            });
-          },
-          child: Icon(
-            _controller.value.position >= _controller.value.duration
-                ? Icons.replay
-                : _controller.value.isPlaying
-                    ? Icons.pause
-                    : Icons.play_arrow,
+        const SizedBox(height: 16),
+        // ============================================================
+        // NEU: Replay-Button, der nur am Ende erscheint
+        // ============================================================
+        if (_controller.value.isInitialized && _controller.value.position >= _controller.value.duration)
+          ElevatedButton.icon(
+            icon: const Icon(Icons.replay),
+            label: const Text('Nochmal abspielen'),
+            onPressed: () {
+              _controller.seekTo(Duration.zero);
+              _controller.play();
+            },
           ),
-        ),
       ],
     );
   }
 }
-//
