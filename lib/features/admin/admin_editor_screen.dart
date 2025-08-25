@@ -215,7 +215,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(widget.codeToEdit != null ? 'Station bearbeiten' : 'Neue Station'),
+            title: Text(widget.codeToEdit != null ? 'Stationseditor' : 'Neue Station'),
             actions: [
               IconButton(
                 onPressed: () => _testClue(editorModel.clue),
@@ -239,7 +239,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                               controller: nameController,
                               decoration: const InputDecoration(
                                 labelText: 'Stations-Name (optional)',
-                                isDense: true, // Make it more compact
+                                isDense: true,
                               ),
                               onChanged: editorModel.updateName,
                             ),
@@ -248,11 +248,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Expanded(
+                                  flex: 2,
                                   child: TextFormField(
                                     controller: codeController,
                                     decoration: const InputDecoration(
-                                      labelText: 'Code', // Shorter label
-                                      isDense: true, // Make it more compact
+                                      labelText: 'Code',
+                                      isDense: true,
                                     ),
                                     validator: (value) {
                                       final code = value?.trim() ?? '';
@@ -264,30 +265,36 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                     onChanged: editorModel.updateCode,
                                   ),
                                 ),
-                                const SizedBox(width: 8), // Space between fields
+                                const SizedBox(width: 8),
                                 if (!editorModel.clue.isFinalClue && editorModel.clue.riddleType != RiddleType.DECISION)
                                   Expanded(
+                                    flex: 2,
                                     child: TextFormField(
                                       controller: nextClueCodeController,
                                       decoration: const InputDecoration(
-                                        labelText: 'Nächster Code', // Shorter label
+                                        labelText: 'Nächster Code',
                                         hintText: 'z.B. ADLER3',
-                                        isDense: true, // Make it more compact
+                                        isDense: true,
                                       ),
                                       onChanged: (value) => editorModel.updateLogicData({'nextClueCode': value}),
                                     ),
                                   ),
+                                if (!editorModel.clue.isFinalClue && editorModel.clue.riddleType != RiddleType.DECISION)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 8.0),
+                                    child: Column(
+                                      children: [
+                                        const Text('Auto', style: TextStyle(fontSize: 12, color: Colors.white70)),
+                                        Checkbox(
+                                          value: editorModel.clue.autoTriggerNextClue,
+                                          onChanged: (value) => editorModel.updateLogicData({'autoTriggerNextClue': value ?? true}),
+                                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                               ],
                             ),
-                            if (!editorModel.clue.isFinalClue && editorModel.clue.riddleType != RiddleType.DECISION)
-                              CheckboxListTile(
-                                title: const Text('Nächste Station automatisch starten'),
-                                value: editorModel.clue.autoTriggerNextClue,
-                                onChanged: (value) => editorModel.updateLogicData({'autoTriggerNextClue': value ?? true}),
-                                controlAffinity: ListTileControlAffinity.leading,
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                              ),
                           ],
                         ),
                       ),

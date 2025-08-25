@@ -132,27 +132,37 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     return ListView(
       padding: const EdgeInsets.all(16.0),
       children: [
-        CheckboxListTile(
-          title: const Text('Rätsel aktivieren'),
-          value: widget.model.clue.isRiddle,
-          onChanged: (value) {
-            if (value == true) {
-              if (widget.model.clue.question == null || widget.model.clue.question!.isEmpty) {
-                widget.model.updateRiddleData({'question': 'Neue Frage'});
-              }
-            } else {
-              widget.model.updateRiddleData({'question': null});
-            }
-          },
-          controlAffinity: ListTileControlAffinity.leading,
-          contentPadding: EdgeInsets.zero,
-        ),
-        CheckboxListTile(
-          title: const Text('Rätsel überspringbar machen'),
-          value: widget.allowRiddleSkips,
-          onChanged: widget.onAllowRiddleSkipsChanged,
-          controlAffinity: ListTileControlAffinity.leading,
-          contentPadding: EdgeInsets.zero,
+        Row(
+          children: [
+            Expanded(
+              child: CheckboxListTile(
+                title: const Text('Aktivieren'), // Shorter label
+                value: widget.model.clue.isRiddle,
+                onChanged: (value) {
+                  if (value == true) {
+                    if (widget.model.clue.question == null || widget.model.clue.question!.isEmpty) {
+                      widget.model.updateRiddleData({'question': 'Neue Frage'});
+                    }
+                  } else {
+                    widget.model.updateRiddleData({'question': null});
+                  }
+                },
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true, // Make it more compact
+              ),
+            ),
+            Expanded(
+              child: CheckboxListTile(
+                title: const Text('Skipbar'), // Shorter label
+                value: widget.allowRiddleSkips,
+                onChanged: widget.onAllowRiddleSkipsChanged,
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true, // Make it more compact
+              ),
+            ),
+          ],
         ),
         if (widget.model.clue.isRiddle)
           Padding(
@@ -342,12 +352,12 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
         _buildSectionHeader(context, 'Gestaffelte Hilfe (Optional)'),
         TextFormField(
           controller: _hint1Controller,
-          decoration: const InputDecoration(labelText: 'Hilfe nach 2 Fehlversuchen'),
+          decoration: const InputDecoration(labelText: '1. Hilfe'), // Renamed
         ),
         const SizedBox(height: 8),
         TextFormField(
           controller: _hint2Controller,
-          decoration: const InputDecoration(labelText: 'Hilfe nach 4 Fehlversuchen'),
+          decoration: const InputDecoration(labelText: 'Auflösung'), // Renamed
         ),
       ],
     );
