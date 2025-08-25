@@ -17,6 +17,7 @@ class StationCard extends StatefulWidget {
   final Function(String) onNameChanged;
   final Function(String?) onNextClueChanged;
   final VoidCallback onEdit;
+  final VoidCallback onTest;
   final VoidCallback onDuplicate;
   final VoidCallback onDelete;
 
@@ -30,6 +31,7 @@ class StationCard extends StatefulWidget {
     required this.onNameChanged,
     required this.onNextClueChanged,
     required this.onEdit,
+    required this.onTest,
     required this.onDuplicate,
     required this.onDelete,
     // Dieser Parameter wird nicht mehr benötigt, kann aber für Abwärtskompatibilität bleiben
@@ -178,6 +180,12 @@ class _StationCardState extends State<StationCard> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
+        IconButton(
+          icon: const Icon(Icons.play_arrow_outlined),
+          tooltip: 'Testen',
+          onPressed: widget.onTest,
+          color: Colors.lightGreen,
+        ),
         IconButton(
           icon: const Icon(Icons.copy_outlined),
           tooltip: 'Duplizieren',

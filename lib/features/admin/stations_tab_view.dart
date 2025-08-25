@@ -8,6 +8,7 @@ import 'state/hunt_provider.dart';
 import 'package:clue_master/features/admin/admin_editor_screen.dart';
 import 'state/clue_editor_model.dart';
 import 'widgets/station_card.dart';
+import 'clue_test_screen.dart';
 
 class StationsTabView extends StatelessWidget {
   const StationsTabView({super.key});
@@ -55,6 +56,7 @@ class StationsTabView extends StatelessWidget {
                 onNextClueChanged: (nextCode) =>
                     huntProvider.updateNextClueCode(clue.code, nextCode),
                 onEdit: () => _openEditor(context, huntProvider, code),
+                onTest: () => _testStation(context, huntProvider, clue),
                 onDuplicate: () => huntProvider.duplicateStation(clue),
                 onDelete: () => _deleteStation(context, huntProvider, code),
               ),
@@ -118,6 +120,19 @@ class StationsTabView extends StatelessWidget {
     if (result != null) {
       provider.updateClue(code, result);
     }
+  }
+
+  /// Helper method to open the test screen.
+  void _testStation(BuildContext context, HuntProvider provider, Clue clue) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ClueTestScreen(
+          hunt: provider.hunt,
+          clue: clue,
+        ),
+      ),
+    );
   }
 
   /// Helper method to build the insert station button.
