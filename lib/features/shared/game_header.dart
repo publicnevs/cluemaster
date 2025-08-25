@@ -34,8 +34,28 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     final totalClues = hunt.clues.length;
     final viewedClues = hunt.clues.values.where((c) => c.hasBeenViewed).length;
     final int itemCount = huntProgress.collectedItemIds.length;
-    final String formattedTime =
-        '${elapsedTime.inHours.toString().padLeft(2, '0')}:${(elapsedTime.inMinutes % 60).toString().padLeft(2, '0')}:${(elapsedTime.inSeconds % 60).toString().padLeft(2, '0')}';
+    String displayTime;
+    Color timeColor = Colors.white; // Default color
+
+    if (hunt.targetTimeInMinutes != null) {
+      final targetDuration = Duration(minutes: hunt.targetTimeInMinutes!);
+      final remainingDuration = targetDuration - elapsedTime;
+
+      if (remainingDuration.isNegative) {
+        // Time exceeded
+        final overshootDuration = elapsedTime - targetDuration;
+        displayTime = '-${overshootDuration.inHours.toString().padLeft(2, '0')}:${(overshootDuration.inMinutes % 60).toString().padLeft(2, '0')}:${(overshootDuration.inSeconds % 60).toString().padLeft(2, '0')}';
+        timeColor = Colors.redAccent;
+      } else {
+        // Time remaining
+        displayTime = '${remainingDuration.inHours.toString().padLeft(2, '0')}:${(remainingDuration.inMinutes % 60).toString().padLeft(2, '0')}:${(remainingDuration.inSeconds % 60).toString().padLeft(2, '0')}';
+        timeColor = Colors.white; // Or green, depending on preference
+      }
+    } else {
+      // No target time, display elapsed time normally
+      displayTime = '${elapsedTime.inHours.toString().padLeft(2, '0')}:${(elapsedTime.inMinutes % 60).toString().padLeft(2, '0')}:${(elapsedTime.inSeconds % 60).toString().padLeft(2, '0')}';
+      timeColor = Colors.white;
+    }
 
     final double progressValue = totalClues > 0 ? viewedClues / totalClues : 0.0;
 
@@ -76,7 +96,8 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                 children: [
                   _buildStatusElement(
                     icon: Icons.timer_outlined,
-                    text: formattedTime,
+                    text: displayTime,
+                    textColor: timeColor,
                   ),
                   _buildStatusElement(
                     icon: Icons.flag_outlined,
@@ -99,7 +120,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  Widget _buildStatusElement({required IconData icon, required String text}) {
+  Widget _buildStatusElement({required IconData icon, required String text, Color textColor = Colors.white}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -107,9 +128,9 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
         const SizedBox(width: 6),
         Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
-            color: Colors.white,
+            color: textColor, // Use the new parameter
             fontFamily: 'SpecialElite',
           ),
         ),

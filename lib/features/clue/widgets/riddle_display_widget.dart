@@ -90,11 +90,16 @@ class RiddleDisplayWidget extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        PatternTraceWidget(
-          correctPattern: clue.patternAnswer!,
-          onPatternSubmitted: (isCorrect) {
-            onCheckAnswer(isPatternCorrect: isCorrect);
-          },
+        GestureDetector(
+          // Consume all vertical and horizontal drag events to prevent scrolling
+          onVerticalDragUpdate: (_) {},
+          onHorizontalDragUpdate: (_) {},
+          child: PatternTraceWidget(
+            correctPattern: clue.patternAnswer!,
+            onPatternSubmitted: (isCorrect) {
+              onCheckAnswer(isPatternCorrect: isCorrect);
+            },
+          ),
         ),
         if (errorMessage != null)
           Padding(
