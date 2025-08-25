@@ -69,7 +69,6 @@ enum RiddleType {
   MULTIPLE_CHOICE,
   GPS,
   DECISION,
-  PATTERN_TRACE,
   PATH_DIRECTION,
 }
 
@@ -172,7 +171,7 @@ class Clue {
   bool get isGpsRiddle => isRiddle && riddleType == RiddleType.GPS;
   bool get isMultipleChoice => isRiddle && riddleType == RiddleType.MULTIPLE_CHOICE;
   bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.DECISION;
-  bool get isPatternTraceRiddle => isRiddle && riddleType == RiddleType.PATTERN_TRACE;
+  
   bool get isPathDirectionRiddle => isRiddle && riddleType == RiddleType.PATH_DIRECTION;
 
   factory Clue.fromJson(String code, Map<String, dynamic> json) {

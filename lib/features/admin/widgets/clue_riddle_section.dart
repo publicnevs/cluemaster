@@ -40,7 +40,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   // Controller für zuverlässiges State-Management
   late TextEditingController _questionController;
   late TextEditingController _answerController;
-  late TextEditingController _patternAnswerController;
+  
   late TextEditingController _hint1Controller;
   late TextEditingController _hint2Controller;
   late TextEditingController _rewardTextController;
@@ -69,7 +69,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   void _initializeControllers(Clue clue) {
     _questionController = TextEditingController(text: clue.question ?? '');
     _answerController = TextEditingController(text: clue.answer ?? '');
-    _patternAnswerController = TextEditingController(text: clue.patternAnswer ?? '');
+    
     _hint1Controller = TextEditingController(text: clue.hint1 ?? '');
     _hint2Controller = TextEditingController(text: clue.hint2 ?? '');
     _rewardTextController = TextEditingController(text: clue.rewardText ?? '');
@@ -83,7 +83,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   void _updateControllers(Clue clue) {
     if (_questionController.text != (clue.question ?? '')) _questionController.text = clue.question ?? '';
     if (_answerController.text != (clue.answer ?? '')) _answerController.text = clue.answer ?? '';
-    if (_patternAnswerController.text != (clue.patternAnswer ?? '')) _patternAnswerController.text = clue.patternAnswer ?? '';
+    
     if (_hint1Controller.text != (clue.hint1 ?? '')) _hint1Controller.text = clue.hint1 ?? '';
     if (_hint2Controller.text != (clue.hint2 ?? '')) _hint2Controller.text = clue.hint2 ?? '';
     if (_rewardTextController.text != (clue.rewardText ?? '')) _rewardTextController.text = clue.rewardText ?? '';
@@ -96,7 +96,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   void _addListeners() {
     _questionController.addListener(() => _updateModelWithDebounce({'question': _questionController.text}));
     _answerController.addListener(() => _updateModelWithDebounce({'answer': _answerController.text}));
-    _patternAnswerController.addListener(() => _updateModelWithDebounce({'patternAnswer': _patternAnswerController.text}));
+    
     _hint1Controller.addListener(() => _updateModelWithDebounce({'hint1': _hint1Controller.text}));
     _hint2Controller.addListener(() => _updateModelWithDebounce({'hint2': _hint2Controller.text}));
     _rewardTextController.addListener(() => _updateModelWithDebounce({'rewardText': _rewardTextController.text}));
@@ -117,7 +117,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     _debounce?.cancel();
     _questionController.dispose();
     _answerController.dispose();
-    _patternAnswerController.dispose();
+    
     _hint1Controller.dispose();
     _hint2Controller.dispose();
     _rewardTextController.dispose();
@@ -175,18 +175,19 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
           validator: (v) => (v == null || v.isEmpty) ? 'Aufgabenstellung erforderlich' : null,
         ),
         const SizedBox(height: 16),
-        DropdownButtonFormField<RiddleType>(
-          value: clue.riddleType,
-          items: const [
-            DropdownMenuItem(value: RiddleType.TEXT, child: Text('Text-Antwort')),
-            DropdownMenuItem(value: RiddleType.MULTIPLE_CHOICE, child: Text('Multiple-Choice')),
-            DropdownMenuItem(value: RiddleType.DECISION, child: Text('Entscheidung (Verzweigung)')),
-            DropdownMenuItem(value: RiddleType.GPS, child: Text('GPS-Ort finden')),
-            DropdownMenuItem(value: RiddleType.PATTERN_TRACE, child: Text('Muster verbinden')),
-            DropdownMenuItem(value: RiddleType.PATH_DIRECTION, child: Text('Wegbeschreibung (Schatzkarte)')),
-          ],
-          onChanged: (value) => widget.model.updateRiddleData({'riddleType': value ?? RiddleType.TEXT}),
-          decoration: const InputDecoration(labelText: 'Art des Rätsels'),
+        TextFormField(
+          readOnly: true, // Make it read-only so keyboard doesn't pop up
+          controller: TextEditingController(text: _getRiddleTypeName(clue.riddleType)),
+          decoration: const InputDecoration(
+            labelText: 'Art des Rätsels',
+            suffixIcon: Icon(Icons.arrow_drop_down), // Indicate it's a dropdown
+          ),
+          onTap: () async {
+            final selectedType = await _showRiddleTypeSelectionSheet(context, clue.riddleType);
+            if (selectedType != null && selectedType != clue.riddleType) {
+              widget.model.updateRiddleData({'riddleType': selectedType});
+            }
+          },
         ),
         const SizedBox(height: 16),
         if (clue.riddleType == RiddleType.PATH_DIRECTION)
@@ -195,8 +196,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
           _buildGpsRiddleFields(context)
         else if (clue.riddleType == RiddleType.DECISION)
           _buildDecisionRiddleFields(context)
-        else if (clue.riddleType == RiddleType.PATTERN_TRACE)
-          _buildPatternTraceRiddleFields(context)
+        
         else
           _buildTextRiddleFields(context),
         const Divider(height: 40, thickness: 1),
@@ -524,44 +524,47 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     );
   }
 
-  Widget _buildPatternTraceRiddleFields(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.black.withAlpha((255 * 0.15).round()),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white12),
+  
+  
+  String _getRiddleTypeName(RiddleType type) {
+    switch (type) {
+      case RiddleType.TEXT:
+        return 'Text-Antwort';
+      case RiddleType.MULTIPLE_CHOICE:
+        return 'Multiple-Choice';
+      case RiddleType.GPS:
+        return 'GPS-Ort finden';
+      case RiddleType.DECISION:
+        return 'Entscheidung (Verzweigung)';
+      case RiddleType.PATH_DIRECTION:
+        return 'Wegbeschreibung (Schatzkarte)';
+      default:
+        return 'Unbekannt';
+    }
+  }
+
+  Future<RiddleType?> _showRiddleTypeSelectionSheet(BuildContext context, RiddleType currentType) async {
+    return showModalBottomSheet<RiddleType>(
+      context: context,
+      builder: (BuildContext context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: RiddleType.values.map((type) {
+              return ListTile(
+                title: Text(_getRiddleTypeName(type)),
+                trailing: currentType == type ? const Icon(Icons.check, color: Colors.amber) : null,
+                onTap: () {
+                  Navigator.pop(context, type);
+                },
+              );
+            }).toList(),
           ),
-          child: const Text(
-            "Punkte-Layout:\n1 - 2 - 3\n4 - 5 - 6\n7 - 8 - 9",
-            style: TextStyle(fontFamily: 'monospace', fontSize: 16, height: 1.5),
-            textAlign: TextAlign.center,
-          ),
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _patternAnswerController,
-          decoration: const InputDecoration(
-            labelText: 'Korrekte Muster-Sequenz',
-            hintText: 'z.B. 1-3-5-4 (Zahlen 1-9, mit Bindestrich)',
-          ),
-          validator: (v) {
-            if (v == null || v.isEmpty) return 'Muster erforderlich.';
-            final pattern = RegExp(r'^[1-9](-[1-9])*$');
-            if (!pattern.hasMatch(v)) {
-              return 'Ungültiges Format. Nur Zahlen 1-9 mit Bindestrich.';
-            }
-            return null;
-          },
-        ),
-        const SizedBox(height: 16),
-        _buildHintFields(context),
-      ],
+        );
+      },
     );
   }
-  
+
   Widget _buildSectionHeader(BuildContext context, String title) => Padding(
       padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
       child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)));

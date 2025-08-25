@@ -188,10 +188,7 @@ class _StationCardState extends State<StationCard> {
           icon = Icons.call_split;
           tooltip = 'Entscheidungs-Rätsel';
           break;
-        case RiddleType.PATTERN_TRACE:
-          icon = Icons.gesture;
-          tooltip = 'Muster-Rätsel';
-          break;
+        
         case RiddleType.PATH_DIRECTION:
           icon = Icons.alt_route;
           tooltip = 'Wegbeschreibung-Rätsel';

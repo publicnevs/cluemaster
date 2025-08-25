@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 
 import '../../../data/models/clue.dart';
-import '../../shared/widgets/pattern_trace_widget.dart';
+
 import 'hint_section_widget.dart';
 
 class RiddleDisplayWidget extends StatelessWidget {
@@ -47,8 +47,7 @@ class RiddleDisplayWidget extends StatelessWidget {
         return _buildTextualRiddleWidget(context, isMultipleChoice: true);
       case RiddleType.DECISION:
         return _buildDecisionRiddleWidget(context);
-      case RiddleType.PATTERN_TRACE:
-        return _buildPatternTraceRiddleWidget(context);
+      
       case RiddleType.TEXT:
       default:
         return _buildTextualRiddleWidget(context, isMultipleChoice: false);
@@ -79,43 +78,7 @@ class RiddleDisplayWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildPatternTraceRiddleWidget(BuildContext context) {
-    return Column(
-      children: [
-        MarkdownBody(
-          data: clue.question!,
-          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-            p: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-            textAlign: WrapAlignment.center,
-          ),
-        ),
-        const SizedBox(height: 24),
-        GestureDetector(
-          // Consume all vertical and horizontal drag events to prevent scrolling
-          onVerticalDragUpdate: (_) {},
-          onHorizontalDragUpdate: (_) {},
-          child: PatternTraceWidget(
-            correctPattern: clue.patternAnswer!,
-            onPatternSubmitted: (isCorrect) {
-              onCheckAnswer(isPatternCorrect: isCorrect);
-            },
-          ),
-        ),
-        if (errorMessage != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 16.0),
-            child: Text(errorMessage!, style: const TextStyle(color: Colors.redAccent, fontSize: 16)),
-          ),
-        HintSectionWidget(
-          clue: clue,
-          hint1Triggered: hint1Triggered,
-          hint2Triggered: hint2Triggered,
-          isHint2ButtonVisible: isHint2ButtonVisible,
-          onShowHint: onShowHint,
-        ),
-      ],
-    );
-  }
+  
 
   Widget _buildDecisionRiddleWidget(BuildContext context) {
     return Column(
