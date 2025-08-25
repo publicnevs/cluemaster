@@ -9,7 +9,7 @@ import 'admin_mission_control_screen.dart';
 import 'state/hunt_provider.dart';
 import 'package:clue_master/features/admin/items/admin_item_manager_screen.dart';
 import 'stations_tab_view.dart';
-import 'admin_geofence_list_screen.dart'; // New import
+import 'admin_geofence_list_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final Hunt hunt;
@@ -27,7 +27,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this); // Length changed to 5
+    _tabController = TabController(length: 5, vsync: this);
   }
 
   @override
@@ -45,26 +45,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         return Scaffold(
           appBar: AppBar(
             title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Mission Editor',
-            style: TextStyle(fontSize: 20), // Adjust font size as needed
-          ),
-          Text(
-            huntProvider.hunt.name,
-            style: TextStyle(fontSize: 12), // Smaller font size for mission name
-          ),
-        ],
-      ),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Mission Editor',
+                  style: TextStyle(fontSize: 20),
+                ),
+                Text(
+                  huntProvider.hunt.name,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
             bottom: TabBar(
               controller: _tabController,
               tabs: const [
-                Tab(icon: Icon(Icons.settings_outlined), child: Text('Mis.', style: TextStyle(fontSize: 10))), // Smaller font
-                Tab(icon: Icon(Icons.list_alt_outlined), child: Text('Station', style: TextStyle(fontSize: 10))), // Smaller font
-                Tab(icon: Icon(Icons.location_on), child: Text('Geo', style: TextStyle(fontSize: 10))), // New tab with smaller font
-                Tab(icon: Icon(Icons.inventory_2_outlined), child: Text('Items', style: TextStyle(fontSize: 10))), // Smaller font
-                Tab(icon: Icon(Icons.hub_outlined), child: Text('Flow', style: TextStyle(fontSize: 10))), // Smaller font
+                Tab(icon: Icon(Icons.settings_outlined), child: Text('Mis.', style: TextStyle(fontSize: 10))),
+                Tab(icon: Icon(Icons.list_alt_outlined), child: Text('Station', style: TextStyle(fontSize: 10))),
+                Tab(icon: Icon(Icons.location_on), child: Text('Geo', style: TextStyle(fontSize: 10))),
+                Tab(icon: Icon(Icons.inventory_2_outlined), child: Text('Items', style: TextStyle(fontSize: 10))),
+                Tab(icon: Icon(Icons.hub_outlined), child: Text('Flow', style: TextStyle(fontSize: 10))),
               ],
             ),
           ),
@@ -73,7 +73,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             children: [
               const AdminHuntSettingsScreen(),
               const StationsTabView(),
-              AdminGeofenceListScreen(hunt: huntProvider.hunt), // Replaced with actual screen
+              // KORREKTUR: Der 'hunt'-Parameter wurde hier entfernt.
+              const AdminGeofenceListScreen(),
               AdminItemManagerScreen(hunt: huntProvider.hunt),
               const AdminMissionControlScreen(),
             ],
@@ -82,4 +83,4 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       }),
     );
   }
-}////
+}

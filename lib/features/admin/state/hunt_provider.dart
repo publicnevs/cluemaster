@@ -221,6 +221,28 @@ class HuntProvider with ChangeNotifier {
     await saveChanges();
   }
 
+  // --- NEU: Methode zum Aktualisieren der Geofences ---
+  /// Aktualisiert die Geofence-Trigger der aktuellen Mission und speichert die Änderungen.
+  Future<void> updateGeofences(List<GeofenceTrigger> newTriggers) async {
+    // Erstellt eine neue Hunt-Instanz mit den aktualisierten Triggern
+    _hunt = Hunt(
+      name: _hunt.name,
+      clues: _hunt.clues,
+      briefingText: _hunt.briefingText,
+      briefingImageUrl: _hunt.briefingImageUrl,
+      targetTimeInMinutes: _hunt.targetTimeInMinutes,
+      items: _hunt.items,
+      startingItemIds: _hunt.startingItemIds,
+      clueOrder: _hunt.clueOrder,
+      primaryColorHex: _hunt.primaryColorHex,
+      fontFamily: _hunt.fontFamily,
+      allowRiddleSkips: _hunt.allowRiddleSkips,
+      geofenceTriggers: newTriggers, // Hier wird die neue Liste verwendet
+    );
+    // Ruft die zentrale Speicher-Methode auf, die auch die UI benachrichtigt
+    await saveChanges();
+  }
+  
   Future<Hunt> createNewHunt(String name) async {
     final newHunt = Hunt(
       name: name,
