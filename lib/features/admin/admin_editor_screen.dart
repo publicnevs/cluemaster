@@ -44,15 +44,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   final _aiService = AiService();
   final _mediaService = EditorMediaService();
 
-  
   late TabController _tabController;
+  late TextEditingController _nameController; // Declared here
+  Timer? _debounce;
 
   late TextEditingController _targetTimeController;
   late bool _allowRiddleSkips;
-
-  // KORREKTUR: Diese Controller waren die Fehlerquelle und werden nicht mehr benötigt.
-  // late TextEditingController _codeController;
-  // late TextEditingController _nextClueCodeController;
 
   bool _isRecording = false;
   bool _isFetchingLocation = false;
@@ -63,31 +60,41 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _tabController = TabController(length: 3, vsync: this);
     _mediaService.initializeRecorder();
 
+    final editorModel = Provider.of<ClueEditorModel>(context, listen: false);
+    _nameController = TextEditingController(text: editorModel.clue.name ?? ''); // Initialized here
+    _nameController.addListener(() {
+      if (_debounce?.isActive ?? false) _debounce!.cancel();
+      _debounce = Timer(const Duration(milliseconds: 750), () {
+        if (mounted && _nameController.text != editorModel.clue.name) {
+          editorModel.updateName(_nameController.text);
+        }
+      });
+    });
+
     _targetTimeController = TextEditingController(
         text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
     _allowRiddleSkips = widget.hunt.allowRiddleSkips;
-
-    // KORREKTUR: Die Initialisierung der fehlerhaften Controller wurde entfernt.
   }
 
   @override
   void dispose() {
     _tabController.dispose();
+    _nameController.dispose(); // Disposed here
+    _debounce?.cancel();
     _mediaService.dispose();
     _targetTimeController.dispose();
-    // KORREKTUR: Das Disposing der fehlerhaften Controller wurde entfernt.
     super.dispose();
   }
 
-  // KORREKTUR: Diese Methode war Teil des Problems und wird nicht mehr benötigt.
-  // Die Initialisierung erfolgt jetzt direkt im `build` über `initialValue`.
-  /*
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    ...
+  void didUpdateWidget(AdminEditorScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final editorModel = Provider.of<ClueEditorModel>(context, listen: false);
+    if (editorModel.clue.name != _nameController.text) {
+      _nameController.text = editorModel.clue.name ?? '';
+    }
   }
-  */
+  
 
   void _save(ClueEditorModel model) {
     if (_formKey.currentState!.validate()) {
@@ -242,7 +249,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                         child: Column(
                           children: [
                             TextFormField(
-                              controller: nameController,
+                              controller: _nameController,
                               decoration: const InputDecoration(
                                 labelText: 'Stations-Name (optional)',
                                 isDense: true,

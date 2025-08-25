@@ -188,7 +188,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
           style: TextStyle(
               fontSize: 20, fontWeight: FontWeight.bold, color: color),
         ),
-        Text(label, style: const TextStyle(fontSize: 11)),
+        Text(label, style: const TextStyle(fontSize: 10)),
       ],
     );
   }
