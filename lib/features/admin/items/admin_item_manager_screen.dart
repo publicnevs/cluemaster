@@ -4,6 +4,7 @@ import '../../../data/models/hunt.dart';
 import '../../../data/models/item.dart';
 import '../../../data/repositories/hunt_repository.dart';
 import '../admin_item_editor_screen.dart';
+import 'package:clue_master/features/admin/items/import_item_dialog.dart';
 
 class AdminItemManagerScreen extends StatefulWidget {
   final Hunt hunt;
@@ -17,8 +18,7 @@ class AdminItemManagerScreen extends StatefulWidget {
 class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
   final _huntRepository = HuntRepository();
   late Map<String, Item> _huntItems;
-  List<Item> _globalItems = [];
-  bool _isLoading = true;
+  
   late Set<String> _selectedStartingItemIds;
 
   @override
@@ -32,20 +32,9 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
       _selectedStartingItemIds.add('tool_flashlight');
       _selectedStartingItemIds.add('tool_caesar_cipher');
     }
-
-    _loadGlobalItems();
   }
 
-  Future<void> _loadGlobalItems() async {
-    setState(() => _isLoading = true);
-    final globalItems = await _huntRepository.loadGlobalItems();
-    if (mounted) {
-      setState(() {
-        _globalItems = globalItems;
-        _isLoading = false;
-      });
-    }
-  }
+  
 
   Future<void> _saveChanges() async {
     final allHunts = await _huntRepository.loadHunts();
@@ -99,75 +88,180 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    final sortedGlobalItems = _globalItems..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    
     final sortedHuntItems = _huntItems.values.toList()..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
     return Scaffold(
-      body: ListView.separated(
+      body: ListView(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 80.0),
-        itemCount: sortedGlobalItems.length + sortedHuntItems.length,
-        separatorBuilder: (context, index) {
-          if (index == sortedGlobalItems.length - 1) {
-            return const Column(
-              children: [
-                SizedBox(height: 8),
-                Divider(thickness: 2),
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8.0),
-                  child: Text('Missions-spezifische Items', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.amber)),
-                ),
-              ],
+        children: [
+          // Sektion 1: Standard-Ausrüstung
+          _buildSectionHeader(context, 'Standard-Ausrüstung'),
+          ...HuntRepository.defaultGlobalItems.map((item) {
+            return ListTile(
+              leading: _buildItemThumbnailWidget(item, size: 40),
+              title: Text(item.name),
+              subtitle: Text(item.description ?? ''),
+              trailing: Switch(
+                value: _selectedStartingItemIds.contains(item.id),
+                onChanged: (bool selected) {
+                  setState(() {
+                    if (selected) {
+                      _selectedStartingItemIds.add(item.id);
+                    } else {
+                      _selectedStartingItemIds.remove(item.id);
+                    }
+                  });
+                  _saveChanges();
+                },
+              ),
             );
-          }
-          return const SizedBox.shrink();
-        },
-        itemBuilder: (context, index) {
-          late final Item item;
-          bool isGlobal = index < sortedGlobalItems.length;
-          if (isGlobal) {
-            item = sortedGlobalItems[index];
-          } else {
-            item = sortedHuntItems[index - sortedGlobalItems.length];
-          }
+          }),
+          const Divider(height: 40, thickness: 1),
 
-          return ListTile(
-            leading: _buildItemThumbnailWidget(item, size: 40),
-            title: Text(item.name),
-            subtitle: Text(isGlobal ? 'Globales Item' : 'Missions-Item'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined),
-                  tooltip: 'Bearbeiten',
-                  onPressed: () => _openItemEditor(existingItem: item),
-                ),
-                Checkbox(
-                  value: _selectedStartingItemIds.contains(item.id),
-                  onChanged: (bool? selected) {
-                    setState(() {
-                      if (selected == true) {
-                        _selectedStartingItemIds.add(item.id);
-                      } else {
-                        _selectedStartingItemIds.remove(item.id);
+          // Sektion 2: Missions-Inventar
+          _buildSectionHeader(context, 'Missions-Inventar'),
+          if (sortedHuntItems.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16.0),
+              child: Center(child: Text('Noch keine Items in dieser Mission.')),
+            ),
+          ...sortedHuntItems.map((item) {
+            // Determine status tags
+            final List<String> statusTags = [];
+            if (widget.hunt.clues.values.any((clue) => clue.rewardItemId != null && clue.rewardItemId == item.id)) {
+              statusTags.add('BELOHNUNG');
+            }
+            // Add more status tags as needed (e.g., UNBENUTZT)
+
+            return ListTile(
+              leading: _buildItemThumbnailWidget(item, size: 40),
+              title: Text(item.name),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.description ?? ''),
+                  if (statusTags.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4.0),
+                      child: Text(
+                        statusTags.join(', '),
+                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+                    ),
+                ],
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Switch(
+                    value: _selectedStartingItemIds.contains(item.id),
+                    onChanged: (bool selected) {
+                      setState(() {
+                        if (selected) {
+                          _selectedStartingItemIds.add(item.id);
+                        } else {
+                          _selectedStartingItemIds.remove(item.id);
+                        }
+                      });
+                      _saveChanges();
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: 'Bearbeiten',
+                    onPressed: () => _openItemEditor(existingItem: item),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    tooltip: 'Löschen',
+                    onPressed: () async {
+                      final bool? confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (BuildContext context) {
+                          return AlertDialog(
+                            title: const Text('Item löschen?'),
+                                                        content: Text('Möchtest du das Item "${item.name}" wirklich löschen?'),
+                            actions: <Widget>[
+                              TextButton(
+                                onPressed: () => Navigator.of(context).pop(false),
+                                child: const Text('Abbrechen'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.of(context).pop(true),
+                                child: const Text('Löschen', style: TextStyle(color: Colors.redAccent)),
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                      if (confirm == true) {
+                        setState(() {
+                          _huntItems.remove(item.id);
+                          _selectedStartingItemIds.remove(item.id); // Ensure it's removed from starting items too
+                        });
+                        _saveChanges();
                       }
-                    });
-                    _saveChanges();
+                    },
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+          const Divider(height: 40, thickness: 1),
+
+          // Sektion 3: Aktionen
+          _buildSectionHeader(context, 'Aktionen'),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8.0),
+            child: Column(
+              children: [
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: const Text('Neues Item erstellen'),
+                  onPressed: () => _openItemEditor(),
+                ),
+                const SizedBox(height: 8),
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.download),
+                  label: const Text('Item aus Bibliothek importieren'),
+                  onPressed: () async {
+                    final importedItems = await showDialog<List<Item>>(
+                      context: context,
+                      builder: (BuildContext context) {
+                        return ImportItemDialog(
+                          currentHuntId: widget.hunt.name!,
+                          onItemsImported: (items) {
+                            Navigator.of(context).pop(items);
+                          },
+                        );
+                      },
+                    );
+
+                    if (importedItems != null && importedItems.isNotEmpty) {
+                      setState(() {
+                        for (var item in importedItems) {
+                          _huntItems[item.id] = item;
+                        }
+                      });
+                      _saveChanges();
+                    }
                   },
                 ),
               ],
             ),
-          );
-        },
+          ),
+        ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('Neues Missions-Item'),
-        onPressed: () => _openItemEditor(),
+    );
+  }
+
+  Widget _buildSectionHeader(BuildContext context, String title) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16.0),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20, fontWeight: FontWeight.bold),
       ),
     );
   }
