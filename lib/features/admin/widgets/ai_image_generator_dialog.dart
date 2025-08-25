@@ -39,6 +39,7 @@ class _AiImageGeneratorDialogState extends State<AiImageGeneratorDialog> {
   String? _errorMessage;
   File? _generatedImageFile;
   PromptTemplate? _selectedTemplate = _templates.first;
+  bool _showAdvancedOptions = false;
   String? _selectedPerspective;
   String? _selectedLighting;
   String? _selectedMood;
@@ -221,34 +222,145 @@ class _AiImageGeneratorDialogState extends State<AiImageGeneratorDialog> {
             const SizedBox(height: 16),
             // Dropdown for Templates within selected Category
             // Dropdown for Templates within selected Category
-            DropdownButtonFormField<PromptTemplate>(
+            TextField(
+              controller: _promptController,
               decoration: const InputDecoration(
-                labelText: 'Vorlage',
-                border: OutlineInputBorder(),
+                labelText: 'Bildbeschreibung (Prompt)',
+                hintText: 'z.B. Eine alte Schatzkarte auf einem Holztisch',
               ),
-              value: _selectedTemplate, // Initial value
-              items: _templates
-                  .where((template) => template.category == _selectedTemplate?.category)
-                  .map((template) {
-                // The error was on the next line
-                return DropdownMenuItem<PromptTemplate>(
-                  value: template,
-                  child: Text(template.name),
-                );
-              }).toList(),
-              onChanged: (PromptTemplate? newTemplate) {
-                if (newTemplate != null) {
-                  setState(() {
-                    _selectedTemplate = newTemplate;
-                    _promptController.text = _selectedTemplate!.promptText;
-                    _selectedPerspective = _selectedTemplate!.perspective;
-                    _selectedLighting = _selectedTemplate!.lighting;
-                    _selectedMood = _selectedTemplate!.mood;
-                    _setCursorToFirstPlaceholder(_promptController.text);
-                  });
-                }
+              maxLines: 3,
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              icon: Icon(_showAdvancedOptions ? Icons.visibility_off : Icons.visibility),
+              label: Text(_showAdvancedOptions ? 'Erweiterte Optionen ausblenden' : 'Erweiterte Optionen anzeigen'),
+              onPressed: () {
+                setState(() {
+                  _showAdvancedOptions = !_showAdvancedOptions;
+                });
               },
             ),
+            if (_showAdvancedOptions) ...[
+              const SizedBox(height: 16),
+              // Dropdown for Categories
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(
+                  labelText: 'Kategorie',
+                  border: OutlineInputBorder(),
+                ),
+                value: _selectedTemplate?.category, // Initial value
+                items: _templates.map((template) => template.category).toSet().map((category) {
+                  return DropdownMenuItem<String>(
+                    value: category,
+                    child: Text(category),
+                  );
+                }).toList(),
+                onChanged: (String? newCategory) {
+                  if (newCategory != null) {
+                    setState(() {
+                      // Select the first template of the new category by default
+                      _selectedTemplate = _templates.firstWhere((template) => template.category == newCategory);
+                      _promptController.text = _selectedTemplate!.promptText;
+                      _selectedPerspective = _selectedTemplate!.perspective;
+                      _selectedLighting = _selectedTemplate!.lighting;
+                      _selectedMood = _selectedTemplate!.mood;
+                      _setCursorToFirstPlaceholder(_promptController.text);
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 16),
+              // Dropdown for Templates within selected Category
+              DropdownButtonFormField<PromptTemplate>(
+                decoration: const InputDecoration(
+                  labelText: 'Vorlage',
+                  border: OutlineInputBorder(),
+                ),
+                value: _selectedTemplate, // Initial value
+                items: _templates
+                    .where((template) => template.category == _selectedTemplate?.category)
+                    .map((template) {
+                  // The error was on the next line
+                  return DropdownMenuItem<PromptTemplate>(
+                    value: template,
+                    child: Text(template.name),
+                  );
+                }).toList(),
+                onChanged: (PromptTemplate? newTemplate) {
+                  if (newTemplate != null) {
+                    setState(() {
+                      _selectedTemplate = newTemplate;
+                      _promptController.text = _selectedTemplate!.promptText;
+                      _selectedPerspective = _selectedTemplate!.perspective;
+                      _selectedLighting = _selectedTemplate!.lighting;
+                      _selectedMood = _selectedTemplate!.mood;
+                      _setCursorToFirstPlaceholder(_promptController.text);
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 16),
+              // Dropdown for Perspective
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(
+                  labelText: 'Perspektive',
+                  border: OutlineInputBorder(),
+                ),
+                value: _selectedPerspective,
+                items: const [
+                  DropdownMenuItem(value: null, child: const Text('Keine')),
+                  DropdownMenuItem(value: 'Detailansicht', child: const Text('Detailansicht')),
+                  DropdownMenuItem(value: 'Weitwinkel', child: const Text('Weitwinkel')),
+                  DropdownMenuItem(value: 'Vogelperspektive', child: const Text('Vogelperspektive')),
+                ],
+                onChanged: (String? newValue) {
+                  setState(() {
+                    _selectedPerspective = newValue;
+                  });
+                },
+              ),
+              const SizedBox(height: 16),
+              // Dropdown for Lighting
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(
+                  labelText: 'Beleuchtung',
+                  border: OutlineInputBorder(),
+                ),
+                value: _selectedLighting,
+                items: const [
+                  DropdownMenuItem(value: null, child: const Text('Keine')),
+                  DropdownMenuItem(value: 'Tag', child: const Text('Tag')),
+                  DropdownMenuItem(value: 'Nacht', child: const Text('Nacht')),
+                  DropdownMenuItem(value: 'Dämmerung', child: const Text('Dämmerung')),
+                ],
+                onChanged: (String? newValue) {
+                  setState(() {
+                    _selectedLighting = newValue;
+                  });
+                },
+              ),
+              const SizedBox(height: 16),
+              // Dropdown for Mood
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(
+                  labelText: 'Stimmung',
+                  border: OutlineInputBorder(),
+                ),
+                value: _selectedMood,
+                items: const [
+                  DropdownMenuItem(value: null, child: const Text('Keine')),
+                  DropdownMenuItem(value: 'Rätselhaft', child: const Text('Rätselhaft')),
+                  DropdownMenuItem(value: 'Unheimlich', child: const Text('Unheimlich')),
+                  DropdownMenuItem(value: 'Neutral', child: const Text('Neutral')),
+                  DropdownMenuItem(value: 'Melancholisch', child: const Text('Melancholisch')),
+                ],
+                onChanged: (String? newValue) {
+                  setState(() {
+                    _selectedMood = newValue;
+                  });
+                },
+              ),
+            ],
             const SizedBox(height: 16),
             // Dropdown for Perspective
             DropdownButtonFormField<String>(
