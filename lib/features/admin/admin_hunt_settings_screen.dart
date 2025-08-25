@@ -1,41 +1,152 @@
-// lib/features/admin/admin_hunt_settings_screen.dart
 
 import 'dart:io';
+import 'package:clue_master/features/admin/admin_item_editor_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/models/item.dart';
 import '../../core/services/ai_service.dart';
 import 'state/hunt_provider.dart';
 import 'services/editor_media_service.dart';
 import 'widgets/ai_image_generator_dialog.dart';
 
-class AdminHuntSettingsScreen extends StatelessWidget {
+class AdminHuntSettingsScreen extends StatefulWidget {
   const AdminHuntSettingsScreen({super.key});
 
   @override
+  State<AdminHuntSettingsScreen> createState() => _AdminHuntSettingsScreenState();
+}
+
+class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late final HuntProvider _huntProvider;
+  late final TextEditingController _nameController;
+  late final TextEditingController _briefingTextController;
+  late final ValueNotifier<String?> _briefingImagePathNotifier;
+  
+  bool _isStartItemsExpanded = true;
+  bool _isLibraryExpanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _huntProvider = Provider.of<HuntProvider>(context, listen: false);
+    final hunt = _huntProvider.hunt;
+    _nameController = TextEditingController(text: hunt.name);
+    _briefingTextController = TextEditingController(text: hunt.briefingText ?? '');
+    _briefingImagePathNotifier = ValueNotifier<String?>(hunt.briefingImageUrl);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _briefingTextController.dispose();
+    _briefingImagePathNotifier.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveHunt() async {
+    if (_formKey.currentState!.validate()) {
+      await _huntProvider.updateHuntSettings(
+        _nameController.text,
+        _briefingTextController.text,
+        _briefingImagePathNotifier.value,
+        _huntProvider.hunt.targetTimeInMinutes,
+        _huntProvider.hunt.allowRiddleSkips,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Mission "${_nameController.text}" gespeichert.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    }
+  }
+
+  void _editItem(Item item) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (context) => AdminItemEditorScreen(
+        existingItem: item,
+        existingItemIds: _huntProvider.hunt.items.keys.toList(),
+        onSave: (updatedItem) {
+          setState(() {
+            _huntProvider.hunt.items[updatedItem.id] = updatedItem;
+          });
+           Navigator.of(context).pop();
+        },
+      ),
+    ));
+  }
+
+  void _removeItemFromStart(Item item) {
+    setState(() {
+      _huntProvider.hunt.startingItemIds.remove(item.id);
+    });
+  }
+
+  void _addItemToStart(Item item) {
+    if (!_huntProvider.hunt.startingItemIds.contains(item.id)) {
+      setState(() {
+        _huntProvider.hunt.startingItemIds.add(item.id);
+      });
+    }
+  }
+
+  void _deleteItemFromLibrary(Item item) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Item endgültig löschen?'),
+        content: Text('Möchtest du "${item.name}" wirklich endgültig aus der Item-Bibliothek dieser Mission löschen?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Abbrechen')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Löschen', style: TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      setState(() {
+        _huntProvider.hunt.items.remove(item.id);
+        _huntProvider.hunt.startingItemIds.remove(item.id);
+      });
+    }
+  }
+  
+  void _createNewItem() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (context) => AdminItemEditorScreen(
+        existingItemIds: _huntProvider.hunt.items.keys.toList(),
+        onSave: (savedItem) {
+          setState(() {
+            _huntProvider.hunt.items[savedItem.id] = savedItem;
+          });
+           Navigator.of(context).pop();
+        },
+      ),
+    ));
+  }
+
+
+  @override
   Widget build(BuildContext context) {
-    final huntProvider = Provider.of<HuntProvider>(context);
-    final hunt = huntProvider.hunt;
-
-    final nameController = TextEditingController(text: hunt.name);
-    final briefingTextController =
-        TextEditingController(text: hunt.briefingText ?? '');
-    // We need a way to manage the state of the briefing image path within the widget,
-    // as it can be changed by the user before saving.
-    // Using a ValueNotifier is a simple way to do this without a full StatefulWidget.
-    final briefingImagePathNotifier =
-        ValueNotifier<String?>(hunt.briefingImageUrl);
-
-    final formKey = GlobalKey<FormState>();
     final mediaService = EditorMediaService();
     final aiService = AiService();
+    
+    final startItems = _huntProvider.hunt.startingItemIds
+        .map((id) => _huntProvider.hunt.items[id])
+        .where((item) => item != null)
+        .cast<Item>()
+        .toList();
+    final libraryItems = _huntProvider.hunt.items.values.toList();
 
-    Future<void> handleImageSelection(
-        Future<String?> Function() getImage) async {
+    Future<void> handleImageSelection(Future<String?> Function() getImage) async {
       final newPath = await getImage();
       if (newPath != null) {
-        briefingImagePathNotifier.value = newPath;
+        _briefingImagePathNotifier.value = newPath;
       }
     }
 
@@ -58,67 +169,31 @@ class AdminHuntSettingsScreen extends StatelessWidget {
       return null;
     }
 
-    Future<void> saveHunt() async {
-      if (formKey.currentState!.validate()) {
-        await huntProvider.updateHuntSettings(
-          nameController.text,
-          briefingTextController.text,
-          briefingImagePathNotifier.value,
-          hunt.targetTimeInMinutes,
-          hunt.allowRiddleSkips,
-        );
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Mission "${nameController.text}" gespeichert.'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      }
-    }
-
     return Scaffold(
       body: Form(
-        key: formKey,
+        key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Basis-Einstellungen',
-                style: Theme.of(context).textTheme.titleLarge),
+            Text('Basis-Einstellungen', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
-              controller: nameController,
-              decoration: const InputDecoration(
-                labelText: 'Name der Mission',
-                hintText: 'z.B. Schatzsuche im Park',
-              ),
-              validator: (value) {
-                final name = value?.trim() ?? '';
-                if (name.isEmpty) {
-                  return 'Der Name darf nicht leer sein.';
-                }
-                // This validation needs to be updated to get existing hunt names from a different source
-                return null;
-              },
+              controller: _nameController,
+              decoration: const InputDecoration(labelText: 'Name der Mission'),
+              validator: (value) => (value?.trim().isEmpty ?? true) ? 'Der Name darf nicht leer sein.' : null,
             ),
             const Divider(height: 40),
-            Text('Optionales Missions-Briefing',
-                style: Theme.of(context).textTheme.titleLarge),
+            Text('Optionales Missions-Briefing', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
-              controller: briefingTextController,
-              decoration: const InputDecoration(
-                labelText: 'Story-Einleitung',
-                hintText: 'Agent 00Sven, Ihre Mission...',
-                alignLabelWithHint: true,
-                border: OutlineInputBorder(),
-              ),
+              controller: _briefingTextController,
+              decoration: const InputDecoration(labelText: 'Story-Einleitung', border: OutlineInputBorder()),
               maxLines: 6,
             ),
             const SizedBox(height: 16),
+            
             ValueListenableBuilder<String?>(
-              valueListenable: briefingImagePathNotifier,
+              valueListenable: _briefingImagePathNotifier,
               builder: (context, briefingImagePath, child) {
                 return Container(
                   height: 200,
@@ -162,14 +237,14 @@ class AdminHuntSettingsScreen extends StatelessWidget {
                   label: const Text('KI-Bild'),
                 ),
                 ValueListenableBuilder<String?>(
-                  valueListenable: briefingImagePathNotifier,
+                  valueListenable: _briefingImagePathNotifier,
                   builder: (context, briefingImagePath, child) {
                     if (briefingImagePath == null) {
                       return const SizedBox.shrink();
                     }
                     return TextButton.icon(
                       onPressed: () {
-                        briefingImagePathNotifier.value = null;
+                        _briefingImagePathNotifier.value = null;
                       },
                       icon: const Icon(Icons.delete_outline),
                       label: const Text('Entfernen'),
@@ -180,14 +255,79 @@ class AdminHuntSettingsScreen extends StatelessWidget {
                 )
               ],
             ),
+            
+            const Divider(height: 40),
+            Text('Start-Items verwalten', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+
+            ExpansionPanelList(
+              expansionCallback: (int index, bool isExpanded) {
+                setState(() {
+                  if (index == 0) _isStartItemsExpanded = !isExpanded;
+                  if (index == 1) _isLibraryExpanded = !isExpanded;
+                });
+              },
+              children: [
+                ExpansionPanel(
+                  headerBuilder: (context, isExpanded) => ListTile(title: Text('Start-Items dieser Mission (${startItems.length})')),
+                  body: Column(
+                    children: [
+                      if (startItems.isEmpty) const ListTile(title: Text('Keine Start-Items ausgewählt.')),
+                      ...startItems.map((item) => ListTile(
+                        leading: const Icon(Icons.vpn_key_outlined),
+                        title: Text(item.name),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(icon: const Icon(Icons.edit_outlined), onPressed: () => _editItem(item)),
+                            IconButton(icon: const Icon(Icons.remove_circle_outline, color: Colors.redAccent), onPressed: () => _removeItemFromStart(item)),
+                          ],
+                        ),
+                      )),
+                    ],
+                  ),
+                  isExpanded: _isStartItemsExpanded,
+                ),
+                ExpansionPanel(
+                  headerBuilder: (context, isExpanded) => ListTile(title: Text('Verfügbare Items dieser Mission (${libraryItems.length})')),
+                  body: Column(
+                    children: [
+                      ...libraryItems.map((item) {
+                        final isAdded = _huntProvider.hunt.startingItemIds.contains(item.id);
+                        return ListTile(
+                          leading: const Icon(Icons.inventory_2_outlined),
+                          title: Text(item.name),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(isAdded ? Icons.check_circle : Icons.add_circle_outline, color: isAdded ? Colors.green : null),
+                                onPressed: isAdded ? null : () => _addItemToStart(item),
+                              ),
+                              IconButton(icon: const Icon(Icons.edit_outlined), onPressed: () => _editItem(item)),
+                              IconButton(icon: const Icon(Icons.delete_forever_outlined, color: Colors.red), onPressed: () => _deleteItemFromLibrary(item)),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                      ListTile(
+                        leading: const Icon(Icons.add_box_outlined),
+                        title: const Text('Neues Item erstellen...'),
+                        onTap: _createNewItem,
+                      )
+                    ],
+                  ),
+                  isExpanded: _isLibraryExpanded,
+                ),
+              ],
+            ),
+
             const SizedBox(height: 32),
             ElevatedButton.icon(
-              onPressed: saveHunt,
+              onPressed: _saveHunt,
               icon: const Icon(Icons.save),
               label: const Text('Mission speichern'),
-              style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 50),
-                  textStyle: const TextStyle(fontSize: 16)),
+              style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
             ),
           ],
         ),
