@@ -82,185 +82,215 @@ class _StationCardState extends State<StationCard> {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildCardHeader(context),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'Stations-Name (optional)',
-                hintText: 'z.B. Rätsel am Brunnen',
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (!widget.clue.isFinalClue && widget.clue.riddleType != RiddleType.DECISION)
-              DropdownButtonFormField<String>(
-                value: widget.allClueCodes.contains(widget.clue.nextClueCode)
-                    ? widget.clue.nextClueCode
-                    : null,
-                items: widget.allClueCodes.map((code) {
-                  return DropdownMenuItem<String>(
-                    value: code,
-                    child: Text(code),
-                  );
-                }).toList(),
-                onChanged: widget.onNextClueChanged,
-                decoration: const InputDecoration(
-                  labelText: 'Nächster Code',
-                  hintText: 'Wähle die nächste Station',
-                ),
-              ),
-            _buildValidationWarnings(),
-            const Divider(height: 32),
-            _buildActionButtons(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCardHeader(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      margin: const EdgeInsets.symmetric(vertical: 4.0), // Reduced margin
+      child: InkWell( // Make the whole card tappable for editing
+        onTap: widget.onEdit,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0), // Reduced padding
+          child: Row(
             children: [
-              Text(
-                'Code:',
-                style: TextStyle(color: Colors.grey[400], fontSize: 12),
-              ),
-              SelectableText(
-                widget.clue.code,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
+              if (widget.canDrag) // Drag handle
+                ReorderableDragStartListener(
+                  index: 0, // Index is handled by ReorderableListView
+                  child: const MouseRegion(
+                    cursor: SystemMouseCursors.grab,
+                    child: Padding(
+                      padding: EdgeInsets.only(right: 8.0),
+                      child: Icon(Icons.drag_handle, color: Colors.grey),
+                    ),
+                  ),
                 ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          widget.clue.code,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                        if (widget.clue.name != null && widget.clue.name!.isNotEmpty)
+                          Flexible(
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 8.0),
+                              child: Text(
+                                '- ${widget.clue.name}',
+                                style: const TextStyle(fontSize: 14, color: Colors.white70),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        _buildTypeIndicator(),
+                        if (!widget.clue.isFinalClue && widget.clue.riddleType != RiddleType.DECISION && widget.clue.nextClueCode != null && widget.clue.nextClueCode!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 8.0),
+                            child: Text(
+                              '-> ${widget.clue.nextClueCode}',
+                              style: const TextStyle(fontSize: 12, color: Colors.grey),
+                            ),
+                          ),
+                        _buildCompactValidationWarnings(),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              // Action buttons / menu
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: 'Bearbeiten',
+                    onPressed: widget.onEdit,
+                    color: Colors.blue,
+                  ),
+                  _buildPopupMenu(),
+                ],
               ),
             ],
           ),
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.copy_outlined, color: Colors.grey),
-              tooltip: 'Code kopieren',
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: widget.clue.code));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Code "${widget.clue.code}" kopiert.')),
-                );
-              },
-            ),
-            // **KORREKTUR: Drag Handle nur anzeigen, wenn erlaubt**
-            if (widget.canDrag)
-              ReorderableDragStartListener(
-                index: 0, 
-                child: const MouseRegion(
-                  cursor: SystemMouseCursors.grab,
-                  child: Icon(Icons.drag_handle, color: Colors.grey),
-                ),
-              ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _buildActionButtons() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        IconButton(
-          icon: const Icon(Icons.play_arrow_outlined),
-          tooltip: 'Testen',
-          onPressed: widget.onTest,
-          color: Colors.lightGreen,
-        ),
-        IconButton(
-          icon: const Icon(Icons.copy_outlined),
-          tooltip: 'Duplizieren',
-          onPressed: widget.onDuplicate,
-          color: Colors.white70,
-        ),
-        IconButton(
-          icon: const Icon(Icons.delete_outline),
-          tooltip: 'Löschen',
-          onPressed: widget.onDelete,
-          color: Colors.redAccent,
-        ),
-        const SizedBox(width: 8),
-        ElevatedButton(
-          onPressed: widget.onEdit,
-          child: const Text('Bearbeiten'),
-        ),
-      ],
+  Widget _buildTypeIndicator() {
+    IconData icon;
+    Color color = Colors.white70;
+    String tooltip;
+
+    if (widget.clue.isRiddle) {
+      switch (widget.clue.riddleType) {
+        case RiddleType.TEXT:
+          icon = Icons.text_fields;
+          tooltip = 'Text-Rätsel';
+          break;
+        case RiddleType.MULTIPLE_CHOICE:
+          icon = Icons.radio_button_checked;
+          tooltip = 'Multiple-Choice-Rätsel';
+          break;
+        case RiddleType.GPS:
+          icon = Icons.location_on;
+          tooltip = 'GPS-Rätsel';
+          break;
+        case RiddleType.DECISION:
+          icon = Icons.call_split;
+          tooltip = 'Entscheidungs-Rätsel';
+          break;
+        case RiddleType.PATTERN_TRACE:
+          icon = Icons.gesture;
+          tooltip = 'Muster-Rätsel';
+          break;
+        case RiddleType.PATH_DIRECTION:
+          icon = Icons.alt_route;
+          tooltip = 'Wegbeschreibung-Rätsel';
+          break;
+      }
+    } else {
+      switch (widget.clue.type) {
+        case 'image':
+          icon = Icons.image;
+          tooltip = 'Bild-Station';
+          break;
+        case 'audio':
+          icon = Icons.audiotrack;
+          tooltip = 'Audio-Station';
+          break;
+        case 'video':
+          icon = Icons.videocam;
+          tooltip = 'Video-Station';
+          break;
+        default:
+          icon = Icons.info_outline;
+          tooltip = 'Standard-Station';
+          break;
+      }
+    }
+
+    return Tooltip(
+      message: tooltip,
+      child: Icon(icon, size: 16, color: color),
     );
   }
 
-  Widget _buildValidationWarnings() {
-    if (!widget.isDeadEnd && !widget.isUnreachable) {
+  Widget _buildCompactValidationWarnings() {
+    final List<Widget> warnings = [];
+    if (widget.isDeadEnd) {
+      warnings.add(
+        Tooltip(
+          message: 'Sackgasse! Diese Station führt nirgendwo hin.',
+          child: Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 16),
+        ),
+      );
+    }
+    if (widget.isUnreachable) {
+      warnings.add(
+        Tooltip(
+          message: 'Diese Station ist von keiner anderen erreichbar.',
+          child: Icon(Icons.link_off, color: Colors.yellow.shade700, size: 16),
+        ),
+      );
+    }
+    if (warnings.isEmpty) {
       return const SizedBox.shrink();
     }
     return Padding(
-      padding: const EdgeInsets.only(top: 16.0),
-      child: Column(
-        children: [
-          if (widget.isDeadEnd)
-            _ValidationWarning(
-              text: 'Sackgasse! Diese Station führt nirgendwo hin.',
-              color: Colors.orangeAccent,
-              icon: Icons.warning_amber_rounded,
-            ),
-          if (widget.isUnreachable)
-            _ValidationWarning(
-              text: 'Diese Station ist von keiner anderen erreichbar.',
-              color: Colors.yellow.shade700,
-              icon: Icons.link_off,
-            ),
-        ],
-      ),
+      padding: const EdgeInsets.only(left: 8.0),
+      child: Row(children: warnings.map((w) => Padding(padding: const EdgeInsets.only(right: 4.0), child: w)).toList()),
+    );
+  }
+
+  Widget _buildPopupMenu() {
+    return PopupMenuButton<String>(
+      onSelected: (value) {
+        switch (value) {
+          case 'test':
+            widget.onTest();
+            break;
+          case 'duplicate':
+            widget.onDuplicate();
+            break;
+          case 'delete':
+            widget.onDelete();
+            break;
+          case 'copy_code':
+            Clipboard.setData(ClipboardData(text: widget.clue.code));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Code "${widget.clue.code}" kopiert.')),
+            );
+            break;
+        }
+      },
+      itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+        const PopupMenuItem<String>(
+          value: 'test',
+          child: Text('Testen'),
+        ),
+        const PopupMenuItem<String>(
+          value: 'duplicate',
+          child: Text('Duplizieren'),
+        ),
+        const PopupMenuItem<String>(
+          value: 'copy_code',
+          child: Text('Code kopieren'),
+        ),
+        const PopupMenuItem<String>(
+          value: 'delete',
+          child: Text('Löschen'),
+        ),
+      ],
     );
   }
 }
 
-/// A small helper widget to display validation warnings consistently.
-class _ValidationWarning extends StatelessWidget {
-  final String text;
-  final Color color;
-  final IconData icon;
-
-  const _ValidationWarning({
-    required this.text,
-    required this.color,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8.0),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(color: color, fontSize: 13),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
