@@ -60,7 +60,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   void didUpdateWidget(covariant ClueRiddleSection oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Wenn das Model von außen geändert wird (z.B. Map Picker), aktualisiere die Controller
-    if (widget.model.clue.code != oldWidget.model.clue.code) {
+    if (widget.model.clue.latitude != oldWidget.model.clue.latitude || widget.model.clue.longitude != oldWidget.model.clue.longitude) {
       debugPrint('ClueRiddleSection: didUpdateWidget - Clue model changed. New latitude: ${widget.model.clue.latitude}, longitude: ${widget.model.clue.longitude}');
       _updateControllers(widget.model.clue);
     }
