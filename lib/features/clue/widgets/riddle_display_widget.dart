@@ -213,9 +213,15 @@ class RiddleDisplayWidget extends StatelessWidget {
     }
   }
 
+// lib/features/clue/widgets/riddle_display_widget.dart
+
   Widget _buildMultipleChoiceOptions() {
+    // KORREKTUR: Filtere leere Optionen heraus, bevor die Widgets erstellt werden.
+    final validOptions = (clue.options ?? []).where((option) => option.isNotEmpty).toList();
+
     return Column(
-      children: (clue.options ?? []).map((option) {
+      // Wir verwenden jetzt die gefilterte Liste 'validOptions'
+      children: validOptions.map((option) {
         return Container(
           width: double.infinity,
           margin: const EdgeInsets.symmetric(vertical: 4.0),
