@@ -237,32 +237,49 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                           children: [
                             TextFormField(
                               controller: nameController,
-                              decoration: const InputDecoration(labelText: 'Stations-Name (optional)'),
+                              decoration: const InputDecoration(
+                                labelText: 'Stations-Name (optional)',
+                                isDense: true, // Make it more compact
+                              ),
                               onChanged: editorModel.updateName,
                             ),
                             const SizedBox(height: 8),
-                            TextFormField(
-                              controller: codeController,
-                              decoration: const InputDecoration(labelText: 'Eindeutiger Stations-Code'),
-                              validator: (value) {
-                                final code = value?.trim() ?? '';
-                                if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
-                                if (widget.codeToEdit == null && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
-                                if (widget.codeToEdit != null && code != widget.codeToEdit && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
-                                return null;
-                              },
-                              onChanged: editorModel.updateCode,
-                            ),
-                            const SizedBox(height: 8),
-                            if (!editorModel.clue.isFinalClue && editorModel.clue.riddleType != RiddleType.DECISION) ...[
-                              TextFormField(
-                                controller: nextClueCodeController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Code für nächste Station (optional)',
-                                  hintText: 'z.B. ADLER3',
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: codeController,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Code', // Shorter label
+                                      isDense: true, // Make it more compact
+                                    ),
+                                    validator: (value) {
+                                      final code = value?.trim() ?? '';
+                                      if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
+                                      if (widget.codeToEdit == null && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                                      if (widget.codeToEdit != null && code != widget.codeToEdit && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                                      return null;
+                                    },
+                                    onChanged: editorModel.updateCode,
+                                  ),
                                 ),
-                                onChanged: (value) => editorModel.updateLogicData({'nextClueCode': value}),
-                              ),
+                                const SizedBox(width: 8), // Space between fields
+                                if (!editorModel.clue.isFinalClue && editorModel.clue.riddleType != RiddleType.DECISION)
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: nextClueCodeController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Nächster Code', // Shorter label
+                                        hintText: 'z.B. ADLER3',
+                                        isDense: true, // Make it more compact
+                                      ),
+                                      onChanged: (value) => editorModel.updateLogicData({'nextClueCode': value}),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            if (!editorModel.clue.isFinalClue && editorModel.clue.riddleType != RiddleType.DECISION)
                               CheckboxListTile(
                                 title: const Text('Nächste Station automatisch starten'),
                                 value: editorModel.clue.autoTriggerNextClue,
@@ -271,7 +288,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
                               ),
-                            ]
                           ],
                         ),
                       ),
@@ -279,9 +295,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                       TabBar(
                         controller: _tabController,
                         tabs: const [
-                          Tab(icon: Icon(Icons.wysiwyg_outlined), text: 'Inhalt'),
-                          Tab(icon: Icon(Icons.extension_outlined), text: 'Rätsel'),
-                          Tab(icon: Icon(Icons.alt_route_outlined), text: 'Logik'),
+                          Tab(icon: Icon(Icons.wysiwyg_outlined, size: 20), text: 'Inhalt'),
+                          Tab(icon: Icon(Icons.extension_outlined, size: 20), text: 'Rätsel'),
+                          Tab(icon: Icon(Icons.alt_route_outlined, size: 20), text: 'Logik'),
                         ],
                       ),
                       Expanded(
