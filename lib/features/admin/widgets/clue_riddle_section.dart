@@ -59,10 +59,16 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   @override
   void didUpdateWidget(covariant ClueRiddleSection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    debugPrint('ClueRiddleSection: didUpdateWidget called'); // Added for debugging
+    debugPrint('ClueRiddleSection: widget.model.clue.latitude: ${widget.model.clue.latitude}, oldWidget.model.clue.latitude: ${oldWidget.model.clue.latitude}');
+    debugPrint('ClueRiddleSection: widget.model.clue.longitude: ${widget.model.clue.longitude}, oldWidget.model.clue.longitude: ${oldWidget.model.clue.longitude}');
     // Wenn das Model von außen geändert wird (z.B. Map Picker), aktualisiere die Controller
-    if (widget.model.clue.latitude != oldWidget.model.clue.latitude || widget.model.clue.longitude != oldWidget.model.clue.longitude) {
-      debugPrint('ClueRiddleSection: didUpdateWidget - Clue model changed. New latitude: ${widget.model.clue.latitude}, longitude: ${widget.model.clue.longitude}');
-      _updateControllers(widget.model.clue);
+    if (widget.model.clue.latitude != oldWidget.model.clue.latitude ||
+        widget.model.clue.longitude != oldWidget.model.clue.longitude) {
+      
+      // Die Controller mit den neuen Werten aus dem Model aktualisieren
+      _latitudeController.text = widget.model.clue.latitude?.toString() ?? '';
+      _longitudeController.text = widget.model.clue.longitude?.toString() ?? '';
     }
   }
 
