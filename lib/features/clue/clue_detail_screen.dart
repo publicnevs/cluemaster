@@ -287,6 +287,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     );
   }
   
+  // lib/features/clue/clue_detail_screen.dart
+
   Widget _buildClueContent() {
     return SafeArea(
       child: Column(
@@ -308,6 +310,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                         imageEffect: widget.clue.imageEffect,
                         textEffect: widget.clue.textEffect,
                         code: widget.clue.code,
+                        // KORREKTUR: Die fehlende Eigenschaft hier hinzufügen
+                        autostartMedia: widget.clue.autostartMedia, 
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -328,8 +332,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                           onStartGpsNavigation: _startGpsNavigation,
                           onStartPathDirectionNavigation: _startPathDirectionNavigation,
                           onMakeDecision: _makeDecision,
-                          triggeredGeofenceIds: widget.huntProgress.triggeredGeofenceIds, // New
-                          allGeofenceTriggers: widget.hunt.geofenceTriggers, // New
+                          triggeredGeofenceIds: widget.huntProgress.triggeredGeofenceIds,
+                          allGeofenceTriggers: widget.hunt.geofenceTriggers,
                         )
                     ]
                   ],
