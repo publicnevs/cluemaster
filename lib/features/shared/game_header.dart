@@ -167,7 +167,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: IconButton(
         icon: const Icon(Icons.backpack_outlined),
-        tooltip: 'Rucksack / Inventar',
+        tooltip: 'Inventar', // Renamed
         onPressed: () {
           soundService.playSound(SoundEffect.buttonClick);
           Navigator.push(
