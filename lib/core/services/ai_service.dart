@@ -9,7 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import 'api_keys.dart';
-
+//
 /// Service for handling interactions with AI APIs (Gemini, DALL-E).
 class AiService {
   static const _uuid = Uuid();

@@ -79,6 +79,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       Navigator.pop(context, updatedMap);
     }
   }
+
+  void _testClue(Clue clue) {
+    // TODO: Implement navigation to a ClueTestScreen
+    debugPrint('Testing clue: ${clue.code}');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Testing clue: ${clue.code} (Not yet implemented)')),
+    );
+  }
   
   Future<void> _handleGenerateAiImage(ClueEditorModel model) async {
     final imagePath = await showDialog<String>(
@@ -203,7 +211,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         return Scaffold(
           appBar: AppBar(
             title: Text(widget.codeToEdit != null ? 'Station bearbeiten' : 'Neue Station'),
-            actions: [IconButton(onPressed: () => _save(editorModel), icon: const Icon(Icons.save))],
+            actions: [
+              IconButton(
+                onPressed: () => _testClue(editorModel.clue),
+                icon: const Icon(Icons.play_arrow),
+                tooltip: 'Station testen',
+              ),
+              IconButton(onPressed: () => _save(editorModel), icon: const Icon(Icons.save)),
+            ],
           ),
           body: _isLoadingItems
               ? const Center(child: CircularProgressIndicator())
@@ -454,17 +469,5 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         );
       },
     );
-
-    if (result != null) {
-      final isEditing = existingInteraction != null;
-      final currentInteractions = List<ItemInteraction>.from(model.clue.itemInteractions);
-      if (isEditing) {
-        final index = currentInteractions.indexWhere((i) => i.itemId == existingInteraction.itemId);
-        if (index != -1) currentInteractions[index] = result;
-      } else {
-        currentInteractions.add(result);
-      }
-      model.updateItemInteractions(currentInteractions);
-    }
   }
 }

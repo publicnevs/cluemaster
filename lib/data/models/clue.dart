@@ -236,12 +236,8 @@ class Clue {
       autostartMedia: json['autostartMedia'] ?? false,
     );
   }
-    );
-  }
-    );
-  }
 
-    Map<String, dynamic> toJson() {
+  Map<String, dynamic> toJson() {
     return {
       'name': name,
       'solved': solved,
@@ -279,8 +275,6 @@ class Clue {
       'itemInteractions': itemInteractions.map((i) => i.toJson()).toList(),
       'pathSteps': pathSteps.map((s) => s.toJson()).toList(),
       'autostartMedia': autostartMedia,
-    };
-  }
     };
   }
 }
