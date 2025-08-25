@@ -126,8 +126,8 @@ class _AdminItemListScreenState extends State<AdminItemListScreen> {
                   leading: SizedBox( // Use SizedBox to control size of leading widget
                     width: 40, // Match current icon size
                     height: 40,
-                    child: (item.imagePath != null && item.imagePath!.isNotEmpty)
-                        ? Image.asset(item.imagePath!, fit: BoxFit.contain) // Display image if path exists
+                    child: (item.thumbnailPath != null && item.thumbnailPath.isNotEmpty)
+                        ? Image.asset(item.thumbnailPath, fit: BoxFit.contain) // Display image if path exists
                         : Icon( // Otherwise, display icon based on item ID or default
                               _getIconForItem(item.id),
                               size: 40,
