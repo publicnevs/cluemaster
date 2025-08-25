@@ -346,6 +346,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildBottomButton() {
+    // HINZUGEFÜGT: Wenn die finale Station gelöst ist, wird kein Button mehr angezeigt,
+    // da die Navigation zum Auswertungsbildschirm automatisch erfolgt.
+    if (_isSolved && widget.clue.isFinalClue) {
+      return const SizedBox.shrink();
+    }
+
     if (_isInteractionPending && !_isSolved) {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
@@ -366,7 +372,11 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         onPressed: () {
           Vibration.vibrate(duration: 50);
           _soundService.playSound(SoundEffect.buttonClick);
-          Navigator.of(context).pop(widget.clue.nextClueCode);
+          if (widget.clue.isFinalClue) { // If it's the final clue, trigger solve riddle logic
+            _solveRiddle(); // This will handle navigation to MissionEvaluationScreen
+          } else {
+            Navigator.of(context).pop(widget.clue.nextClueCode); // Otherwise, pop with next clue code
+          }
         },
         child: Text(buttonText),
       );
@@ -444,6 +454,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       });
     }
 
+    debugPrint('ClueDetailScreen: _solveRiddle - isFinalClue: ${widget.clue.isFinalClue}');
     if (widget.clue.isFinalClue) {
       widget.huntProgress.endTime = DateTime.now();
       _stopwatchTimer?.cancel();

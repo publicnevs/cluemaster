@@ -148,16 +148,19 @@ class AdminHuntSettingsScreen extends StatelessWidget {
               alignment: WrapAlignment.center,
               children: [
                 ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 8)), // Reduced padding
                   onPressed: () => handleImageSelection(pickImageFromCamera),
                   icon: const Icon(Icons.camera_alt_outlined),
                   label: const Text('Kamera', style: TextStyle(fontSize: 12)),
                 ),
                 ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 8)), // Reduced padding
                   onPressed: () => handleImageSelection(pickImageFromGallery),
                   icon: const Icon(Icons.photo_library_outlined),
                   label: const Text('Galerie', style: TextStyle(fontSize: 12)),
                 ),
                 ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 8)), // Reduced padding
                   onPressed: () => handleImageSelection(generateAiImage),
                   icon: const Icon(Icons.auto_awesome_outlined),
                   label: const Text('KI-Bild', style: TextStyle(fontSize: 12)),
