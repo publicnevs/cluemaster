@@ -96,13 +96,20 @@ class RiddleDisplayWidget extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
+        // KORREKTUR: Wir bauen die Liste jetzt dynamisch und prüfen auf leere Texte
         ...List.generate(clue.options?.length ?? 0, (index) {
+          final optionText = clue.options![index];
+          // Wenn der Text der Option leer ist, erstellen wir einfach eine leere Box.
+          if (optionText.trim().isEmpty) {
+            return const SizedBox.shrink();
+          }
+          // Nur wenn Text vorhanden ist, wird der Button angezeigt.
           return Container(
             width: double.infinity,
             margin: const EdgeInsets.symmetric(vertical: 4.0),
             child: ElevatedButton(
               onPressed: () => onMakeDecision(index),
-              child: Text(clue.options![index], style: const TextStyle(fontSize: 16)),
+              child: Text(optionText, style: const TextStyle(fontSize: 16)),
             ),
           );
         }),
@@ -189,9 +196,9 @@ class RiddleDisplayWidget extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(_getMediaIcon(trigger.mediaType!), size: 18, color: Colors.amber),
+                Icon(_getMediaIcon(trigger.mediaType ?? ''), size: 18, color: Colors.amber),
                 const SizedBox(width: 8),
-                Expanded(child: Text('${trigger.mediaType!}: ${trigger.message}', style: const TextStyle(fontSize: 14, color: Colors.white70))),
+                Expanded(child: Text('${trigger.mediaType ?? 'Info'}: ${trigger.message}', style: const TextStyle(fontSize: 14, color: Colors.white70))),
               ],
             ),
           )),
@@ -209,18 +216,14 @@ class RiddleDisplayWidget extends StatelessWidget {
       case 'audio':
         return Icons.audiotrack;
       default:
-        return Icons.broken_image;
+        return Icons.info_outline;
     }
   }
 
-// lib/features/clue/widgets/riddle_display_widget.dart
-
   Widget _buildMultipleChoiceOptions() {
-    // KORREKTUR: Filtere leere Optionen heraus, bevor die Widgets erstellt werden.
     final validOptions = (clue.options ?? []).where((option) => option.isNotEmpty).toList();
 
     return Column(
-      // Wir verwenden jetzt die gefilterte Liste 'validOptions'
       children: validOptions.map((option) {
         return Container(
           width: double.infinity,
