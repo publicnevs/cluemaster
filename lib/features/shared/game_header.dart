@@ -1,23 +1,23 @@
 // lib/features/shared/game_header.dart
 
-import 'package:clue_master/core/services/sound_service.dart';
 import 'package:flutter/material.dart';
+import 'package:clue_master/core/services/sound_service.dart';
 
-import 'package:clue_master/features/home/home_screen.dart';
-import 'package:clue_master/features/clue/clue_list_screen.dart';
-
-import '../admin/admin_login_screen.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
+import '../home/home_screen.dart';
+import '../clue/clue_list_screen.dart';
 import '../inventory/inventory_screen.dart';
 import 'notebook_screen.dart';
+
+import '../admin/admin_login_screen.dart'; // NEU
 
 class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   final Hunt hunt;
   final HuntProgress huntProgress;
   final Duration elapsedTime;
-  
-  // HINZUGEFÜGT: Callback, um die Skip-Funktion auszulösen
+
+  // Optionaler Callback für "Rätsel überspringen"
   final VoidCallback? onSkipRiddle;
 
   const GameHeader({
@@ -25,7 +25,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     required this.hunt,
     required this.huntProgress,
     required this.elapsedTime,
-    this.onSkipRiddle, // HINZUGEFÜGT
+    this.onSkipRiddle,
   });
 
   @override
@@ -34,9 +34,29 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     final totalClues = hunt.clues.length;
     final viewedClues = hunt.clues.values.where((c) => c.hasBeenViewed).length;
     final int itemCount = huntProgress.collectedItemIds.length;
-    final String formattedTime =
-        '${elapsedTime.inHours.toString().padLeft(2, '0')}:${(elapsedTime.inMinutes % 60).toString().padLeft(2, '0')}:${(elapsedTime.inSeconds % 60).toString().padLeft(2, '0')}';
-    
+    String displayTime;
+    Color timeColor = Colors.white; // Default color
+
+    if (hunt.targetTimeInMinutes != null) {
+      final targetDuration = Duration(minutes: hunt.targetTimeInMinutes!);
+      final remainingDuration = targetDuration - elapsedTime;
+
+      if (remainingDuration.isNegative) {
+        // Time exceeded
+        final overshootDuration = elapsedTime - targetDuration;
+        displayTime = '-${overshootDuration.inHours.toString().padLeft(2, '0')}:${(overshootDuration.inMinutes % 60).toString().padLeft(2, '0')}:${(overshootDuration.inSeconds % 60).toString().padLeft(2, '0')}';
+        timeColor = Colors.redAccent;
+      } else {
+        // Time remaining
+        displayTime = '${remainingDuration.inHours.toString().padLeft(2, '0')}:${(remainingDuration.inMinutes % 60).toString().padLeft(2, '0')}:${(remainingDuration.inSeconds % 60).toString().padLeft(2, '0')}';
+        timeColor = Colors.white; // Or green, depending on preference
+      }
+    } else {
+      // No target time, display elapsed time normally
+      displayTime = '${elapsedTime.inHours.toString().padLeft(2, '0')}:${(elapsedTime.inMinutes % 60).toString().padLeft(2, '0')}:${(elapsedTime.inSeconds % 60).toString().padLeft(2, '0')}';
+      timeColor = Colors.white;
+    }
+
     final double progressValue = totalClues > 0 ? viewedClues / totalClues : 0.0;
 
     return AppBar(
@@ -56,7 +76,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   hunt.name,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 16, 
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
                     fontFamily: 'SpecialElite',
                   ),
@@ -64,7 +84,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                 ),
               ),
               const SizedBox(height: 8),
-
               LinearProgressIndicator(
                 value: progressValue,
                 backgroundColor: Colors.grey[800],
@@ -72,13 +91,13 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                 minHeight: 2,
               ),
               const SizedBox(height: 8),
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _buildStatusElement(
                     icon: Icons.timer_outlined,
-                    text: formattedTime,
+                    text: displayTime,
+                    textColor: timeColor,
                   ),
                   _buildStatusElement(
                     icon: Icons.flag_outlined,
@@ -101,7 +120,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  Widget _buildStatusElement({required IconData icon, required String text}) {
+  Widget _buildStatusElement({required IconData icon, required String text, Color textColor = Colors.white}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -109,16 +128,16 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
         const SizedBox(width: 6),
         Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
-            color: Colors.white,
+            color: textColor, // Use the new parameter
             fontFamily: 'SpecialElite',
           ),
         ),
       ],
     );
   }
-  
+
   Widget _buildNotebookButton(BuildContext context, SoundService soundService) {
     return IconButton(
       icon: const Icon(Icons.edit_note_outlined),
@@ -138,7 +157,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _buildInventoryButton(BuildContext context, int itemCount, SoundService soundService) {
-     return Badge(
+    return Badge(
       label: Text(itemCount.toString()),
       isLabelVisible: itemCount > 0,
       backgroundColor: Colors.blueAccent,
@@ -148,7 +167,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: IconButton(
         icon: const Icon(Icons.backpack_outlined),
-        tooltip: 'Rucksack / Inventar',
+        tooltip: 'Inventar', // Renamed
         onPressed: () {
           soundService.playSound(SoundEffect.buttonClick);
           Navigator.push(
@@ -164,7 +183,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
   }
-  
+
   Widget _buildMenuButton(BuildContext context, SoundService soundService) {
     return PopupMenuButton<String>(
       icon: const Icon(Icons.menu),
@@ -194,10 +213,13 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
           );
         } else if (value == 'skip_riddle') {
           onSkipRiddle?.call();
-        } else if (value == 'admin_area') {
+        } else if (value == 'admin') {
+          // NEU: Admin aus der laufenden Mission heraus öffnen (Deep-Link)
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
+            MaterialPageRoute(
+              builder: (_) => AdminLoginScreen(targetHuntName: hunt.name),
+            ),
           );
         }
       },
@@ -228,10 +250,10 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
         ],
         const PopupMenuDivider(),
         const PopupMenuItem<String>(
-          value: 'admin_area',
+          value: 'admin',
           child: ListTile(
             leading: Icon(Icons.admin_panel_settings_outlined),
-            title: Text('Admin-Bereich'),
+            title: Text('Admin'),
           ),
         ),
       ],

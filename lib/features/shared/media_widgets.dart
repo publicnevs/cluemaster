@@ -3,7 +3,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 import 'package:clue_master/data/models/clue.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,85 +13,97 @@ import 'package:video_player/video_player.dart';
 Widget buildMediaWidgetForClue({required Clue clue}) {
   Widget mediaWidget;
   switch (clue.type) {
+    // ============================================================
+    // ÄNDERUNG: Die Logik für Text-Hinweise wurde komplett überarbeitet.
+    // ============================================================
     case 'text':
-      mediaWidget = Text(
-        clue.content,
-        style: const TextStyle(fontSize: 18),
-        textAlign: TextAlign.center,
+      // Das Widget für Text-Hinweise ist jetzt eine eigene Spalte.
+      mediaWidget = Column(
+        children: [
+          // 1. Der "Inhalt" wird immer als normaler, unverschlüsselter Text angezeigt.
+          Text(
+            clue.content,
+            style: const TextStyle(fontSize: 18),
+            textAlign: TextAlign.center,
+          ),
+          // 2. Nur wenn eine "Beschreibung" existiert, wird diese als zweiter Teil angezeigt.
+          if (clue.description != null && clue.description!.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            const Divider(thickness: 1, color: Colors.white24),
+            const SizedBox(height: 24),
+            // 3. Der Texteffekt wird jetzt auf die "Beschreibung" angewendet.
+            //    Die Schriftart ist nicht mehr kursiv.
+            MorseCodeWidget(text: clue.description!, effect: clue.textEffect),
+          ]
+        ],
       );
-      break;
+      // Für Text-Hinweise geben wir das Widget direkt zurück, da es seine eigene Struktur hat.
+      return mediaWidget;
 
     case 'image':
-      // ============================================================
-      // GEÄNDERT: Logik für Puzzle-Anzeige
-      // ============================================================
-      if (clue.imageEffect == ImageEffect.PUZZLE) {
-        // Das Widget erhält jetzt die Liste der vorgeschnittenen Teile
-        mediaWidget = ImagePuzzleWidget(
-          puzzlePiecePaths: clue.puzzlePiecePaths,
-        );
-      } else {
-        final image = clue.content.startsWith('file://')
-            ? Image.file(File(clue.content.replaceFirst('file://', '')))
-            : Image.asset(clue.content);
+      final image = clue.content.startsWith('file://')
+          ? Image.file(File(clue.content.replaceFirst('file://', '')))
+          : Image.asset(clue.content);
 
-        switch (clue.imageEffect) {
-          case ImageEffect.BLACK_AND_WHITE:
-            mediaWidget = ColorFiltered(
-              colorFilter: const ColorFilter.matrix([
-                0.2126, 0.7152, 0.0722, 0, 0,
-                0.2126, 0.7152, 0.0722, 0, 0,
-                0.2126, 0.7152, 0.0722, 0, 0,
-                0,      0,      0,      1, 0,
-              ]),
-              child: image,
-            );
-            break;
-          case ImageEffect.INVERT_COLORS:
-            mediaWidget = ColorFiltered(
-              colorFilter: const ColorFilter.matrix([
-                -1, 0,  0,  0, 255,
-                 0,-1,  0,  0, 255,
-                 0, 0, -1,  0, 255,
-                 0, 0,  0,  1, 0,
-              ]),
-              child: image,
-            );
-            break;
-          case ImageEffect.PUZZLE:
-             // Dieser Fall wird oben bereits abgefangen, aber zur Sicherheit...
-            mediaWidget = ImagePuzzleWidget(puzzlePiecePaths: clue.puzzlePiecePaths);
-            break;
-          case ImageEffect.NONE:
-          default:
-            mediaWidget = image;
-        }
+      switch (clue.imageEffect) {
+        case ImageEffect.BLACK_AND_WHITE:
+          mediaWidget = ColorFiltered(
+            colorFilter: const ColorFilter.matrix([
+              0.2126, 0.7152, 0.0722, 0, 0,
+              0.2126, 0.7152, 0.0722, 0, 0,
+              0.2126, 0.7152, 0.0722, 0, 0,
+              0,      0,      0,      1, 0,
+            ]),
+            child: image,
+          );
+          break;
+        case ImageEffect.INVERT_COLORS:
+          mediaWidget = ColorFiltered(
+            colorFilter: const ColorFilter.matrix([
+              -1, 0,  0,  0, 255,
+               0,-1,  0,  0, 255,
+               0, 0, -1,  0, 255,
+               0, 0,  0,  1, 0,
+            ]),
+            child: image,
+          );
+          break;
+        case ImageEffect.PUZZLE:
+          mediaWidget = ImagePuzzleWidget(imagePath: clue.content);
+          break;
+        case ImageEffect.NONE:
+          mediaWidget = image;
       }
       break;
     case 'audio':
-      mediaWidget = AudioPlayerWidget(path: clue.content, autoplay: clue.autoplayMedia);
+      mediaWidget = AudioPlayerWidget(path: clue.content, autostart: clue.autostartMedia);
       break;
     case 'video':
-      mediaWidget = VideoPlayerWidget(path: clue.content, autoplay: clue.autoplayMedia);
+      mediaWidget = VideoPlayerWidget(path: clue.content, autostart: clue.autostartMedia);
       break;
     default:
       mediaWidget = const Center(child: Text('Unbekannter Inhaltstyp'));
   }
 
+  // Diese äußere Spalte wird jetzt nur noch für Bild, Audio und Video verwendet,
+  // um deren optionale (kursiv formatierte) Beschreibung anzuzeigen.
   return Column(
     children: [
       mediaWidget,
       if (clue.description != null && clue.description!.isNotEmpty) ...[
-        const SizedBox(height: 24),
-        const Divider(thickness: 1, color: Colors.white24),
-        const SizedBox(height: 24),
-        MorseCodeWidget(text: clue.description!, effect: clue.textEffect),
+        const SizedBox(height: 12),
+        Text(clue.description!,
+            style:
+                const TextStyle(fontSize: 16, fontStyle: FontStyle.italic),
+            textAlign: TextAlign.center),
       ],
     ],
   );
 }
 
-
+// ============================================================
+// STARK ÜBERARBEITET: MorseCodeWidget ist jetzt interaktiv
+// ============================================================
 class MorseCodeWidget extends StatefulWidget {
   final String text;
   final TextEffect effect;
@@ -147,7 +158,6 @@ class _MorseCodeWidgetState extends State<MorseCodeWidget> {
       case TextEffect.MIRROR_WORDS:
         return content.split(' ').map((word) => word.split('').reversed.join('')).join(' ');
       case TextEffect.NONE:
-      default:
         return content;
     }
   }
@@ -220,56 +230,73 @@ class _MorseCodeWidgetState extends State<MorseCodeWidget> {
   }
 }
 
-// ============================================================
-// KOMPLETT ÜBERARBEITETES WIDGET FÜR CR3
-// ============================================================
+// ... (Rest der Datei: ImagePuzzleWidget, AudioPlayerWidget, VideoPlayerWidget bleiben unverändert)
 class ImagePuzzleWidget extends StatefulWidget {
-  final List<String> puzzlePiecePaths;
-  const ImagePuzzleWidget({super.key, required this.puzzlePiecePaths});
+  final String imagePath;
+  const ImagePuzzleWidget({super.key, required this.imagePath});
 
   @override
   State<ImagePuzzleWidget> createState() => _ImagePuzzleWidgetState();
 }
 
 class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
-  // Speichert die Indizes der Teile, um ihre Positionen zu verfolgen
-  late List<int> _pieceIndices;
+  List<Uint8List>? _puzzlePieces;
   int? _selectedPieceIndex;
 
   @override
   void initState() {
     super.initState();
-    // Initialisiert die Liste der Indizes von 0 bis 8
-    _pieceIndices = List.generate(9, (index) => index);
-    // Mischt die Teile beim Start
-    _pieceIndices.shuffle(Random());
+    _createPuzzle();
   }
 
-  void _onPieceTap(int tappedIndex) {
+  Future<void> _createPuzzle() async {
+    Uint8List imageBytes;
+    if (widget.imagePath.startsWith('file://')) {
+      imageBytes =
+          await File(widget.imagePath.replaceFirst('file://', '')).readAsBytes();
+    } else {
+      final byteData = await rootBundle.load(widget.imagePath);
+      imageBytes = byteData.buffer.asUint8List();
+    }
+
+    final originalImage = img.decodeImage(imageBytes);
+    if (originalImage == null) return;
+
+    final pieceWidth = originalImage.width ~/ 3;
+    final pieceHeight = originalImage.height ~/ 3;
+    final pieces = <Uint8List>[];
+    for (int y = 0; y < 3; y++) {
+      for (int x = 0; x < 3; x++) {
+        final piece = img.copyCrop(originalImage,
+            x: x * pieceWidth, y: y * pieceHeight, width: pieceWidth, height: pieceHeight);
+        pieces.add(Uint8List.fromList(img.encodePng(piece)));
+      }
+    }
+
+    pieces.shuffle(Random());
+
+    setState(() {
+      _puzzlePieces = pieces;
+    });
+  }
+
+  void _onPieceTap(int index) {
     setState(() {
       if (_selectedPieceIndex == null) {
-        // Erstes Teil ausgewählt
-        _selectedPieceIndex = tappedIndex;
+        _selectedPieceIndex = index;
       } else {
-        // Zweites Teil ausgewählt -> Tauschen
-        final temp = _pieceIndices[_selectedPieceIndex!];
-        _pieceIndices[_selectedPieceIndex!] = _pieceIndices[tappedIndex];
-        _pieceIndices[tappedIndex] = temp;
-        _selectedPieceIndex = null; // Auswahl zurücksetzen
+        final temp = _puzzlePieces![_selectedPieceIndex!];
+        _puzzlePieces![_selectedPieceIndex!] = _puzzlePieces![index];
+        _puzzlePieces![index] = temp;
+        _selectedPieceIndex = null;
       }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    // Wenn aus irgendeinem Grund keine 9 Teile vorhanden sind, zeige einen Fehler an.
-    if (widget.puzzlePiecePaths.length != 9) {
-      return const Center(
-        child: Text(
-          'Fehler: Puzzle-Daten sind unvollständig.',
-          style: TextStyle(color: Colors.redAccent),
-        ),
-      );
+    if (_puzzlePieces == null) {
+      return const Center(child: CircularProgressIndicator());
     }
 
     return Column(
@@ -277,34 +304,22 @@ class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
         AspectRatio(
           aspectRatio: 1.0,
           child: GridView.builder(
-            physics: const NeverScrollableScrollPhysics(), // Verhindert Scrollen
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
-              // Visueller Fix: Kein Abstand mehr zwischen den Kacheln
-              mainAxisSpacing: 0,
-              crossAxisSpacing: 0,
+              mainAxisSpacing: 4,
+              crossAxisSpacing: 4,
             ),
             itemCount: 9,
             itemBuilder: (context, index) {
-              // Holt den korrekten Bildpfad basierend auf der gemischten Indexliste
-              final piecePath = widget.puzzlePiecePaths[_pieceIndices[index]];
-              
               return GestureDetector(
                 onTap: () => _onPieceTap(index),
                 child: Container(
                   decoration: BoxDecoration(
-                    // Visueller Fix: Ein feiner Rand simuliert die "Risse"
-                    border: Border.all(
-                      color: _selectedPieceIndex == index ? Colors.amber : Colors.black,
-                      width: _selectedPieceIndex == index ? 3 : 1.5,
-                    ),
+                    border: _selectedPieceIndex == index
+                        ? Border.all(color: Colors.amber, width: 4)
+                        : null,
                   ),
-                  child: Image.file(
-                    File(piecePath.replaceFirst('file://', '')),
-                    fit: BoxFit.cover,
-                    // Wichtig für schnelle Ladezeiten
-                    gaplessPlayback: true,
-                  ),
+                  child: Image.memory(_puzzlePieces![index], fit: BoxFit.cover),
                 ),
               );
             },
@@ -322,9 +337,8 @@ class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
 
 class AudioPlayerWidget extends StatefulWidget {
   final String path;
-  final bool autoplay;
-
-  const AudioPlayerWidget({super.key, required this.path, this.autoplay = false});
+  final bool autostart;
+  const AudioPlayerWidget({super.key, required this.path, this.autostart = false});
 
   @override
   State<AudioPlayerWidget> createState() => _AudioPlayerWidgetState();
@@ -347,7 +361,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
       } else {
         await _player.setAsset(widget.path);
       }
-      if (widget.autoplay) {
+      if (widget.autostart) {
         _player.play();
       }
     } catch (e) {
@@ -360,107 +374,101 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     _player.dispose();
     super.dispose();
   }
-  
-  String _formatDuration(Duration? d) {
-    if (d == null) return "--:--";
-    final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return "$minutes:$seconds";
-  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.audiotrack, size: 80, color: Colors.amber),
-          const SizedBox(height: 16),
-          const Text("Audio-Hinweis", style: TextStyle(fontSize: 16)),
-          const SizedBox(height: 16),
-          
-          StreamBuilder<Duration?>(
-            stream: _player.positionStream,
-            builder: (context, snapshot) {
-              final position = snapshot.data ?? Duration.zero;
-              final duration = _player.duration ?? Duration.zero;
-              return Slider(
-                value: position.inMilliseconds.toDouble().clamp(0.0, duration.inMilliseconds.toDouble()),
-                min: 0.0,
-                max: duration.inMilliseconds.toDouble(),
-                onChanged: (value) {
-                  _player.seek(Duration(milliseconds: value.toInt()));
-                },
-                activeColor: Colors.amber,
-                inactiveColor: Colors.white30,
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(Icons.audiotrack, size: 120, color: Colors.amber),
+        const SizedBox(height: 24),
+                StreamBuilder<PlayerState>(
+          stream: _player.playerStateStream,
+          builder: (context, snapshot) {
+            final playerState = snapshot.data;
+            final processingState = playerState?.processingState;
+            final playing = playerState?.playing;
+
+            Widget playPauseButton;
+            if (processingState == ProcessingState.loading ||
+                processingState == ProcessingState.buffering) {
+              playPauseButton = const CircularProgressIndicator();
+            } else if (playing != true) {
+              playPauseButton = IconButton(
+                icon: const Icon(Icons.play_circle_fill, size: 80),
+                color: Colors.amber,
+                onPressed: _player.play,
               );
-            },
-          ),
-          
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            } else if (processingState != ProcessingState.completed) {
+              playPauseButton = IconButton(
+                icon: const Icon(Icons.pause_circle_filled, size: 80),
+                color: Colors.amber,
+                onPressed: _player.pause,
+              );
+            } else {
+              playPauseButton = IconButton(
+                icon: const Icon(Icons.replay_circle_filled, size: 80),
+                color: Colors.amber,
+                onPressed: () => _player.seek(Duration.zero),
+              );
+            }
+
+            return Column(
               children: [
+                playPauseButton,
                 StreamBuilder<Duration?>(
                   stream: _player.positionStream,
-                  builder: (context, snapshot) => Text(_formatDuration(snapshot.data)),
+                  builder: (context, positionSnapshot) {
+                    final position = positionSnapshot.data ?? Duration.zero;
+                    final duration = _player.duration ?? Duration.zero;
+
+                    return Column(
+                      children: [
+                        Slider(
+                          min: 0.0,
+                          max: duration.inSeconds.toDouble(),
+                          value: position.inSeconds.toDouble(),
+                          onChanged: (newValue) {
+                            _player.seek(Duration(seconds: newValue.toInt()));
+                          },
+                          activeColor: Colors.amber,
+                          inactiveColor: Colors.amber.withOpacity(0.3),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${position.inMinutes.remainder(60).toString().padLeft(2, '0')}:${position.inSeconds.remainder(60).toString().padLeft(2, '0')}',
+                                style: const TextStyle(color: Colors.white70),
+                              ),
+                              Text(
+                                '${duration.inMinutes.remainder(60).toString().padLeft(2, '0')}:${duration.inSeconds.remainder(60).toString().padLeft(2, '0')}',
+                                style: const TextStyle(color: Colors.white70),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
-                Text(_formatDuration(_player.duration)),
               ],
-            ),
-          ),
-          
-          const SizedBox(height: 8),
-
-          StreamBuilder<PlayerState>(
-            stream: _player.playerStateStream,
-            builder: (context, snapshot) {
-              final playerState = snapshot.data;
-              final processingState = playerState?.processingState;
-              final playing = playerState?.playing;
-
-              if (processingState == ProcessingState.loading ||
-                  processingState == ProcessingState.buffering) {
-                return const CircularProgressIndicator();
-              } else if (playing != true) {
-                return IconButton(
-                  icon: const Icon(Icons.play_arrow_rounded, size: 60),
-                  color: Colors.amber,
-                  onPressed: _player.play,
-                );
-              } else if (processingState != ProcessingState.completed) {
-                return IconButton(
-                  icon: const Icon(Icons.pause_rounded, size: 60),
-                  color: Colors.amber,
-                  onPressed: _player.pause,
-                );
-              } else {
-                return IconButton(
-                  icon: const Icon(Icons.replay_rounded, size: 60),
-                  color: Colors.amber,
-                  onPressed: () => _player.seek(Duration.zero),
-                );
-              }
-            },
-          ),
-        ],
-      ),
+            );
+          },
+        ),
+        const SizedBox(height: 8),
+        const Text("Audio-Hinweis abspielen"),
+      ],
     );
   }
 }
 
 class VideoPlayerWidget extends StatefulWidget {
   final String path;
-  final bool autoplay;
-
-  const VideoPlayerWidget({super.key, required this.path, this.autoplay = false});
+  final bool autostart;
+  const VideoPlayerWidget({super.key, required this.path, this.autostart = false});
 
   @override
   State<VideoPlayerWidget> createState() => _VideoPlayerWidgetState();
@@ -475,15 +483,11 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     super.initState();
     final videoFile = File(widget.path.replaceFirst('file://', ''));
     _controller = VideoPlayerController.file(videoFile);
-    
-    _initializeVideoPlayerFuture = _controller.initialize().then((_) {
-      if (widget.autoplay && mounted) {
-        _controller.play();
-        setState(() {});
-      }
-    });
-
+    _initializeVideoPlayerFuture = _controller.initialize();
     _controller.setLooping(false);
+    if (widget.autostart) {
+      _controller.play();
+    }
     _controller.addListener(() {
       if (mounted) {
         setState(() {});
@@ -511,40 +515,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                   constraints: const BoxConstraints(maxHeight: 400),
                   child: AspectRatio(
                     aspectRatio: _controller.value.aspectRatio,
-                    child: Stack(
-                      alignment: Alignment.bottomCenter,
-                      children: [
-                        VideoPlayer(_controller),
-                        Center(
-                          child: IconButton(
-                            iconSize: 60,
-                            color: Colors.white.withOpacity(0.8),
-                            onPressed: () {
-                              setState(() {
-                                if (_controller.value.isPlaying) {
-                                  _controller.pause();
-                                } else {
-                                  _controller.play();
-                                }
-                              });
-                            },
-                            icon: Icon(
-                              _controller.value.isPlaying ? Icons.pause_circle_outline : Icons.play_circle_outline,
-                            ),
-                          ),
-                        ),
-                        VideoProgressIndicator(
-                          _controller,
-                          allowScrubbing: true,
-                          padding: const EdgeInsets.all(8.0),
-                          colors: const VideoProgressColors(
-                            playedColor: Colors.amber,
-                            bufferedColor: Colors.white38,
-                            backgroundColor: Colors.black45,
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: VideoPlayer(_controller),
                   ),
                 );
               } else {
@@ -553,17 +524,64 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
             },
           ),
         ),
-        const SizedBox(height: 16),
-        if (_controller.value.isInitialized && _controller.value.position >= _controller.value.duration)
-          ElevatedButton.icon(
-            icon: const Icon(Icons.replay),
-            label: const Text('Nochmal abspielen'),
-            onPressed: () {
-              _controller.seekTo(Duration.zero);
-              _controller.play();
-            },
-          ),
+        const SizedBox(height: 24),
+        Column(
+          children: [
+            FloatingActionButton(
+              heroTag: "btnPlayPauseVideo",
+              backgroundColor: Colors.amber,
+              foregroundColor: Colors.black,
+              onPressed: () {
+                setState(() {
+                  if (_controller.value.position >= _controller.value.duration) {
+                    _controller.seekTo(Duration.zero);
+                    _controller.play();
+                  } else if (_controller.value.isPlaying) {
+                    _controller.pause();
+                  } else {
+                    _controller.play();
+                  }
+                });
+              },
+              child: Icon(
+                _controller.value.position >= _controller.value.duration
+                    ? Icons.replay
+                    : _controller.value.isPlaying
+                        ? Icons.pause
+                        : Icons.play_arrow,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Slider(
+              min: 0.0,
+              max: _controller.value.duration.inSeconds.toDouble(),
+              value: _controller.value.position.inSeconds.toDouble(),
+              onChanged: (newValue) {
+                _controller.seekTo(Duration(seconds: newValue.toInt()));
+              },
+              activeColor: Colors.amber,
+              inactiveColor: Colors.amber.withOpacity(0.3),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '${_controller.value.position.inMinutes.remainder(60).toString().padLeft(2, '0')}:${_controller.value.position.inSeconds.remainder(60).toString().padLeft(2, '0')}',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                  Text(
+                    '${_controller.value.duration.inMinutes.remainder(60).toString().padLeft(2, '0')}:${_controller.value.duration.inSeconds.remainder(60).toString().padLeft(2, '0')}',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
 }
+//

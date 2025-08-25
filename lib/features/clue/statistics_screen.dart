@@ -1,9 +1,9 @@
 // lib/features/clue/statistics_screen.dart
 
 import 'package:flutter/material.dart';
-import '../../core/services/clue_service.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
+import '../../data/repositories/hunt_repository.dart';
 
 class StatisticsScreen extends StatefulWidget {
   const StatisticsScreen({super.key});
@@ -13,18 +13,15 @@ class StatisticsScreen extends StatefulWidget {
 }
 
 class _StatisticsScreenState extends State<StatisticsScreen> {
-  final ClueService _clueService = ClueService();
+  final _huntRepository = HuntRepository();
   late Future<List<dynamic>> _dataFuture;
 
   @override
   void initState() {
     super.initState();
     _dataFuture = Future.wait([
-      // =======================================================
-      // KORREKTUR: Methode umbenannt
-      // =======================================================
-      _clueService.loadHuntProgressHistory(),
-      _clueService.loadHunts(),
+      _huntRepository.loadHuntProgressHistory(),
+      _huntRepository.loadHunts(),
     ]);
   }
 

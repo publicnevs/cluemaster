@@ -2,8 +2,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
-import '../../core/services/clue_service.dart';
 import '../../data/models/hunt.dart';
+import '../../data/repositories/hunt_repository.dart';
 import 'admin_geofence_editor_screen.dart';
 
 class AdminGeofenceListScreen extends StatefulWidget {
@@ -17,7 +17,7 @@ class AdminGeofenceListScreen extends StatefulWidget {
 }
 
 class _AdminGeofenceListScreenState extends State<AdminGeofenceListScreen> {
-  final ClueService _clueService = ClueService();
+  final _huntRepository = HuntRepository();
   late List<GeofenceTrigger> _triggers;
 
   @override
@@ -27,10 +27,9 @@ class _AdminGeofenceListScreenState extends State<AdminGeofenceListScreen> {
   }
 
   Future<void> _saveChanges() async {
-    final allHunts = await _clueService.loadHunts();
+    final allHunts = await _huntRepository.loadHunts();
     final index = allHunts.indexWhere((h) => h.name == widget.hunt.name);
     if (index != -1) {
-      // Erstelle eine neue Hunt-Instanz mit der aktualisierten Trigger-Liste
       final updatedHunt = Hunt(
         name: allHunts[index].name,
         clues: allHunts[index].clues,
@@ -40,9 +39,13 @@ class _AdminGeofenceListScreenState extends State<AdminGeofenceListScreen> {
         startingItemIds: allHunts[index].startingItemIds,
         targetTimeInMinutes: allHunts[index].targetTimeInMinutes,
         geofenceTriggers: _triggers,
+        primaryColorHex: allHunts[index].primaryColorHex,
+        fontFamily: allHunts[index].fontFamily,
+        clueOrder: allHunts[index].clueOrder,
+        allowRiddleSkips: allHunts[index].allowRiddleSkips,
       );
       allHunts[index] = updatedHunt;
-      await _clueService.saveHunts(allHunts);
+      await _huntRepository.saveHunts(allHunts);
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -117,10 +120,13 @@ class _AdminGeofenceListScreenState extends State<AdminGeofenceListScreen> {
       ),
       body: _triggers.isEmpty
           ? const Center(
-              child: Text(
-                'Noch keine Trigger erstellt.\nEin Trigger löst automatisch eine Nachricht aus, wenn der Spieler einen bestimmten Ort betritt.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18),
+              child: Padding(
+                padding: EdgeInsets.all(16.0),
+                child: Text(
+                  'Noch keine Trigger erstellt.\nEin Trigger löst automatisch eine Nachricht aus, wenn der Spieler einen bestimmten Ort betritt.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 18),
+                ),
               ),
             )
           : ListView.builder(

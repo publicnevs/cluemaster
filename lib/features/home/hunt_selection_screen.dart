@@ -6,8 +6,9 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:flutter/material.dart';
 
-import '../../core/services/clue_service.dart';
+import '../../core/services/import_export_service.dart';
 import '../../data/models/hunt.dart';
+import '../../data/repositories/hunt_repository.dart';
 import 'home_screen.dart';
 import '../admin/admin_login_screen.dart';
 import 'briefing_screen.dart';
@@ -22,7 +23,8 @@ class HuntSelectionScreen extends StatefulWidget {
 }
 
 class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
-  final ClueService _clueService = ClueService();
+  final _huntRepository = HuntRepository();
+  final _importExportService = ImportExportService();
   List<Hunt> _hunts = [];
   Map<String, HuntProgress> _ongoingProgress = {};
   bool _isLoading = true;
@@ -36,8 +38,8 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
   Future<void> _loadData() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
-    final loadedHunts = await _clueService.loadHunts();
-    final loadedProgress = await _clueService.loadOngoingProgress();
+    final loadedHunts = await _huntRepository.loadHunts();
+    final loadedProgress = await _huntRepository.loadOngoingProgress();
     if (mounted) {
       setState(() {
         _hunts = loadedHunts;
@@ -97,9 +99,9 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
 
       if (choice == 'reset') {
         _ongoingProgress.remove(hunt.name);
-        await _clueService.saveOngoingProgress(_ongoingProgress);
-        await _clueService.resetHuntProgress(hunt);
-        final allHunts = await _clueService.loadHunts();
+        await _huntRepository.saveOngoingProgress(_ongoingProgress);
+        await _huntRepository.resetHuntProgress(hunt);
+        final allHunts = await _huntRepository.loadHunts();
         final freshHunt = allHunts.firstWhere((h) => h.name == hunt.name);
         final newProgress = HuntProgress(
           huntName: freshHunt.name,
@@ -120,7 +122,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
   }
 
   Future<void> _importHunt() async {
-    final result = await _clueService.importHunt();
+    final result = await _importExportService.importHunt();
     if (!mounted) return;
 
     if (result == null) {
@@ -239,7 +241,6 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                         ),
                         title: Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                         subtitle: Text('${hunt.clues.length} Stationen'),
-                        // HIER IST DIE ÄNDERUNG:
                         trailing: const Icon(
                           Icons.chevron_right,
                           color: Colors.white54,

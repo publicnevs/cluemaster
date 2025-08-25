@@ -1,12 +1,8 @@
-// ============================================================
-// SECTION: Imports
-// ============================================================
-import 'package:flutter/material.dart';
-import '../../core/services/clue_service.dart';
+// lib/features/admin/admin_change_password_screen.dart
 
-// ============================================================
-// SECTION: AdminChangePasswordScreen Widget
-// ============================================================
+import 'package:flutter/material.dart';
+import '../../data/repositories/settings_repository.dart';
+
 class AdminChangePasswordScreen extends StatefulWidget {
   const AdminChangePasswordScreen({super.key});
 
@@ -15,45 +11,23 @@ class AdminChangePasswordScreen extends StatefulWidget {
       _AdminChangePasswordScreenState();
 }
 
-// ============================================================
-// SECTION: State-Klasse
-// ============================================================
 class _AdminChangePasswordScreenState
     extends State<AdminChangePasswordScreen> {
-  // ============================================================
-  // SECTION: State & Controller
-  // ============================================================
-
-  // GlobalKey zur Validierung des Formulars.
   final _formKey = GlobalKey<FormState>();
-
-  // Controller für die Eingabefelder.
   final _currentPasswordController = TextEditingController();
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _settingsRepository = SettingsRepository();
 
-  // Instanz des Services, um das Passwort zu speichern und zu laden.
-  final _clueService = ClueService();
-
-  // ============================================================
-  // SECTION: Logik
-  // ============================================================
-
-  /// Speichert das neue Passwort, wenn alle Validierungen erfolgreich sind.
   Future<void> _changePassword() async {
-    // 1. Führe die synchrone Formularvalidierung durch (neues Passwort, Bestätigung etc.).
     if (!_formKey.currentState!.validate()) {
-      return; // Beenden, wenn das Formular ungültig ist.
+      return;
     }
 
-    // 2. Lade das gespeicherte Passwort.
-    final storedPassword = await _clueService.loadAdminPassword();
+    final storedPassword = await _settingsRepository.loadAdminPassword();
     final currentPassword = _currentPasswordController.text.trim();
 
-    // 3. Prüfe, ob das eingegebene aktuelle Passwort korrekt ist.
     if (currentPassword != storedPassword) {
-      // Zeige eine Fehlermeldung an, wenn das Passwort falsch ist.
-      // Der 'mounted'-Check ist eine Sicherheitsmaßnahme in async-Methoden.
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -61,13 +35,11 @@ class _AdminChangePasswordScreenState
           backgroundColor: Colors.red,
         ),
       );
-      return; // Beenden, wenn das Passwort nicht stimmt.
+      return;
     }
 
-    // 4. Wenn alles korrekt ist, speichere das neue Passwort.
-    await _clueService.saveAdminPassword(_newPasswordController.text.trim());
+    await _settingsRepository.saveAdminPassword(_newPasswordController.text.trim());
 
-    // Zeige eine Erfolgsmeldung an und schließe den Bildschirm.
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -78,9 +50,6 @@ class _AdminChangePasswordScreenState
     Navigator.pop(context);
   }
 
-  // ============================================================
-  // SECTION: UI-Aufbau (build-Methode)
-  // ============================================================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -90,13 +59,10 @@ class _AdminChangePasswordScreenState
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            // Eingabefeld für das aktuelle Passwort
             TextFormField(
               controller: _currentPasswordController,
               obscureText: true,
               decoration: const InputDecoration(labelText: 'Aktuelles Passwort'),
-              // Der Validator prüft jetzt nur noch, ob das Feld leer ist.
-              // Die eigentliche Passwort-Prüfung erfolgt in _changePassword.
               validator: (value) {
                 if (value == null || value.isEmpty) {
                   return 'Bitte gib das aktuelle Passwort ein.';
@@ -105,8 +71,6 @@ class _AdminChangePasswordScreenState
               },
             ),
             const SizedBox(height: 16),
-
-            // Eingabefeld für das neue Passwort
             TextFormField(
               controller: _newPasswordController,
               obscureText: true,
@@ -119,8 +83,6 @@ class _AdminChangePasswordScreenState
               },
             ),
             const SizedBox(height: 16),
-
-            // Eingabefeld zur Bestätigung des neuen Passworts
             TextFormField(
               controller: _confirmPasswordController,
               obscureText: true,
@@ -134,8 +96,6 @@ class _AdminChangePasswordScreenState
               },
             ),
             const SizedBox(height: 32),
-
-            // Speicher-Button
             ElevatedButton(
               onPressed: _changePassword,
               child: const Text('Passwort speichern'),

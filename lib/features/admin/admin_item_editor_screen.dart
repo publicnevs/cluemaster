@@ -1,16 +1,16 @@
 // lib/features/admin/admin_item_editor_screen.dart
 
 import 'dart:io';
-import 'package:clue_master/core/services/clue_service.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_sound/flutter_sound.dart';
+import 'package:flutter_sound/flutter_sound.dart'; // NEUER IMPORT
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:uuid/uuid.dart';
+import 'package:clue_master/core/services/ai_service.dart';
+import 'package:clue_master/features/admin/widgets/ai_image_generator_dialog.dart';
 
 import '../../data/models/item.dart';
-import 'widgets/ai_image_generator_dialog.dart';
 
 class AdminItemEditorScreen extends StatefulWidget {
   final Item? existingItem;
@@ -32,8 +32,9 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   final _formKey = GlobalKey<FormState>();
   final _imagePicker = ImagePicker();
   final _uuid = const Uuid();
-  final _clueService = ClueService(); // HINZUGEFÜGT für den KI-Aufruf
+  final _aiService = AiService();
 
+  // --- NEU: flutter_sound Instanz ---
   final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
   bool _isRecorderInitialized = false;
   bool _isRecording = false;
@@ -44,13 +45,14 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   late TextEditingController _examineTextController;
   late TextEditingController _contentController;
   late ItemContentType _selectedContentType;
+  late bool _isDefaultStartingItem; // NEU
 
   bool get _isEditing => widget.existingItem != null;
 
   @override
   void initState() {
     super.initState();
-    _initializeRecorder();
+    _initializeRecorder(); // Recorder initialisieren
     final item = widget.existingItem;
     _idController = TextEditingController(text: item?.id ?? '');
     _nameController = TextEditingController(text: item?.name ?? '');
@@ -58,9 +60,12 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _examineTextController = TextEditingController(text: item?.examineText ?? '');
     _contentController = TextEditingController(text: item?.content ?? '');
     _selectedContentType = item?.contentType ?? ItemContentType.text;
+    _isDefaultStartingItem = item?.isDefaultStartingItem ?? false; // NEU
   }
 
   Future<void> _initializeRecorder() async {
+    // Die Berechtigungsabfrage findet bereits im anderen Editor statt,
+    // aber zur Sicherheit kann sie hier wiederholt werden.
     await _audioRecorder.openRecorder();
     setState(() {
       _isRecorderInitialized = true;
@@ -74,41 +79,8 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _descriptionController.dispose();
     _examineTextController.dispose();
     _contentController.dispose();
-    _audioRecorder.closeRecorder();
+    _audioRecorder.closeRecorder(); // Recorder sauber schließen
     super.dispose();
-  }
-
-  // NEU: Methode zum Öffnen des KI-Bild-Generators
-  Future<void> _showAiImageDialog() async {
-    final name = _nameController.text.trim();
-    final description = _descriptionController.text.trim();
-
-    if (name.isEmpty && description.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Bitte gib zuerst einen Namen oder eine Beschreibung für das Item ein.'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-
-    final initialPrompt = '$name, $description';
-
-    final String? imagePath = await showDialog(
-      context: context,
-      builder: (context) => AiImageGeneratorDialog(
-        clueService: _clueService,
-        initialPrompt: initialPrompt,
-      ),
-    );
-
-    if (imagePath != null && mounted) {
-      setState(() {
-        _selectedContentType = ItemContentType.image;
-        _contentController.text = 'file://$imagePath';
-      });
-    }
   }
 
   Future<void> _pickMedia(ImageSource source) async {
@@ -152,12 +124,27 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     }
   }
 
+  Future<void> _handleGenerateAiImageForItem() async {
+    final imagePath = await showDialog<String>(
+      context: context,
+      builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+    );
+    if (imagePath != null && mounted) {
+      final newPath = 'file://$imagePath';
+      setState(() {
+        _contentController.text = newPath;
+      });
+    }
+  }
+
   void _submitForm() {
     if (_formKey.currentState!.validate()) {
       final newItem = Item(
         id: _idController.text.trim(),
         name: _nameController.text.trim(),
-        thumbnailPath: 'assets/items/placeholder.png',
+        thumbnailPath: _selectedContentType == ItemContentType.image && _contentController.text.isNotEmpty
+            ? _contentController.text.trim()
+            : 'assets/items/placeholder.png', // Fallback if not an image or content is empty
         contentType: _selectedContentType,
         content: _contentController.text.trim(),
         description: _descriptionController.text.trim().isEmpty
@@ -166,6 +153,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
         examineText: _examineTextController.text.trim().isEmpty
             ? null
             : _examineTextController.text.trim(),
+        isDefaultStartingItem: _isDefaultStartingItem, // NEU
       );
 
       widget.onSave(newItem);
@@ -177,7 +165,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Item bearbeiten' : 'Neues Item erstellen'),
+        title: Text(_isEditing ? 'Item bearbeiten' : 'Neues Item'),
         actions: [
           IconButton(
             icon: const Icon(Icons.save),
@@ -250,20 +238,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
                 decoration: const InputDecoration(labelText: 'Typ des Inhalts'),
               ),
               const SizedBox(height: 16),
-              // HINZUGEFÜGT: Button für den KI-Generator
-              Center(
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.auto_awesome),
-                  label: const Text('Bild mit KI erstellen'),
-                  onPressed: _showAiImageDialog,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.amber,
-                    side: BorderSide(color: Colors.amber.withOpacity(0.5)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildMediaContentField(),
+              _buildMediaContentField(widget.existingItem?.itemCategory ?? ItemCategory.REGULAR),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _descriptionController,
@@ -283,6 +258,19 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
                 ),
                 maxLines: 2,
               ),
+              const SizedBox(height: 16),
+              CheckboxListTile(
+                title: const Text('Standardmäßig Start-Item'),
+                subtitle: const Text('Wird neuen Missionen automatisch als Start-Item hinzugefügt.'),
+                value: _isDefaultStartingItem,
+                onChanged: (value) {
+                  setState(() {
+                    _isDefaultStartingItem = value ?? false;
+                  });
+                },
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+              ),
             ],
           ),
         ),
@@ -290,13 +278,16 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     );
   }
 
-  Widget _buildMediaContentField() {
+    Widget _buildMediaContentField(ItemCategory itemCategory) {
+    final bool isInteractive = itemCategory == ItemCategory.INTERACTIVE;
+
     switch (_selectedContentType) {
       case ItemContentType.text:
         return TextFormField(
           controller: _contentController,
           decoration: const InputDecoration(labelText: 'Inhalt (Text)'),
           maxLines: 4,
+          readOnly: isInteractive, // Disable if interactive
           validator: (v) =>
               (v == null || v.trim().isEmpty) ? 'Inhalt erforderlich' : null,
         );
@@ -304,9 +295,20 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
       case ItemContentType.video:
         return Column(
           children: [
+            // Display image preview if path exists
+            if (_contentController.text.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: SizedBox(
+                  height: 150, // Fixed height for preview
+                  child: _contentController.text.startsWith('file://')
+                      ? Image.file(File(_contentController.text.replaceFirst('file://', '')), fit: BoxFit.contain)
+                      : Image.asset(_contentController.text, fit: BoxFit.contain),
+                ),
+              ),
             TextFormField(
               controller: _contentController,
-              readOnly: true,
+              readOnly: true, // This is already read-only
               decoration: InputDecoration(labelText: 'Dateipfad (${_selectedContentType.name})'),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Datei erforderlich' : null,
@@ -316,11 +318,15 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
               ElevatedButton.icon(
                   icon: const Icon(Icons.photo_library),
                   label: const Text('Galerie'),
-                  onPressed: () => _pickMedia(ImageSource.gallery)),
+                  onPressed: isInteractive ? null : () => _pickMedia(ImageSource.gallery)),
               ElevatedButton.icon(
                   icon: const Icon(Icons.camera_alt),
                   label: const Text('Kamera'),
-                  onPressed: () => _pickMedia(ImageSource.camera)),
+                  onPressed: isInteractive ? null : () => _pickMedia(ImageSource.camera)),
+              ElevatedButton.icon(
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('KI-Bild'),
+                  onPressed: isInteractive ? null : _handleGenerateAiImageForItem),
             ]),
           ],
         );
@@ -338,7 +344,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
             ElevatedButton.icon(
               icon: Icon(_isRecording ? Icons.stop : Icons.mic),
               label: Text(_isRecording ? 'Stopp' : 'Aufnehmen'),
-              onPressed: _toggleRecording,
+              onPressed: isInteractive ? null : _toggleRecording, // Disable if interactive
               style: ElevatedButton.styleFrom(
                   backgroundColor: _isRecording ? Colors.red : null),
             ),

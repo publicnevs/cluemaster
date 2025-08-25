@@ -1,110 +1,142 @@
 // lib/features/admin/widgets/clue_content_section.dart
 
+import 'package:clue_master/features/admin/state/clue_editor_model.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../data/models/clue.dart';
+import 'dart:async';
 
 class ClueContentSection extends StatelessWidget {
-  final String type;
-  final Function(String?) onTypeChanged;
-  final TextEditingController contentController;
-  final TextEditingController descriptionController;
-  final ImageEffect imageEffect;
-  final Function(ImageEffect?) onImageEffectChanged;
-  final TextEffect textEffect;
-  final Function(TextEffect?) onTextEffectChanged;
+  final ClueEditorModel model;
   final bool isRecording;
-  final Function(ImageSource) onPickMedia;
+  final Function(ImageSource, String) onPickMedia;
   final VoidCallback onToggleRecording;
+  // NEU: Der fehlende Parameter
+  final VoidCallback onGenerateAiImage;
 
   const ClueContentSection({
     super.key,
-    required this.type,
-    required this.onTypeChanged,
-    required this.contentController,
-    required this.descriptionController,
-    required this.imageEffect,
-    required this.onImageEffectChanged,
-    required this.textEffect,
-    required this.onTextEffectChanged,
+    required this.model,
     required this.isRecording,
     required this.onPickMedia,
     required this.onToggleRecording,
+    // NEU: Im Konstruktor hinzugefügt
+    required this.onGenerateAiImage,
   });
-
 
   @override
   Widget build(BuildContext context) {
+    final contentController = TextEditingController(text: model.clue.content);
+    contentController.selection = TextSelection.fromPosition(TextPosition(offset: contentController.text.length));
+    
+    final descriptionController = TextEditingController(text: model.clue.description ?? '');
+    descriptionController.selection = TextSelection.fromPosition(TextPosition(offset: descriptionController.text.length));
+
+    Timer? debounce;
+    void updateModelWithDebounce() {
+      if (debounce?.isActive ?? false) debounce!.cancel();
+      debounce = Timer(const Duration(milliseconds: 400), () {
+        model.updateContent(
+          content: contentController.text,
+          description: descriptionController.text,
+        );
+      });
+    }
+    
+    contentController.addListener(updateModelWithDebounce);
+    descriptionController.addListener(updateModelWithDebounce);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<String>(
-          value: type,
+          value: model.clue.type,
           items: const [
             DropdownMenuItem(value: 'text', child: Text('Text')),
             DropdownMenuItem(value: 'image', child: Text('Bild')),
             DropdownMenuItem(value: 'audio', child: Text('Audio')),
             DropdownMenuItem(value: 'video', child: Text('Video')),
           ],
-          onChanged: onTypeChanged,
+          onChanged: (value) {
+            if (value != null) {
+              model.updateContent(type: value, content: '');
+            }
+          },
           decoration: const InputDecoration(labelText: 'Typ des Inhalts'),
         ),
         const SizedBox(height: 8),
-        _buildMediaContentField(),
-        
-        // GEÄNDERT: Diese Felder werden jetzt für alle Typen einheitlich hier angezeigt
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: descriptionController,
-          // GEÄNDERT: Label-Text (CR12)
-          decoration: const InputDecoration(labelText: 'Zusatzinformation'),
-        ),
-        const SizedBox(height: 8),
-
-        if (type == 'image') _buildImageEffectField(),
-
-        _buildTextEffectField(),
+        _buildMediaContentField(context, contentController, descriptionController),
       ],
     );
   }
 
-  Widget _buildMediaContentField() {
+  Widget _buildMediaContentField(BuildContext context, TextEditingController contentController, TextEditingController descriptionController) {
     return Column(
       children: [
-        if (type == 'text')
+        if (model.clue.type == 'text') ...[
           TextFormField(
             controller: contentController,
             decoration: const InputDecoration(labelText: 'Inhalt (Text)'),
             maxLines: 3,
-          )
-        else
-          ...[
-            TextFormField(
-              controller: contentController,
-              readOnly: true,
-              decoration: InputDecoration(labelText: 'Dateipfad ($type)'),
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'Datei erforderlich' : null,
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8.0,
-              runSpacing: 4.0,
-              alignment: WrapAlignment.center,
-              children: [
-                if (type == 'image' || type == 'video') ...[
-                  ElevatedButton.icon(icon: const Icon(Icons.photo_library), label: const Text('Galerie'), onPressed: () => onPickMedia(ImageSource.gallery)),
-                  ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: const Text('Kamera'), onPressed: () => onPickMedia(ImageSource.camera)),
-                ],
-                if (type == 'audio')
-                  ElevatedButton.icon(
-                    icon: Icon(isRecording ? Icons.stop : Icons.mic),
-                    label: Text(isRecording ? 'Stopp' : 'Aufnehmen'),
-                    onPressed: onToggleRecording,
-                    style: ElevatedButton.styleFrom(backgroundColor: isRecording ? Colors.red : null),
-                  ),
+            validator: (v) => (v == null || v.trim().isEmpty) ? 'Inhalt erforderlich' : null,
+          ),
+          const SizedBox(height: 8),
+          _buildTextEffectField(),
+          TextFormField(
+            controller: descriptionController,
+            decoration: const InputDecoration(labelText: 'Beschreibung (optional)'),
+          ),
+        ] else ...[
+          TextFormField(
+            controller: contentController,
+            readOnly: true,
+            decoration: InputDecoration(labelText: 'Dateipfad (${model.clue.type})'),
+            validator: (v) => (v == null || v.trim().isEmpty) ? 'Datei erforderlich' : null,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8.0,
+            runSpacing: 4.0,
+            alignment: WrapAlignment.center,
+            children: [
+              if (model.clue.type == 'image' || model.clue.type == 'video') ...[
+                ElevatedButton.icon(icon: const Icon(Icons.photo_library), label: const Text('Galerie'), onPressed: () => onPickMedia(ImageSource.gallery, model.clue.type)),
+                ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: const Text('Kamera'), onPressed: () => onPickMedia(ImageSource.camera, model.clue.type)),
               ],
+              // NEU: Der KI-Button für Bild-Hinweise
+              if (model.clue.type == 'image')
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('KI-Bild'),
+                  onPressed: onGenerateAiImage,
+                ),
+              if (model.clue.type == 'audio')
+                ElevatedButton.icon(
+                  icon: Icon(isRecording ? Icons.stop : Icons.mic),
+                  label: Text(isRecording ? 'Stopp' : 'Aufnehmen'),
+                  onPressed: onToggleRecording,
+                  style: ElevatedButton.styleFrom(backgroundColor: isRecording ? Colors.red : null),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (model.clue.type == 'audio' || model.clue.type == 'video')
+            CheckboxListTile(
+              title: const Text('Medien automatisch abspielen'),
+              value: model.clue.autostartMedia,
+              onChanged: (value) {
+                model.updateContent(autostartMedia: value ?? false);
+              },
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
             ),
-          ]
+          const SizedBox(height: 8),
+          if (model.clue.type == 'image') _buildImageEffectField(),
+          TextFormField(
+            controller: descriptionController,
+            decoration: const InputDecoration(labelText: 'Beschreibung (optional)'),
+          ),
+        ]
       ],
     );
   }
@@ -113,14 +145,14 @@ class ClueContentSection extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 8.0, bottom: 8.0),
       child: DropdownButtonFormField<ImageEffect>(
-        value: imageEffect,
+        value: model.clue.imageEffect,
         items: const [
-          DropdownMenuItem(value: ImageEffect.NONE, child: Text('Kein Bild-Effekt')),
+          DropdownMenuItem(value: ImageEffect.NONE, child: Text('Kein Effekt')),
           DropdownMenuItem(value: ImageEffect.PUZZLE, child: Text('Puzzle (9 Teile)')),
           DropdownMenuItem(value: ImageEffect.INVERT_COLORS, child: Text('Farben invertieren')),
           DropdownMenuItem(value: ImageEffect.BLACK_AND_WHITE, child: Text('Schwarz-Weiß')),
         ],
-        onChanged: onImageEffectChanged,
+        onChanged: (value) => model.updateContent(imageEffect: value ?? ImageEffect.NONE),
         decoration: const InputDecoration(labelText: 'Optionaler Bild-Effekt'),
       ),
     );
@@ -130,7 +162,7 @@ class ClueContentSection extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 8.0, bottom: 8.0),
       child: DropdownButtonFormField<TextEffect>(
-        value: textEffect,
+        value: model.clue.textEffect,
         items: const [
           DropdownMenuItem(value: TextEffect.NONE, child: Text('Kein Effekt')),
           DropdownMenuItem(value: TextEffect.MORSE_CODE, child: Text('Morsecode')),
@@ -138,9 +170,8 @@ class ClueContentSection extends StatelessWidget {
           DropdownMenuItem(value: TextEffect.NO_VOWELS, child: Text('Ohne Vokale')),
           DropdownMenuItem(value: TextEffect.MIRROR_WORDS, child: Text('Wörter spiegeln')),
         ],
-        onChanged: onTextEffectChanged,
-        // GEÄNDERT: Label-Text (CR12)
-        decoration: const InputDecoration(labelText: 'Texteffekt Z.Info'),
+        onChanged: (value) => model.updateContent(textEffect: value ?? TextEffect.NONE),
+        decoration: const InputDecoration(labelText: 'Optionaler Text-Effekt'),
       ),
     );
   }

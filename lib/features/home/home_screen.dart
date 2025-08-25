@@ -12,10 +12,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:pinput/pinput.dart';
 import 'package:vibration/vibration.dart';
 
-import '../../core/services/clue_service.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
+import '../../data/repositories/hunt_repository.dart';
 import '../clue/clue_detail_screen.dart';
 import '../../main.dart';
 
@@ -51,7 +51,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with RouteAware {
   final TextEditingController _codeController = TextEditingController();
   final FocusNode _codeFocusNode = FocusNode();
-  final ClueService _clueService = ClueService();
+  final _huntRepository = HuntRepository();
   final SoundService _soundService = SoundService();
 
   late Hunt _currentHunt;
@@ -82,6 +82,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     if (widget.codeToAnimate != null && widget.codeToAnimate!.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _startCodeAnimation(widget.codeToAnimate!);
+      });
+    } else if (_huntProgress.startTime == null) { // If mission hasn't started, automatically process STARTX
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _processCode("STARTX");
       });
     } else {
       _codeFocusNode.requestFocus();
@@ -123,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   }
 
   Future<void> _refreshHuntData() async {
-    final allHunts = await _clueService.loadHunts();
+    final allHunts = await _huntRepository.loadHunts();
     if (!mounted) return;
     final updatedHunt = allHunts.firstWhere((h) => h.name == widget.hunt.name,
         orElse: () => _currentHunt);
@@ -150,16 +154,16 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   }
 
   Future<void> _saveCurrentState() async {
-    final allHunts = await _clueService.loadHunts();
+    final allHunts = await _huntRepository.loadHunts();
     final index = allHunts.indexWhere((h) => h.name == _currentHunt.name);
     if (index != -1) {
       allHunts[index] = _currentHunt;
-      await _clueService.saveHunts(allHunts);
+      await _huntRepository.saveHunts(allHunts);
     }
 
-    final allProgress = await _clueService.loadOngoingProgress();
+    final allProgress = await _huntRepository.loadOngoingProgress();
     allProgress[_huntProgress.huntName] = _huntProgress;
-    await _clueService.saveOngoingProgress(allProgress);
+    await _huntRepository.saveOngoingProgress(allProgress);
   }
 
   Future<void> _startDistanceAndGeofenceTracking() async {
@@ -319,8 +323,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
       _stopStopwatch();
       await _saveCurrentState();
-
-      final nextCodeFromClue = await Navigator.push<String>(
+      
+      final resultFromClue = await Navigator.push<dynamic>(
         context,
         MaterialPageRoute(
             builder: (_) => ClueDetailScreen(
@@ -337,27 +341,23 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         _codeController.clear();
       });
 
-      final nextCodeToProcess = nextCodeFromClue ?? clue.nextClueCode;
-      
-      // HIER IST DIE NEUE LOGIK FÜR CR11
-      if (nextCodeToProcess != null && nextCodeToProcess.isNotEmpty) {
-        final previousClue = _currentHunt.clues[originalCode]!;
-        final nextClue = _currentHunt.clues[_normalizedMap[nextCodeToProcess.toLowerCase()]];
+      // KORREKTUR: Logik zur Verarbeitung des Rückgabewerts
+      String? nextCodeToProcess;
+      bool autoTriggerNext = clue.autoTriggerNextClue;
 
-        if (nextClue != null && previousClue.skipCodeEntryScreen) {
-          // Direkt zur nächsten Station navigieren, ohne Animation
-          if (!mounted) return;
-          // Wir müssen den State hier kurz freigeben, damit die Navigation klappt
-          setState(() => _isBusy = false); 
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => ClueDetailScreen(
-              hunt: _currentHunt,
-              clue: nextClue,
-              huntProgress: _huntProgress,
-            )),
-          );
-        } else if (previousClue.autoTriggerNextClue) {
+      if (resultFromClue is Map) {
+        // Fall 1: Rückgabe von einem Entscheidungs-Rätsel
+        nextCodeToProcess = resultFromClue['code'];
+        autoTriggerNext = resultFromClue['autoTrigger'] ?? true;
+      } else if (resultFromClue is String) {
+        // Fall 2: Rückgabe von einem normalen Rätsel (oder Zurück-Button)
+        nextCodeToProcess = resultFromClue;
+      }
+      
+      nextCodeToProcess ??= clue.nextClueCode;
+      
+      if (nextCodeToProcess != null && nextCodeToProcess.isNotEmpty) {
+        if (autoTriggerNext) {
           _startCodeAnimation(nextCodeToProcess);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -486,4 +486,4 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       ),
     );
   }
-}
+}//

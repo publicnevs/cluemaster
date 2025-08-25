@@ -1,0 +1,290 @@
+// lib/features/admin/state/hunt_provider.dart
+
+import 'package:flutter/foundation.dart';
+import '../../../core/services/code_generator_service.dart';
+import '../../../data/models/clue.dart';
+import '../../../data/models/hunt.dart';
+import '../../../data/models/item.dart';
+import '../../../data/repositories/hunt_repository.dart';
+
+/// A provider for managing the state of a single hunt during editing.
+///
+/// This class centralizes the logic for modifying a hunt and notifies
+/// listeners when the hunt data changes.
+class HuntProvider with ChangeNotifier {
+  final HuntRepository _huntRepository = HuntRepository();
+
+  late Hunt _hunt;
+  Hunt get hunt => _hunt;
+
+  Set<String> _deadEndCodes = {};
+  Set<String> get deadEndCodes => _deadEndCodes;
+
+  Set<String> _unreachableCodes = {};
+  Set<String> get unreachableCodes => _unreachableCodes;
+
+  /// Loads a hunt into the provider and performs initial validation.
+  void loadHunt(Hunt hunt) {
+    _hunt = hunt;
+    ensureClueOrder();
+    validateStations();
+  }
+
+  // --- Station & Clue Logic ---
+
+  /// Ensures the clue order is consistent with the clues in the hunt.
+  void ensureClueOrder() {
+    final clueKeys = _hunt.clues.keys.toSet();
+    final orderKeys = _hunt.clueOrder.toSet();
+
+    if (clueKeys.length != orderKeys.length ||
+        !clueKeys.containsAll(orderKeys)) {
+      final sortedKeys = clueKeys.toList()
+        ..sort((a, b) {
+          if (a.toUpperCase() == 'STARTX') return -1;
+          if (b.toUpperCase() == 'STARTX') return 1;
+          if (a.toUpperCase() == 'FINALE') return 1;
+          if (b.toUpperCase() == 'FINALE') return -1;
+          return a.compareTo(b);
+        });
+
+      final hasStart = sortedKeys.any((k) => k.toUpperCase() == 'STARTX');
+      final hasFinale = sortedKeys.any((k) => k.toUpperCase() == 'FINALE');
+
+      if (hasStart) {
+        sortedKeys.removeWhere((k) => k.toUpperCase() == 'STARTX');
+        sortedKeys.insert(0, 'STARTX');
+      }
+      if (hasFinale) {
+        sortedKeys.removeWhere((k) => k.toUpperCase() == 'FINALE');
+        sortedKeys.add('FINALE');
+      }
+
+      _hunt.clueOrder.clear();
+      _hunt.clueOrder.addAll(sortedKeys);
+    }
+  }
+
+  /// Validates all stations to find dead ends and unreachable stations.
+  void validateStations() {
+    final clues = _hunt.clues;
+    final allCodes = clues.keys.toList();
+    final allTargets = <String>{};
+
+    for (var code in allCodes) {
+      final clue = clues[code]!;
+      if (clue.nextClueCode != null && clue.nextClueCode!.isNotEmpty) {
+        allTargets.add(clue.nextClueCode!);
+      }
+      if (clue.decisionNextClueCodes != null) {
+        allTargets
+            .addAll(clue.decisionNextClueCodes!.where((c) => c.isNotEmpty));
+      }
+    }
+
+    _deadEndCodes = allCodes.where((code) {
+      final clue = clues[code]!;
+      final hasNoTarget =
+          (clue.nextClueCode == null || clue.nextClueCode!.isEmpty) &&
+              (clue.decisionNextClueCodes == null ||
+                  clue.decisionNextClueCodes!.every((c) => c.isEmpty));
+      return !clue.isFinalClue && hasNoTarget;
+    }).toSet();
+
+    _unreachableCodes = allCodes
+        .where((code) =>
+            !allTargets.contains(code) && code.toUpperCase() != 'STARTX')
+        .toSet();
+
+    notifyListeners();
+  }
+
+  /// Adds a new station to the end of the hunt.
+  void addNewStationToEnd() {
+    final finaleIndex =
+        _hunt.clueOrder.indexWhere((c) => c.toUpperCase() == 'FINALE');
+    insertNewStation(
+        finaleIndex != -1 ? finaleIndex : _hunt.clueOrder.length);
+  }
+
+  /// Inserts a new station at a specific index.
+  void insertNewStation(int index) {
+    final newCode =
+        CodeGeneratorService.generateUniqueCode(_hunt.clues.keys.toList());
+    final newClue = Clue(
+        code: newCode,
+        name: 'Neue Station',
+        type: 'text',
+        content: 'Inhalt...');
+    _hunt.clues[newCode] = newClue;
+    _hunt.clueOrder.insert(index, newCode);
+    saveChanges();
+    notifyListeners();
+  }
+
+  /// Deletes a station from the hunt.
+  void deleteStation(String code) {
+    _hunt.clues.remove(code);
+    _hunt.clueOrder.remove(code);
+    saveChanges();
+    notifyListeners();
+  }
+
+  /// Duplicates a station.
+  void duplicateStation(Clue clueToDuplicate) {
+    final newCode =
+        CodeGeneratorService.generateUniqueCode(_hunt.clues.keys.toList());
+    final clueJson = clueToDuplicate.toJson();
+    clueJson['name'] = '${clueToDuplicate.name ?? clueToDuplicate.code} (Kopie)';
+    final newClue = Clue.fromJson(newCode, clueJson);
+
+    final originalIndex = _hunt.clueOrder.indexOf(clueToDuplicate.code);
+    _hunt.clues[newCode] = newClue;
+    _hunt.clueOrder.insert(originalIndex + 1, newCode);
+    saveChanges();
+    notifyListeners();
+  }
+
+  /// Handles the reordering of stations in the list.
+  void onReorder(int oldIndex, int newIndex) {
+    final finalIndex = _hunt.clueOrder.length - 1;
+    if (oldIndex == 0 || oldIndex == finalIndex) return;
+    if (newIndex == 0 || newIndex > finalIndex) return;
+
+    if (newIndex > oldIndex) {
+      newIndex -= 1;
+    }
+    final item = _hunt.clueOrder.removeAt(oldIndex);
+    _hunt.clueOrder.insert(newIndex, item);
+    saveChanges();
+    notifyListeners();
+  }
+
+  void updateClueName(String clueCode, String newName) {
+    if (_hunt.clues.containsKey(clueCode)) {
+      final clue = _hunt.clues[clueCode]!;
+      final clueJson = clue.toJson();
+      clueJson['name'] = newName;
+      final updatedClue = Clue.fromJson(clue.code, clueJson);
+      _hunt.clues[clue.code] = updatedClue;
+      saveChanges();
+    }
+  }
+
+  void updateNextClueCode(String clueCode, String? nextClueCode) {
+    if (_hunt.clues.containsKey(clueCode)) {
+      final clue = _hunt.clues[clueCode]!;
+      final clueJson = clue.toJson();
+      clueJson['nextClueCode'] = nextClueCode;
+      final updatedClue = Clue.fromJson(clue.code, clueJson);
+      _hunt.clues[clue.code] = updatedClue;
+      saveChanges();
+    }
+  }
+
+  void updateClue(String oldCode, Map<String, Clue> updatedClueMap) {
+    final newCode = updatedClueMap.keys.first;
+    final updatedClue = updatedClueMap.values.first;
+
+    if (newCode != oldCode) {
+      _hunt.clues.remove(oldCode);
+      final index = _hunt.clueOrder.indexOf(oldCode);
+      if (index != -1) {
+        _hunt.clueOrder[index] = newCode;
+      }
+    }
+    _hunt.clues[newCode] = updatedClue;
+    saveChanges();
+  }
+
+  Future<void> updateHuntSettings(
+    String newName,
+    String? briefingText,
+    String? briefingImagePath,
+    int? newTargetTimeInMinutes,
+    bool? newAllowRiddleSkips,
+  ) async {
+    _hunt = Hunt(
+      name: newName,
+      briefingText: briefingText,
+      briefingImageUrl: briefingImagePath,
+      clues: _hunt.clues,
+      items: _hunt.items,
+      startingItemIds: _hunt.startingItemIds,
+      geofenceTriggers: _hunt.geofenceTriggers,
+      clueOrder: _hunt.clueOrder,
+      allowRiddleSkips: newAllowRiddleSkips ?? _hunt.allowRiddleSkips,
+      primaryColorHex: _hunt.primaryColorHex,
+      fontFamily: _hunt.fontFamily,
+      targetTimeInMinutes: newTargetTimeInMinutes ?? _hunt.targetTimeInMinutes,
+    );
+    await saveChanges();
+  }
+
+  Future<Hunt> createNewHunt(String name) async {
+    final newHunt = Hunt(
+      name: name,
+      clues: {
+        'STARTX': Clue(
+          code: 'STARTX',
+          name: 'Startpunkt',
+          type: 'text',
+          content: 'Willkommen zur Mission! Der erste Hinweis lautet FINALE.',
+          nextClueCode: 'FINALE',
+        ),
+        'FINALE': Clue(
+          code: 'FINALE',
+          name: 'Das Ziel',
+          type: 'text',
+          content: 'Herzlichen Glückwunsch! Du hast das Ziel erreicht.',
+          isFinalClue: true,
+        ),
+      },
+    );
+    final allHunts = await _huntRepository.loadHunts();
+    allHunts.add(newHunt);
+    await _huntRepository.saveHunts(allHunts);
+    return newHunt;
+  }
+
+  // --- Saving ---
+
+  void importItemsToHunt(List<Item> itemsToCopy) {
+    for (var item in itemsToCopy) {
+      // Erstelle eine tiefe Kopie
+      final itemCopy = Item.fromJson(item.toJson());
+
+      // Generiere eine neue, einzigartige ID
+      final newId = CodeGeneratorService.generateUniqueCode(_hunt.items.keys.toList());
+
+      // Erstelle das finale Item-Objekt mit der neuen ID
+      final newItem = Item(
+        id: newId,
+        name: itemCopy.name,
+        description: itemCopy.description,
+        thumbnailPath: itemCopy.thumbnailPath,
+        contentType: itemCopy.contentType,
+        content: itemCopy.content,
+        examineText: itemCopy.examineText,
+        itemCategory: itemCopy.itemCategory,
+      );
+
+      // Füge das neue Item zur _hunt.items-Map hinzu
+      _hunt.items[newItem.id] = newItem;
+    }
+    saveChanges();
+    notifyListeners();
+  }
+
+  /// Saves all changes made to the hunt.
+  Future<void> saveChanges() async {
+    final allHunts = await _huntRepository.loadHunts();
+    final index = allHunts.indexWhere((h) => h.name == _hunt.name);
+    if (index != -1) {
+      final huntToSave = Hunt.fromJson(_hunt.toJson());
+      allHunts[index] = huntToSave;
+      await _huntRepository.saveHunts(allHunts);
+    }
+    validateStations();
+  }
+}

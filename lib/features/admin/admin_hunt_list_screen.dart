@@ -2,13 +2,16 @@
 
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
-import '../../core/services/clue_service.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/services/import_export_service.dart';
 import '../../data/models/hunt.dart';
+import '../../data/repositories/hunt_repository.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
-import 'admin_hunt_settings_screen.dart';
-import 'admin_global_item_list_screen.dart';
+
 import 'admin_ai_generator_screen.dart';
+import 'state/hunt_provider.dart';
 
 class AdminHuntListScreen extends StatefulWidget {
   const AdminHuntListScreen({super.key});
@@ -18,7 +21,8 @@ class AdminHuntListScreen extends StatefulWidget {
 }
 
 class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
-  final ClueService _clueService = ClueService();
+  final _huntRepository = HuntRepository();
+  final _importExportService = ImportExportService();
   List<Hunt> _hunts = [];
 
   @override
@@ -28,30 +32,83 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
   }
 
   Future<void> _loadHunts() async {
-    final loadedHunts = await _clueService.loadHunts();
+    final loadedHunts = await _huntRepository.loadHunts();
     if (mounted) {
       setState(() => _hunts = loadedHunts);
     }
   }
 
-  Future<void> _navigateToHuntSettings(Hunt? hunt) async {
-    final result = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AdminHuntSettingsScreen(
-          hunt: hunt,
-          existingHuntNames: _hunts
-              .where((h) => h.name != hunt?.name)
-              .map((h) => h.name)
-              .toList(),
+  Future<void> _navigateToNewHunt() async {
+    print('[_navigateToNewHunt] - Start');
+    final nameController = TextEditingController();
+    final newHuntName = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Neue Mission erstellen'),
+        content: TextField(
+          controller: nameController,
+          decoration: const InputDecoration(hintText: 'Name der Mission'),
         ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              print('[_navigateToNewHunt] - Dialog: Abbrechen pressed');
+              Navigator.pop(context);
+            },
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () {
+              if (nameController.text.isNotEmpty) {
+                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with name: ${nameController.text}');
+                Navigator.pop(context, nameController.text);
+              } else {
+                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with empty name');
+              }
+            },
+            child: const Text('Erstellen'),
+          ),
+        ],
       ),
     );
 
-    if (result == true) {
-      _loadHunts();
+    print('[_navigateToNewHunt] - newHuntName: $newHuntName');
+
+    if (newHuntName != null) {
+      final newHuntProvider = HuntProvider(); // Create a new instance
+      print('[_navigateToNewHunt] - Calling createNewHunt on new provider');
+      final newHunt = await newHuntProvider.createNewHunt(newHuntName);
+      newHuntProvider.loadHunt(newHunt); // Load the newly created hunt into the provider
+      print('[_navigateToNewHunt] - createNewHunt returned: ${newHunt.name}');
+      if (mounted) {
+        print('[_navigateToNewHunt] - Navigating to Dashboard with new provider');
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChangeNotifierProvider.value(
+              value: newHuntProvider,
+              child: AdminDashboardScreen(hunt: newHunt),
+            ),
+          ),
+        ).then((_) => _loadHunts());
+      } else {
+        print('[_navigateToNewHunt] - Widget not mounted, cannot navigate');
+      }
+    } else {
+      print('[_navigateToNewHunt] - newHuntName is null, user cancelled or entered empty name');
     }
+    print('[_navigateToNewHunt] - End');
   }
+
+  // Removed _navigateToDashboard as it's now inlined for new hunt creation
+  // void _navigateToDashboard(Hunt hunt) {
+  //   Navigator.push(
+  //     context,
+  //     MaterialPageRoute(
+  //       builder: (_) => AdminDashboardScreen(hunt: hunt),
+  //     ),
+  //   ).then((_) => _loadHunts());
+  // }
 
   void _navigateToDashboard(Hunt hunt) {
     Navigator.push(
@@ -81,29 +138,23 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
 
     if (confirm == true) {
       _hunts.removeWhere((hunt) => hunt.name == huntToDelete.name);
-      await _clueService.saveHunts(_hunts);
+      await _huntRepository.saveHunts(_hunts);
       _loadHunts();
     }
   }
 
   Future<void> _importHunt() async {
-    final result = await _clueService.importHunt();
+    final result = await _importExportService.importHunt();
     if (!mounted) return;
 
     if (result == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Import abgebrochen.')),
       );
-    } else if (result == "EXISTS") {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Fehler: Eine Mission mit diesem Namen existiert bereits.'),
-            backgroundColor: Colors.orange),
-      );
     } else if (result == "ERROR") {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Fehler: Die Datei konnte nicht importiert werden. Bitte stelle sicher, dass es eine gültige .cluemaster-Datei ist.'),
+            content: Text('Fehler: Die Datei konnte nicht importiert werden.'),
             backgroundColor: Colors.red),
       );
     } else {
@@ -141,7 +192,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     );
 
     try {
-      await _clueService.exportHunt(hunt, context);
+      await _importExportService.exportHunt(hunt, context);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -156,10 +207,11 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
+    return PopScope(
+      canPop: false,
+      onPopInvoked: (didPop) {
+        if (didPop) return;
         Navigator.of(context).pop(true);
-        return false;
       },
       child: Scaffold(
         appBar: AppBar(
@@ -168,16 +220,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
             maxLines: 1,
           ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.construction_outlined),
-              tooltip: 'Globale Werkzeugkiste',
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const AdminGlobalItemListScreen()),
-                );
-              },
-            ),
+            
             IconButton(
               icon: const Icon(Icons.lock_outline),
               tooltip: 'Passwort ändern',
@@ -235,13 +278,8 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                                         onPressed: () => _exportHuntWithFeedback(hunt),
                                       ),
                                       IconButton(
-                                        icon: const Icon(Icons.settings),
-                                        tooltip: 'Missions-Einstellungen',
-                                        onPressed: () => _navigateToHuntSettings(hunt),
-                                      ),
-                                      IconButton(
                                         icon: const Icon(Icons.edit),
-                                        tooltip: 'Stationen bearbeiten',
+                                        tooltip: 'Mission bearbeiten',
                                         onPressed: () => _navigateToDashboard(hunt),
                                       ),
                                       IconButton(
@@ -264,7 +302,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         floatingActionButton: PopupMenuButton<String>(
           onSelected: (value) {
             if (value == 'new') {
-              _navigateToHuntSettings(null);
+              _navigateToNewHunt();
             } else if (value == 'import') {
               _importHunt();
             } else if (value == 'ai') {
@@ -294,10 +332,10 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
               ),
             ),
           ],
-          child: FloatingActionButton.extended(
-            onPressed: null, // Wird durch PopupMenuButton gesteuert
-            label: const Text('Hinzufügen'),
-            icon: const Icon(Icons.add),
+          child: const FloatingActionButton.extended(
+            onPressed: null,
+            label: Text('Hinzufügen'),
+            icon: Icon(Icons.add),
           ),
         ),
       ),

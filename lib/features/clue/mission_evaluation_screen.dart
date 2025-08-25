@@ -1,13 +1,13 @@
 // lib/features/clue/mission_evaluation_screen.dart
-import 'credits_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:confetti/confetti.dart';
 import 'dart:math';
 
+import 'package:clue_master/data/repositories/hunt_repository.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
-import '../../core/services/clue_service.dart';
-import '../../data/models/clue.dart'; // KORREKTUR: Fehlender Import hinzugefügt
+import '../../data/models/clue.dart';
+import 'credits_screen.dart';
 
 class MissionEvaluationScreen extends StatefulWidget {
   final Hunt hunt;
@@ -25,7 +25,7 @@ class MissionEvaluationScreen extends StatefulWidget {
 
 class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
   late ConfettiController _confettiController;
-  final ClueService _clueService = ClueService();
+  final _huntRepository = HuntRepository();
   late double _score;
   late String _scoreExplanation;
 
@@ -46,21 +46,18 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
     double score = 100.0;
     List<String> deductions = [];
 
-    // Abzug für genutzte Hinweise
     final hintDeduction = widget.progress.hintsUsed * 5.0;
     if (hintDeduction > 0) {
       score -= hintDeduction;
       deductions.add('Hinweise: -${hintDeduction.toInt()}%');
     }
 
-    // HINZUGEFÜGT: Abzug für übersprungene Rätsel
     final skipDeduction = widget.progress.skippedRiddlesCount * 15.0;
     if (skipDeduction > 0) {
       score -= skipDeduction;
       deductions.add('Übersprungen: -${skipDeduction.toInt()}%');
     }
 
-    // Abzug für Zeitüberschreitung
     final targetTime = widget.hunt.targetTimeInMinutes;
     if (targetTime != null && targetTime > 0) {
       final actualDurationInMinutes = widget.progress.duration.inMinutes;
@@ -90,11 +87,11 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
       _confettiController.play();
     }
 
-    await _clueService.saveHuntProgressToHistory(widget.progress);
+    await _huntRepository.saveHuntProgressToHistory(widget.progress);
     
-    final ongoingProgress = await _clueService.loadOngoingProgress();
+    final ongoingProgress = await _huntRepository.loadOngoingProgress();
     ongoingProgress.remove(widget.hunt.name);
-    await _clueService.saveOngoingProgress(ongoingProgress);
+    await _huntRepository.saveOngoingProgress(ongoingProgress);
   }
 
   String _formatDuration(Duration duration) {
@@ -181,7 +178,6 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
                       label: 'Genutzte Hinweise',
                       value: widget.progress.hintsUsed.toString(),
                     ),
-                    // HINZUGEFÜGT: Zeigt die Anzahl der übersprungenen Rätsel an
                     const SizedBox(height: 12),
                     _buildStatRow(
                       icon: Icons.next_plan_outlined,
@@ -218,7 +214,7 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
                           MaterialPageRoute(builder: (_) => const CreditsScreen()),
                         );
                       },
-                      child: const Text('Mission beenden', style: TextStyle(fontSize: 16)),
+                      child: const Text('Weiter', style: TextStyle(fontSize: 16)),
                     ),
                   ],
                 ),

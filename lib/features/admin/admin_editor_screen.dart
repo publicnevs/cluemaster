@@ -1,35 +1,35 @@
 // lib/features/admin/admin_editor_screen.dart
 
-import 'dart:io';
+import 'dart:async';
+import 'package:clue_master/core/services/ai_service.dart';
 import 'package:clue_master/data/models/hunt.dart';
+import 'package:clue_master/data/repositories/hunt_repository.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_sound/flutter_sound.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as path;
-import 'package:geolocator/geolocator.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:uuid/uuid.dart';
+import 'package:provider/provider.dart';
 
-import 'package:clue_master/core/services/clue_service.dart';
+import 'state/hunt_provider.dart';
+import 'services/editor_media_service.dart';
 import 'package:clue_master/data/models/clue.dart';
 import 'package:clue_master/data/models/item.dart';
+import 'state/clue_editor_model.dart';
+import 'widgets/ai_image_generator_dialog.dart';
 import 'widgets/clue_content_section.dart';
+import 'widgets/clue_logic_section.dart';
 import 'widgets/clue_riddle_section.dart';
 import 'widgets/map_picker_screen.dart';
+import 'clue_test_screen.dart';
 
 class AdminEditorScreen extends StatefulWidget {
   final Hunt hunt;
   final String? codeToEdit;
-  final Clue? existingClue;
   final List<String> existingCodes;
 
   const AdminEditorScreen({
     super.key,
     required this.hunt,
     this.codeToEdit,
-    this.existingClue,
     required this.existingCodes,
   });
 
@@ -40,741 +40,442 @@ class AdminEditorScreen extends StatefulWidget {
 class _AdminEditorScreenState extends State<AdminEditorScreen>
     with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
-  final _imagePicker = ImagePicker();
-  final _uuid = const Uuid();
-  final _clueService = ClueService();
+  final _huntRepository = HuntRepository();
+  final _aiService = AiService();
+  final _mediaService = EditorMediaService();
 
-  final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
-  bool _isRecorderInitialized = false;
-  bool _isRecording = false;
-
-  List<Item> _allItems = [];
-  bool _isLoadingItems = true;
-
+  
   late TabController _tabController;
 
-  final _nameController = TextEditingController();
-  final _codeController = TextEditingController();
-  final _nextClueCodeController = TextEditingController();
-  bool _autoTriggerNextClue = false;
-  bool _skipCodeEntryScreen = false;
-  String _type = 'text';
-  final _contentController = TextEditingController();
-  final _descriptionController = TextEditingController();
-  ImageEffect _imageEffect = ImageEffect.NONE;
-  TextEffect _textEffect = TextEffect.NONE;
-  bool _isRiddle = false;
-  RiddleType _riddleType = RiddleType.TEXT;
-  final _questionController = TextEditingController();
-  final _answerController = TextEditingController();
-  final _patternAnswerController = TextEditingController();
-  final _option1Controller = TextEditingController();
-  final _option2Controller = TextEditingController();
-  final _option3Controller = TextEditingController();
-  final _option4Controller = TextEditingController();
-  final _hint1Controller = TextEditingController();
-  final _hint2Controller = TextEditingController();
-  final _rewardTextController = TextEditingController();
-  String? _selectedRewardItemId;
-  String? _selectedRequiredItemId;
-  final _decisionCode1Controller = TextEditingController();
-  final _decisionCode2Controller = TextEditingController();
-  final _decisionCode3Controller = TextEditingController();
-  final _decisionCode4Controller = TextEditingController();
-  final _latitudeController = TextEditingController();
-  final _longitudeController = TextEditingController();
-  final _radiusController = TextEditingController();
-  bool _isFetchingLocation = false;
-  String? _backgroundImagePath;
-  bool _isFinalClue = false;
-  bool _autoplayMedia = false;
+  late TextEditingController _targetTimeController;
+  late bool _allowRiddleSkips;
 
-  List<ItemInteraction> _itemInteractions = [];
-  List<PathStep> _pathSteps = [];
+  // KORREKTUR: Diese Controller waren die Fehlerquelle und werden nicht mehr benötigt.
+  // late TextEditingController _codeController;
+  // late TextEditingController _nextClueCodeController;
+
+  bool _isRecording = false;
+  bool _isFetchingLocation = false;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
-    _tabController.addListener(() => setState(() {}));
+    _mediaService.initializeRecorder();
 
-    _initializeRecorder();
-    _loadAllItems();
-    if (widget.existingClue != null) {
-      _populateFieldsFromClue(widget.existingClue!);
-    }
-  }
+    _targetTimeController = TextEditingController(
+        text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
+    _allowRiddleSkips = widget.hunt.allowRiddleSkips;
 
-  void _populateFieldsFromClue(Clue clue) {
-    _nameController.text = clue.name ?? '';
-    _codeController.text = clue.code;
-    _nextClueCodeController.text = clue.nextClueCode ?? '';
-    _autoTriggerNextClue = clue.autoTriggerNextClue;
-    _skipCodeEntryScreen = clue.skipCodeEntryScreen;
-    _type = clue.type;
-    _contentController.text = clue.content;
-    _descriptionController.text = clue.description ?? '';
-    _imageEffect = clue.imageEffect;
-    _textEffect = clue.textEffect;
-    _isRiddle = clue.isRiddle;
-    _backgroundImagePath = clue.backgroundImagePath;
-    _selectedRequiredItemId = clue.requiredItemId;
-    _isFinalClue = clue.isFinalClue;
-    _itemInteractions = clue.itemInteractions.map((i) => ItemInteraction.fromJson(i.toJson())).toList();
-    _pathSteps = clue.pathSteps.map((s) => PathStep(direction: s.direction, distance: s.distance)).toList();
-    _autoplayMedia = clue.autoplayMedia;
-
-    if (clue.isRiddle) {
-      _questionController.text = clue.question!;
-      _rewardTextController.text = clue.rewardText ?? '';
-      _riddleType = clue.riddleType;
-      _selectedRewardItemId = clue.rewardItemId;
-
-      if (clue.riddleType == RiddleType.GPS) {
-        _latitudeController.text = clue.latitude?.toString() ?? '';
-        _longitudeController.text = clue.longitude?.toString() ?? '';
-        _radiusController.text = clue.radius?.toString() ?? '';
-      } else if (clue.isDecisionRiddle) {
-        _option1Controller.text = clue.options![0];
-        _decisionCode1Controller.text = clue.decisionNextClueCodes![0];
-        _option2Controller.text = clue.options!.length > 1 ? clue.options![1] : '';
-        _decisionCode2Controller.text = clue.decisionNextClueCodes!.length > 1 ? clue.decisionNextClueCodes![1] : '';
-        _option3Controller.text = clue.options!.length > 2 ? clue.options![2] : '';
-        _decisionCode3Controller.text = clue.decisionNextClueCodes!.length > 2 ? clue.decisionNextClueCodes![2] : '';
-        _option4Controller.text = clue.options!.length > 3 ? clue.options![3] : '';
-        _decisionCode4Controller.text = clue.decisionNextClueCodes!.length > 3 ? clue.decisionNextClueCodes![3] : '';
-      } else if (clue.isPatternTraceRiddle) {
-        _patternAnswerController.text = clue.patternAnswer ?? '';
-        _hint1Controller.text = clue.hint1 ?? '';
-        _hint2Controller.text = clue.hint2 ?? '';
-      }
-      else {
-        _answerController.text = clue.answer ?? '';
-        _hint1Controller.text = clue.hint1 ?? '';
-        _hint2Controller.text = clue.hint2 ?? '';
-        if (clue.isMultipleChoice) {
-          _riddleType = RiddleType.MULTIPLE_CHOICE;
-          _option1Controller.text = clue.options![0];
-          _option2Controller.text = clue.options!.length > 1 ? clue.options![1] : '';
-          _option3Controller.text = clue.options!.length > 2 ? clue.options![2] : '';
-          _option4Controller.text = clue.options!.length > 3 ? clue.options![3] : '';
-        }
-      }
-    }
-  }
-
-  Future<void> _initializeRecorder() async {
-    final status = await Permission.microphone.request();
-    if (status != PermissionStatus.granted) {
-      throw RecordingPermissionException('Microphone permission not granted');
-    }
-    await _audioRecorder.openRecorder();
-    setState(() => _isRecorderInitialized = true);
+    // KORREKTUR: Die Initialisierung der fehlerhaften Controller wurde entfernt.
   }
 
   @override
   void dispose() {
     _tabController.dispose();
-    _audioRecorder.closeRecorder();
-    _codeController.dispose();
-    _nameController.dispose();
-    _contentController.dispose();
-    _descriptionController.dispose();
-    _questionController.dispose();
-    _answerController.dispose();
-    _patternAnswerController.dispose();
-    _option1Controller.dispose();
-    _option2Controller.dispose();
-    _option3Controller.dispose();
-    _option4Controller.dispose();
-    _hint1Controller.dispose();
-    _hint2Controller.dispose();
-    _rewardTextController.dispose();
-    _nextClueCodeController.dispose();
-    _latitudeController.dispose();
-    _longitudeController.dispose();
-    _radiusController.dispose();
-    _decisionCode1Controller.dispose();
-    _decisionCode2Controller.dispose();
-    _decisionCode3Controller.dispose();
-    _decisionCode4Controller.dispose();
+    _mediaService.dispose();
+    _targetTimeController.dispose();
+    // KORREKTUR: Das Disposing der fehlerhaften Controller wurde entfernt.
     super.dispose();
   }
 
-  Future<void> _loadAllItems() async {
-    setState(() => _isLoadingItems = true);
-    final globalItems = await _clueService.loadGlobalItems();
-    final huntItems = widget.hunt.items.values.toList();
-    
-    final allItemsMap = { for (var item in huntItems) item.id : item };
-    for (var gItem in globalItems) {
-      allItemsMap.putIfAbsent(gItem.id, () => gItem);
-    }
-
-    if (mounted) {
-      setState(() {
-        _allItems = allItemsMap.values.toList();
-        _isLoadingItems = false;
-      });
-    }
+  // KORREKTUR: Diese Methode war Teil des Problems und wird nicht mehr benötigt.
+  // Die Initialisierung erfolgt jetzt direkt im `build` über `initialValue`.
+  /*
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    ...
   }
-  
-  // ============================================================
-  // GEÄNDERT: Die _save Methode ist jetzt async
-  // ============================================================
-  Future<void> _save() async {
+  */
+
+  void _save(ClueEditorModel model) {
     if (_formKey.currentState!.validate()) {
-      List<String> piecePaths = [];
-
-      // ============================================================
-      // NEU: Logik zum Erstellen der Puzzleteile beim Speichern
-      // ============================================================
-      if (_type == 'image' && _imageEffect == ImageEffect.PUZZLE && _contentController.text.isNotEmpty) {
-        try {
-          piecePaths = await _clueService.createPuzzlePieces(_contentController.text);
-        } catch (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Fehler beim Erstellen des Puzzles: $e'), backgroundColor: Colors.red),
-            );
-          }
-          return; // Speichern abbrechen bei Fehler
-        }
-      }
-
-      final options = [_option1Controller.text.trim(), _option2Controller.text.trim(), _option3Controller.text.trim(), _option4Controller.text.trim()].where((o) => o.isNotEmpty).toList();
-      final decisionCodes = [_decisionCode1Controller.text.trim(), _decisionCode2Controller.text.trim(), _decisionCode3Controller.text.trim(), _decisionCode4Controller.text.trim()].sublist(0, options.length);
-
-      final clue = Clue(
-        code: _codeController.text.trim(),
-        name: _nameController.text.trim().isEmpty ? null : _nameController.text.trim(),
-        type: _type,
-        content: _contentController.text.trim(),
-        description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
-        isFinalClue: _isFinalClue,
-        imageEffect: _type == 'image' ? _imageEffect : ImageEffect.NONE,
-        textEffect: _textEffect,
-        nextClueCode: !_isFinalClue && _riddleType != RiddleType.DECISION && _nextClueCodeController.text.trim().isNotEmpty ? _nextClueCodeController.text.trim() : null,
-        autoTriggerNextClue: _autoTriggerNextClue,
-        skipCodeEntryScreen: _skipCodeEntryScreen,
-        requiredItemId: _selectedRequiredItemId,
-        question: _isRiddle ? _questionController.text.trim() : null,
-        rewardText: _isRiddle && _rewardTextController.text.trim().isNotEmpty ? _rewardTextController.text.trim() : null,
-        rewardItemId: _isRiddle ? _selectedRewardItemId : null,
-        riddleType: _isRiddle ? _riddleType : RiddleType.TEXT,
-        answer: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION && _riddleType != RiddleType.PATTERN_TRACE ? _answerController.text.trim() : null,
-        patternAnswer: _isRiddle && _riddleType == RiddleType.PATTERN_TRACE ? _patternAnswerController.text.trim() : null,
-        options: _isRiddle && (_riddleType == RiddleType.MULTIPLE_CHOICE || _riddleType == RiddleType.DECISION) ? options : null,
-        decisionNextClueCodes: _isRiddle && _riddleType == RiddleType.DECISION ? decisionCodes : null,
-        hint1: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION && _hint1Controller.text.trim().isNotEmpty ? _hint1Controller.text.trim() : null,
-        hint2: _isRiddle && _riddleType != RiddleType.GPS && _riddleType != RiddleType.DECISION && _hint2Controller.text.trim().isNotEmpty ? _hint2Controller.text.trim() : null,
-        latitude: _isRiddle && _riddleType == RiddleType.GPS ? double.tryParse(_latitudeController.text) : null,
-        longitude: _isRiddle && _riddleType == RiddleType.GPS ? double.tryParse(_longitudeController.text) : null,
-        radius: _isRiddle && _riddleType == RiddleType.GPS ? double.tryParse(_radiusController.text) : null,
-        backgroundImagePath: _isRiddle && _riddleType == RiddleType.GPS ? _backgroundImagePath : null,
-        itemInteractions: _itemInteractions,
-        pathSteps: _isRiddle && _riddleType == RiddleType.PATH_DIRECTION ? _pathSteps : [],
-        autoplayMedia: _autoplayMedia,
-        puzzlePiecePaths: piecePaths, // NEU: Pfade übergeben
-      );
-
-      final updatedMap = {clue.code: clue};
+      final updatedMap = {model.clue.code: model.clue};
       Navigator.pop(context, updatedMap);
     }
   }
 
-  Future<void> _pickLocationOnMap() async {
-    final initialLat = double.tryParse(_latitudeController.text);
-    final initialLon = double.tryParse(_longitudeController.text);
+  void _testClue(Clue clue) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ClueTestScreen(
+          hunt: widget.hunt,
+          clue: clue,
+        ),
+      ),
+    );
+  }
+  
+  Future<void> _handleGenerateAiImage(ClueEditorModel model) async {
+    final imagePath = await showDialog<String>(
+      context: context,
+      builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+    );
+    if (imagePath != null && mounted) {
+      final newPath = 'file://$imagePath';
+      // Prüfen, ob wir im Rätsel-Tab sind und einen Hintergrund setzen wollen
+      if (_tabController.index == 1 && (model.clue.riddleType == RiddleType.GPS || model.clue.riddleType == RiddleType.PATH_DIRECTION)) {
+        model.updateRiddleData({'backgroundImagePath': newPath});
+      } else {
+        // Ansonsten ist es der Haupt-Inhalt
+        model.updateContent(content: newPath);
+      }
+    }
+  }
 
-    final result = await Navigator.push<MapPickerResult>(
+  Future<void> _pickLocationOnMap(ClueEditorModel model) async {
+    final clue = model.clue;
+    Navigator.push<MapPickerResult>(
       context,
       MaterialPageRoute(
         builder: (_) => MapPickerScreen(
-          initialPoint: (initialLat != null && initialLon != null)
-              ? LatLng(initialLat, initialLon)
+          initialPoint: (clue.latitude != null && clue.longitude != null)
+              ? LatLng(clue.latitude!, clue.longitude!)
               : null,
-          initialRadius: null,
+          initialRadius: clue.radius ?? 50.0,
         ),
       ),
-    );
-
-    if (result != null && mounted) {
-      setState(() {
-        _latitudeController.text = result.point.latitude.toStringAsFixed(6);
-        _longitudeController.text = result.point.longitude.toStringAsFixed(6);
-      });
-    }
-  }
-
-  void _addPathStep() {
-    setState(() {
-      _pathSteps.add(PathStep(direction: 'Nord', distance: 10));
-    });
-  }
-
-  void _removePathStep(int index) {
-    setState(() {
-      _pathSteps.removeAt(index);
-    });
-  }
-
-  void _updatePathDirection(int index, String? newDirection) {
-    if (newDirection != null) {
-      setState(() {
-        _pathSteps[index] = PathStep(direction: newDirection, distance: _pathSteps[index].distance);
-      });
-    }
-  }
-
-  void _updatePathDistance(int index, String newDistance) {
-    final distance = int.tryParse(newDistance) ?? 0;
-    _pathSteps[index] = PathStep(direction: _pathSteps[index].direction, distance: distance);
-  }
-
-  Future<void> _getCurrentLocation() async {
-    setState(() => _isFetchingLocation = true);
-    try {
-      var permission = await Permission.location.request();
-      if (permission.isGranted) {
-        Position position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
-        setState(() {
-          _latitudeController.text = position.latitude.toString();
-          _longitudeController.text = position.longitude.toString();
+    ).then((result) {
+      if (result != null && mounted) {
+        model.updateRiddleData({
+          'latitude': result.point.latitude,
+          'longitude': result.point.longitude,
+          'radius': result.radius,
         });
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Standort-Berechtigung wurde verweigert.'), backgroundColor: Colors.red));
+        debugPrint('AdminEditorScreen: Map location updated to ${result.point.latitude}, ${result.point.longitude}');
       }
-    } catch (e) {
+    });
+  }
+
+  Future<void> _handleGetCurrentLocation(ClueEditorModel model) async {
+    setState(() => _isFetchingLocation = true);
+    _mediaService.getCurrentLocation().then((position) {
+      model.updateRiddleData({
+        'latitude': position.latitude,
+        'longitude': position.longitude,
+      });
+      debugPrint('AdminEditorScreen: GPS location updated to ${position.latitude}, ${position.longitude}');
+    }).catchError((e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Standort konnte nicht abgerufen werden: $e'), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.toString()), backgroundColor: Colors.red));
       }
-    } finally {
+    }).whenComplete(() {
       if (mounted) setState(() => _isFetchingLocation = false);
+    });
+  }
+
+  Future<void> _handlePickMedia(ImageSource source, String type, ClueEditorModel model) async {
+    final newPath = await _mediaService.pickMedia(source, type);
+    if (newPath != null) {
+      model.updateContent(content: newPath);
     }
   }
 
-  Future<void> _pickMedia(ImageSource source) async {
-    XFile? mediaFile;
-    if (_type == 'image') {
-      mediaFile = await _imagePicker.pickImage(source: source);
-    } else if (_type == 'video') {
-      mediaFile = await _imagePicker.pickVideo(source: source);
+  Future<void> _handleToggleRecording(ClueEditorModel model) async {
+    setState(() => _isRecording = true);
+    final newPath = await _mediaService.toggleRecording();
+    if (newPath != null) {
+      model.updateContent(content: newPath);
     }
-    if (mediaFile != null) {
-      await _saveMediaFile(mediaFile.path, mediaFile.name, _contentController);
-    }
-  }
-
-  Future<void> _toggleRecording() async {
-    if (!_isRecorderInitialized) return;
-
-    if (_audioRecorder.isRecording) {
-      final pathValue = await _audioRecorder.stopRecorder();
-      if (pathValue != null) {
-        await _saveMediaFile(pathValue, 'audio_aufnahme.m4a', _contentController);
-      }
-      if (mounted) setState(() => _isRecording = false);
-    } else {
-      final dir = await getApplicationDocumentsDirectory();
-      final filePath = path.join(dir.path, '${_uuid.v4()}.m4a');
-      await _audioRecorder.startRecorder(toFile: filePath, codec: Codec.aacMP4);
-      if (mounted) setState(() => _isRecording = true);
-    }
-  }
-
-  Future<void> _saveMediaFile(String originalPath, String originalName, TextEditingController controller) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final fileName = '${DateTime.now().millisecondsSinceEpoch}_$originalName';
-    final newPath = path.join(dir.path, fileName);
-    await File(originalPath).copy(newPath);
     if (mounted) {
-      setState(() => controller.text = 'file://$newPath');
+      setState(() => _isRecording = _mediaService.isRecording);
     }
   }
 
-  Future<void> _pickGpsBackgroundImage() async {
-    final XFile? image = await _imagePicker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-    if (image == null) return;
-    try {
-      final Directory appDir = await getApplicationDocumentsDirectory();
-      final String fileExtension = path.extension(image.path);
-      final String newFileName = '${_uuid.v4()}$fileExtension';
-      final String savedImagePath = path.join(appDir.path, newFileName);
-      await File(image.path).copy(savedImagePath);
-      if (mounted) setState(() => _backgroundImagePath = savedImagePath);
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fehler beim Speichern des Bildes: $e')));
+  Future<void> _handlePickGpsBackgroundImage(ClueEditorModel model) async {
+    final newPath = await _mediaService.pickGpsBackgroundImage();
+    if (newPath != null) {
+      model.updateRiddleData({'backgroundImagePath': newPath});
     }
   }
 
-  bool _isContentTabValid() {
-    if (_codeController.text.trim().isEmpty) return false;
-    if (!_isRiddle && _contentController.text.trim().isEmpty) return false;
-    return true;
-  }
   
-  bool _contentIsConfigured() {
-    return _contentController.text.trim().isNotEmpty;
-  }
 
-  bool _isRiddleTabValid() {
-    if(_isRiddle && _questionController.text.trim().isEmpty) return false;
-    
-    if (_isRiddle && _riddleType == RiddleType.DECISION) {
-      if (_option1Controller.text.isNotEmpty && _decisionCode1Controller.text.isEmpty) return false;
-      if (_option2Controller.text.isNotEmpty && _decisionCode2Controller.text.isEmpty) return false;
-      if (_option3Controller.text.isNotEmpty && _decisionCode3Controller.text.isEmpty) return false;
-      if (_option4Controller.text.isNotEmpty && _decisionCode4Controller.text.isEmpty) return false;
-    }
-    return true;
+  void _updateHuntSettings(HuntProvider huntProvider) {
+    huntProvider.updateHuntSettings(
+      huntProvider.hunt.name,
+      huntProvider.hunt.briefingText,
+      huntProvider.hunt.briefingImageUrl,
+      int.tryParse(_targetTimeController.text),
+      _allowRiddleSkips,
+    );
   }
-
-  bool _riddleIsConfigured() {
-    return _isRiddle;
-  }
-
-  bool _isLogicTabValid() {
-    return true;
-  }
-
-  bool _logicIsConfigured() {
-    return _nextClueCodeController.text.trim().isNotEmpty ||
-        _isFinalClue ||
-        _itemInteractions.isNotEmpty;
-  }
-
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.codeToEdit != null ? 'Station bearbeiten' : 'Neue Station'),
-        actions: [IconButton(onPressed: _save, icon: const Icon(Icons.save))],
-      ),
-      body: _isLoadingItems
-          ? const Center(child: CircularProgressIndicator())
-          : Form(
-              key: _formKey,
-              onChanged: () => setState(() {}),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: Column(
-                      children: [
-                        TextFormField(
-                          controller: _nameController,
-                          decoration: const InputDecoration(labelText: 'Stations-Name (optional)'),
-                        ),
-                        const SizedBox(height: 8),
-                        TextFormField(
-                          controller: _codeController,
-                          decoration: const InputDecoration(labelText: 'Eindeutiger Stations-Code *'),
-                          validator: (value) {
-                            final code = value?.trim() ?? '';
-                            if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
-                            if (widget.codeToEdit == null && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
-                            if (widget.codeToEdit != null && code != widget.codeToEdit && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
-                            return null;
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                  TabBar(
-                    controller: _tabController,
-                    tabs: [
-                      _buildTabWithIndicator('Inhalt', Icons.wysiwyg_outlined, _isContentTabValid(), _contentIsConfigured()),
-                      _buildTabWithIndicator('Rätsel', Icons.extension_outlined, _isRiddleTabValid(), _riddleIsConfigured()),
-                      _buildTabWithIndicator('Logik', Icons.alt_route_outlined, _isLogicTabValid(), _logicIsConfigured()),
-                    ],
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _buildContentTab(),
-                        _buildRiddleTab(),
-                        _buildLogicTab(),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-    );
-  }
+    return Consumer<ClueEditorModel>(
+      builder: (context, editorModel, child) {
+        final nameController = TextEditingController(text: editorModel.clue.name ?? '');
 
-  Widget _buildTabWithIndicator(String text, IconData icon, bool isValid, bool isConfigured) {
-    return Tab(
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: isConfigured ? Colors.greenAccent : null),
-              const SizedBox(width: 8),
-              Text(text),
+        final huntProvider = Provider.of<HuntProvider>(context, listen: false);
+
+        // Combine default global items and hunt-specific items
+        final List<Item> allItems = [];
+        allItems.addAll(HuntRepository.defaultGlobalItems);
+        allItems.addAll(huntProvider.hunt.items.values);
+        // Ensure uniqueness if there are overlaps (e.g., if a default item is also in hunt.items)
+        final allItemsMap = {for (var item in allItems) item.id: item};
+        final combinedAllItems = allItemsMap.values.toList();
+
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(widget.codeToEdit != null ? 'Stationseditor' : 'Neue Station'),
+            actions: [
+              IconButton(
+                onPressed: () => _testClue(editorModel.clue),
+                icon: const Icon(Icons.play_arrow),
+                tooltip: 'Station testen',
+              ),
+              IconButton(onPressed: () => _save(editorModel), icon: const Icon(Icons.save)),
             ],
           ),
-          if (!isValid)
-            Positioned(
-              top: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: const BoxDecoration(
-                  color: Colors.redAccent,
-                  shape: BoxShape.circle,
+          body: Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                        child: Column(
+                          children: [
+                            TextFormField(
+                              controller: nameController,
+                              decoration: const InputDecoration(
+                                labelText: 'Stations-Name (optional)',
+                                isDense: true,
+                              ),
+                              onChanged: editorModel.updateName,
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 2,
+                                  child: Autocomplete<String>(
+                                    // KORREKTUR: Setzt den Startwert des Textfeldes korrekt.
+                                    initialValue: TextEditingValue(text: editorModel.clue.code),
+                                    optionsBuilder: (TextEditingValue textEditingValue) {
+                                      if (textEditingValue.text == '') {
+                                        return const Iterable<String>.empty();
+                                      }
+                                      return widget.existingCodes.where((String option) {
+                                        return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
+                                      });
+                                    },
+                                    onSelected: (String selection) {
+                                      editorModel.updateCode(selection);
+                                    },
+                                    fieldViewBuilder: (BuildContext context,
+                                        TextEditingController textEditingController,
+                                        FocusNode focusNode,
+                                        VoidCallback onFieldSubmitted) {
+                                      return TextFormField(
+                                        controller: textEditingController,
+                                        focusNode: focusNode,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Code',
+                                          isDense: true,
+                                        ),
+                                        validator: (value) {
+                                          final code = value?.trim() ?? '';
+                                          if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
+                                          if (widget.codeToEdit == null && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                                          if (widget.codeToEdit != null && code != widget.codeToEdit && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                                          return null;
+                                        },
+                                        onChanged: editorModel.updateCode,
+                                      );
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  flex: 2,
+                                  child: Autocomplete<String>(
+                                    // KORREKTUR: Setzt den Startwert auch für dieses Feld.
+                                    initialValue: TextEditingValue(text: editorModel.clue.nextClueCode ?? ''),
+                                    optionsBuilder: (TextEditingValue textEditingValue) {
+                                      if (textEditingValue.text == '') {
+                                        return widget.existingCodes;
+                                      }
+                                      return widget.existingCodes.where((String option) {
+                                        return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
+                                      });
+                                    },
+                                    onSelected: (String selection) {
+                                      editorModel.updateLogicData({'nextClueCode': selection});
+                                    },
+                                    fieldViewBuilder: (BuildContext context,
+                                        TextEditingController textEditingController,
+                                        FocusNode focusNode,
+                                        VoidCallback onFieldSubmitted) {
+                                      return TextFormField(
+                                        controller: textEditingController,
+                                        focusNode: focusNode,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Nächster Code',
+                                          hintText: 'z.B. ADLER3',
+                                          isDense: true,
+                                        ),
+                                        onChanged: (value) => editorModel.updateLogicData({'nextClueCode': value}),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 8.0),
+                                  child: Column(
+                                    children: [
+                                      const Text('Auto', style: TextStyle(fontSize: 12, color: Colors.white70)),
+                                      Checkbox(
+                                        value: editorModel.clue.autoTriggerNextClue,
+                                        onChanged: (value) => editorModel.updateLogicData({'autoTriggerNextClue': value ?? true}),
+                                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Divider(),
+                      TabBar(
+                        controller: _tabController,
+                        tabs: const [
+                          Tab(icon: Icon(Icons.wysiwyg_outlined, size: 20), text: 'Inhalt'),
+                          Tab(icon: Icon(Icons.extension_outlined, size: 20), text: 'Rätsel'),
+                          Tab(icon: Icon(Icons.alt_route_outlined, size: 20), text: 'Logik'),
+                        ],
+                      ),
+                      Expanded(
+                        child: TabBarView(
+                          controller: _tabController,
+                          children: [
+                            ListView(
+                              padding: const EdgeInsets.all(16),
+                              children: [
+                                ClueContentSection(
+                                  model: editorModel,
+                                  isRecording: _isRecording,
+                                  onPickMedia: (source, type) => _handlePickMedia(source, type, editorModel),
+                                  onToggleRecording: () => _handleToggleRecording(editorModel),
+                                  onGenerateAiImage: () => _handleGenerateAiImage(editorModel),
+                                ),
+                                const SizedBox(height: 16),
+                                _buildRequiredItemDropdown(editorModel, combinedAllItems), // Pass combinedAllItems
+                              ],
+                            ),
+                            ClueRiddleSection(
+                              model: editorModel,
+                              availableItems: combinedAllItems, // Pass combinedAllItems
+                              isFetchingLocation: _isFetchingLocation,
+                              onPickLocationOnMap: () => _pickLocationOnMap(editorModel),
+                              onGetCurrentLocation: () => _handleGetCurrentLocation(editorModel),
+                              onPickGpsBackgroundImage: () => _handlePickGpsBackgroundImage(editorModel),
+                              onGenerateAiImage: () => _handleGenerateAiImage(editorModel),
+                              allowRiddleSkips: _allowRiddleSkips, // Pass the hunt-level setting
+                              onAllowRiddleSkipsChanged: (value) { // Pass the onChanged callback
+                                setState(() {
+                                  _allowRiddleSkips = value ?? false;
+                                });
+                                _updateHuntSettings(huntProvider); // Update the hunt object
+                              },
+                            ),
+                            ClueLogicSection(
+                              model: editorModel,
+                              allItems: combinedAllItems, // Pass combinedAllItems
+                              onAddItemInteraction: () => _showInteractionEditorDialog(model: editorModel, allItems: combinedAllItems), // Pass combinedAllItems
+                              onEditItemInteraction: (interaction) => _showInteractionEditorDialog(existingInteraction: interaction, model: editorModel, allItems: combinedAllItems), // Pass combinedAllItems
+                              onRemoveItemInteraction: (interaction) {
+                                final updatedInteractions = List<ItemInteraction>.from(editorModel.clue.itemInteractions)..remove(interaction);
+                                editorModel.updateItemInteractions(updatedInteractions);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: const Icon(Icons.star, size: 10, color: Colors.white),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-  
-  Widget _buildContentTab() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        ClueContentSection(
-          type: _type,
-          onTypeChanged: (value) => setState(() {
-            _type = value!;
-            _contentController.clear();
-          }),
-          contentController: _contentController,
-          descriptionController: _descriptionController,
-          imageEffect: _imageEffect,
-          onImageEffectChanged: (value) => setState(() => _imageEffect = value!),
-          textEffect: _textEffect,
-          onTextEffectChanged: (value) => setState(() => _textEffect = value!),
-          isRecording: _isRecording,
-          onPickMedia: _pickMedia,
-          onToggleRecording: _toggleRecording,
-        ),
-        if (_type == 'audio' || _type == 'video') ...[
-          const SizedBox(height: 16),
-          CheckboxListTile(
-            title: const Text('Medium automatisch abspielen'),
-            subtitle: const Text('Startet die Wiedergabe, sobald die Station geöffnet wird.'),
-            value: _autoplayMedia,
-            onChanged: (value) {
-              setState(() {
-                _autoplayMedia = value ?? false;
-              });
-            },
-            controlAffinity: ListTileControlAffinity.leading,
-            contentPadding: EdgeInsets.zero,
-          ),
-        ],
-        const SizedBox(height: 16),
-        _buildRequiredItemDropdown(),
-      ],
+        );
+      },
     );
   }
 
-  Widget _buildRiddleTab() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        CheckboxListTile(
-          title: const Text('Optionalen Rätseltyp hinzufügen'),
-          subtitle: const Text('Spieler muss eine Aufgabe lösen.'),
-          value: _isRiddle,
-          onChanged: (value) => setState(() => _isRiddle = value ?? false),
-          controlAffinity: ListTileControlAffinity.leading,
-          contentPadding: EdgeInsets.zero,
-        ),
-        if (_isRiddle)
-          ClueRiddleSection(
-            onPickLocationOnMap: _pickLocationOnMap, 
-            questionController: _questionController,
-            answerController: _answerController,
-            patternAnswerController: _patternAnswerController,
-            hint1Controller: _hint1Controller,
-            hint2Controller: _hint2Controller,
-            option1Controller: _option1Controller,
-            option2Controller: _option2Controller,
-            option3Controller: _option3Controller,
-            option4Controller: _option4Controller,
-            decisionCode1Controller: _decisionCode1Controller,
-            decisionCode2Controller: _decisionCode2Controller,
-            decisionCode3Controller: _decisionCode3Controller,
-            decisionCode4Controller: _decisionCode4Controller,
-            latitudeController: _latitudeController,
-            longitudeController: _longitudeController,
-            radiusController: _radiusController,
-            rewardTextController: _rewardTextController,
-            riddleType: _riddleType,
-            isFetchingLocation: _isFetchingLocation,
-            backgroundImagePath: _backgroundImagePath,
-            selectedRewardItemId: _selectedRewardItemId,
-            availableItems: _allItems,
-            onRiddleTypeChanged: (value) => setState(() => _riddleType = value!),
-            onGetCurrentLocation: _getCurrentLocation,
-            onPickGpsBackgroundImage: _pickGpsBackgroundImage,
-            onRemoveGpsBackgroundImage: () => setState(() => _backgroundImagePath = null),
-            onRewardItemChanged: (itemId) => setState(() => _selectedRewardItemId = itemId),
-            pathSteps: _pathSteps,
-            onAddPathStep: _addPathStep,
-            onRemovePathStep: _removePathStep,
-            onPathDirectionChanged: _updatePathDirection,
-            onPathDistanceChanged: _updatePathDistance,
-          ),
-      ],
-    );
-  }
-
-  Widget _buildLogicTab() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _buildSectionHeader('Nächster Schritt'),
-        if (!_isFinalClue && _riddleType != RiddleType.DECISION) ...[
-          TextFormField(
-            controller: _nextClueCodeController,
-            decoration: const InputDecoration(
-              labelText: 'Code für nächste Station',
-              hintText: 'z.B. ADLER3',
-            ),
-          ),
-          CheckboxListTile(
-            title: const Text('Nächste Station automatisch starten'),
-            value: _autoTriggerNextClue,
-            onChanged: (value) => setState(() => _autoTriggerNextClue = value ?? false),
-            controlAffinity: ListTileControlAffinity.leading,
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-          ),
-          CheckboxListTile(
-            title: const Text('Code-Eingabe überspringen'),
-            subtitle: const Text('Direkt zur nächsten Station springen'),
-            value: _skipCodeEntryScreen,
-            onChanged: _autoTriggerNextClue 
-                ? (value) => setState(() => _skipCodeEntryScreen = value ?? false)
-                : null,
-            controlAffinity: ListTileControlAffinity.leading,
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-          ),
-        ],
-        const Divider(height: 40, thickness: 1),
-        _buildItemInteractionsSection(),
-        const Divider(height: 40, thickness: 1),
-        CheckboxListTile(
-          title: const Text('Dies ist die finale Station der Mission'),
-          value: _isFinalClue,
-          onChanged: (value) => setState(() => _isFinalClue = value ?? false),
-          controlAffinity: ListTileControlAffinity.leading,
-          contentPadding: EdgeInsets.zero,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRequiredItemDropdown() {
-    final items = List<Item>.from(_allItems)
-      ..sort((a, b) => a.name.compareTo(b.name));
-
-    final dropdownItems = [
-      const DropdownMenuItem<String>(
-        value: null,
-        child: Text('Kein Item erforderlich', style: TextStyle(fontStyle: FontStyle.italic)),
-      ),
-      ...items.map((item) => DropdownMenuItem<String>(
-          value: item.id,
-          child: Text(item.name),
-        )),
-    ];
-    
-    final finalValue = items.any((item) => item.id == _selectedRequiredItemId) ? _selectedRequiredItemId : null;
-
-    return DropdownButtonFormField<String>(
-      value: finalValue,
-      items: dropdownItems,
-      onChanged: (itemId) => setState(() => _selectedRequiredItemId = itemId),
-      decoration: const InputDecoration(
-        labelText: 'Benötigtes Item (optional)',
-        hintText: 'Spieler muss dieses Item besitzen',
-      ),
-    );
-  }
-
-  Widget _buildItemInteractionsSection() {
+  Widget _buildRequiredItemDropdown(ClueEditorModel model, List<Item> allItems) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader('Interaktive Gegenstände'),
-        Text(
-          'Definiere hier, was passiert, wenn ein Spieler einen Gegenstand auf dieses Bild anwendet.',
-          style: Theme.of(context).textTheme.bodySmall,
+        const Text(
+          'Benötigtes Item (optional):',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
-        const SizedBox(height: 16),
-        if (_itemInteractions.isEmpty)
-          const Center(child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 8.0),
-            child: Text('Noch keine Interaktionen definiert.'),
-          )),
-        ..._itemInteractions.map((interaction) {
-          final item = _allItems.firstWhere((i) => i.id == interaction.itemId, orElse: () => Item(id: '?', name: 'Unbekannt', thumbnailPath: '', contentType: ItemContentType.text, content: ''));
-          return Card(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            child: ListTile(
-              leading: const Icon(Icons.touch_app_outlined),
-              title: Text('Wenn benutzt: "${item.name}"'),
-              subtitle: Text('Neuer Inhalt: ${interaction.successContent.split('/').last}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.edit_note_outlined),
-                    onPressed: () => _showInteractionEditorDialog(existingInteraction: interaction),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    onPressed: () => setState(() => _itemInteractions.remove(interaction)),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }).toList(),
-        const SizedBox(height: 16),
-        Center(
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.add),
-            label: const Text('Interaktion hinzufügen'),
-            onPressed: () => _showInteractionEditorDialog(),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: model.clue.requiredItemId,
+          items: [
+            const DropdownMenuItem(value: null, child: Text('Kein Item benötigt')),
+            ...allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
+          ],
+          onChanged: (value) {
+            model.updateLogicData({'requiredItemId': value});
+          },
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           ),
         ),
       ],
     );
   }
 
-  Future<void> _showInteractionEditorDialog({ItemInteraction? existingInteraction}) async {
+  Widget _buildMissionSettingsSection(HuntProvider huntProvider) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        TextFormField(
+          controller: _targetTimeController,
+          decoration: const InputDecoration(
+            labelText: 'Zielzeit in Minuten (optional)',
+            hintText: 'z.B. 60',
+          ),
+          keyboardType: TextInputType.number,
+          onChanged: (value) {
+            _updateHuntSettings(huntProvider);
+          },
+        ),
+        const SizedBox(height: 16),
+        CheckboxListTile(
+          title: const Text('Rätsel überspringbar machen'),
+          value: _allowRiddleSkips,
+          onChanged: (value) {
+            setState(() {
+              _allowRiddleSkips = value ?? false;
+            });
+            _updateHuntSettings(huntProvider);
+          },
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+        ),
+        ],
+    );
+  }
+
+  Future<void> _showInteractionEditorDialog({ItemInteraction? existingInteraction, required ClueEditorModel model, required List<Item> allItems}) async {
     final isEditing = existingInteraction != null;
-    
     String? selectedItemId = isEditing ? existingInteraction.itemId : null;
     final successContentController = TextEditingController(text: isEditing ? existingInteraction.successContent : '');
-    final successDescriptionController = TextEditingController(text: isEditing ? existingInteraction.successDescription : '');
-    final failureMessageController = TextEditingController(text: isEditing ? existingInteraction.failureMessage : '');
+    final successDescriptionController = TextEditingController(text: isEditing ? existingInteraction.successDescription ?? '' : '');
+    final failureMessageController = TextEditingController(text: isEditing ? existingInteraction.failureMessage ?? '' : '');
     String successContentType = isEditing ? existingInteraction.successContentType : 'image';
 
-    Future<void> pickSuccessImage(ImageSource source) async {
-      final XFile? mediaFile = await _imagePicker.pickImage(source: source);
-      if (mediaFile != null) {
-        await _saveMediaFile(mediaFile.path, mediaFile.name, successContentController);
-      }
-    }
-
-    final result = await showDialog<ItemInteraction?>(
+    await showDialog<ItemInteraction?>(
       context: context,
       builder: (context) {
         return StatefulBuilder(
@@ -786,8 +487,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     DropdownButtonFormField<String>(
-                      value: selectedItemId,
-                      items: _allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
+                      value: allItems.any((it) => it.id == selectedItemId) ? selectedItemId : null,
+                      items: allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
                       onChanged: (value) => setDialogState(() => selectedItemId = value),
                       decoration: const InputDecoration(labelText: 'Auslöser-Item'),
                     ),
@@ -802,41 +503,26 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                       onChanged: (value) => setDialogState(() => successContentType = value!),
                       decoration: const InputDecoration(labelText: 'Neuer Inhaltstyp'),
                     ),
-                    
                     if (successContentType == 'image')
                       Column(
                         children: [
-                          TextFormField(
-                            controller: successContentController,
-                            readOnly: true,
-                            decoration: const InputDecoration(labelText: 'Neuer Bildpfad'),
-                          ),
-                          const SizedBox(height: 8),
+                          TextFormField(controller: successContentController, readOnly: true, decoration: const InputDecoration(labelText: 'Neuer Bildpfad')),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [
-                              IconButton(icon: const Icon(Icons.photo_library), tooltip: 'Galerie', onPressed: () => pickSuccessImage(ImageSource.gallery)),
-                              IconButton(icon: const Icon(Icons.camera_alt), tooltip: 'Kamera', onPressed: () => pickSuccessImage(ImageSource.camera)),
+                              IconButton(icon: const Icon(Icons.photo_library), tooltip: 'Galerie', onPressed: () async { final newPath = await _mediaService.pickMedia(ImageSource.gallery, 'image'); if (newPath != null) { setDialogState(() => successContentController.text = newPath); } }),
+                              IconButton(icon: const Icon(Icons.camera_alt), tooltip: 'Kamera', onPressed: () async { final newPath = await _mediaService.pickMedia(ImageSource.camera, 'image'); if (newPath != null) { setDialogState(() => successContentController.text = newPath); } }),
+                              IconButton(icon: const Icon(Icons.auto_awesome), tooltip: 'KI-Bild erstellen', onPressed: () async { final imagePath = await showDialog<String>(context: context, builder: (_) => AiImageGeneratorDialog(aiService: _aiService)); if (imagePath != null) { setDialogState(() => successContentController.text = 'file://$imagePath'); } }),
                             ],
                           )
                         ],
                       )
-                    else 
-                      TextFormField(
-                        controller: successContentController,
-                        decoration: const InputDecoration(labelText: 'Neuer Text'),
-                      ),
-
-                    TextFormField(
-                      controller: successDescriptionController,
-                      decoration: const InputDecoration(labelText: 'Neue Beschreibung (optional)'),
-                    ),
+                    else
+                      TextFormField(controller: successContentController, decoration: const InputDecoration(labelText: 'Neuer Text')),
+                    TextFormField(controller: successDescriptionController, decoration: const InputDecoration(labelText: 'Neue Beschreibung (optional)')),
                     const SizedBox(height: 24),
                     const Text('Ergebnis bei Misserfolg (Optional)', style: TextStyle(fontWeight: FontWeight.bold)),
-                    TextFormField(
-                      controller: failureMessageController,
-                      decoration: const InputDecoration(labelText: 'Fehlermeldung'),
-                    ),
+                    TextFormField(controller: failureMessageController, decoration: const InputDecoration(labelText: 'Fehlermeldung')),
                   ],
                 ),
               ),
@@ -844,13 +530,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                 TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
                 ElevatedButton(
                   onPressed: () {
-                    if (selectedItemId == null || successContentController.text.isEmpty) {
-                       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('Bitte Item und Erfolgs-Inhalt festlegen.'),
-                        backgroundColor: Colors.red,
-                      ));
-                      return;
-                    }
+                    if (selectedItemId == null || successContentController.text.isEmpty) { return; }
                     final newInteraction = ItemInteraction(
                       itemId: selectedItemId!,
                       successContent: successContentController.text,
@@ -867,27 +547,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           },
         );
       },
-    );
-
-    if (result != null) {
-      setState(() {
-        if (isEditing) {
-          final index = _itemInteractions.indexOf(existingInteraction);
-          if (index != -1) _itemInteractions[index] = result;
-        } else {
-          _itemInteractions.add(result);
-        }
-      });
-    }
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
-      ),
     );
   }
 }
