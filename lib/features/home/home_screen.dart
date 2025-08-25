@@ -66,6 +66,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   StreamSubscription<Position>? _positionStreamSubscription;
   Position? _lastPosition;
 
+  bool _isLocationTrackingActive = false;
+
   @override
   void initState() {
     super.initState();
@@ -83,7 +85,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _startCodeAnimation(widget.codeToAnimate!);
       });
-    } else if (_huntProgress.startTime == null) { // If mission hasn't started, automatically process STARTX
+    } else if (_huntProgress.startTime == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _processCode("STARTX");
       });
@@ -168,14 +170,38 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   Future<void> _startDistanceAndGeofenceTracking() async {
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) return;
+    if (!serviceEnabled) {
+      if (mounted) {
+        setState(() => _isLocationTrackingActive = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bitte aktiviere die Standortdienste (GPS), um Geofences zu nutzen.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
 
     LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) return;
+      if (permission == LocationPermission.denied) {
+        if (mounted) {
+            _showPermissionDialog('Die Standort-Berechtigung wurde verweigert. Geofences können nicht funktionieren.');
+            setState(() => _isLocationTrackingActive = false);
+        }
+        return;
+      }
     }
-    if (permission == LocationPermission.deniedForever) return;
+    
+    if (permission == LocationPermission.deniedForever) {
+      if (mounted) {
+        _showPermissionDialog('Die Standort-Berechtigung wurde dauerhaft verweigert. Bitte ändere dies in den App-Einstellungen, um Geofences zu nutzen.');
+        setState(() => _isLocationTrackingActive = false);
+      }
+      return;
+    } 
 
     const locationSettings = LocationSettings(
       accuracy: LocationAccuracy.high,
@@ -197,7 +223,36 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       
       _checkGeofenceTriggers(position);
       _saveCurrentState();
+    }, onError: (error) {
+      if (mounted) setState(() => _isLocationTrackingActive = false);
     });
+
+    if (mounted) {
+      setState(() => _isLocationTrackingActive = true);
+    }
+  }
+
+  void _showPermissionDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Berechtigung erforderlich'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            child: const Text('Abbrechen'),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          TextButton(
+            child: const Text('Einstellungen öffnen'),
+            onPressed: () {
+              Geolocator.openAppSettings();
+              Navigator.of(context).pop();
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _checkGeofenceTriggers(Position currentPosition) async {
@@ -236,6 +291,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
             }
           }
 
+          // KORREKTUR: mounted-Check hinzugefügt
           if (mounted) {
             showDialog(
               context: context,
@@ -319,10 +375,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       final originalCode = _normalizedMap[norm]!;
       final clue = _currentHunt.clues[originalCode]!;
 
-      if (!mounted) return;
-
       _stopStopwatch();
       await _saveCurrentState();
+      
+      // KORREKTUR: mounted-Check hinzugefügt
+      if (!mounted) return;
       
       final resultFromClue = await Navigator.push<dynamic>(
         context,
@@ -331,6 +388,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                   hunt: _currentHunt,
                   clue: clue,
                   huntProgress: _huntProgress,
+                  isLocationTrackingActive: _isLocationTrackingActive,
                 )),
       );
 
@@ -341,16 +399,13 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         _codeController.clear();
       });
 
-      // KORREKTUR: Logik zur Verarbeitung des Rückgabewerts
       String? nextCodeToProcess;
       bool autoTriggerNext = clue.autoTriggerNextClue;
 
       if (resultFromClue is Map) {
-        // Fall 1: Rückgabe von einem Entscheidungs-Rätsel
         nextCodeToProcess = resultFromClue['code'];
         autoTriggerNext = resultFromClue['autoTrigger'] ?? true;
       } else if (resultFromClue is String) {
-        // Fall 2: Rückgabe von einem normalen Rätsel (oder Zurück-Button)
         nextCodeToProcess = resultFromClue;
       }
       
@@ -360,10 +415,13 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         if (autoTriggerNext) {
           _startCodeAnimation(nextCodeToProcess);
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-                content: Text('Nächster Code freigeschaltet: $nextCodeToProcess')),
-          );
+          // KORREKTUR: mounted-Check hinzugefügt
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content: Text('Nächster Code freigeschaltet: $nextCodeToProcess')),
+            );
+          }
           _codeFocusNode.requestFocus();
           setState(() => _isBusy = false);
         }
@@ -409,7 +467,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       decoration: BoxDecoration(
         border: Border.all(color: Colors.grey[800]!),
         borderRadius: BorderRadius.circular(8),
-        color: _isBusy ? Colors.amber.withOpacity(0.1) : Colors.grey[900],
+        // KORREKTUR: Veraltetes .withOpacity() ersetzt
+        color: _isBusy ? Colors.amber.withAlpha((255 * 0.1).round()) : Colors.grey[900],
       ),
     );
 
@@ -426,6 +485,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         hunt: _currentHunt,
         huntProgress: _huntProgress,
         elapsedTime: _elapsedDuration,
+        isLocationTrackingActive: _isLocationTrackingActive,
       ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24.0),
@@ -486,4 +546,4 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       ),
     );
   }
-}//
+}

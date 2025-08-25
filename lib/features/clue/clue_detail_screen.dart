@@ -23,12 +23,17 @@ class ClueDetailScreen extends StatefulWidget {
   final Hunt hunt;
   final Clue clue;
   final HuntProgress huntProgress;
+  
+  // NEU: Parameter für den GPS-Status
+  final bool isLocationTrackingActive;
 
   const ClueDetailScreen({
     super.key,
     required this.hunt,
     required this.clue,
     required this.huntProgress,
+    // NEU: Parameter im Konstruktor erforderlich machen
+    required this.isLocationTrackingActive,
   });
 
   @override
@@ -280,6 +285,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         huntProgress: widget.huntProgress,
         elapsedTime: _elapsedDuration,
         onSkipRiddle: (widget.clue.isRiddle && !_isSolved && widget.hunt.allowRiddleSkips) ? _skipRiddle : null,
+        // KORREKTUR: Den empfangenen GPS-Status an den Header weitergeben
+        isLocationTrackingActive: widget.isLocationTrackingActive,
       ),
       body: _hasAccess 
           ? _buildClueContent() 
@@ -287,8 +294,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     );
   }
   
-  // lib/features/clue/clue_detail_screen.dart
-
   Widget _buildClueContent() {
     return SafeArea(
       child: Column(
@@ -310,7 +315,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                         imageEffect: widget.clue.imageEffect,
                         textEffect: widget.clue.textEffect,
                         code: widget.clue.code,
-                        // KORREKTUR: Die fehlende Eigenschaft hier hinzufügen
                         autostartMedia: widget.clue.autostartMedia, 
                       ),
                     ),
@@ -351,20 +355,17 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Widget _buildBottomButton() {
-    // HINZUGEFÜGT: Wenn die finale Station gelöst ist, wird kein Button mehr angezeigt,
-    // da die Navigation zum Auswertungsbildschirm automatisch erfolgt.
     if (_isSolved && widget.clue.isFinalClue) {
       return const SizedBox.shrink();
     }
 
-    // NEU: Button für nicht-Rätsel, nicht-interaktive finale Hinweise
     if (widget.clue.isFinalClue && !widget.clue.isRiddle && !_isInteractionPending && !_isSolved) {
       return ElevatedButton(
         style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
         onPressed: () {
           Vibration.vibrate(duration: 50);
           _soundService.playSound(SoundEffect.buttonClick);
-          _solveRiddle(); // Trigger mission evaluation for non-riddle final clues
+          _solveRiddle();
         },
         child: const Text('Mission beenden'),
       );
@@ -390,10 +391,10 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         onPressed: () {
           Vibration.vibrate(duration: 50);
           _soundService.playSound(SoundEffect.buttonClick);
-          if (widget.clue.isFinalClue) { // If it's the final clue, trigger solve riddle logic
-            _solveRiddle(); // This will handle navigation to MissionEvaluationScreen
+          if (widget.clue.isFinalClue) {
+            _solveRiddle();
           } else {
-            Navigator.of(context).pop(widget.clue.nextClueCode); // Otherwise, pop with next clue code
+            Navigator.of(context).pop(widget.clue.nextClueCode);
           }
         },
         child: Text(buttonText),
@@ -505,13 +506,11 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       nextCode = widget.clue.decisionNextClueCodes![choiceIndex];
     }
 
-    // KORREKTUR: Prüfen, ob für diese Entscheidung Auto-Trigger aktiviert ist
-    bool shouldAutoTrigger = true; // Standardwert
+    bool shouldAutoTrigger = true;
     if (widget.clue.decisionAutoTriggers != null && widget.clue.decisionAutoTriggers!.length > choiceIndex) {
       shouldAutoTrigger = widget.clue.decisionAutoTriggers![choiceIndex];
     }
     
-    // KORREKTUR: Anstelle eines Strings geben wir jetzt eine Map zurück
     final result = {
       'code': nextCode,
       'autoTrigger': shouldAutoTrigger,

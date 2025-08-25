@@ -10,11 +10,15 @@ import 'clue_detail_screen.dart';
 class ClueListScreen extends StatefulWidget {
   final Hunt hunt;
   final HuntProgress huntProgress;
+  // NEU: Parameter, um den GPS-Status zu empfangen
+  final bool isLocationTrackingActive;
 
   const ClueListScreen({
     super.key,
     required this.hunt,
     required this.huntProgress,
+    // NEU: Parameter im Konstruktor
+    required this.isLocationTrackingActive,
   });
 
   @override
@@ -30,7 +34,7 @@ class _ClueListScreenState extends State<ClueListScreen> {
       ..sort((a, b) {
         final timeA = a.value.viewedTimestamp ?? DateTime(1970);
         final timeB = b.value.viewedTimestamp ?? DateTime(1970);
-        return timeB.compareTo(timeA); // Neueste Einträge zuerst
+        return timeB.compareTo(timeA);
       });
 
     return Scaffold(
@@ -48,7 +52,6 @@ class _ClueListScreenState extends State<ClueListScreen> {
                       final code = viewedEntries[index].key;
                       final clue = viewedEntries[index].value;
 
-                      // --- Logik für das linke Icon ---
                       IconData leadingIcon;
                       switch (clue.type) {
                         case 'text':
@@ -73,12 +76,10 @@ class _ClueListScreenState extends State<ClueListScreen> {
                         leadingIcon = Icons.extension_outlined;
                       }
 
-                      // --- Logik für den Titel (Punkt 11 & 12) ---
                       final displayName = (clue.name != null && clue.name!.isNotEmpty)
                           ? '${clue.name} ($code)'
                           : 'Station: $code';
 
-                      // --- Logik für den Untertitel (Punkt 12) ---
                       Widget subtitleWidget;
                       final baseStyle = TextStyle(color: Colors.grey[400]);
                       final highlightStyle = TextStyle(color: Colors.amber[300], fontStyle: FontStyle.italic);
@@ -111,6 +112,8 @@ class _ClueListScreenState extends State<ClueListScreen> {
                                 hunt: widget.hunt,
                                 clue: clue,
                                 huntProgress: widget.huntProgress,
+                                // KORREKTUR: GPS-Status hier weitergeben
+                                isLocationTrackingActive: widget.isLocationTrackingActive,
                               ),
                             ),
                           );
@@ -126,7 +129,6 @@ class _ClueListScreenState extends State<ClueListScreen> {
                       minimumSize: const Size(double.infinity, 50),
                     ),
                     onPressed: () {
-                      // Stellt sicher, dass man zum Code-Eingabe-Screen zurückkehrt
                       Navigator.of(context).popUntil(
                           ModalRoute.withName(HomeScreen.routeName));
                     },
@@ -139,4 +141,3 @@ class _ClueListScreenState extends State<ClueListScreen> {
     );
   }
 }
-//

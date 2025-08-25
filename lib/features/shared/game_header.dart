@@ -9,16 +9,15 @@ import '../home/home_screen.dart';
 import '../clue/clue_list_screen.dart';
 import '../inventory/inventory_screen.dart';
 import 'notebook_screen.dart';
-
-import '../admin/admin_login_screen.dart'; // NEU
+import '../admin/admin_login_screen.dart';
 
 class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   final Hunt hunt;
   final HuntProgress huntProgress;
   final Duration elapsedTime;
-
-  // Optionaler Callback für "Rätsel überspringen"
   final VoidCallback? onSkipRiddle;
+  
+  final bool isLocationTrackingActive;
 
   const GameHeader({
     super.key,
@@ -26,6 +25,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     required this.huntProgress,
     required this.elapsedTime,
     this.onSkipRiddle,
+    required this.isLocationTrackingActive,
   });
 
   @override
@@ -35,24 +35,20 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     final viewedClues = hunt.clues.values.where((c) => c.hasBeenViewed).length;
     final int itemCount = huntProgress.collectedItemIds.length;
     String displayTime;
-    Color timeColor = Colors.white; // Default color
+    Color timeColor = Colors.white;
 
     if (hunt.targetTimeInMinutes != null) {
       final targetDuration = Duration(minutes: hunt.targetTimeInMinutes!);
       final remainingDuration = targetDuration - elapsedTime;
-
       if (remainingDuration.isNegative) {
-        // Time exceeded
         final overshootDuration = elapsedTime - targetDuration;
         displayTime = '-${overshootDuration.inHours.toString().padLeft(2, '0')}:${(overshootDuration.inMinutes % 60).toString().padLeft(2, '0')}:${(overshootDuration.inSeconds % 60).toString().padLeft(2, '0')}';
         timeColor = Colors.redAccent;
       } else {
-        // Time remaining
         displayTime = '${remainingDuration.inHours.toString().padLeft(2, '0')}:${(remainingDuration.inMinutes % 60).toString().padLeft(2, '0')}:${(remainingDuration.inSeconds % 60).toString().padLeft(2, '0')}';
-        timeColor = Colors.white; // Or green, depending on preference
+        timeColor = Colors.white;
       }
     } else {
-      // No target time, display elapsed time normally
       displayTime = '${elapsedTime.inHours.toString().padLeft(2, '0')}:${(elapsedTime.inMinutes % 60).toString().padLeft(2, '0')}:${(elapsedTime.inSeconds % 60).toString().padLeft(2, '0')}';
       timeColor = Colors.white;
     }
@@ -99,6 +95,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                     text: displayTime,
                     textColor: timeColor,
                   ),
+                  _buildGpsIndicator(isLocationTrackingActive),
                   _buildStatusElement(
                     icon: Icons.flag_outlined,
                     text: '$viewedClues / $totalClues',
@@ -120,6 +117,17 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
+  Widget _buildGpsIndicator(bool isActive) {
+    return Tooltip(
+      message: isActive ? 'Geofence-Ortung aktiv' : 'Geofence-Ortung inaktiv',
+      child: Icon(
+        Icons.satellite_alt_outlined,
+        color: isActive ? Colors.greenAccent : Colors.white38,
+        size: 18,
+      ),
+    );
+  }
+
   Widget _buildStatusElement({required IconData icon, required String text, Color textColor = Colors.white}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -130,7 +138,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
           text,
           style: TextStyle(
             fontSize: 14,
-            color: textColor, // Use the new parameter
+            color: textColor,
             fontFamily: 'SpecialElite',
           ),
         ),
@@ -167,7 +175,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: IconButton(
         icon: const Icon(Icons.backpack_outlined),
-        tooltip: 'Inventar', // Renamed
+        tooltip: 'Inventar',
         onPressed: () {
           soundService.playSound(SoundEffect.buttonClick);
           Navigator.push(
@@ -208,13 +216,14 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               builder: (_) => ClueListScreen(
                 hunt: hunt,
                 huntProgress: huntProgress,
+                // KORREKTUR: Hier den GPS-Status übergeben
+                isLocationTrackingActive: isLocationTrackingActive,
               ),
             ),
           );
         } else if (value == 'skip_riddle') {
           onSkipRiddle?.call();
         } else if (value == 'admin') {
-          // NEU: Admin aus der laufenden Mission heraus öffnen (Deep-Link)
           Navigator.push(
             context,
             MaterialPageRoute(
