@@ -108,7 +108,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
 
     return Scaffold(
       body: ListView.separated(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 80.0),
         itemCount: sortedGlobalItems.length + sortedHuntItems.length,
         separatorBuilder: (context, index) {
           if (index == sortedGlobalItems.length - 1) {
