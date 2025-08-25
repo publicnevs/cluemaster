@@ -59,7 +59,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _descriptionController = TextEditingController(text: item?.description ?? '');
     _examineTextController = TextEditingController(text: item?.examineText ?? '');
     _contentController = TextEditingController(text: item?.content ?? '');
-    _selectedContentType = item?.contentType ?? ItemContentType.text;
+    _selectedContentType = item?.contentType == ItemContentType.text ? ItemContentType.image : item?.contentType ?? ItemContentType.image;
     _isDefaultStartingItem = item?.isDefaultStartingItem ?? false; // NEU
   }
 
@@ -222,7 +222,6 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
               DropdownButtonFormField<ItemContentType>(
                 value: _selectedContentType,
                 items: const [
-                  DropdownMenuItem(value: ItemContentType.text, child: Text('Text')),
                   DropdownMenuItem(value: ItemContentType.image, child: Text('Bild')),
                   DropdownMenuItem(value: ItemContentType.audio, child: Text('Audio')),
                   DropdownMenuItem(value: ItemContentType.video, child: Text('Video')),
@@ -315,18 +314,28 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
             ),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              ElevatedButton.icon(
-                  icon: const Icon(Icons.photo_library),
-                  label: const Text('Galerie'),
-                  onPressed: isInteractive ? null : () => _pickMedia(ImageSource.gallery)),
-              ElevatedButton.icon(
-                  icon: const Icon(Icons.camera_alt),
-                  label: const Text('Kamera'),
-                  onPressed: isInteractive ? null : () => _pickMedia(ImageSource.camera)),
-              ElevatedButton.icon(
-                  icon: const Icon(Icons.auto_awesome),
-                  label: const Text('KI-Bild'),
-                  onPressed: isInteractive ? null : _handleGenerateAiImageForItem),
+              Expanded(
+                child: ElevatedButton.icon(
+                    icon: const Icon(Icons.photo_library, size: 18),
+                    label: const Text('Galerie', style: TextStyle(fontSize: 12)),
+                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8)),
+                    onPressed: isInteractive ? null : () => _pickMedia(ImageSource.gallery)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                    icon: const Icon(Icons.camera_alt, size: 18),
+                    label: const Text('Kamera', style: TextStyle(fontSize: 12)),
+                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8)),
+                    onPressed: isInteractive ? null : () => _pickMedia(ImageSource.camera)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                    icon: const Icon(Icons.auto_awesome, size: 18),
+                    label: const Text('KI-Bild', style: TextStyle(fontSize: 12)),
+                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8)),
+                    onPressed: isInteractive ? null : _handleGenerateAiImageForItem)),
             ]),
           ],
         );

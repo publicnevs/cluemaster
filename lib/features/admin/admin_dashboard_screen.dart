@@ -61,8 +61,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               tabs: const [
                 Tab(icon: Icon(Icons.settings_outlined), text: 'Mission'),
                 Tab(icon: Icon(Icons.list_alt_outlined), text: 'Stationen'),
-                Tab(icon: Icon(Icons.inventory_2_outlined), text: 'Inventar'),
-                Tab(icon: Icon(Icons.hub_outlined), text: 'Flow'),
+                Tab(icon: Icon(Icons.inventory_2_outlined), text: 'Items'),
+                Tab(icon: Icon(Icons.hub_outlined), text: 'Flow-Chart'),
               ],
             ),
           ),
