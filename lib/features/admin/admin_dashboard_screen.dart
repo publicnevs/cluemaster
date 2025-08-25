@@ -60,9 +60,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               controller: _tabController,
               tabs: const [
                 Tab(icon: Icon(Icons.settings_outlined), text: 'Mission'),
-                Tab(icon: Icon(Icons.list_alt_outlined), text: 'Stationen'),
+                Tab(icon: Icon(Icons.list_alt_outlined), text: 'Station'),
                 Tab(icon: Icon(Icons.inventory_2_outlined), text: 'Items'),
-                Tab(icon: Icon(Icons.hub_outlined), text: 'Flow-Chart'),
+                Tab(icon: Icon(Icons.hub_outlined), text: 'Flow'),
               ],
             ),
           ),
