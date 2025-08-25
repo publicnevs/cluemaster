@@ -19,6 +19,7 @@ import 'widgets/clue_content_section.dart';
 import 'widgets/clue_logic_section.dart';
 import 'widgets/clue_riddle_section.dart';
 import 'widgets/map_picker_screen.dart';
+import 'clue_test_screen.dart';
 
 class AdminEditorScreen extends StatefulWidget {
   final Hunt hunt;
@@ -81,10 +82,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   }
 
   void _testClue(Clue clue) {
-    // TODO: Implement navigation to a ClueTestScreen
-    debugPrint('Testing clue: ${clue.code}');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Testing clue: ${clue.code} (Not yet implemented)')),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ClueTestScreen(
+          hunt: widget.hunt,
+          clue: clue,
+        ),
+      ),
     );
   }
   
