@@ -50,6 +50,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   late TextEditingController _targetTimeController;
   late bool _allowRiddleSkips;
 
+  late TextEditingController _codeController;
+  late TextEditingController _nextClueCodeController;
+
   bool _isRecording = false;
   bool _isFetchingLocation = false;
 
@@ -62,6 +65,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _targetTimeController = TextEditingController(
         text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
     _allowRiddleSkips = widget.hunt.allowRiddleSkips;
+
+    _codeController = TextEditingController();
+    _nextClueCodeController = TextEditingController();
   }
 
   @override
@@ -69,7 +75,27 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _tabController.dispose();
     _mediaService.dispose();
     _targetTimeController.dispose();
+    _codeController.dispose();
+    _nextClueCodeController.dispose();
     super.dispose();
+  }
+
+  
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final editorModel = Provider.of<ClueEditorModel>(context);
+
+    // Update codeController if the clue code changes
+    if (_codeController.text != editorModel.clue.code) {
+      _codeController.text = editorModel.clue.code;
+    }
+
+    // Update nextClueCodeController if the next clue code changes
+    if (_nextClueCodeController.text != (editorModel.clue.nextClueCode ?? '')) {
+      _nextClueCodeController.text = editorModel.clue.nextClueCode ?? '';
+    }
   }
 
   void _save(ClueEditorModel model) {
@@ -192,8 +218,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     return Consumer<ClueEditorModel>(
       builder: (context, editorModel, child) {
         final nameController = TextEditingController(text: editorModel.clue.name ?? '');
-        final codeController = TextEditingController(text: editorModel.clue.code);
-        final nextClueCodeController = TextEditingController(text: editorModel.clue.nextClueCode ?? '');
 
         final huntProvider = Provider.of<HuntProvider>(context, listen: false);
 
@@ -250,7 +274,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                       });
                                     },
                                     onSelected: (String selection) {
-                                      codeController.text = selection;
+                                      _codeController.text = selection;
                                       editorModel.updateCode(selection);
                                     },
                                     fieldViewBuilder: (BuildContext context,
@@ -289,7 +313,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                       });
                                     },
                                     onSelected: (String selection) {
-                                      nextClueCodeController.text = selection;
+                                      _nextClueCodeController.text = selection;
                                       editorModel.updateLogicData({'nextClueCode': selection});
                                     },
                                     fieldViewBuilder: (BuildContext context,
