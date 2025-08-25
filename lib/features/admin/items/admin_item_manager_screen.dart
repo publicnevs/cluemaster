@@ -5,6 +5,8 @@ import '../../../data/models/item.dart';
 import '../../../data/repositories/hunt_repository.dart';
 import '../admin_item_editor_screen.dart';
 import 'package:clue_master/features/admin/items/import_item_dialog.dart';
+import 'package:clue_master/features/shared/widgets/flashlight_widget.dart';
+import 'package:clue_master/features/shared/widgets/caesar_cipher_widget.dart';
 
 class AdminItemManagerScreen extends StatefulWidget {
   final Hunt hunt;
@@ -151,6 +153,41 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                     ),
                 ],
               ),
+              onTap: () {
+                if (item.itemCategory == ItemCategory.INTERACTIVE) {
+                  Widget interactiveWidget;
+                  String dialogTitle = item.name;
+                  switch (item.id) {
+                    case 'tool_flashlight':
+                      interactiveWidget = const FlashlightWidget();
+                      break;
+                    case 'tool_caesar_cipher':
+                      interactiveWidget = const CaesarCipherWidget();
+                      break;
+                    default:
+                      interactiveWidget = Text('Unbekanntes interaktives Widget: ${item.id}');
+                      dialogTitle = 'Interaktives Widget';
+                  }
+                  showDialog(
+                    context: context,
+                    builder: (BuildContext context) {
+                      return AlertDialog(
+                        title: Text(dialogTitle),
+                        content: interactiveWidget,
+                        actions: <Widget>[
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text('Schließen'),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                } else {
+                  // For non-interactive items, open the editor
+                  _openItemEditor(existingItem: item);
+                }
+              },
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -278,18 +315,13 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
       return Icon(iconData, size: size, color: Colors.amber[200]);
     } else if (item.thumbnailPath.isNotEmpty) {
       if (item.thumbnailPath.startsWith('file://')) {
-        return Image.file(File(item.thumbnailPath.replaceFirst('file://', '')), width: size, height: size, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => Icon(Icons.broken_image, size: size, color: Colors.redAccent));
+        return Image.file(File(item.thumbnailPath.replaceFirst('file://', '')), width: size, height: size, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => Icon(Icons.image_not_supported, size: size, color: Colors.white38));
       } else {
-        return Image.asset(item.thumbnailPath, width: size, height: size, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => Icon(Icons.broken_image, size: size, color: Colors.redAccent));
+        return Image.asset(item.thumbnailPath, width: size, height: size, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => Icon(Icons.image_not_supported, size: size, color: Colors.white38));
       }
     } else {
-       IconData iconData;
-        switch (item.itemCategory) {
-          case ItemCategory.INTERACTIVE: iconData = Icons.construction; break;
-          case ItemCategory.INFO: iconData = Icons.info_outline; break;
-          case ItemCategory.REGULAR: iconData = Icons.inventory_2_outlined; break;
-        }
-      return Icon(iconData, size: size, color: Colors.white70);
+      // Dezenter Platzhalter für Items ohne Bild
+      return Icon(Icons.category_outlined, size: size, color: Colors.white38);
     }
   }
 }

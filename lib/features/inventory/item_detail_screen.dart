@@ -94,6 +94,14 @@ class ItemDetailScreen extends StatelessWidget {
       return Icon(iconData, size: 150, color: Colors.amber[200]);
     }
 
+    // Check for known interactive tools by ID first
+    if (item.id == 'tool_flashlight') {
+      return const FlashlightWidget();
+    }
+    if (item.id == 'tool_caesar_cipher') {
+      return const CaesarCipherWidget();
+    }
+
     switch (item.itemCategory) {
       case ItemCategory.INTERACTIVE:
         switch (item.content) {

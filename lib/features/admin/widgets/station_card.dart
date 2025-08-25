@@ -264,28 +264,61 @@ class _StationCardState extends State<StationCard> {
     return showModalBottomSheet<String>(
       context: context,
       builder: (BuildContext context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: const Text('Kein nächster Code', style: TextStyle(fontStyle: FontStyle.italic)),
-                trailing: currentCode == null ? const Icon(Icons.check, color: Colors.amber) : null,
-                onTap: () {
-                  Navigator.pop(context, null); // Return null for no next code
-                },
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setModalState) {
+            final TextEditingController _filterController = TextEditingController();
+            List<String> filteredCodes = widget.allClueCodes;
+
+            _filterController.addListener(() {
+              setModalState(() {
+                filteredCodes = widget.allClueCodes
+                    .where((code) => code.toLowerCase().contains(_filterController.text.toLowerCase()))
+                    .toList();
+              });
+            });
+
+            return SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: TextField(
+                      controller: _filterController,
+                      decoration: const InputDecoration(
+                        labelText: 'Code filtern',
+                        prefixIcon: Icon(Icons.search),
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  ListTile(
+                    title: const Text('Kein nächster Code', style: TextStyle(fontStyle: FontStyle.italic)),
+                    trailing: currentCode == null ? const Icon(Icons.check, color: Colors.amber) : null,
+                    onTap: () {
+                      Navigator.pop(context, null); // Return null for no next code
+                    },
+                  ),
+                  Expanded( // Use Expanded to make the ListView scrollable
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: filteredCodes.length,
+                      itemBuilder: (context, index) {
+                        final code = filteredCodes[index];
+                        return ListTile(
+                          title: Text(code),
+                          trailing: currentCode == code ? const Icon(Icons.check, color: Colors.amber) : null,
+                          onTap: () {
+                            Navigator.pop(context, code);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
-              ...widget.allClueCodes.map((code) {
-                return ListTile(
-                  title: Text(code),
-                  trailing: currentCode == code ? const Icon(Icons.check, color: Colors.amber) : null,
-                  onTap: () {
-                    Navigator.pop(context, code);
-                  },
-                );
-              }).toList(),
-            ],
-          ),
+            );
+          },
         );
       },
     );

@@ -7,6 +7,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:uuid/uuid.dart';
+import 'package:clue_master/core/services/ai_service.dart';
+import 'package:clue_master/features/admin/widgets/ai_image_generator_dialog.dart';
 
 import '../../data/models/item.dart';
 
@@ -30,6 +32,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   final _formKey = GlobalKey<FormState>();
   final _imagePicker = ImagePicker();
   final _uuid = const Uuid();
+  final _aiService = AiService();
 
   // --- NEU: flutter_sound Instanz ---
   final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
@@ -121,12 +124,27 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     }
   }
 
+  Future<void> _handleGenerateAiImageForItem() async {
+    final imagePath = await showDialog<String>(
+      context: context,
+      builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+    );
+    if (imagePath != null && mounted) {
+      final newPath = 'file://$imagePath';
+      setState(() {
+        _contentController.text = newPath;
+      });
+    }
+  }
+
   void _submitForm() {
     if (_formKey.currentState!.validate()) {
       final newItem = Item(
         id: _idController.text.trim(),
         name: _nameController.text.trim(),
-        thumbnailPath: 'assets/items/placeholder.png',
+        thumbnailPath: _selectedContentType == ItemContentType.image && _contentController.text.isNotEmpty
+            ? _contentController.text.trim()
+            : 'assets/items/placeholder.png', // Fallback if not an image or content is empty
         contentType: _selectedContentType,
         content: _contentController.text.trim(),
         description: _descriptionController.text.trim().isEmpty
@@ -147,7 +165,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Item bearbeiten' : 'Neues Item erstellen'),
+        title: Text(_isEditing ? 'Item bearbeiten' : 'Neues Item'),
         actions: [
           IconButton(
             icon: const Icon(Icons.save),
@@ -300,11 +318,15 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
               ElevatedButton.icon(
                   icon: const Icon(Icons.photo_library),
                   label: const Text('Galerie'),
-                  onPressed: isInteractive ? null : () => _pickMedia(ImageSource.gallery)), // Disable if interactive
+                  onPressed: isInteractive ? null : () => _pickMedia(ImageSource.gallery)),
               ElevatedButton.icon(
                   icon: const Icon(Icons.camera_alt),
                   label: const Text('Kamera'),
-                  onPressed: isInteractive ? null : () => _pickMedia(ImageSource.camera)), // Disable if interactive
+                  onPressed: isInteractive ? null : () => _pickMedia(ImageSource.camera)),
+              ElevatedButton.icon(
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('KI-Bild'),
+                  onPressed: isInteractive ? null : _handleGenerateAiImageForItem),
             ]),
           ],
         );

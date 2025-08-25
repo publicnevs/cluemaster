@@ -44,8 +44,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   final _aiService = AiService();
   final _mediaService = EditorMediaService();
 
-  List<Item> _allItems = [];
-  bool _isLoadingItems = true;
+  
   late TabController _tabController;
 
   late TextEditingController _targetTimeController;
@@ -59,7 +58,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _mediaService.initializeRecorder();
-    _loadAllItems();
 
     _targetTimeController = TextEditingController(
         text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
@@ -177,21 +175,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
 
-  Future<void> _loadAllItems() async {
-    setState(() => _isLoadingItems = true);
-    final globalItems = await _huntRepository.loadGlobalItems();
-    final huntItems = widget.hunt.items.values.toList();
-    final allItemsMap = {for (var item in huntItems) item.id: item};
-    for (var gItem in globalItems) {
-      allItemsMap.putIfAbsent(gItem.id, () => gItem);
-    }
-    if (mounted) {
-      setState(() {
-        _allItems = allItemsMap.values.toList();
-        _isLoadingItems = false;
-      });
-    }
-  }
+  
 
   void _updateHuntSettings(HuntProvider huntProvider) {
     huntProvider.updateHuntSettings(
@@ -213,6 +197,15 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
         final huntProvider = Provider.of<HuntProvider>(context, listen: false);
 
+        // Combine default global items and hunt-specific items
+        final List<Item> allItems = [];
+        allItems.addAll(HuntRepository.defaultGlobalItems);
+        allItems.addAll(huntProvider.hunt.items.values);
+        // Ensure uniqueness if there are overlaps (e.g., if a default item is also in hunt.items)
+        final allItemsMap = {for (var item in allItems) item.id: item};
+        final combinedAllItems = allItemsMap.values.toList();
+
+
         return Scaffold(
           appBar: AppBar(
             title: Text(widget.codeToEdit != null ? 'Stationseditor' : 'Neue Station'),
@@ -225,9 +218,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
               IconButton(onPressed: () => _save(editorModel), icon: const Icon(Icons.save)),
             ],
           ),
-          body: _isLoadingItems
-              ? const Center(child: CircularProgressIndicator())
-              : Form(
+          body: Form(
                   key: _formKey,
                   child: Column(
                     children: [
@@ -249,33 +240,73 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                               children: [
                                 Expanded(
                                   flex: 2,
-                                  child: TextFormField(
-                                    controller: codeController,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Code',
-                                      isDense: true,
-                                    ),
-                                    validator: (value) {
-                                      final code = value?.trim() ?? '';
-                                      if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
-                                      if (widget.codeToEdit == null && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
-                                      if (widget.codeToEdit != null && code != widget.codeToEdit && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
-                                      return null;
+                                  child: Autocomplete<String>(
+                                    optionsBuilder: (TextEditingValue textEditingValue) {
+                                      if (textEditingValue.text == '') {
+                                        return const Iterable<String>.empty();
+                                      }
+                                      return widget.existingCodes.where((String option) {
+                                        return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
+                                      });
                                     },
-                                    onChanged: editorModel.updateCode,
+                                    onSelected: (String selection) {
+                                      codeController.text = selection;
+                                      editorModel.updateCode(selection);
+                                    },
+                                    fieldViewBuilder: (BuildContext context,
+                                        TextEditingController textEditingController,
+                                        FocusNode focusNode,
+                                        VoidCallback onFieldSubmitted) {
+                                      return TextFormField(
+                                        controller: textEditingController,
+                                        focusNode: focusNode,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Code',
+                                          isDense: true,
+                                        ),
+                                        validator: (value) {
+                                          final code = value?.trim() ?? '';
+                                          if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
+                                          if (widget.codeToEdit == null && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                                          if (widget.codeToEdit != null && code != widget.codeToEdit && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                                          return null;
+                                        },
+                                        onChanged: editorModel.updateCode,
+                                      );
+                                    },
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   flex: 2,
-                                  child: TextFormField(
-                                    controller: nextClueCodeController,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Nächster Code',
-                                      hintText: 'z.B. ADLER3',
-                                      isDense: true,
-                                    ),
-                                    onChanged: (value) => editorModel.updateLogicData({'nextClueCode': value}),
+                                  child: Autocomplete<String>(
+                                    optionsBuilder: (TextEditingValue textEditingValue) {
+                                      if (textEditingValue.text == '') {
+                                        return const Iterable<String>.empty();
+                                      }
+                                      return combinedAllItems.map((item) => item.id).where((String option) {
+                                        return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
+                                      });
+                                    },
+                                    onSelected: (String selection) {
+                                      nextClueCodeController.text = selection;
+                                      editorModel.updateLogicData({'nextClueCode': selection});
+                                    },
+                                    fieldViewBuilder: (BuildContext context,
+                                        TextEditingController textEditingController,
+                                        FocusNode focusNode,
+                                        VoidCallback onFieldSubmitted) {
+                                      return TextFormField(
+                                        controller: textEditingController,
+                                        focusNode: focusNode,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Nächster Code',
+                                          hintText: 'z.B. ADLER3',
+                                          isDense: true,
+                                        ),
+                                        onChanged: (value) => editorModel.updateLogicData({'nextClueCode': value}),
+                                      );
+                                    },
                                   ),
                                 ),
                                 Padding(
@@ -320,12 +351,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                   onGenerateAiImage: () => _handleGenerateAiImage(editorModel),
                                 ),
                                 const SizedBox(height: 16),
-                                _buildRequiredItemDropdown(editorModel),
+                                _buildRequiredItemDropdown(editorModel, combinedAllItems), // Pass combinedAllItems
                               ],
                             ),
                             ClueRiddleSection(
                               model: editorModel,
-                              availableItems: _allItems,
+                              availableItems: combinedAllItems, // Pass combinedAllItems
                               isFetchingLocation: _isFetchingLocation,
                               onPickLocationOnMap: () => _pickLocationOnMap(editorModel),
                               onGetCurrentLocation: () => _handleGetCurrentLocation(editorModel),
@@ -341,9 +372,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                             ),
                             ClueLogicSection(
                               model: editorModel,
-                              allItems: _allItems,
-                              onAddItemInteraction: () => _showInteractionEditorDialog(model: editorModel),
-                              onEditItemInteraction: (interaction) => _showInteractionEditorDialog(existingInteraction: interaction, model: editorModel),
+                              allItems: combinedAllItems, // Pass combinedAllItems
+                              onAddItemInteraction: () => _showInteractionEditorDialog(model: editorModel, allItems: combinedAllItems), // Pass combinedAllItems
+                              onEditItemInteraction: (interaction) => _showInteractionEditorDialog(existingInteraction: interaction, model: editorModel, allItems: combinedAllItems), // Pass combinedAllItems
                               onRemoveItemInteraction: (interaction) {
                                 final updatedInteractions = List<ItemInteraction>.from(editorModel.clue.itemInteractions)..remove(interaction);
                                 editorModel.updateItemInteractions(updatedInteractions);
@@ -360,7 +391,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 
-  Widget _buildRequiredItemDropdown(ClueEditorModel model) {
+  Widget _buildRequiredItemDropdown(ClueEditorModel model, List<Item> allItems) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -373,7 +404,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           value: model.clue.requiredItemId,
           items: [
             const DropdownMenuItem(value: null, child: Text('Kein Item benötigt')),
-            ..._allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
+            ...allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
           ],
           onChanged: (value) {
             model.updateLogicData({'requiredItemId': value});
@@ -419,7 +450,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 
-  Future<void> _showInteractionEditorDialog({ItemInteraction? existingInteraction, required ClueEditorModel model}) async {
+  Future<void> _showInteractionEditorDialog({ItemInteraction? existingInteraction, required ClueEditorModel model, required List<Item> allItems}) async {
     final isEditing = existingInteraction != null;
     String? selectedItemId = isEditing ? existingInteraction.itemId : null;
     final successContentController = TextEditingController(text: isEditing ? existingInteraction.successContent : '');
@@ -439,8 +470,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     DropdownButtonFormField<String>(
-                      value: _allItems.any((it) => it.id == selectedItemId) ? selectedItemId : null,
-                      items: _allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
+                      value: allItems.any((it) => it.id == selectedItemId) ? selectedItemId : null,
+                      items: allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
                       onChanged: (value) => setDialogState(() => selectedItemId = value),
                       decoration: const InputDecoration(labelText: 'Auslöser-Item'),
                     ),

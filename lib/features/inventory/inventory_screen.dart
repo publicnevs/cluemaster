@@ -22,7 +22,7 @@ class InventoryScreen extends StatefulWidget {
 }
 
 class _InventoryScreenState extends State<InventoryScreen> {
-  final _huntRepository = HuntRepository();
+  
   
   Map<String, Item> _allCollectableItems = {}; 
   bool _isLoading = true;
@@ -36,12 +36,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
   Future<void> _loadAllItems() async {
     setState(() => _isLoading = true);
 
-    final globalItems = await _huntRepository.loadGlobalItems();
     final huntItems = widget.hunt.items;
 
     final allItemsMap = Map<String, Item>.from(huntItems);
-    for (var gItem in globalItems) {
-      allItemsMap.putIfAbsent(gItem.id, () => gItem);
+    for (var dItem in HuntRepository.defaultGlobalItems) {
+      allItemsMap.putIfAbsent(dItem.id, () => dItem);
     }
 
     if (mounted) {
@@ -62,14 +61,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
     if (_isLoading) {
       return Scaffold(
-        appBar: AppBar(title: Text('Rucksack / Inventar')),
+        appBar: AppBar(title: const Text('Inventar')),
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
     if (collectedItems.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: Text('Rucksack / Inventar (${collectedItems.length})')),
+        appBar: AppBar(title: Text('Inventar (${collectedItems.length})')),
         body: _buildEmptyState(),
       );
     }
@@ -92,7 +91,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Rucksack / Inventar (${collectedItems.length})'),
+        title: Text('Inventar (${collectedItems.length})'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
@@ -245,7 +244,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   Widget _buildItemThumbnail(Item item, Color accentColor) {
     if (item.thumbnailPath.startsWith('ICON:')) {
-      // Icon anzeigen
       final iconName = item.thumbnailPath.replaceFirst('ICON:', '');
       IconData iconData;
       switch (iconName) {
@@ -261,17 +259,26 @@ class _InventoryScreenState extends State<InventoryScreen> {
       return Icon(iconData, size: 40, color: accentColor);
     } else if (item.thumbnailPath.isNotEmpty) {
       // Bild anzeigen
-      return Image.asset(
-        item.thumbnailPath, 
-        fit: BoxFit.contain,
-        errorBuilder: (context, error, stackTrace) {
-          // Fallback bei fehlendem Bild
-          return Icon(Icons.image_not_supported, size: 40, color: accentColor.withOpacity(0.5));
-        },
-      );
+      if (item.thumbnailPath.startsWith('file://')) {
+        return Image.file(
+          File(item.thumbnailPath.replaceFirst('file://', '')),
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) {
+            return Icon(Icons.image_not_supported, size: 40, color: accentColor.withOpacity(0.5));
+          },
+        );
+      } else {
+        return Image.asset(
+          item.thumbnailPath, 
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) {
+            return Icon(Icons.image_not_supported, size: 40, color: accentColor.withOpacity(0.5));
+          },
+        );
+      }
     } else {
-      // Fallback-Icon
-      return Icon(Icons.inventory_2_outlined, size: 40, color: accentColor);
+      // Dezenter Platzhalter für Items ohne Bild
+      return Icon(Icons.category_outlined, size: 40, color: Colors.white38);
     }
   }
 }
