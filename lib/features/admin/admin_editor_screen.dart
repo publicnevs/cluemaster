@@ -266,33 +266,31 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                if (!editorModel.clue.isFinalClue && editorModel.clue.riddleType != RiddleType.DECISION)
-                                  Expanded(
-                                    flex: 2,
-                                    child: TextFormField(
-                                      controller: nextClueCodeController,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Nächster Code',
-                                        hintText: 'z.B. ADLER3',
-                                        isDense: true,
+                                Expanded(
+                                  flex: 2,
+                                  child: TextFormField(
+                                    controller: nextClueCodeController,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Nächster Code',
+                                      hintText: 'z.B. ADLER3',
+                                      isDense: true,
+                                    ),
+                                    onChanged: (value) => editorModel.updateLogicData({'nextClueCode': value}),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 8.0),
+                                  child: Column(
+                                    children: [
+                                      const Text('Auto', style: TextStyle(fontSize: 12, color: Colors.white70)),
+                                      Checkbox(
+                                        value: editorModel.clue.autoTriggerNextClue,
+                                        onChanged: (value) => editorModel.updateLogicData({'autoTriggerNextClue': value ?? true}),
+                                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                       ),
-                                      onChanged: (value) => editorModel.updateLogicData({'nextClueCode': value}),
-                                    ),
+                                    ],
                                   ),
-                                if (!editorModel.clue.isFinalClue && editorModel.clue.riddleType != RiddleType.DECISION)
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 8.0),
-                                    child: Column(
-                                      children: [
-                                        const Text('Auto', style: TextStyle(fontSize: 12, color: Colors.white70)),
-                                        Checkbox(
-                                          value: editorModel.clue.autoTriggerNextClue,
-                                          onChanged: (value) => editorModel.updateLogicData({'autoTriggerNextClue': value ?? true}),
-                                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                                ),
                               ],
                             ),
                           ],

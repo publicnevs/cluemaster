@@ -131,12 +131,24 @@ class _StationCardState extends State<StationCard> {
                     Row(
                       children: [
                         _buildTypeIndicator(),
-                        if (!widget.clue.isFinalClue && widget.clue.riddleType != RiddleType.DECISION && widget.clue.nextClueCode != null && widget.clue.nextClueCode!.isNotEmpty)
+                        if (!widget.clue.isFinalClue && widget.clue.riddleType != RiddleType.DECISION)
                           Padding(
                             padding: const EdgeInsets.only(left: 8.0),
-                            child: Text(
-                              '-> ${widget.clue.nextClueCode}',
-                              style: const TextStyle(fontSize: 12, color: Colors.grey),
+                            child: InkWell(
+                              onTap: () async {
+                                final selectedCode = await _showNextClueSelectionSheet(context, widget.clue.nextClueCode);
+                                if (selectedCode != null) {
+                                  widget.onNextClueChanged(selectedCode);
+                                }
+                              },
+                              child: Text(
+                                '-> ${widget.clue.nextClueCode ?? 'Kein nächster Code'}', // Display placeholder if null
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: widget.clue.nextClueCode != null && widget.clue.nextClueCode!.isNotEmpty ? Colors.grey : Colors.redAccent, // Indicate if not set
+                                  decoration: TextDecoration.underline, // Indicate tappable
+                                ),
+                              ),
                             ),
                           ),
                         _buildCompactValidationWarnings(),
@@ -245,6 +257,37 @@ class _StationCardState extends State<StationCard> {
     return Padding(
       padding: const EdgeInsets.only(left: 8.0),
       child: Row(children: warnings.map((w) => Padding(padding: const EdgeInsets.only(right: 4.0), child: w)).toList()),
+    );
+  }
+
+  Future<String?> _showNextClueSelectionSheet(BuildContext context, String? currentCode) async {
+    return showModalBottomSheet<String>(
+      context: context,
+      builder: (BuildContext context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: const Text('Kein nächster Code', style: TextStyle(fontStyle: FontStyle.italic)),
+                trailing: currentCode == null ? const Icon(Icons.check, color: Colors.amber) : null,
+                onTap: () {
+                  Navigator.pop(context, null); // Return null for no next code
+                },
+              ),
+              ...widget.allClueCodes.map((code) {
+                return ListTile(
+                  title: Text(code),
+                  trailing: currentCode == code ? const Icon(Icons.check, color: Colors.amber) : null,
+                  onTap: () {
+                    Navigator.pop(context, code);
+                  },
+                );
+              }).toList(),
+            ],
+          ),
+        );
+      },
     );
   }
 
