@@ -396,9 +396,25 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                             ),
                             ClueLogicSection(
                               model: editorModel,
-                              allItems: combinedAllItems, // Pass combinedAllItems
-                              onAddItemInteraction: () => _showInteractionEditorDialog(model: editorModel, allItems: combinedAllItems), // Pass combinedAllItems
-                              onEditItemInteraction: (interaction) => _showInteractionEditorDialog(existingInteraction: interaction, model: editorModel, allItems: combinedAllItems), // Pass combinedAllItems
+                              allItems: combinedAllItems,
+                              onAddItemInteraction: () async {
+                                final newItem = await _showInteractionEditorDialog(model: editorModel, allItems: combinedAllItems);
+                                if (newItem != null) {
+                                  final updatedInteractions = List<ItemInteraction>.from(editorModel.clue.itemInteractions)..add(newItem);
+                                  editorModel.updateItemInteractions(updatedInteractions);
+                                }
+                              },
+                              onEditItemInteraction: (interaction) async {
+                                final editedItem = await _showInteractionEditorDialog(existingInteraction: interaction, model: editorModel, allItems: combinedAllItems);
+                                if (editedItem != null) {
+                                  final updatedInteractions = List<ItemInteraction>.from(editorModel.clue.itemInteractions);
+                                  final index = updatedInteractions.indexWhere((i) => i.itemId == interaction.itemId);
+                                  if (index != -1) {
+                                    updatedInteractions[index] = editedItem;
+                                    editorModel.updateItemInteractions(updatedInteractions);
+                                  }
+                                }
+                              },
                               onRemoveItemInteraction: (interaction) {
                                 final updatedInteractions = List<ItemInteraction>.from(editorModel.clue.itemInteractions)..remove(interaction);
                                 editorModel.updateItemInteractions(updatedInteractions);
@@ -474,7 +490,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 
-  Future<void> _showInteractionEditorDialog({ItemInteraction? existingInteraction, required ClueEditorModel model, required List<Item> allItems}) async {
+  // KORREKTUR: Die Funktion gibt jetzt Future<ItemInteraction?> zurück
+  Future<ItemInteraction?> _showInteractionEditorDialog({ItemInteraction? existingInteraction, required ClueEditorModel model, required List<Item> allItems}) async {
     final isEditing = existingInteraction != null;
     String? selectedItemId = isEditing ? existingInteraction.itemId : null;
     final successContentController = TextEditingController(text: isEditing ? existingInteraction.successContent : '');
@@ -482,7 +499,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     final failureMessageController = TextEditingController(text: isEditing ? existingInteraction.failureMessage ?? '' : '');
     String successContentType = isEditing ? existingInteraction.successContentType : 'image';
 
-    await showDialog<ItemInteraction?>(
+    // KORREKTUR: Das Ergebnis von showDialog wird in einer Variable gespeichert und zurückgegeben
+    return await showDialog<ItemInteraction?>(
       context: context,
       builder: (context) {
         return StatefulBuilder(
