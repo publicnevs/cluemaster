@@ -83,6 +83,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _startCodeAnimation(widget.codeToAnimate!);
       });
+    } else if (_huntProgress.startTime == null) { // If mission hasn't started, automatically process STARTX
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _processCode("STARTX");
+      });
     } else {
       _codeFocusNode.requestFocus();
     }
