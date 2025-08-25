@@ -220,7 +220,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
                 decoration: const InputDecoration(labelText: 'Typ des Inhalts'),
               ),
               const SizedBox(height: 16),
-              _buildMediaContentField(),
+              _buildMediaContentField(widget.existingItem?.itemCategory ?? ItemCategory.REGULAR),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _descriptionController,
@@ -260,13 +260,16 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     );
   }
 
-  Widget _buildMediaContentField() {
+    Widget _buildMediaContentField(ItemCategory itemCategory) {
+    final bool isInteractive = itemCategory == ItemCategory.INTERACTIVE;
+
     switch (_selectedContentType) {
       case ItemContentType.text:
         return TextFormField(
           controller: _contentController,
           decoration: const InputDecoration(labelText: 'Inhalt (Text)'),
           maxLines: 4,
+          readOnly: isInteractive, // Disable if interactive
           validator: (v) =>
               (v == null || v.trim().isEmpty) ? 'Inhalt erforderlich' : null,
         );
@@ -274,9 +277,20 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
       case ItemContentType.video:
         return Column(
           children: [
+            // Display image preview if path exists
+            if (_contentController.text.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: SizedBox(
+                  height: 150, // Fixed height for preview
+                  child: _contentController.text.startsWith('file://')
+                      ? Image.file(File(_contentController.text.replaceFirst('file://', '')), fit: BoxFit.contain)
+                      : Image.asset(_contentController.text, fit: BoxFit.contain),
+                ),
+              ),
             TextFormField(
               controller: _contentController,
-              readOnly: true,
+              readOnly: true, // This is already read-only
               decoration: InputDecoration(labelText: 'Dateipfad (${_selectedContentType.name})'),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Datei erforderlich' : null,
@@ -286,11 +300,11 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
               ElevatedButton.icon(
                   icon: const Icon(Icons.photo_library),
                   label: const Text('Galerie'),
-                  onPressed: () => _pickMedia(ImageSource.gallery)),
+                  onPressed: isInteractive ? null : () => _pickMedia(ImageSource.gallery)), // Disable if interactive
               ElevatedButton.icon(
                   icon: const Icon(Icons.camera_alt),
                   label: const Text('Kamera'),
-                  onPressed: () => _pickMedia(ImageSource.camera)),
+                  onPressed: isInteractive ? null : () => _pickMedia(ImageSource.camera)), // Disable if interactive
             ]),
           ],
         );
@@ -308,7 +322,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
             ElevatedButton.icon(
               icon: Icon(_isRecording ? Icons.stop : Icons.mic),
               label: Text(_isRecording ? 'Stopp' : 'Aufnehmen'),
-              onPressed: _toggleRecording,
+              onPressed: isInteractive ? null : _toggleRecording, // Disable if interactive
               style: ElevatedButton.styleFrom(
                   backgroundColor: _isRecording ? Colors.red : null),
             ),

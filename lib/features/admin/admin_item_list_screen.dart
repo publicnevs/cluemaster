@@ -82,6 +82,19 @@ class _AdminItemListScreenState extends State<AdminItemListScreen> {
     }
   }
 
+  IconData _getIconForItem(String itemId) {
+    switch (itemId.toLowerCase()) {
+      case 'taschenlampe':
+        return Icons.flashlight_on;
+      case 'caesars_chiffre': // Assuming this is the ID for Caesar cipher
+        return Icons.vpn_key_outlined;
+      case 'morsealphabet': // Assuming this is the ID for Morse alphabet
+        return Icons.message;
+      default:
+        return Icons.inventory_2_outlined; // General item icon
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final sortedItems = _items.values.toList()
@@ -109,7 +122,18 @@ class _AdminItemListScreenState extends State<AdminItemListScreen> {
               itemBuilder: (context, index) {
                 final item = sortedItems[index];
                 return ListTile(
-                  leading: const Icon(Icons.inventory_2_outlined, size: 40),
+                  onTap: () => _openItemEditor(existingItem: item), // Add onTap
+                  leading: SizedBox( // Use SizedBox to control size of leading widget
+                    width: 40, // Match current icon size
+                    height: 40,
+                    child: (item.imagePath != null && item.imagePath!.isNotEmpty)
+                        ? Image.asset(item.imagePath!, fit: BoxFit.contain) // Display image if path exists
+                        : Icon( // Otherwise, display icon based on item ID or default
+                              _getIconForItem(item.id),
+                              size: 40,
+                              color: Colors.white70, // Adjust color as needed
+                            ),
+                  ),
                   title: Text(item.name),
                   subtitle: Text('ID: ${item.id}'),
                   trailing: Row(
