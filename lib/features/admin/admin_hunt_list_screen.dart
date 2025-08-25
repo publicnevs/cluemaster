@@ -9,7 +9,7 @@ import '../../data/models/hunt.dart';
 import '../../data/repositories/hunt_repository.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
-import 'admin_global_item_list_screen.dart';
+
 import 'admin_ai_generator_screen.dart';
 import 'state/hunt_provider.dart';
 
@@ -220,16 +220,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
             maxLines: 1,
           ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.construction_outlined),
-              tooltip: 'Globale Werkzeugkiste',
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const AdminGlobalItemListScreen()),
-                );
-              },
-            ),
+            
             IconButton(
               icon: const Icon(Icons.lock_outline),
               tooltip: 'Passwort ändern',

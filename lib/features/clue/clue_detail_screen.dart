@@ -98,11 +98,10 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Future<void> _loadAllItems() async {
-    final globalItems = await _huntRepository.loadGlobalItems();
     final huntItems = widget.hunt.items;
     final allItemsMap = Map<String, Item>.from(huntItems);
-    for (var gItem in globalItems) {
-      allItemsMap.putIfAbsent(gItem.id, () => gItem);
+    for (var dItem in HuntRepository.defaultGlobalItems) {
+      allItemsMap.putIfAbsent(dItem.id, () => dItem);
     }
     if (mounted) {
       setState(() {
@@ -303,12 +302,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                   children: [
                     buildMediaWidgetForClue(
                       clue: Clue(
-                        code: widget.clue.code,
                         type: _currentContentType,
                         content: _currentContent,
                         description: _currentDescription,
                         imageEffect: widget.clue.imageEffect,
                         textEffect: widget.clue.textEffect,
+                        code: widget.clue.code,
                       ),
                     ),
                     const SizedBox(height: 16),

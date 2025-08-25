@@ -15,10 +15,10 @@ class HuntRepository {
   static const String _huntsFileName = 'hunts.json';
   static const String _progressHistoryFileName = 'progress_history.json';
   static const String _ongoingProgressFileName = 'ongoing_progress.json';
-  static const String _globalItemsFileName = 'global_items.json';
+  
 
   // *** ÜBERARBEITET: Standard-Items nach Kategorien sortiert ***
-  static final List<Item> _defaultGlobalItems = [
+  static final List<Item> defaultGlobalItems = [
     // === INTERAKTIVE WERKZEUGE ===
     Item(
       id: 'tool_flashlight',
@@ -170,51 +170,9 @@ class HuntRepository {
     }
   }
 
-  Future<List<Item>> loadGlobalItems() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/$_globalItemsFileName');
-    List<Item> items = [];
-    try {
-      if (await file.exists()) {
-        final jsonStr = await file.readAsString();
-        if (jsonStr.isNotEmpty) {
-          final List<dynamic> decodedList = jsonDecode(jsonStr);
-          items = decodedList.map((json) => Item.fromJson(json)).toList();
-        }
-      }
-      
-      bool wasModified = await _ensureDefaultGlobalItems(items);
-      if (wasModified) {
-        await saveGlobalItems(items);
-      }
+  
 
-      return items;
-    } catch (e) {
-      debugPrint("⌁ Fehler beim Laden der globalen Items: $e");
-      return [];
-    }
-  }
+  
 
-  Future<void> saveGlobalItems(List<Item> items) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/$_globalItemsFileName');
-    final List<Map<String, dynamic>> jsonList =
-        items.map((item) => item.toJson()).toList();
-    await file.writeAsString(jsonEncode(jsonList));
-    debugPrint("💾 Globale Werkzeugkiste gespeichert.");
-  }
-
-  Future<bool> _ensureDefaultGlobalItems(List<Item> existingItems) async {
-    bool modified = false;
-    final existingIds = existingItems.map((item) => item.id).toSet();
-
-    for (final defaultItem in _defaultGlobalItems) {
-      if (!existingIds.contains(defaultItem.id)) {
-        existingItems.add(defaultItem);
-        modified = true;
-        debugPrint("🔧 Standard-Werkzeug '${defaultItem.name}' wurde zur globalen Liste hinzugefügt.");
-      }
-    }
-    return modified;
-  }
+  
 }

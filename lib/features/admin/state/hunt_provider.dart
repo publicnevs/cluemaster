@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/services/code_generator_service.dart';
 import '../../../data/models/clue.dart';
 import '../../../data/models/hunt.dart';
+import '../../../data/models/item.dart';
 import '../../../data/repositories/hunt_repository.dart';
 
 /// A provider for managing the state of a single hunt during editing.
@@ -247,6 +248,33 @@ class HuntProvider with ChangeNotifier {
   }
 
   // --- Saving ---
+
+  void importItemsToHunt(List<Item> itemsToCopy) {
+    for (var item in itemsToCopy) {
+      // Erstelle eine tiefe Kopie
+      final itemCopy = Item.fromJson(item.toJson());
+
+      // Generiere eine neue, einzigartige ID
+      final newId = CodeGeneratorService.generateUniqueCode(_hunt.items.keys.toList());
+
+      // Erstelle das finale Item-Objekt mit der neuen ID
+      final newItem = Item(
+        id: newId,
+        name: itemCopy.name,
+        description: itemCopy.description,
+        thumbnailPath: itemCopy.thumbnailPath,
+        contentType: itemCopy.contentType,
+        content: itemCopy.content,
+        examineText: itemCopy.examineText,
+        itemCategory: itemCopy.itemCategory,
+      );
+
+      // Füge das neue Item zur _hunt.items-Map hinzu
+      _hunt.items[newItem.id] = newItem;
+    }
+    saveChanges();
+    notifyListeners();
+  }
 
   /// Saves all changes made to the hunt.
   Future<void> saveChanges() async {

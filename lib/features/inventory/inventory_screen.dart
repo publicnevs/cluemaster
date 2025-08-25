@@ -7,6 +7,8 @@ import '../../data/models/item.dart';
 import '../../data/models/hunt.dart';
 import '../../data/repositories/hunt_repository.dart';
 import 'item_detail_screen.dart';
+import 'package:clue_master/features/shared/widgets/flashlight_widget.dart';
+import 'package:clue_master/features/shared/widgets/caesar_cipher_widget.dart';
 
 class InventoryScreen extends StatefulWidget {
   final Hunt hunt;
@@ -206,12 +208,34 @@ class _InventoryScreenState extends State<InventoryScreen> {
   Widget _buildItemTile(BuildContext context, Item item, Color accentColor) {
     return GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ItemDetailScreen(item: item),
-          ),
-        );
+        if (item.id == 'tool_flashlight') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: Text(item.name)),
+                body: const FlashlightWidget(),
+              ),
+            ),
+          );
+        } else if (item.id == 'tool_caesar_cipher') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: Text(item.name)),
+                body: const CaesarCipherWidget(),
+              ),
+            ),
+          );
+        } else {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ItemDetailScreen(item: item),
+            ),
+          );
+        }
       },
       child: Card(
         color: Colors.white.withOpacity(0.08),

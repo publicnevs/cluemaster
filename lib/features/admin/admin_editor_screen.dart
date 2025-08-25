@@ -50,8 +50,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   late TextEditingController _targetTimeController;
   late bool _allowRiddleSkips;
 
-  late TextEditingController _codeController;
-  late TextEditingController _nextClueCodeController;
+  // KORREKTUR: Diese Controller waren die Fehlerquelle und werden nicht mehr benötigt.
+  // late TextEditingController _codeController;
+  // late TextEditingController _nextClueCodeController;
 
   bool _isRecording = false;
   bool _isFetchingLocation = false;
@@ -66,8 +67,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
     _allowRiddleSkips = widget.hunt.allowRiddleSkips;
 
-    _codeController = TextEditingController();
-    _nextClueCodeController = TextEditingController();
+    // KORREKTUR: Die Initialisierung der fehlerhaften Controller wurde entfernt.
   }
 
   @override
@@ -75,28 +75,19 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _tabController.dispose();
     _mediaService.dispose();
     _targetTimeController.dispose();
-    _codeController.dispose();
-    _nextClueCodeController.dispose();
+    // KORREKTUR: Das Disposing der fehlerhaften Controller wurde entfernt.
     super.dispose();
   }
 
-  
-
+  // KORREKTUR: Diese Methode war Teil des Problems und wird nicht mehr benötigt.
+  // Die Initialisierung erfolgt jetzt direkt im `build` über `initialValue`.
+  /*
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final editorModel = Provider.of<ClueEditorModel>(context);
-
-    // Update codeController if the clue code changes
-    if (_codeController.text != editorModel.clue.code) {
-      _codeController.text = editorModel.clue.code;
-    }
-
-    // Update nextClueCodeController if the next clue code changes
-    if (_nextClueCodeController.text != (editorModel.clue.nextClueCode ?? '')) {
-      _nextClueCodeController.text = editorModel.clue.nextClueCode ?? '';
-    }
+    ...
   }
+  */
 
   void _save(ClueEditorModel model) {
     if (_formKey.currentState!.validate()) {
@@ -265,6 +256,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 Expanded(
                                   flex: 2,
                                   child: Autocomplete<String>(
+                                    // KORREKTUR: Setzt den Startwert des Textfeldes korrekt.
+                                    initialValue: TextEditingValue(text: editorModel.clue.code),
                                     optionsBuilder: (TextEditingValue textEditingValue) {
                                       if (textEditingValue.text == '') {
                                         return const Iterable<String>.empty();
@@ -274,7 +267,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                       });
                                     },
                                     onSelected: (String selection) {
-                                      _codeController.text = selection;
                                       editorModel.updateCode(selection);
                                     },
                                     fieldViewBuilder: (BuildContext context,
@@ -304,16 +296,17 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 Expanded(
                                   flex: 2,
                                   child: Autocomplete<String>(
+                                    // KORREKTUR: Setzt den Startwert auch für dieses Feld.
+                                    initialValue: TextEditingValue(text: editorModel.clue.nextClueCode ?? ''),
                                     optionsBuilder: (TextEditingValue textEditingValue) {
                                       if (textEditingValue.text == '') {
-                                        return const Iterable<String>.empty();
+                                        return widget.existingCodes;
                                       }
-                                      return combinedAllItems.map((item) => item.id).where((String option) {
+                                      return widget.existingCodes.where((String option) {
                                         return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
                                       });
                                     },
                                     onSelected: (String selection) {
-                                      _nextClueCodeController.text = selection;
                                       editorModel.updateLogicData({'nextClueCode': selection});
                                     },
                                     fieldViewBuilder: (BuildContext context,
@@ -482,7 +475,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     final failureMessageController = TextEditingController(text: isEditing ? existingInteraction.failureMessage ?? '' : '');
     String successContentType = isEditing ? existingInteraction.successContentType : 'image';
 
-    final result = await showDialog<ItemInteraction?>(
+    await showDialog<ItemInteraction?>(
       context: context,
       builder: (context) {
         return StatefulBuilder(

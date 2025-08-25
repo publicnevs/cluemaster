@@ -104,6 +104,29 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
               leading: _buildItemThumbnailWidget(item, size: 40),
               title: Text(item.name),
               subtitle: Text(item.description ?? ''),
+              onTap: () {
+                if (item.id == 'tool_flashlight') {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(title: Text(item.name)),
+                        body: const FlashlightWidget(),
+                      ),
+                    ),
+                  );
+                } else if (item.id == 'tool_caesar_cipher') {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(title: Text(item.name)),
+                        body: const CaesarCipherWidget(),
+                      ),
+                    ),
+                  );
+                }
+              },
               trailing: Switch(
                 value: _selectedStartingItemIds.contains(item.id),
                 onChanged: (bool selected) {
