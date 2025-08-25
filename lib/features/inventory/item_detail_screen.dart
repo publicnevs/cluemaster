@@ -25,7 +25,7 @@ class ItemDetailScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Center(
-              child: _buildMediaWidgetForItem(item),
+              child: _buildMediaWidgetForItem(context, item),
             ),
             const SizedBox(height: 24),
             if (item.description != null && item.description!.isNotEmpty) ...[
@@ -75,8 +75,36 @@ class ItemDetailScreen extends StatelessWidget {
     );
   }
 
+    Widget _buildInteractiveItemLauncher(BuildContext context, String title, Widget widgetToLaunch) {
+    return Column(
+      children: [
+        Text(
+          'Tippe auf den Button, um ${title} zu starten.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 16, fontStyle: FontStyle.italic),
+        ),
+        const SizedBox(height: 16),
+        ElevatedButton.icon(
+          icon: const Icon(Icons.launch),
+          label: Text('Starte ${title}'),
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: Text(title)),
+                  body: widgetToLaunch,
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
   /// Baut das Haupt-Widget für den Item-Inhalt, inklusive der globalen Werkzeuge.
-  Widget _buildMediaWidgetForItem(Item item) {
+  Widget _buildMediaWidgetForItem(BuildContext context, Item item) {
     // *** NEU: Logik zur Anzeige von Bildern oder Icons für die Detailansicht ***
     if (item.thumbnailPath.startsWith('ICON:')) {
       final iconName = item.thumbnailPath.replaceFirst('ICON:', '');
@@ -96,26 +124,26 @@ class ItemDetailScreen extends StatelessWidget {
 
     // Check for known interactive tools by ID first
     if (item.id == 'tool_flashlight') {
-      return const FlashlightWidget();
+            return _buildInteractiveItemLauncher(context, item.name, const FlashlightWidget());
     }
     if (item.id == 'tool_caesar_cipher') {
-      return const CaesarCipherWidget();
+            return _buildInteractiveItemLauncher(context, item.name, const CaesarCipherWidget());
     }
 
     switch (item.itemCategory) {
       case ItemCategory.INTERACTIVE:
         switch (item.content) {
           case 'flashlight':
-            return const FlashlightWidget();
+                  return _buildInteractiveItemLauncher(context, item.name, const FlashlightWidget());
           case 'caesar_cipher':
-            return const CaesarCipherWidget();
+                  return _buildInteractiveItemLauncher(context, item.name, const CaesarCipherWidget());
           default:
             return Text('Unbekanntes interaktives Widget: ${item.content}');
         }
       case ItemCategory.INFO:
         switch (item.id) {
-          case 'info_morse_alphabet':
-            return const MorseAlphabetWidget();
+                    case 'info_morse_alphabet':
+            return _buildInteractiveItemLauncher(context, item.name, const MorseAlphabetWidget());
           default:
             return Text('Unbekanntes Info-Item: ${item.id}');
         }
