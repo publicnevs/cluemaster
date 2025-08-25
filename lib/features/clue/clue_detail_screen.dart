@@ -23,8 +23,6 @@ class ClueDetailScreen extends StatefulWidget {
   final Hunt hunt;
   final Clue clue;
   final HuntProgress huntProgress;
-  
-  // NEU: Parameter für den GPS-Status
   final bool isLocationTrackingActive;
 
   const ClueDetailScreen({
@@ -32,7 +30,6 @@ class ClueDetailScreen extends StatefulWidget {
     required this.hunt,
     required this.clue,
     required this.huntProgress,
-    // NEU: Parameter im Konstruktor erforderlich machen
     required this.isLocationTrackingActive,
   });
 
@@ -65,7 +62,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   String? _currentDescription;
   late List<ItemInteraction> _itemInteractions;
 
-  bool get _isInteractionPending => widget.clue.type == 'image' && _itemInteractions.any((i) => !i.hasBeenUsed);
+  // KORREKTUR: Die Bedingung "widget.clue.type == 'image'" wurde entfernt.
+  // Jetzt wird der Button für alle Hinweis-Typen angezeigt, wenn eine Interaktion existiert.
+  bool get _isInteractionPending => _itemInteractions.any((i) => !i.hasBeenUsed);
 
   @override
   void initState() {
@@ -285,7 +284,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         huntProgress: widget.huntProgress,
         elapsedTime: _elapsedDuration,
         onSkipRiddle: (widget.clue.isRiddle && !_isSolved && widget.hunt.allowRiddleSkips) ? _skipRiddle : null,
-        // KORREKTUR: Den empfangenen GPS-Status an den Header weitergeben
         isLocationTrackingActive: widget.isLocationTrackingActive,
       ),
       body: _hasAccess 
