@@ -18,12 +18,14 @@ class _NotebookScreenState extends State<NotebookScreen> {
   final _textController = TextEditingController();
   final _huntRepository = HuntRepository();
   Timer? _debounce;
+  late ValueNotifier<bool> _isSavingNotifier; // Declare as a field here
 
   @override
   void initState() {
     super.initState();
     _textController.text = widget.huntProgress.notebookContent;
     _textController.addListener(_onTextChanged);
+    _isSavingNotifier = ValueNotifier<bool>(false); // Initialize here
   }
 
   @override
@@ -31,11 +33,13 @@ class _NotebookScreenState extends State<NotebookScreen> {
     _debounce?.cancel();
     _textController.removeListener(_onTextChanged);
     _textController.dispose();
+    _isSavingNotifier.dispose();
     super.dispose();
   }
 
   void _onTextChanged() {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
+    _isSavingNotifier.value = true; // Indicate saving has started
     _debounce = Timer(const Duration(milliseconds: 1500), () {
       _saveNote();
     });
@@ -58,6 +62,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
           backgroundColor: Colors.green,
         ),
       );
+      _isSavingNotifier.value = false; // Indicate saving has finished
     }
   }
 
@@ -65,7 +70,28 @@ class _NotebookScreenState extends State<NotebookScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mein Notizbuch'),
+        title: ValueListenableBuilder<bool>(
+          valueListenable: _isSavingNotifier,
+          builder: (context, isSaving, child) {
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Mein Notizbuch'),
+                if (isSaving) ...[
+                  const SizedBox(width: 8),
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),

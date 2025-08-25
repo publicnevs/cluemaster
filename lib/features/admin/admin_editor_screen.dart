@@ -57,7 +57,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _mediaService.initializeRecorder();
     _loadAllItems();
 
@@ -282,7 +282,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                           Tab(icon: Icon(Icons.wysiwyg_outlined), text: 'Inhalt'),
                           Tab(icon: Icon(Icons.extension_outlined), text: 'Rätsel'),
                           Tab(icon: Icon(Icons.alt_route_outlined), text: 'Logik'),
-                          Tab(icon: Icon(Icons.settings), text: 'Mission'),
                         ],
                       ),
                       Expanded(
@@ -311,6 +310,13 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                               onGetCurrentLocation: () => _handleGetCurrentLocation(editorModel),
                               onPickGpsBackgroundImage: () => _handlePickGpsBackgroundImage(editorModel),
                               onGenerateAiImage: () => _handleGenerateAiImage(editorModel),
+                              allowRiddleSkips: _allowRiddleSkips, // Pass the hunt-level setting
+                              onAllowRiddleSkipsChanged: (value) { // Pass the onChanged callback
+                                setState(() {
+                                  _allowRiddleSkips = value ?? false;
+                                });
+                                _updateHuntSettings(huntProvider); // Update the hunt object
+                              },
                             ),
                             ClueLogicSection(
                               model: editorModel,
@@ -322,7 +328,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 editorModel.updateItemInteractions(updatedInteractions);
                               },
                             ),
-                            _buildMissionSettingsSection(huntProvider),
                           ],
                         ),
                       ),

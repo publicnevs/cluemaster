@@ -214,7 +214,7 @@ class _MissionEvaluationScreenState extends State<MissionEvaluationScreen> {
                           MaterialPageRoute(builder: (_) => const CreditsScreen()),
                         );
                       },
-                      child: const Text('Mission beenden', style: TextStyle(fontSize: 16)),
+                      child: const Text('Weiter', style: TextStyle(fontSize: 16)),
                     ),
                   ],
                 ),

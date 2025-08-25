@@ -16,6 +16,8 @@ class ClueRiddleSection extends StatefulWidget {
   final VoidCallback onGetCurrentLocation;
   final VoidCallback onPickGpsBackgroundImage;
   final VoidCallback onGenerateAiImage;
+  final bool allowRiddleSkips; // NEW: Add this parameter
+  final ValueChanged<bool?> onAllowRiddleSkipsChanged; // New parameter
 
   const ClueRiddleSection({
     super.key,
@@ -26,6 +28,8 @@ class ClueRiddleSection extends StatefulWidget {
     required this.onGetCurrentLocation,
     required this.onPickGpsBackgroundImage,
     required this.onGenerateAiImage,
+    required this.allowRiddleSkips, // NEW: Add this to required
+    required this.onAllowRiddleSkipsChanged, // New parameter
   });
 
   @override
@@ -129,8 +133,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
       padding: const EdgeInsets.all(16.0),
       children: [
         CheckboxListTile(
-          title: const Text('Optionalen Rätseltyp hinzufügen'),
-          subtitle: const Text('Spieler muss eine Aufgabe lösen.'),
+          title: const Text('Rätsel aktivieren'),
           value: widget.model.clue.isRiddle,
           onChanged: (value) {
             if (value == true) {
@@ -141,6 +144,13 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
               widget.model.updateRiddleData({'question': null});
             }
           },
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+        ),
+        CheckboxListTile(
+          title: const Text('Rätsel überspringbar machen'),
+          value: widget.allowRiddleSkips,
+          onChanged: widget.onAllowRiddleSkipsChanged,
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
@@ -520,7 +530,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.15),
+            color: Colors.black.withAlpha((255 * 0.15).round()),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: Colors.white12),
           ),
