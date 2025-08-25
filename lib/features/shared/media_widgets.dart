@@ -335,6 +335,8 @@ class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
   }
 }
 
+// Ersetze das bestehende AudioPlayerWidget durch dieses hier:
+
 class AudioPlayerWidget extends StatefulWidget {
   final String path;
   final bool autostart;
@@ -382,7 +384,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
       children: [
         const Icon(Icons.audiotrack, size: 120, color: Colors.amber),
         const SizedBox(height: 24),
-                StreamBuilder<PlayerState>(
+        StreamBuilder<PlayerState>(
           stream: _player.playerStateStream,
           builder: (context, snapshot) {
             final playerState = snapshot.data;
@@ -427,7 +429,8 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
                         Slider(
                           min: 0.0,
                           max: duration.inSeconds.toDouble(),
-                          value: position.inSeconds.toDouble(),
+                          // KORREKTUR: Hier wird die clamp()-Methode angewendet
+                          value: position.inSeconds.toDouble().clamp(0.0, duration.inSeconds.toDouble()),
                           onChanged: (newValue) {
                             _player.seek(Duration(seconds: newValue.toInt()));
                           },
