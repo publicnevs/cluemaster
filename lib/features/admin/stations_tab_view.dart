@@ -46,7 +46,7 @@ class StationsTabView extends StatelessWidget {
                 _buildInsertStationButton(context, huntProvider, index),
               StationCard(
                 clue: clue,
-                allClueCodes: hunt.clues.keys.toList(),
+                allClueCodes: hunt.clueOrder,
                 isDuplicateCode: false, // This should be handled by the provider
                 isDeadEnd: huntProvider.deadEndCodes.contains(code),
                 isUnreachable: huntProvider.unreachableCodes.contains(code),
