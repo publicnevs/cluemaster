@@ -413,19 +413,46 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
               );
             }
 
-            return Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            return Column(
               children: [
-                IconButton(
-                  icon: const Icon(Icons.replay_10, size: 40),
-                  color: Colors.amber,
-                  onPressed: () => _player.seek(Duration(seconds: max(0, _player.position.inSeconds - 10))),
-                ),
                 playPauseButton,
-                IconButton(
-                  icon: const Icon(Icons.forward_10, size: 40),
-                  color: Colors.amber,
-                  onPressed: () => _player.seek(Duration(seconds: _player.position.inSeconds + 10)),
+                StreamBuilder<Duration?>(
+                  stream: _player.positionStream,
+                  builder: (context, positionSnapshot) {
+                    final position = positionSnapshot.data ?? Duration.zero;
+                    final duration = _player.duration ?? Duration.zero;
+
+                    return Column(
+                      children: [
+                        Slider(
+                          min: 0.0,
+                          max: duration.inSeconds.toDouble(),
+                          value: position.inSeconds.toDouble(),
+                          onChanged: (newValue) {
+                            _player.seek(Duration(seconds: newValue.toInt()));
+                          },
+                          activeColor: Colors.amber,
+                          inactiveColor: Colors.amber.withOpacity(0.3),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${position.inMinutes.remainder(60).toString().padLeft(2, '0')}:${position.inSeconds.remainder(60).toString().padLeft(2, '0')}',
+                                style: const TextStyle(color: Colors.white70),
+                              ),
+                              Text(
+                                '${duration.inMinutes.remainder(60).toString().padLeft(2, '0')}:${duration.inSeconds.remainder(60).toString().padLeft(2, '0')}',
+                                style: const TextStyle(color: Colors.white70),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ],
             );
@@ -498,19 +525,8 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
           ),
         ),
         const SizedBox(height: 24),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Column(
           children: [
-            FloatingActionButton(
-              heroTag: "btnRewindVideo",
-              backgroundColor: Colors.amber,
-              foregroundColor: Colors.black,
-              onPressed: () {
-                _controller.seekTo(Duration(seconds: max(0, _controller.value.position.inSeconds - 10)));
-              },
-              child: const Icon(Icons.replay_10),
-            ),
-            const SizedBox(width: 16),
             FloatingActionButton(
               heroTag: "btnPlayPauseVideo",
               backgroundColor: Colors.amber,
@@ -535,15 +551,32 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                         : Icons.play_arrow,
               ),
             ),
-            const SizedBox(width: 16),
-            FloatingActionButton(
-              heroTag: "btnForwardVideo",
-              backgroundColor: Colors.amber,
-              foregroundColor: Colors.black,
-              onPressed: () {
-                _controller.seekTo(Duration(seconds: _controller.value.position.inSeconds + 10));
+            const SizedBox(height: 16),
+            Slider(
+              min: 0.0,
+              max: _controller.value.duration.inSeconds.toDouble(),
+              value: _controller.value.position.inSeconds.toDouble(),
+              onChanged: (newValue) {
+                _controller.seekTo(Duration(seconds: newValue.toInt()));
               },
-              child: const Icon(Icons.forward_10),
+              activeColor: Colors.amber,
+              inactiveColor: Colors.amber.withOpacity(0.3),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '${_controller.value.position.inMinutes.remainder(60).toString().padLeft(2, '0')}:${_controller.value.position.inSeconds.remainder(60).toString().padLeft(2, '0')}',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                  Text(
+                    '${_controller.value.duration.inMinutes.remainder(60).toString().padLeft(2, '0')}:${_controller.value.duration.inSeconds.remainder(60).toString().padLeft(2, '0')}',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
