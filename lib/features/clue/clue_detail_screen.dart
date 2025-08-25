@@ -352,6 +352,19 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       return const SizedBox.shrink();
     }
 
+    // NEU: Button für nicht-Rätsel, nicht-interaktive finale Hinweise
+    if (widget.clue.isFinalClue && !widget.clue.isRiddle && !_isInteractionPending && !_isSolved) {
+      return ElevatedButton(
+        style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+        onPressed: () {
+          Vibration.vibrate(duration: 50);
+          _soundService.playSound(SoundEffect.buttonClick);
+          _solveRiddle(); // Trigger mission evaluation for non-riddle final clues
+        },
+        child: const Text('Mission beenden'),
+      );
+    }
+
     if (_isInteractionPending && !_isSolved) {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
