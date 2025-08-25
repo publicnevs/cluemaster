@@ -43,7 +43,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         final huntProvider = Provider.of<HuntProvider>(context);
         return Scaffold(
           appBar: AppBar(
-            title: Text('Editor: ${huntProvider.hunt.name}'),
+            title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Mission Editor',
+            style: TextStyle(fontSize: 20), // Adjust font size as needed
+          ),
+          Text(
+            huntProvider.hunt.name,
+            style: TextStyle(fontSize: 12), // Smaller font size for mission name
+          ),
+        ],
+      ),
             bottom: TabBar(
               controller: _tabController,
               tabs: const [
