@@ -41,13 +41,14 @@ class ClueEditorModel extends ChangeNotifier {
     notifyListeners();
   }
   
-  void updateContent({String? type, String? content, String? description, ImageEffect? imageEffect, TextEffect? textEffect}) {
+  void updateContent({String? type, String? content, String? description, ImageEffect? imageEffect, TextEffect? textEffect, bool? autostartMedia}) {
     final json = _clue.toJson();
     if (type != null) json['type'] = type;
     if (content != null) json['content'] = content;
     if (description != null) json['description'] = description;
     if (imageEffect != null) json['imageEffect'] = imageEffect.toString();
     if (textEffect != null) json['textEffect'] = textEffect.toString();
+    if (autostartMedia != null) json['autostartMedia'] = autostartMedia;
     _clue = Clue.fromJson(_clue.code, json);
     notifyListeners();
   }

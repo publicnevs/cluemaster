@@ -124,6 +124,7 @@ class Clue {
   final String? timedTriggerNextClueCode;
   final List<ItemInteraction> itemInteractions;
   final List<PathStep> pathSteps;
+  final bool autostartMedia; // New property
 
   // NEU: Speichert für jede Entscheidung, ob sie automatisch weiterleitet.
   final List<bool>? decisionAutoTriggers;
@@ -163,6 +164,7 @@ class Clue {
     this.decisionNextClueCodes,
     this.itemInteractions = const [],
     this.pathSteps = const [],
+    this.autostartMedia = false, // Default to false
     this.decisionAutoTriggers, // NEU im Konstruktor
   });
 
@@ -231,10 +233,15 @@ class Clue {
               .map((stepJson) => PathStep.fromJson(stepJson))
               .toList()
           : [],
+      autostartMedia: json['autostartMedia'] ?? false,
+    );
+  }
+    );
+  }
     );
   }
 
-  Map<String, dynamic> toJson() {
+    Map<String, dynamic> toJson() {
     return {
       'name': name,
       'solved': solved,
@@ -271,6 +278,9 @@ class Clue {
       if (timedTriggerNextClueCode != null) 'timedTriggerNextClueCode': timedTriggerNextClueCode,
       'itemInteractions': itemInteractions.map((i) => i.toJson()).toList(),
       'pathSteps': pathSteps.map((s) => s.toJson()).toList(),
+      'autostartMedia': autostartMedia,
+    };
+  }
     };
   }
 }

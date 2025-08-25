@@ -3,7 +3,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 import 'package:clue_master/data/models/clue.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -73,15 +72,14 @@ Widget buildMediaWidgetForClue({required Clue clue}) {
           mediaWidget = ImagePuzzleWidget(imagePath: clue.content);
           break;
         case ImageEffect.NONE:
-        default:
           mediaWidget = image;
       }
       break;
     case 'audio':
-      mediaWidget = AudioPlayerWidget(path: clue.content);
+      mediaWidget = AudioPlayerWidget(path: clue.content, autostart: clue.autostartMedia);
       break;
     case 'video':
-      mediaWidget = VideoPlayerWidget(path: clue.content);
+      mediaWidget = VideoPlayerWidget(path: clue.content, autostart: clue.autostartMedia);
       break;
     default:
       mediaWidget = const Center(child: Text('Unbekannter Inhaltstyp'));
@@ -160,7 +158,6 @@ class _MorseCodeWidgetState extends State<MorseCodeWidget> {
       case TextEffect.MIRROR_WORDS:
         return content.split(' ').map((word) => word.split('').reversed.join('')).join(' ');
       case TextEffect.NONE:
-      default:
         return content;
     }
   }
@@ -340,7 +337,8 @@ class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
 
 class AudioPlayerWidget extends StatefulWidget {
   final String path;
-  const AudioPlayerWidget({super.key, required this.path});
+  final bool autostart;
+  const AudioPlayerWidget({super.key, required this.path, this.autostart = false});
 
   @override
   State<AudioPlayerWidget> createState() => _AudioPlayerWidgetState();
@@ -363,6 +361,9 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
       } else {
         await _player.setAsset(widget.path);
       }
+      if (widget.autostart) {
+        _player.play();
+      }
     } catch (e) {
       debugPrint("Fehler beim Laden der Audio-Datei: $e");
     }
@@ -381,35 +382,53 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
       children: [
         const Icon(Icons.audiotrack, size: 120, color: Colors.amber),
         const SizedBox(height: 24),
-        StreamBuilder<PlayerState>(
+                StreamBuilder<PlayerState>(
           stream: _player.playerStateStream,
           builder: (context, snapshot) {
             final playerState = snapshot.data;
             final processingState = playerState?.processingState;
             final playing = playerState?.playing;
 
+            Widget playPauseButton;
             if (processingState == ProcessingState.loading ||
                 processingState == ProcessingState.buffering) {
-              return const CircularProgressIndicator();
+              playPauseButton = const CircularProgressIndicator();
             } else if (playing != true) {
-              return IconButton(
+              playPauseButton = IconButton(
                 icon: const Icon(Icons.play_circle_fill, size: 80),
                 color: Colors.amber,
                 onPressed: _player.play,
               );
             } else if (processingState != ProcessingState.completed) {
-              return IconButton(
+              playPauseButton = IconButton(
                 icon: const Icon(Icons.pause_circle_filled, size: 80),
                 color: Colors.amber,
                 onPressed: _player.pause,
               );
             } else {
-              return IconButton(
+              playPauseButton = IconButton(
                 icon: const Icon(Icons.replay_circle_filled, size: 80),
                 color: Colors.amber,
                 onPressed: () => _player.seek(Duration.zero),
               );
             }
+
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.replay_10, size: 40),
+                  color: Colors.amber,
+                  onPressed: () => _player.seek(Duration(seconds: max(0, _player.position.inSeconds - 10))),
+                ),
+                playPauseButton,
+                IconButton(
+                  icon: const Icon(Icons.forward_10, size: 40),
+                  color: Colors.amber,
+                  onPressed: () => _player.seek(Duration(seconds: _player.position.inSeconds + 10)),
+                ),
+              ],
+            );
           },
         ),
         const SizedBox(height: 8),
@@ -421,7 +440,8 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
 
 class VideoPlayerWidget extends StatefulWidget {
   final String path;
-  const VideoPlayerWidget({super.key, required this.path});
+  final bool autostart;
+  const VideoPlayerWidget({super.key, required this.path, this.autostart = false});
 
   @override
   State<VideoPlayerWidget> createState() => _VideoPlayerWidgetState();
@@ -438,6 +458,9 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     _controller = VideoPlayerController.file(videoFile);
     _initializeVideoPlayerFuture = _controller.initialize();
     _controller.setLooping(false);
+    if (widget.autostart) {
+      _controller.play();
+    }
     _controller.addListener(() {
       if (mounted) {
         setState(() {});
@@ -475,28 +498,54 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
           ),
         ),
         const SizedBox(height: 24),
-        FloatingActionButton(
-          backgroundColor: Colors.amber,
-          foregroundColor: Colors.black,
-          onPressed: () {
-            setState(() {
-              if (_controller.value.position >= _controller.value.duration) {
-                _controller.seekTo(Duration.zero);
-                _controller.play();
-              } else if (_controller.value.isPlaying) {
-                _controller.pause();
-              } else {
-                _controller.play();
-              }
-            });
-          },
-          child: Icon(
-            _controller.value.position >= _controller.value.duration
-                ? Icons.replay
-                : _controller.value.isPlaying
-                    ? Icons.pause
-                    : Icons.play_arrow,
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            FloatingActionButton(
+              heroTag: "btnRewindVideo",
+              backgroundColor: Colors.amber,
+              foregroundColor: Colors.black,
+              onPressed: () {
+                _controller.seekTo(Duration(seconds: max(0, _controller.value.position.inSeconds - 10)));
+              },
+              child: const Icon(Icons.replay_10),
+            ),
+            const SizedBox(width: 16),
+            FloatingActionButton(
+              heroTag: "btnPlayPauseVideo",
+              backgroundColor: Colors.amber,
+              foregroundColor: Colors.black,
+              onPressed: () {
+                setState(() {
+                  if (_controller.value.position >= _controller.value.duration) {
+                    _controller.seekTo(Duration.zero);
+                    _controller.play();
+                  } else if (_controller.value.isPlaying) {
+                    _controller.pause();
+                  } else {
+                    _controller.play();
+                  }
+                });
+              },
+              child: Icon(
+                _controller.value.position >= _controller.value.duration
+                    ? Icons.replay
+                    : _controller.value.isPlaying
+                        ? Icons.pause
+                        : Icons.play_arrow,
+              ),
+            ),
+            const SizedBox(width: 16),
+            FloatingActionButton(
+              heroTag: "btnForwardVideo",
+              backgroundColor: Colors.amber,
+              foregroundColor: Colors.black,
+              onPressed: () {
+                _controller.seekTo(Duration(seconds: _controller.value.position.inSeconds + 10));
+              },
+              child: const Icon(Icons.forward_10),
+            ),
+          ],
         ),
       ],
     );

@@ -120,6 +120,17 @@ class ClueContentSection extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
+          if (model.clue.type == 'audio' || model.clue.type == 'video')
+            CheckboxListTile(
+              title: const Text('Medien automatisch abspielen'),
+              value: model.clue.autostartMedia,
+              onChanged: (value) {
+                model.updateContent(autostartMedia: value ?? false);
+              },
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
+            ),
+          const SizedBox(height: 8),
           if (model.clue.type == 'image') _buildImageEffectField(),
           TextFormField(
             controller: descriptionController,
