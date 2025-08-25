@@ -14,6 +14,7 @@ import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
 import '../../data/models/item.dart';
 import '../../data/repositories/hunt_repository.dart';
+import '../home/home_screen.dart';
 import '../shared/media_widgets.dart';
 import 'widgets/access_denied_widget.dart';
 import 'widgets/riddle_display_widget.dart';
@@ -62,8 +63,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   String? _currentDescription;
   late List<ItemInteraction> _itemInteractions;
 
-  // KORREKTUR: Die Bedingung "widget.clue.type == 'image'" wurde entfernt.
-  // Jetzt wird der Button für alle Hinweis-Typen angezeigt, wenn eine Interaktion existiert.
   bool get _isInteractionPending => _itemInteractions.any((i) => !i.hasBeenUsed);
 
   @override
@@ -491,6 +490,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
   
+  // KORRIGIERTE METHODE
   Future<void> _makeDecision(int choiceIndex) async {
     if (!mounted) return;
 
@@ -509,12 +509,23 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       shouldAutoTrigger = widget.clue.decisionAutoTriggers![choiceIndex];
     }
     
-    final result = {
-      'code': nextCode,
-      'autoTrigger': shouldAutoTrigger,
-    };
-    
-    if (mounted) Navigator.of(context).pop(result);
+    if (mounted) {
+      // Diese Navigation ersetzt den gesamten Stack bis zum ersten Screen (HuntSelectionScreen)
+      // und pusht dann einen neuen HomeScreen. Das stellt sicher, dass wir immer im Hauptspielfluss landen.
+      Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+              settings: const RouteSettings(name: HomeScreen.routeName),
+              builder: (_) => HomeScreen(
+                  hunt: widget.hunt,
+                  huntProgress: widget.huntProgress, // Übergibt den aktuellen Fortschritt
+                  // Übergibt den nächsten Code, damit der HomeScreen ihn automatisch verarbeiten kann
+                  codeToAnimate: (shouldAutoTrigger && nextCode != null) ? nextCode : null,
+              ),
+          ),
+          (route) => route.isFirst, 
+      );
+    }
   }
 
   void _awardItemReward() {
