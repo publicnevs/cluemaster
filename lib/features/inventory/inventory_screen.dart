@@ -1,6 +1,7 @@
 // lib/features/inventory/inventory_screen.dart
 
 import 'package:flutter/material.dart';
+import 'dart:io';
 import '../../data/models/hunt_progress.dart';
 import '../../data/models/item.dart';
 import '../../data/models/hunt.dart';
