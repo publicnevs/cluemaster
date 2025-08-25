@@ -9,6 +9,7 @@ class HuntProgress {
   double distanceWalkedInMeters;
 
   Set<String> collectedItemIds;
+  Set<String> triggeredGeofenceIds; // New: Track triggered geofences
   String notebookContent;
 
   // HINZUGEFÜGT: Zählt, wie viele Rätsel übersprungen wurden.
@@ -24,6 +25,7 @@ class HuntProgress {
     this.hintsUsed = 0,
     this.distanceWalkedInMeters = 0.0,
     this.collectedItemIds = const {},
+    this.triggeredGeofenceIds = const {}, // New
     this.notebookContent = '',
     this.skippedRiddlesCount = 0, // HINZUGEFÜGT
     String? progressId,
@@ -50,6 +52,9 @@ class HuntProgress {
       collectedItemIds: json['collectedItemIds'] != null
           ? Set<String>.from(json['collectedItemIds'])
           : {},
+      triggeredGeofenceIds: json['triggeredGeofenceIds'] != null // New
+          ? Set<String>.from(json['triggeredGeofenceIds'])
+          : {},
       notebookContent: json['notebookContent'] ?? '',
       // HINZUGEFÜGT: Liest den Wert aus der JSON-Datei
       skippedRiddlesCount: json['skippedRiddlesCount'] ?? 0,
@@ -66,6 +71,7 @@ class HuntProgress {
       'hintsUsed': hintsUsed,
       'distanceWalkedInMeters': distanceWalkedInMeters,
       'collectedItemIds': collectedItemIds.toList(),
+      'triggeredGeofenceIds': triggeredGeofenceIds.toList(), // New
       'notebookContent': notebookContent,
       // HINZUGEFÜGT: Schreibt den Wert in die JSON-Datei
       'skippedRiddlesCount': skippedRiddlesCount,

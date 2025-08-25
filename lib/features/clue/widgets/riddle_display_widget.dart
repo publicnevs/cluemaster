@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 
 import '../../../data/models/clue.dart';
+import '../../../data/models/hunt.dart'; // New import for GeofenceTrigger
 
 import 'hint_section_widget.dart';
 
@@ -20,6 +21,8 @@ class RiddleDisplayWidget extends StatelessWidget {
   final VoidCallback onStartGpsNavigation;
   final VoidCallback onStartPathDirectionNavigation;
   final Function(int) onMakeDecision;
+  final Set<String> triggeredGeofenceIds; // New
+  final List<GeofenceTrigger> allGeofenceTriggers; // New
 
   const RiddleDisplayWidget({
     super.key,
@@ -34,6 +37,8 @@ class RiddleDisplayWidget extends StatelessWidget {
     required this.onStartGpsNavigation,
     required this.onStartPathDirectionNavigation,
     required this.onMakeDecision,
+    required this.triggeredGeofenceIds, // New
+    required this.allGeofenceTriggers, // New
   });
 
   @override
@@ -155,8 +160,57 @@ class RiddleDisplayWidget extends StatelessWidget {
           isHint2ButtonVisible: isHint2ButtonVisible,
           onShowHint: onShowHint,
         ),
+        _buildGeofenceHints(), // New: Display triggered geofences
       ],
     );
+  }
+
+  Widget _buildGeofenceHints() {
+    final triggeredGeofences = allGeofenceTriggers
+        .where((trigger) => triggeredGeofenceIds.contains(trigger.id))
+        .toList();
+
+    if (triggeredGeofences.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Ausgelöste Geofences:',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white70),
+          ),
+          const SizedBox(height: 8),
+          ...triggeredGeofences.map((trigger) => Padding(
+            padding: const EdgeInsets.only(bottom: 4.0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(_getMediaIcon(trigger.mediaType!), size: 18, color: Colors.amber),
+                const SizedBox(width: 8),
+                Expanded(child: Text('${trigger.mediaType!}: ${trigger.message}', style: const TextStyle(fontSize: 14, color: Colors.white70))),
+              ],
+            ),
+          )),
+        ],
+      ),
+    );
+  }
+
+  IconData _getMediaIcon(String mediaType) {
+    switch (mediaType) {
+      case 'image':
+        return Icons.image;
+      case 'video':
+        return Icons.videocam;
+      case 'audio':
+        return Icons.audiotrack;
+      default:
+        return Icons.broken_image;
+    }
   }
 
   Widget _buildMultipleChoiceOptions() {

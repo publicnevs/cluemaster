@@ -328,6 +328,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                           onStartGpsNavigation: _startGpsNavigation,
                           onStartPathDirectionNavigation: _startPathDirectionNavigation,
                           onMakeDecision: _makeDecision,
+                          triggeredGeofenceIds: widget.huntProgress.triggeredGeofenceIds, // New
+                          allGeofenceTriggers: widget.hunt.geofenceTriggers, // New
                         )
                     ]
                   ],

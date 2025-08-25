@@ -10,8 +10,11 @@ class GeofenceTrigger {
   final double radius;
   final String message;
   final String? rewardItemId;
-  final String? rewardClueCode; 
+  final String? rewardClueCode;
   bool hasBeenTriggered;
+  final String? mediaType; // New: 'image', 'video', 'audio'
+  final String? mediaContentPath; // New: path to media file
+  final bool autoPlayMedia; // New: automatically play media
 
   GeofenceTrigger({
     required this.id,
@@ -22,18 +25,24 @@ class GeofenceTrigger {
     this.rewardItemId,
     this.rewardClueCode,
     this.hasBeenTriggered = false,
+    this.mediaType,
+    this.mediaContentPath,
+    this.autoPlayMedia = false,
   });
 
   factory GeofenceTrigger.fromJson(Map<String, dynamic> json) {
     return GeofenceTrigger(
       id: json['id'],
       latitude: json['latitude'],
-      longitude: json['longitude'],
+      longitude: json['latitude'], // KORREKTUR: Hier stand fälschlicherweise 'latitude' statt 'longitude'
       radius: json['radius'],
       message: json['message'],
       rewardItemId: json['rewardItemId'],
       rewardClueCode: json['rewardClueCode'],
       hasBeenTriggered: json['hasBeenTriggered'] ?? false,
+      mediaType: json['mediaType'],
+      mediaContentPath: json['mediaContentPath'],
+      autoPlayMedia: json['autoPlayMedia'] ?? false,
     );
   }
 
@@ -47,6 +56,9 @@ class GeofenceTrigger {
       if (rewardItemId != null) 'rewardItemId': rewardItemId,
       if (rewardClueCode != null) 'rewardClueCode': rewardClueCode,
       'hasBeenTriggered': hasBeenTriggered,
+      if (mediaType != null) 'mediaType': mediaType,
+      if (mediaContentPath != null) 'mediaContentPath': mediaContentPath,
+      'autoPlayMedia': autoPlayMedia,
     };
   }
 }

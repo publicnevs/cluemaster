@@ -1,13 +1,21 @@
-// lib/features/admin/admin_geofence_editor_screen.dart
-
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:flutter_sound/flutter_sound.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as path;
+import 'package:clue_master/core/services/ai_service.dart';
+import 'package:clue_master/features/admin/services/editor_media_service.dart';
+import 'package:clue_master/features/admin/widgets/ai_image_generator_dialog.dart';
 import '../../data/models/hunt.dart';
-import 'widgets/map_picker_screen.dart'; // NEUER IMPORT
+import 'widgets/map_picker_screen.dart';
+
+enum GeofenceMediaType { none, image, video, audio }
 
 class AdminGeofenceEditorScreen extends StatefulWidget {
   final GeofenceTrigger? existingTrigger;
@@ -31,13 +39,21 @@ class AdminGeofenceEditorScreen extends StatefulWidget {
 class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   final _formKey = GlobalKey<FormState>();
   final _uuid = const Uuid();
+  final _aiService = AiService();
+  final _mediaService = EditorMediaService();
+  final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
+  bool _isRecorderInitialized = false;
+  bool _isRecording = false;
 
   late TextEditingController _idController;
   late TextEditingController _messageController;
   late TextEditingController _latitudeController;
   late TextEditingController _longitudeController;
   late TextEditingController _radiusController;
+  late TextEditingController _mediaContentPathController;
   String? _selectedRewardItemId;
+  GeofenceMediaType _selectedMediaType = GeofenceMediaType.none;
+  bool _autoPlayMedia = false;
   bool _isFetchingLocation = false;
 
   bool get _isEditing => widget.existingTrigger != null;
@@ -45,6 +61,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   @override
   void initState() {
     super.initState();
+    _initializeRecorder();
     final trigger = widget.existingTrigger;
     _idController = TextEditingController(text: trigger?.id ?? _uuid.v4().substring(0, 8));
     _messageController = TextEditingController(text: trigger?.message ?? '');
@@ -55,6 +72,16 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     _radiusController =
         TextEditingController(text: trigger?.radius.toString() ?? '20');
     _selectedRewardItemId = trigger?.rewardItemId;
+    _mediaContentPathController = TextEditingController(text: trigger?.mediaContentPath ?? '');
+    _selectedMediaType = _getMediaTypeFromString(trigger?.mediaType); 
+    _autoPlayMedia = trigger?.autoPlayMedia ?? false;
+  }
+
+  Future<void> _initializeRecorder() async {
+    await _audioRecorder.openRecorder();
+    setState(() {
+      _isRecorderInitialized = true;
+    });
   }
 
   @override
@@ -64,7 +91,62 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     _latitudeController.dispose();
     _longitudeController.dispose();
     _radiusController.dispose();
+    _mediaContentPathController.dispose();
+    _audioRecorder.closeRecorder();
     super.dispose();
+  }
+
+  GeofenceMediaType _getMediaTypeFromString(String? type) {
+    if (type == null) return GeofenceMediaType.none;
+    return GeofenceMediaType.values.firstWhere(
+      (e) => e.toString().split('.').last == type,
+      orElse: () => GeofenceMediaType.none,
+    );
+  }
+
+  Future<void> _handlePickMedia(ImageSource source, String type) async {
+    final newPath = await _mediaService.pickMedia(source, type);
+    if (newPath != null) {
+      setState(() {
+        _mediaContentPathController.text = newPath;
+      });
+    }
+  }
+
+  Future<void> _handleGenerateAiImage() async {
+    final imagePath = await showDialog<String>(
+      context: context,
+      builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+    );
+    if (imagePath != null && mounted) {
+      final newPath = 'file://$imagePath';
+      setState(() {
+        _mediaContentPathController.text = newPath;
+      });
+    }
+  }
+
+  Future<void> _toggleRecording() async {
+    if (!_isRecorderInitialized) return;
+
+    if (_audioRecorder.isRecording) {
+      final pathValue = await _audioRecorder.stopRecorder();
+      if (pathValue != null) {
+        final dir = await getApplicationDocumentsDirectory();
+        final fileName = '${DateTime.now().millisecondsSinceEpoch}_geofence_audio.m4a';
+        final newPath = path.join(dir.path, fileName);
+        await File(pathValue).copy(newPath);
+        setState(() {
+          _mediaContentPathController.text = 'file://$newPath';
+        });
+      }
+      if (mounted) setState(() => _isRecording = false);
+    } else {
+      final dir = await getApplicationDocumentsDirectory();
+      final filePath = path.join(dir.path, '${_uuid.v4()}.m4a');
+      await _audioRecorder.startRecorder(toFile: filePath, codec: Codec.aacMP4);
+      if (mounted) setState(() => _isRecording = true);
+    }
   }
 
   // NEUE METHODE: Öffnet den Map Picker
@@ -99,7 +181,6 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   }
 
   Future<void> _getCurrentLocation() async {
-    // ... (Diese Methode bleibt unverändert)
     setState(() => _isFetchingLocation = true);
     try {
       var permission = await Permission.location.request();
@@ -142,6 +223,9 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
         radius: double.parse(_radiusController.text.trim()),
         rewardItemId: _selectedRewardItemId,
         hasBeenTriggered: widget.existingTrigger?.hasBeenTriggered ?? false,
+        mediaType: _selectedMediaType == GeofenceMediaType.none ? null : _selectedMediaType.toString().split('.').last,
+        mediaContentPath: _mediaContentPathController.text.trim().isEmpty ? null : _mediaContentPathController.text.trim(),
+        autoPlayMedia: _autoPlayMedia,
       );
       widget.onSave(trigger);
       Navigator.pop(context);
@@ -160,7 +244,6 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // ... (ID und Nachrichtenfeld bleiben unverändert)
             TextFormField(
               controller: _idController,
               decoration: const InputDecoration(
@@ -202,7 +285,6 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
                 style: Theme.of(context).textTheme.titleLarge),
             const Divider(),
             const SizedBox(height: 16),
-            // NEU: Button zum Öffnen der Karte
             Center(
               child: ElevatedButton.icon(
                 icon: const Icon(Icons.map_outlined),
@@ -248,7 +330,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
             Center(
               child: _isFetchingLocation
                   ? const CircularProgressIndicator()
-                  : OutlinedButton.icon( // GEÄNDERT: Button-Stil zur Unterscheidung
+                  : OutlinedButton.icon(
                       icon: const Icon(Icons.my_location),
                       label: const Text('Aktuellen Standort eintragen'),
                       onPressed: _getCurrentLocation,
@@ -260,14 +342,126 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
             const Divider(),
             const SizedBox(height: 16),
             _buildItemDropdown(),
+            const SizedBox(height: 24),
+            Text('Medien-Inhalt (optional)',
+                style: Theme.of(context).textTheme.titleLarge),
+            const Divider(),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<GeofenceMediaType>(
+              value: _selectedMediaType,
+              items: const [
+                DropdownMenuItem(value: GeofenceMediaType.none, child: Text('Kein Medien-Inhalt')),
+                DropdownMenuItem(value: GeofenceMediaType.image, child: Text('Bild')),
+                DropdownMenuItem(value: GeofenceMediaType.video, child: Text('Video')),
+                DropdownMenuItem(value: GeofenceMediaType.audio, child: Text('Audio')),
+              ],
+              onChanged: (value) {
+                setState(() {
+                  _selectedMediaType = value ?? GeofenceMediaType.none;
+                  _mediaContentPathController.clear();
+                });
+              },
+              decoration: const InputDecoration(labelText: 'Medien-Typ'),
+            ),
+            if (_selectedMediaType != GeofenceMediaType.none) ...[
+              const SizedBox(height: 16),
+              _buildMediaContentField(),
+              const SizedBox(height: 16),
+              CheckboxListTile(
+                title: const Text('Medien automatisch abspielen'),
+                value: _autoPlayMedia,
+                onChanged: (value) {
+                  setState(() {
+                    _autoPlayMedia = value ?? false;
+                  });
+                },
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
+  Widget _buildMediaContentField() {
+    switch (_selectedMediaType) {
+      case GeofenceMediaType.image:
+      case GeofenceMediaType.video:
+        return Column(
+          children: [
+            if (_mediaContentPathController.text.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: SizedBox(
+                  height: 150,
+                  child: _mediaContentPathController.text.startsWith('file://')
+                      ? Image.file(File(_mediaContentPathController.text.replaceFirst('file://', '')), fit: BoxFit.contain)
+                      : Image.asset(_mediaContentPathController.text, fit: BoxFit.contain),
+                ),
+              ),
+            TextFormField(
+              controller: _mediaContentPathController,
+              readOnly: true,
+              decoration: InputDecoration(labelText: 'Dateipfad (${_selectedMediaType.name})'),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Datei erforderlich' : null,
+            ),
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                    icon: const Icon(Icons.photo_library, size: 18),
+                    label: const Text('Galerie', style: TextStyle(fontSize: 12)),
+                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8)),
+                    onPressed: () => _handlePickMedia(ImageSource.gallery, _selectedMediaType.name)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                    icon: const Icon(Icons.camera_alt, size: 18),
+                    label: const Text('Kamera', style: TextStyle(fontSize: 12)),
+                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8)),
+                    onPressed: () => _handlePickMedia(ImageSource.camera, _selectedMediaType.name)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                    icon: const Icon(Icons.auto_awesome, size: 18),
+                    label: const Text('KI-Bild', style: TextStyle(fontSize: 12)),
+                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8)),
+                    onPressed: _handleGenerateAiImage)),
+            ]),
+          ],
+        );
+      case GeofenceMediaType.audio:
+        return Column(
+          children: [
+            TextFormField(
+              controller: _mediaContentPathController,
+              readOnly: true,
+              decoration: const InputDecoration(labelText: 'Dateipfad (audio)'),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Datei erforderlich' : null,
+            ),
+            const SizedBox(height: 8),
+            ElevatedButton.icon(
+              icon: Icon(_isRecording ? Icons.stop : Icons.mic),
+              label: Text(_isRecording ? 'Stopp' : 'Aufnehmen'),
+              onPressed: _toggleRecording,
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _isRecording ? Colors.red : null),
+            ),
+          ],
+        );
+      case GeofenceMediaType.none:
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
   Widget _buildItemDropdown() {
-    // ... (Diese Methode bleibt unverändert)
     final items = widget.hunt.items.values.toList()
       ..sort((a, b) => a.name.compareTo(b.name));
 

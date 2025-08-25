@@ -1,7 +1,6 @@
 // lib/features/admin/admin_geofence_list_screen.dart
 
 import 'package:flutter/material.dart';
-import 'package:uuid/uuid.dart';
 import '../../data/models/hunt.dart';
 import '../../data/repositories/hunt_repository.dart';
 import 'admin_geofence_editor_screen.dart';
@@ -136,7 +135,30 @@ class _AdminGeofenceListScreenState extends State<AdminGeofenceListScreen> {
                 return ListTile(
                   leading: const Icon(Icons.location_searching, size: 40),
                   title: Text('ID: ${trigger.id}'),
-                  subtitle: Text(trigger.message, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(trigger.message, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      if (trigger.mediaType != null && trigger.mediaContentPath != null) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(_getMediaIcon(trigger.mediaType!), size: 16, color: Colors.grey),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                '${trigger.mediaType}: ${trigger.mediaContentPath!.split('/').last}',
+                                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (trigger.autoPlayMedia)
+                              const Icon(Icons.play_circle_fill, size: 16, color: Colors.green),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -157,5 +179,18 @@ class _AdminGeofenceListScreenState extends State<AdminGeofenceListScreen> {
               },
             ),
     );
+  }
+
+  IconData _getMediaIcon(String mediaType) {
+    switch (mediaType) {
+      case 'image':
+        return Icons.image;
+      case 'video':
+        return Icons.videocam;
+      case 'audio':
+        return Icons.audiotrack;
+      default:
+        return Icons.broken_image;
+    }
   }
 }

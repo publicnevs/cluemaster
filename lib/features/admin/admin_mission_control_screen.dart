@@ -222,6 +222,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
                   hunt: _currentHunt!,
                   nodePositions: _nodePositions,
                   contentBounds: contentBounds,
+                  geofenceTriggers: _currentHunt!.geofenceTriggers, // New
                 ),
               ),
               ..._nodePositions.entries.map((entry) {
@@ -449,11 +450,13 @@ class _OptimizedConnectionPainter extends CustomPainter {
   final Map<String, Offset> nodePositions;
   final Map<String, String> _normalizedNames;
   final Rect contentBounds;
+  final List<GeofenceTrigger> geofenceTriggers; // New
 
   _OptimizedConnectionPainter({
     required this.hunt, 
     required this.nodePositions,
     required this.contentBounds,
+    required this.geofenceTriggers, // New
   }) : _normalizedNames = {for (var key in hunt.clues.keys) key.toLowerCase(): key};
 
   @override
@@ -467,6 +470,7 @@ class _OptimizedConnectionPainter extends CustomPainter {
       ..color = Colors.grey.shade500
       ..style = PaintingStyle.fill;
 
+    // Draw connections between clues
     for (final entry in hunt.clues.entries) {
       final clue = entry.value;
       final startPos = nodePositions[clue.code];
@@ -502,6 +506,45 @@ class _OptimizedConnectionPainter extends CustomPainter {
         // Zeichne Pfeilspitze
         _drawArrowHead(canvas, startCenter, endCenter, arrowPaint);
       }
+    }
+
+    // Draw Geofences
+    final geofencePaint = Paint()
+      ..color = Colors.blue.withOpacity(0.3)
+      ..style = PaintingStyle.fill;
+    final geofenceBorderPaint = Paint()
+      ..color = Colors.blue.shade700
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+
+    for (final geofence in geofenceTriggers) {
+      // For simplicity, we'll place geofences relative to the top-left of the content bounds
+      // In a real-world scenario, you'd map LatLng to screen coordinates.
+      // For now, let's just place them in a grid or relative to existing nodes.
+      // For visualization, we'll use a dummy position for now.
+      // A more sophisticated layout would be needed for accurate placement.
+      final geofenceCenter = Offset(
+        contentBounds.width / 2 + (geofence.latitude * 100) - contentBounds.left, // Dummy calculation
+        contentBounds.height / 2 + (geofence.longitude * 100) - contentBounds.top, // Dummy calculation
+      );
+
+      canvas.drawCircle(geofenceCenter, geofence.radius, geofencePaint);
+      canvas.drawCircle(geofenceCenter, geofence.radius, geofenceBorderPaint);
+
+      // Draw geofence ID
+      final textSpan = TextSpan(
+        text: geofence.id,
+        style: const TextStyle(color: Colors.white, fontSize: 10),
+      );
+      final textPainter = TextPainter(
+        text: textSpan,
+        textDirection: TextDirection.ltr,
+      );
+      textPainter.layout();
+      textPainter.paint(
+        canvas,
+        geofenceCenter - Offset(textPainter.width / 2, textPainter.height / 2),
+      );
     }
   }
   

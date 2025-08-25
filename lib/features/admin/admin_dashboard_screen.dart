@@ -9,6 +9,7 @@ import 'admin_mission_control_screen.dart';
 import 'state/hunt_provider.dart';
 import 'package:clue_master/features/admin/items/admin_item_manager_screen.dart';
 import 'stations_tab_view.dart';
+import 'admin_geofence_list_screen.dart'; // New import
 
 class AdminDashboardScreen extends StatefulWidget {
   final Hunt hunt;
@@ -26,7 +27,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this); // Length changed to 5
   }
 
   @override
@@ -59,10 +60,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             bottom: TabBar(
               controller: _tabController,
               tabs: const [
-                Tab(icon: Icon(Icons.settings_outlined), text: 'Mission'),
-                Tab(icon: Icon(Icons.list_alt_outlined), text: 'Station'),
-                Tab(icon: Icon(Icons.inventory_2_outlined), text: 'Items'),
-                Tab(icon: Icon(Icons.hub_outlined), text: 'Flow'),
+                Tab(icon: Icon(Icons.settings_outlined), child: Text('Mis.', style: TextStyle(fontSize: 10))), // Smaller font
+                Tab(icon: Icon(Icons.list_alt_outlined), child: Text('Station', style: TextStyle(fontSize: 10))), // Smaller font
+                Tab(icon: Icon(Icons.location_on), child: Text('Geo', style: TextStyle(fontSize: 10))), // New tab with smaller font
+                Tab(icon: Icon(Icons.inventory_2_outlined), child: Text('Items', style: TextStyle(fontSize: 10))), // Smaller font
+                Tab(icon: Icon(Icons.hub_outlined), child: Text('Flow', style: TextStyle(fontSize: 10))), // Smaller font
               ],
             ),
           ),
@@ -71,6 +73,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             children: [
               const AdminHuntSettingsScreen(),
               const StationsTabView(),
+              AdminGeofenceListScreen(hunt: huntProvider.hunt), // Replaced with actual screen
               AdminItemManagerScreen(hunt: huntProvider.hunt),
               const AdminMissionControlScreen(),
             ],
@@ -79,4 +82,4 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       }),
     );
   }
-}//
+}////

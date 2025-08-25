@@ -22,7 +22,6 @@ class ClueTestScreen extends StatefulWidget {
 }
 
 class _ClueTestScreenState extends State<ClueTestScreen> {
-  late HuntProgress _huntProgress;
   bool _isSolved = false;
   String? _errorMessage;
   final _answerController = TextEditingController();
@@ -32,11 +31,11 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
     super.initState();
     // Create a dummy HuntProgress for testing.
     // Give all items to the user for testing purposes.
-    _huntProgress = HuntProgress(
-      huntName: widget.hunt.name,
-      startTime: DateTime.now(),
-      collectedItemIds: widget.hunt.items.keys.toSet(),
-    );
+    // _huntProgress = HuntProgress(
+    //   huntName: widget.hunt.name,
+    //   startTime: DateTime.now(),
+    //   collectedItemIds: widget.hunt.items.keys.toSet(),
+    // );
     _isSolved = widget.clue.solved;
   }
 
@@ -123,6 +122,8 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
                 onStartGpsNavigation: _startGpsNavigation,
                 onStartPathDirectionNavigation: _startPathDirectionNavigation,
                 onMakeDecision: _makeDecision,
+                triggeredGeofenceIds: const {}, // For testing, no triggered geofences initially
+                allGeofenceTriggers: widget.hunt.geofenceTriggers,
               ),
             if (_isSolved)
               Padding(
