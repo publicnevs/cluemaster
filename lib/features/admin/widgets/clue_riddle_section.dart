@@ -288,7 +288,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
         _buildSectionHeader(context, 'Belohnung bei Rätsel-Lösung'),
         _buildItemDropdown(
           label: 'Belohnungs-Item',
-          hint: 'Spieler erhält dieses Item nach dem Lösen des Rätsels',
+          hint: 'Item nach Rätsel-Lösung',
           currentValue: clue.rewardItemId,
           onChanged: (value) =>
               widget.model.updateRiddleData({'rewardItemId': value}),
