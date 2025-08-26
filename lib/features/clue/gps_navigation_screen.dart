@@ -40,6 +40,7 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
   @override
   void initState() {
     super.initState();
+    
     _initializeAndStartListeners();
   }
 
@@ -133,6 +134,8 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
           widget.clue.latitude!,
           widget.clue.longitude!,
         );
+
+        
 
         setState(() {
           _distanceInMeters = newDistance;
