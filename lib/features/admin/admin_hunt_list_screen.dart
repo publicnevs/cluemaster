@@ -9,6 +9,7 @@ import '../../data/models/hunt.dart';
 import '../../data/repositories/hunt_repository.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
+import 'admin_mission_control_screen.dart';
 
 import 'admin_ai_generator_screen.dart';
 import 'state/hunt_provider.dart';
@@ -117,6 +118,18 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         builder: (_) => AdminDashboardScreen(hunt: hunt),
       ),
     ).then((_) => _loadHunts());
+  }
+
+  void _navigateToMissionControl(Hunt hunt) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider.value(
+          value: HuntProvider()..loadHunt(hunt),
+          child: const AdminMissionControlScreen(),
+        ),
+      ),
+    );
   }
 
   Future<void> _deleteHunt(Hunt huntToDelete) async {
@@ -273,14 +286,19 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                                       ),
                                       const Spacer(),
                                       IconButton(
-                                        icon: const Icon(Icons.share, color: Colors.blue),
-                                        tooltip: 'Mission teilen/exportieren',
-                                        onPressed: () => _exportHuntWithFeedback(hunt),
+                                        icon: const Icon(Icons.alt_route_outlined),
+                                        tooltip: 'Kapitelübersicht',
+                                        onPressed: () => _navigateToMissionControl(hunt),
                                       ),
                                       IconButton(
                                         icon: const Icon(Icons.edit),
                                         tooltip: 'Mission bearbeiten',
                                         onPressed: () => _navigateToDashboard(hunt),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.share, color: Colors.blue),
+                                        tooltip: 'Mission teilen/exportieren',
+                                        onPressed: () => _exportHuntWithFeedback(hunt),
                                       ),
                                       IconButton(
                                         icon: const Icon(Icons.delete, color: Colors.red),
