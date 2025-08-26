@@ -205,6 +205,10 @@ class _StationCardState extends State<StationCard> {
           icon = Icons.alt_route;
           tooltip = 'Wegbeschreibung-Rätsel';
           break;
+        case RiddleType.NONE:
+          icon = Icons.info_outline;
+          tooltip = 'Kein Rätsel';
+          break;
       }
     } else {
       switch (widget.clue.type) {

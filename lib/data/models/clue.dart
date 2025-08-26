@@ -65,6 +65,7 @@ class ItemInteraction {
 }
 
 enum RiddleType {
+  NONE,
   TEXT,
   MULTIPLE_CHOICE,
   GPS,
@@ -141,7 +142,7 @@ class Clue {
     this.imageEffect = ImageEffect.NONE,
     this.textEffect = TextEffect.NONE,
     this.question,
-    this.riddleType = RiddleType.TEXT,
+    this.riddleType = RiddleType.NONE,
     this.answer,
     this.patternAnswer,
     this.options,

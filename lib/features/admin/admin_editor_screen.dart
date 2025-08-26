@@ -260,7 +260,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                             TextFormField(
                               controller: _nameController,
                               decoration: const InputDecoration(
-                                labelText: 'Stations-Name (optional)',
+                                labelText: 'Stations-Name',
                                 isDense: true,
                               ),
                               onChanged: editorModel.updateName,
@@ -445,7 +445,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Benötigtes Item (optional):',
+          'Benötigtes Item:',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
@@ -474,7 +474,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         TextFormField(
           controller: _targetTimeController,
           decoration: const InputDecoration(
-            labelText: 'Zielzeit in Minuten (optional)',
+            labelText: 'Zielzeit in Minuten',
             hintText: 'z.B. 60',
           ),
           keyboardType: TextInputType.number,
@@ -553,9 +553,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                       )
                     else
                       TextFormField(controller: successContentController, decoration: const InputDecoration(labelText: 'Neuer Text')),
-                    TextFormField(controller: successDescriptionController, decoration: const InputDecoration(labelText: 'Neue Beschreibung (optional)')),
+                    TextFormField(controller: successDescriptionController, decoration: const InputDecoration(labelText: 'Neue Beschreibung')),
                     const SizedBox(height: 24),
-                    const Text('Ergebnis bei Misserfolg (Optional)', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const Text('Ergebnis bei Misserfolg', style: TextStyle(fontWeight: FontWeight.bold)),
                     TextFormField(controller: failureMessageController, decoration: const InputDecoration(labelText: 'Fehlermeldung')),
                   ],
                 ),

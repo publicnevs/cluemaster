@@ -26,7 +26,9 @@ class ClueLogicSection extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _buildSectionHeader(context, 'Missions-Verlauf'),
+        _buildItemInteractionsSection(context),
+        const Divider(height: 40, thickness: 1),
+        _buildSectionHeader(context, 'Finale Station'),
         CheckboxListTile(
           title: const Text('Dies ist die finale Station der Mission'),
           value: model.clue.isFinalClue,
@@ -36,9 +38,6 @@ class ClueLogicSection extends StatelessWidget {
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
-        // ENTFERNT: Die Felder für 'nextClueCode' und 'autoTriggerNextClue' sind hier weg
-        const Divider(height: 40, thickness: 1),
-        _buildItemInteractionsSection(context),
       ],
     );
   }
@@ -48,7 +47,7 @@ class ClueLogicSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(context, 'Interaktive Gegenstände (Optional)'),
+        _buildSectionHeader(context, 'Interaktions Items'),
         Text(
           'Definiere hier, was passiert, wenn ein Spieler einen Gegenstand auf dieses Bild anwendet.',
           style: Theme.of(context).textTheme.bodySmall,

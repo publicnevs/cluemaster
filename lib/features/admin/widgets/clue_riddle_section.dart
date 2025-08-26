@@ -247,7 +247,6 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(context, 'Rätsel-Details'),
         TextFormField(
           controller: _questionController,
           decoration: const InputDecoration(
@@ -272,18 +271,23 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
           },
         ),
         const SizedBox(height: 16),
-        if (clue.riddleType == RiddleType.PATH_DIRECTION)
-          _buildPathDirectionRiddleFields(context)
-        else if (clue.riddleType == RiddleType.GPS)
-          _buildGpsRiddleFields(context, clue)
-        else if (clue.riddleType == RiddleType.DECISION)
-          _buildDecisionRiddleFields(context)
-        else
-          _buildTextRiddleFields(context),
-        const Divider(height: 40, thickness: 1),
+        if (clue.riddleType != RiddleType.NONE) // Conditionally render riddle fields
+          Column(
+            children: [
+              if (clue.riddleType == RiddleType.PATH_DIRECTION)
+                _buildPathDirectionRiddleFields(context)
+              else if (clue.riddleType == RiddleType.GPS)
+                _buildGpsRiddleFields(context, clue)
+              else if (clue.riddleType == RiddleType.DECISION)
+                _buildDecisionRiddleFields(context)
+              else
+                _buildTextRiddleFields(context),
+              const Divider(height: 40, thickness: 1),
+            ],
+          ),
         _buildSectionHeader(context, 'Belohnung bei Rätsel-Lösung'),
         _buildItemDropdown(
-          label: 'Belohnungs-Item (optional)',
+          label: 'Belohnungs-Item',
           hint: 'Spieler erhält dieses Item nach dem Lösen des Rätsels',
           currentValue: clue.rewardItemId,
           onChanged: (value) =>
@@ -293,7 +297,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
         TextFormField(
           controller: _rewardTextController,
           decoration: const InputDecoration(
-              labelText: 'Belohnungs-Text (optional)',
+              labelText: 'Belohnungs-Text',
               hintText: 'z.B. Gut gemacht, Agent!'),
           maxLines: 3,
         ),
@@ -685,6 +689,8 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
 
   String _getRiddleTypeName(RiddleType type) {
     switch (type) {
+      case RiddleType.NONE:
+        return 'Kein Rätsel';
       case RiddleType.TEXT:
         return 'Text-Antwort';
       case RiddleType.MULTIPLE_CHOICE:
