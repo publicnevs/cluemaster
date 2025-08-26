@@ -261,33 +261,57 @@ class HuntProvider with ChangeNotifier {
     String name, {
     required String archetype,
     required String ageGroup,
+    required int numberOfStations,
   }) async {
     final aiSystemPrompt = AiPromptLibrary.generateSystemPrompt(
       archetype: archetype,
       ageGroup: ageGroup,
     );
 
+    final Map<String, Clue> clues = {};
+    final List<String> clueOrder = [];
+
+    // Add STARTX
+    clues['STARTX'] = Clue(
+      code: 'STARTX',
+      name: 'Startpunkt',
+      type: 'text',
+      content: 'Willkommen zur Mission! Der erste Hinweis lautet STN001.',
+      nextClueCode: 'STN001',
+    );
+    clueOrder.add('STARTX');
+
+    // Add intermediate stations
+    for (int i = 1; i <= numberOfStations; i++) {
+      final code = 'STN${i.toString().padLeft(3, '0')}';
+      final nextClueCode = i < numberOfStations ? 'STN${(i + 1).toString().padLeft(3, '0')}' : 'FINALE';
+      clues[code] = Clue(
+        code: code,
+        name: 'Station $i',
+        type: 'text',
+        content: 'Inhalt für Station $i.',
+        nextClueCode: nextClueCode,
+      );
+      clueOrder.add(code);
+    }
+
+    // Add FINALE
+    clues['FINALE'] = Clue(
+      code: 'FINALE',
+      name: 'Das Ziel',
+      type: 'text',
+      content: 'Herzlichen Glückwunsch! Du hast das Ziel erreicht.',
+      isFinalClue: true,
+    );
+    clueOrder.add('FINALE');
+
     final newHunt = Hunt(
       name: name,
       archetype: archetype,
       ageGroup: ageGroup,
       aiSystemPrompt: aiSystemPrompt,
-      clues: {
-        'STARTX': Clue(
-          code: 'STARTX',
-          name: 'Startpunkt',
-          type: 'text',
-          content: 'Willkommen zur Mission! Der erste Hinweis lautet FINALE.',
-          nextClueCode: 'FINALE',
-        ),
-        'FINALE': Clue(
-          code: 'FINALE',
-          name: 'Das Ziel',
-          type: 'text',
-          content: 'Herzlichen Glückwunsch! Du hast das Ziel erreicht.',
-          isFinalClue: true,
-        ),
-      },
+      clues: clues,
+      clueOrder: clueOrder,
     );
     final allHunts = await _huntRepository.loadHunts();
     allHunts.add(newHunt);

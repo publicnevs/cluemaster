@@ -45,6 +45,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
   Future<void> _navigateToNewHunt() async {
     print('[_navigateToNewHunt] - Start');
     final nameController = TextEditingController();
+    final numberOfStationsController = TextEditingController(text: '6'); // Default to 6 stations
     String? selectedArchetype;
     String? selectedAgeGroup;
 
@@ -97,6 +98,16 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                   selectedAgeGroup = newValue;
                 },
               ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: numberOfStationsController,
+                decoration: const InputDecoration(
+                  labelText: 'Anzahl der Stationen',
+                  hintText: 'z.B. 6',
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: TextInputType.number,
+              ),
             ],
           ),
         ),
@@ -110,17 +121,21 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
           ),
           TextButton(
             onPressed: () {
+              final numberOfStations = int.tryParse(numberOfStationsController.text);
               if (nameController.text.isNotEmpty &&
                   selectedArchetype != null &&
-                  selectedAgeGroup != null) {
-                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with name: ${nameController.text}, archetype: $selectedArchetype, ageGroup: $selectedAgeGroup');
+                  selectedAgeGroup != null &&
+                  numberOfStations != null &&
+                  numberOfStations > 0) {
+                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with name: ${nameController.text}, archetype: $selectedArchetype, ageGroup: $selectedAgeGroup, stations: $numberOfStations');
                 Navigator.pop(context, {
                   'name': nameController.text,
                   'archetype': selectedArchetype,
                   'ageGroup': selectedAgeGroup,
+                  'numberOfStations': numberOfStations.toString(), // Pass as string to map
                 });
               } else {
-                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with missing info');
+                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with missing/invalid info');
               }
             },
             child: const Text('Erstellen'),
@@ -131,13 +146,14 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
 
     print('[_navigateToNewHunt] - result: $result');
 
-    if (result != null && result['name'] != null && result['archetype'] != null && result['ageGroup'] != null) {
+    if (result != null && result['name'] != null && result['archetype'] != null && result['ageGroup'] != null && result['numberOfStations'] != null) {
       final newHuntProvider = HuntProvider(); // Create a new instance
       print('[_navigateToNewHunt] - Calling createNewHunt on new provider');
       final newHunt = await newHuntProvider.createNewHunt(
         result['name']!,
         archetype: result['archetype']!,
         ageGroup: result['ageGroup']!,
+        numberOfStations: int.parse(result['numberOfStations']!), // Parse back to int
       );
       newHuntProvider.loadHunt(newHunt); // Load the newly created hunt into the provider
       print('[_navigateToNewHunt] - createNewHunt returned: ${newHunt.name}');
@@ -156,7 +172,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         print('[_navigateToNewHunt] - Widget not mounted, cannot navigate');
       }
     } else {
-      print('[_navigateToNewHunt] - User cancelled or missing info');
+      print('[_navigateToNewHunt] - User cancelled or missing/invalid info');
     }
     print('[_navigateToNewHunt] - End');
   }
