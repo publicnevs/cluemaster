@@ -13,6 +13,7 @@ import 'admin_mission_control_screen.dart';
 
 import 'package:clue_master/features/dashboard/dashboard_screen.dart';
 
+import '../../core/services/ai_prompt_library.dart'; // Added this line
 import 'admin_ai_generator_screen.dart';
 import 'state/hunt_provider.dart';
 
@@ -44,13 +45,60 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
   Future<void> _navigateToNewHunt() async {
     print('[_navigateToNewHunt] - Start');
     final nameController = TextEditingController();
-    final newHuntName = await showDialog<String>(
+    String? selectedArchetype;
+    String? selectedAgeGroup;
+
+    final archetypes = AiPromptLibrary.archetypePrompts.keys.toList();
+    final ageGroups = AiPromptLibrary.ageGroupPrompts.keys.toList();
+
+    final result = await showDialog<Map<String, String?>>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Neue Mission erstellen'),
-        content: TextField(
-          controller: nameController,
-          decoration: const InputDecoration(hintText: 'Name der Mission'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(hintText: 'Name der Mission'),
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(
+                  labelText: 'Wähle einen Archetyp',
+                  border: OutlineInputBorder(),
+                ),
+                value: selectedArchetype,
+                items: archetypes.map((String archetype) {
+                  return DropdownMenuItem<String>(
+                    value: archetype,
+                    child: Text(archetype),
+                  );
+                }).toList(),
+                onChanged: (String? newValue) {
+                  selectedArchetype = newValue;
+                },
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(
+                  labelText: 'Wähle eine Altersgruppe',
+                  border: OutlineInputBorder(),
+                ),
+                value: selectedAgeGroup,
+                items: ageGroups.map((String ageGroup) {
+                  return DropdownMenuItem<String>(
+                    value: ageGroup,
+                    child: Text(ageGroup),
+                  );
+                }).toList(),
+                onChanged: (String? newValue) {
+                  selectedAgeGroup = newValue;
+                },
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -62,11 +110,17 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
           ),
           TextButton(
             onPressed: () {
-              if (nameController.text.isNotEmpty) {
-                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with name: ${nameController.text}');
-                Navigator.pop(context, nameController.text);
+              if (nameController.text.isNotEmpty &&
+                  selectedArchetype != null &&
+                  selectedAgeGroup != null) {
+                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with name: ${nameController.text}, archetype: $selectedArchetype, ageGroup: $selectedAgeGroup');
+                Navigator.pop(context, {
+                  'name': nameController.text,
+                  'archetype': selectedArchetype,
+                  'ageGroup': selectedAgeGroup,
+                });
               } else {
-                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with empty name');
+                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with missing info');
               }
             },
             child: const Text('Erstellen'),
@@ -75,12 +129,16 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
       ),
     );
 
-    print('[_navigateToNewHunt] - newHuntName: $newHuntName');
+    print('[_navigateToNewHunt] - result: $result');
 
-    if (newHuntName != null) {
+    if (result != null && result['name'] != null && result['archetype'] != null && result['ageGroup'] != null) {
       final newHuntProvider = HuntProvider(); // Create a new instance
       print('[_navigateToNewHunt] - Calling createNewHunt on new provider');
-      final newHunt = await newHuntProvider.createNewHunt(newHuntName);
+      final newHunt = await newHuntProvider.createNewHunt(
+        result['name']!,
+        archetype: result['archetype']!,
+        ageGroup: result['ageGroup']!,
+      );
       newHuntProvider.loadHunt(newHunt); // Load the newly created hunt into the provider
       print('[_navigateToNewHunt] - createNewHunt returned: ${newHunt.name}');
       if (mounted) {
@@ -98,7 +156,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         print('[_navigateToNewHunt] - Widget not mounted, cannot navigate');
       }
     } else {
-      print('[_navigateToNewHunt] - newHuntName is null, user cancelled or entered empty name');
+      print('[_navigateToNewHunt] - User cancelled or missing info');
     }
     print('[_navigateToNewHunt] - End');
   }

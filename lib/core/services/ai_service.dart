@@ -15,13 +15,17 @@ class AiService {
   static const _uuid = Uuid();
 
   /// **TEXT-ASSISTENT (Gemini):** Generiert eine komplette Mission basierend auf einem Prompt.
-  Future<String?> generateMissionWithAi(String prompt) async {
+  Future<String?> generateMissionWithAi(String prompt, {String? systemPrompt}) async {
     if (geminiApiKey.isEmpty) {
       throw Exception('Gemini API Key ist nicht in der .env-Datei konfiguriert.');
     }
     
     final model = GenerativeModel(model: 'gemini-1.5-flash-latest', apiKey: geminiApiKey);
-    final content = [Content.text(prompt)];
+    final content = <Content>[];
+    if (systemPrompt != null) {
+      content.add(Content.text(systemPrompt));
+    }
+    content.add(Content.text(prompt));
     
     try {
       final response = await model.generateContent(content);
@@ -33,8 +37,9 @@ class AiService {
   }
 
   /// **BILD-KÜNSTLER (DALL-E 2):** Generiert ein Bild, speichert es und gibt die Datei zurück.
-  Future<File?> generateAndSaveImage(String prompt) async {
-    debugPrint("🤖 Starte DALL-E 2 Bildgenerierung für Prompt: '$prompt'");
+  Future<File?> generateAndSaveImage(String prompt, {String? systemPrompt}) async {
+    final fullPrompt = systemPrompt != null ? '$systemPrompt\n$prompt' : prompt;
+    debugPrint("🤖 Starte DALL-E 2 Bildgenerierung für Prompt: '$fullPrompt'");
 
     if (openAiApiKey.isEmpty) {
       throw Exception('OpenAI API Key nicht in .env-Datei gefunden.');
@@ -44,7 +49,7 @@ class AiService {
 
     final requestBody = jsonEncode({
       "model": "dall-e-2",
-      "prompt": prompt,
+      "prompt": fullPrompt,
       "n": 1,
       "size": "1024x1024",
       "response_format": "b64_json"

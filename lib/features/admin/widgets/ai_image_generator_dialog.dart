@@ -8,7 +8,8 @@ import '../../../core/services/ai_service.dart';
 
 class AiImageGeneratorDialog extends StatefulWidget {
   final AiService aiService;
-  const AiImageGeneratorDialog({super.key, required this.aiService});
+  final String? systemPrompt;
+  const AiImageGeneratorDialog({super.key, required this.aiService, this.systemPrompt});
 
   @override
   State<AiImageGeneratorDialog> createState() => _AiImageGeneratorDialogState();
@@ -57,7 +58,10 @@ class _AiImageGeneratorDialogState extends State<AiImageGeneratorDialog> {
     }
 
     try {
-      final file = await widget.aiService.generateAndSaveImage(fullPrompt);
+      final file = await widget.aiService.generateAndSaveImage(
+        fullPrompt,
+        systemPrompt: widget.systemPrompt,
+      );
       if (mounted) {
         setState(() {
           _generatedImageFile = file;

@@ -79,6 +79,9 @@ class Hunt {
 
   final bool allowRiddleSkips;
   final bool showDashboard;
+  final String? archetype;
+  final String? ageGroup;
+  final String? aiSystemPrompt;
 
   Hunt({
     required this.name,
@@ -94,6 +97,9 @@ class Hunt {
     this.fontFamily,
     this.allowRiddleSkips = false,
     this.showDashboard = false,
+    this.archetype,
+    this.ageGroup,
+    this.aiSystemPrompt,
   })  : clues = clues ?? {},
         items = items ?? {},
         startingItemIds = startingItemIds ?? [],
@@ -134,6 +140,9 @@ class Hunt {
       fontFamily: json['fontFamily'],
       allowRiddleSkips: json['allowRiddleSkips'] ?? false,
       showDashboard: json['showDashboard'] ?? false,
+      archetype: json['archetype'] as String?,
+      ageGroup: json['ageGroup'] as String?,
+      aiSystemPrompt: json['aiSystemPrompt'] as String?,
     );
   }
 
@@ -164,6 +173,9 @@ class Hunt {
       'fontFamily': fontFamily,
       'allowRiddleSkips': allowRiddleSkips,
       'showDashboard': showDashboard,
+      if (archetype != null) 'archetype': archetype,
+      if (ageGroup != null) 'ageGroup': ageGroup,
+      if (aiSystemPrompt != null) 'aiSystemPrompt': aiSystemPrompt,
     };
   }
 }

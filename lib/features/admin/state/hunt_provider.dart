@@ -1,6 +1,7 @@
 // lib/features/admin/state/hunt_provider.dart
 
 import 'package:flutter/foundation.dart';
+import '../../../core/services/ai_prompt_library.dart'; // Added this line
 import '../../../core/services/code_generator_service.dart';
 import '../../../data/models/clue.dart';
 import '../../../data/models/hunt.dart';
@@ -256,9 +257,21 @@ class HuntProvider with ChangeNotifier {
     await saveChanges();
   }
   
-  Future<Hunt> createNewHunt(String name) async {
+  Future<Hunt> createNewHunt(
+    String name, {
+    required String archetype,
+    required String ageGroup,
+  }) async {
+    final aiSystemPrompt = AiPromptLibrary.generateSystemPrompt(
+      archetype: archetype,
+      ageGroup: ageGroup,
+    );
+
     final newHunt = Hunt(
       name: name,
+      archetype: archetype,
+      ageGroup: ageGroup,
+      aiSystemPrompt: aiSystemPrompt,
       clues: {
         'STARTX': Clue(
           code: 'STARTX',

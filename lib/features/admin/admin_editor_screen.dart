@@ -125,7 +125,10 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   Future<void> _handleGenerateAiImage(ClueEditorModel model) async {
     final imagePath = await showDialog<String>(
       context: context,
-      builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+      builder: (_) => AiImageGeneratorDialog(
+        aiService: _aiService,
+        systemPrompt: widget.hunt.aiSystemPrompt, // Pass the system prompt
+      ),
     );
     if (imagePath != null && mounted) {
       final newPath = 'file://$imagePath';
@@ -205,7 +208,10 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   Future<void> _handleGenerateAiBackground(ClueEditorModel model) async {
     final imagePath = await showDialog<String>(
       context: context,
-      builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+      builder: (_) => AiImageGeneratorDialog(
+        aiService: _aiService,
+        systemPrompt: widget.hunt.aiSystemPrompt, // Pass the system prompt
+      ),
     );
     if (imagePath != null && mounted) {
       final newPath = 'file://$imagePath';
