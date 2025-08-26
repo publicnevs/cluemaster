@@ -56,10 +56,11 @@ class AiService {
     final url = Uri.parse('https://api.openai.com/v1/images/generations');
 
     final requestBody = jsonEncode({
-      "model": "dall-e-2",
+      "model": "dall-e-3",
       "prompt": fullPrompt,
       "n": 1,
       "size": "1024x1024",
+      "quality": "hd", // Added quality parameter
       "response_format": "b64_json"
     });
 
