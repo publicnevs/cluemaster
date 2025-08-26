@@ -1,0 +1,56 @@
+<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7"
+    refX="0" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" />
+    </marker>
+  </defs>
+
+  <style>
+    .rose-bg {
+      fill: #f9f9f9;
+      stroke: #ccc;
+    }
+    .pointer-main {
+      fill: #333;
+      stroke: #000;
+    }
+    .pointer-secondary {
+      fill: #666;
+      stroke: #333;
+    }
+    .label {
+      font-family: sans-serif;
+      font-size: 16px;
+      font-weight: bold;
+      fill: #000;
+      text-anchor: middle;
+    }
+  </style>
+
+  <circle cx="100" cy="100" r="95" class="rose-bg"/>
+
+  <!-- Main Pointers (N, E, S, W) -->
+  <g class="pointer-main">
+    <polygon points="100,10 115,100 100,30 85,100" />
+    <polygon points="190,100 100,115 170,100 100,85" />
+    <polygon points="100,190 85,100 100,170 115,100" />
+    <polygon points="10,100 100,85 30,100 100,115" />
+  </g>
+
+  <!-- Secondary Pointers (NE, SE, SW, NW) -->
+  <g class="pointer-secondary" transform="rotate(45 100 100)">
+    <polygon points="100,25 110,100 100,45 90,100" />
+    <polygon points="175,100 100,110 155,100 100,90" />
+    <polygon points="100,175 90,100 100,155 110,100" />
+    <polygon points="25,100 100,90 45,100 100,110" />
+  </g>
+
+  <!-- Labels -->
+  <g class="label">
+    <text x="100" y="28">N</text>
+    <text x="182" y="105">E</text>
+    <text x="100" y="182">S</text>
+    <text x="18" y="105">W</text>
+  </g>
+</svg>

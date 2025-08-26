@@ -117,28 +117,21 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
 
   void _addListeners() {
     _questionController.addListener(() =>
-        _updateModelWithDebounce({'question': _questionController.text}));
+        widget.model.updateRiddleData({'question': _questionController.text}));
     _answerController.addListener(
-        () => _updateModelWithDebounce({'answer': _answerController.text}));
+        () => widget.model.updateRiddleData({'answer': _answerController.text}));
     _hint1Controller.addListener(
-        () => _updateModelWithDebounce({'hint1': _hint1Controller.text}));
+        () => widget.model.updateRiddleData({'hint1': _hint1Controller.text}));
     _hint2Controller.addListener(
-        () => _updateModelWithDebounce({'hint2': _hint2Controller.text}));
+        () => widget.model.updateRiddleData({'hint2': _hint2Controller.text}));
     _rewardTextController.addListener(() =>
-        _updateModelWithDebounce({'rewardText': _rewardTextController.text}));
-    _latitudeController.addListener(() => _updateModelWithDebounce(
+        widget.model.updateRiddleData({'rewardText': _rewardTextController.text}));
+    _latitudeController.addListener(() => widget.model.updateRiddleData(
         {'latitude': double.tryParse(_latitudeController.text)}));
-    _longitudeController.addListener(() => _updateModelWithDebounce(
+    _longitudeController.addListener(() => widget.model.updateRiddleData(
         {'longitude': double.tryParse(_longitudeController.text)}));
-    _radiusController.addListener(() => _updateModelWithDebounce(
+    _radiusController.addListener(() => widget.model.updateRiddleData(
         {'radius': double.tryParse(_radiusController.text)}));
-  }
-
-  void _updateModelWithDebounce(Map<String, dynamic> data) {
-    if (_debounce?.isActive ?? false) _debounce!.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), () {
-      widget.model.updateRiddleData(data);
-    });
   }
 
   @override

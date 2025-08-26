@@ -10,6 +10,7 @@ import 'package:flutter_compass/flutter_compass.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:clue_master/data/models/clue.dart';
 import 'package:vibration/vibration.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class GpsNavigationScreen extends StatefulWidget {
   final Clue clue;
@@ -315,11 +316,10 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
             children: [
               Transform.rotate(
                 angle: ((_heading ?? 0) * (pi / 180) * -1),
-                child: Image.asset(
-                  'assets/images/compass_rose.png',
+                child: SvgPicture.asset(
+                  'assets/images/compass_rose.svg',
                   width: 300,
                   height: 300,
-                  color: Colors.white.withOpacity(0.5),
                 ),
               ),
               // KORREKTUR: Pfeil ist jetzt ein Icon, das garantiert sichtbar ist
