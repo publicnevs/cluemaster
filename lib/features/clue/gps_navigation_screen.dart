@@ -25,7 +25,7 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
   StreamSubscription<Position>? _positionStream;
   StreamSubscription<CompassEvent>? _compassStream;
 
-  // KORREKTUR: Timer und Flags für automatisches Freischalten
+  // Timer und Flags für automatisches Freischalten
   Timer? _arrivalTimer;
   bool _isCompleting = false;
 
@@ -47,13 +47,12 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
   void dispose() {
     _positionStream?.cancel();
     _compassStream?.cancel();
-    _arrivalTimer?.cancel(); // KORREKTUR: Timer aufräumen
+    _arrivalTimer?.cancel();
     _soundService.dispose();
     super.dispose();
   }
 
   Future<void> _initializeAndStartListeners() async {
-    // ... (Diese Methode bleibt unverändert)
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -140,7 +139,7 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
           _bearing = newBearing;
           _isNearby = newDistance <= (widget.clue.radius ?? 15);
 
-          // KORREKTUR: Logik für automatisches Freischalten
+          // Logik für automatisches Freischalten
           if (_isNearby && !_isCompleting) {
             _startArrivalTimer();
           } else if (!_isNearby) {
@@ -158,7 +157,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
     });
   }
 
-  // KORREKTUR: Neue Methoden für den Ankunfts-Timer
   void _startArrivalTimer() {
     if (_arrivalTimer?.isActive ?? false) return; // Verhindert mehrere Timer
 
@@ -228,7 +226,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
     }
 
     if (_errorMessage != null) {
-      // ... (Error-Anzeige bleibt unverändert)
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(32.0),
@@ -254,7 +251,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
       );
     }
 
-    // KORREKTUR: Komplett neues, stabiles Layout mit Stack
     return Stack(
       children: <Widget>[
         // Oberer Bereich für Distanzanzeige
@@ -322,7 +318,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
                   height: 300,
                 ),
               ),
-              // KORREKTUR: Pfeil ist jetzt ein Icon, das garantiert sichtbar ist
               Transform.rotate(
                 angle: (((_bearing ?? 0) - (_heading ?? 0)) * (pi / 180)),
                 child: Icon(
@@ -337,7 +332,29 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
             ],
           ),
         ),
-        // KORREKTUR: Unterer Button wurde komplett entfernt
+        
+        // Unterer Bereich für Ankunfts-Bestätigung
+        if (_isCompleting)
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 40.0),
+              child: Card(
+                color: Colors.green.withOpacity(0.8),
+                child: const Padding(
+                  padding: EdgeInsets.all(16.0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(color: Colors.white),
+                      SizedBox(width: 16),
+                      Text("Ankunft wird bestätigt...", style: TextStyle(color: Colors.white, fontSize: 16)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
