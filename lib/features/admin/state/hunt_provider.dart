@@ -324,6 +324,30 @@ class HuntProvider with ChangeNotifier {
 
   // --- Saving ---
 
+  /// Updates the hunt's items and starting item IDs and saves changes.
+  Future<void> updateHuntItems(Map<String, Item> newItems, List<String> newStartingItemIds) async {
+    _hunt = Hunt(
+      name: _hunt.name,
+      clues: _hunt.clues,
+      briefingText: _hunt.briefingText,
+      briefingImageUrl: _hunt.briefingImageUrl,
+      targetTimeInMinutes: _hunt.targetTimeInMinutes,
+      items: newItems, // Updated items
+      startingItemIds: newStartingItemIds, // Updated starting item IDs
+      geofenceTriggers: _hunt.geofenceTriggers,
+      clueOrder: _hunt.clueOrder,
+      primaryColorHex: _hunt.primaryColorHex,
+      fontFamily: _hunt.fontFamily,
+      allowRiddleSkips: _hunt.allowRiddleSkips,
+      showDashboard: _hunt.showDashboard,
+      archetype: _hunt.archetype,
+      ageGroup: _hunt.ageGroup,
+      aiSystemPrompt: _hunt.aiSystemPrompt,
+      selectedModifiers: _hunt.selectedModifiers,
+    );
+    await saveChanges();
+  }
+
   void importItemsToHunt(List<Item> itemsToCopy) {
     for (var item in itemsToCopy) {
       // Erstelle eine tiefe Kopie

@@ -7,6 +7,8 @@ import '../admin_item_editor_screen.dart';
 import 'package:clue_master/features/admin/items/import_item_dialog.dart';
 import 'package:clue_master/features/shared/widgets/flashlight_widget.dart';
 import 'package:clue_master/features/shared/widgets/caesar_cipher_widget.dart';
+import 'package:provider/provider.dart'; // Added this import
+import '../state/hunt_provider.dart'; // Added this import
 
 class AdminItemManagerScreen extends StatefulWidget {
   final Hunt hunt;
@@ -18,10 +20,11 @@ class AdminItemManagerScreen extends StatefulWidget {
 }
 
 class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
-  final _huntRepository = HuntRepository();
+  // Removed final _huntRepository = HuntRepository();
   late Map<String, Item> _huntItems;
   
   late Set<String> _selectedStartingItemIds;
+  late HuntProvider _huntProvider; // New: HuntProvider instance
 
   @override
   void initState() {
@@ -36,36 +39,15 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
     }
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _huntProvider = Provider.of<HuntProvider>(context, listen: false); // Initialize HuntProvider
+  }
+
   
 
-  Future<void> _saveChanges() async {
-    final allHunts = await _huntRepository.loadHunts();
-    final index = allHunts.indexWhere((h) => h.name == widget.hunt.name);
-    if (index != -1) {
-      final originalHunt = allHunts[index];
-      final updatedHunt = Hunt(
-        name: originalHunt.name,
-        clues: originalHunt.clues,
-        briefingText: originalHunt.briefingText,
-        briefingImageUrl: originalHunt.briefingImageUrl,
-        targetTimeInMinutes: originalHunt.targetTimeInMinutes,
-        items: _huntItems,
-        startingItemIds: _selectedStartingItemIds.toList(),
-        geofenceTriggers: originalHunt.geofenceTriggers,
-        clueOrder: originalHunt.clueOrder,
-        primaryColorHex: originalHunt.primaryColorHex,
-        fontFamily: originalHunt.fontFamily,
-        allowRiddleSkips: originalHunt.allowRiddleSkips,
-      );
-      allHunts[index] = updatedHunt;
-      await _huntRepository.saveHunts(allHunts);
-    }
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Änderungen gespeichert.'), duration: Duration(seconds: 1)),
-      );
-    }
-  }
+  
 
   Future<void> _openItemEditor({Item? existingItem}) async {
     await Navigator.push(
@@ -81,7 +63,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
               }
               _huntItems[newItem.id] = newItem;
             });
-            _saveChanges();
+            _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList()); // Use HuntProvider
           },
         ),
       ),
@@ -137,7 +119,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                       _selectedStartingItemIds.remove(item.id);
                     }
                   });
-                  _saveChanges();
+                  _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList()); // Use HuntProvider
                 },
               ),
             );
@@ -224,7 +206,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                           _selectedStartingItemIds.remove(item.id);
                         }
                       });
-                      _saveChanges();
+                      _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList()); // Use HuntProvider
                     },
                   ),
                   IconButton(
@@ -260,7 +242,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                           _huntItems.remove(item.id);
                           _selectedStartingItemIds.remove(item.id); // Ensure it's removed from starting items too
                         });
-                        _saveChanges();
+                        _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList()); // Use HuntProvider
                       }
                     },
                   ),
@@ -304,7 +286,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                           _huntItems[item.id] = item;
                         }
                       });
-                      _saveChanges();
+                      _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList()); // Use HuntProvider
                     }
                   },
                 ),
