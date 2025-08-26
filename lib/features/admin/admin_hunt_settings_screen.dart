@@ -128,6 +128,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
           _selectedAgeGroup, // Pass new age group
           _aiSystemPromptController.text, // Pass new AI system prompt
           _selectedModifiersController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(), // Parse and pass new modifiers
+          _selectedAiLanguage, // Pass new AI language
         );
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -416,14 +417,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               title: const Text('Dashboard in der Übersicht anzeigen'),
               value: hunt.showDashboard,
               onChanged: (bool value) {
-                huntProvider.updateShowDashboard(
-                  value,
-                  hunt.archetype, // Pass existing archetype
-                  hunt.ageGroup, // Pass existing ageGroup
-                  hunt.aiSystemPrompt, // Pass existing aiSystemPrompt
-                  hunt.selectedModifiers, // Pass existing selectedModifiers
-                  hunt.aiLanguage, // Pass existing aiLanguage
-                );
+                huntProvider.updateShowDashboard(value);
               },
             ),
             const SizedBox(height: 32),
