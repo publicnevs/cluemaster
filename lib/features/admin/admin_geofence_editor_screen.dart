@@ -11,6 +11,7 @@ import 'package:flutter_sound/flutter_sound.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:clue_master/core/services/ai_service.dart';
+import 'package:clue_master/core/services/ai_prompt_library.dart'; // Added for AI prompt library
 import 'package:clue_master/features/admin/services/editor_media_service.dart';
 import 'package:clue_master/features/admin/widgets/ai_image_generator_dialog.dart';
 import '../../data/models/hunt.dart';
