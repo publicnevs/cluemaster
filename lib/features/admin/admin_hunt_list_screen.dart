@@ -11,6 +11,8 @@ import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
 import 'admin_mission_control_screen.dart';
 
+import 'package:clue_master/features/dashboard/dashboard_screen.dart';
+
 import 'admin_ai_generator_screen.dart';
 import 'state/hunt_provider.dart';
 
@@ -233,7 +235,16 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
             maxLines: 1,
           ),
           actions: [
-            
+            IconButton(
+              icon: const Icon(Icons.dashboard),
+              tooltip: 'Dashboard',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const DashboardScreen()),
+                );
+              },
+            ),
             IconButton(
               icon: const Icon(Icons.lock_outline),
               tooltip: 'Passwort ändern',

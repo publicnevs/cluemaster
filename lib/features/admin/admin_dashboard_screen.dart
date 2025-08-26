@@ -10,6 +10,7 @@ import 'state/hunt_provider.dart';
 import 'package:clue_master/features/admin/items/admin_item_manager_screen.dart';
 import 'stations_tab_view.dart';
 import 'admin_geofence_list_screen.dart';
+import 'package:clue_master/features/dashboard/dashboard_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final Hunt hunt;
@@ -57,6 +58,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                 ),
               ],
             ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.dashboard),
+                tooltip: 'Dashboard',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const DashboardScreen()),
+                  );
+                },
+              ),
+            ],
             bottom: TabBar(
               controller: _tabController,
               tabs: const [
