@@ -91,21 +91,27 @@ class AiPromptLibrary {
   };
 
   /// =======================================================================
-  /// 3. FINALE STRUKTUR-ANWEISUNG (IMMER GLEICH)
-  /// Stellt sicher, dass die KI immer das korrekte Format liefert.
-  /// =======================================================================
-  /// =======================================================================
   /// 3. SPRACH-MODIFIKATOREN
   /// Fügt spezifische sprachliche oder thematische Anpassungen hinzu.
   /// =======================================================================
   static const Map<String, String> languageModifiers = {
-    'Humorvoll': """
-      **Zusatzanweisung für den Stil:** Füge eine Prise trockenen, britischen Humor hinzu. Die Charaktere dürfen sarkastische Kommentare machen.
+    'humorvoll': """
+      **Zusatzanweisung für den Stil:** Füge eine Prise trockenen, subtilen Humor hinzu. Die Charaktere dürfen sarkastische Kommentare machen.
     """,
-    'Berlin-Setting': """
-      **Zusatzanweisung für das Setting:** Integriere spezifische Orte in Berlin (z.B. Glienicker Brücke, Checkpoint Charlie) in die Beschreibungen und Rätsel.
+    'ernst': """
+      **Zusatzanweisung für den Stil:** Die Tonalität ist ernst und sachlich. Vermeide jeglichen Humor oder lockere Sprache.
+    """,
+    'düster': """
+      **Zusatzanweisung für den Stil:** Die Tonalität ist düster, unheimlich und beklemmend. Beschreibe Schatten, Kälte und ein Gefühl der Isolation.
+    """,
+    'spannend': """
+      **Zusatzanweisung für den Stil:** Erzeuge eine durchgehende Spannung. Verwende kurze, prägnante Sätze und Cliffhanger. Betone Dringlichkeit und Gefahr.
     """,
   };
+
+  // Default values for "abenteuerlich" flavor if no archetype/ageGroup is selected
+  static const String defaultArchetype = 'Familienabenteuer';
+  static const String defaultAgeGroup = 'Erwachsene';
 
   /// =======================================================================
   /// 4. FINALE STRUKTUR-ANWEISUNG (IMMER GLEICH)
@@ -162,6 +168,47 @@ class AiPromptLibrary {
 
     promptBuffer.writeln(); // Add a newline for separation
     promptBuffer.writeln(structurePrompt);
+
+    return promptBuffer.toString();
+  }
+
+  /// =======================================================================
+  /// 6. GENERATOR-FUNKTION FÜR BRIEFING-TEXTE
+  /// Baut den System-Prompt für die Generierung von Briefing-Texten zusammen.
+  /// =======================================================================
+  static String? generateBriefingSystemPrompt({
+    required String archetype,
+    required String ageGroup,
+    List<String>? selectedModifiers,
+  }) {
+    final base = archetypePrompts[archetype];
+    final ageModifier = ageGroupPrompts[ageGroup];
+
+    if (base == null || ageModifier == null) {
+      // Fallback, falls eine ungültige Auswahl getroffen wird
+      return null;
+    }
+
+    final StringBuffer promptBuffer = StringBuffer();
+    promptBuffer.writeln(base);
+    promptBuffer.writeln(); // Add a newline for separation
+    promptBuffer.writeln(ageModifier);
+
+    if (selectedModifiers != null && selectedModifiers.isNotEmpty) {
+      for (final modifierKey in selectedModifiers) {
+        final langModifier = languageModifiers[modifierKey];
+        if (langModifier != null) {
+          promptBuffer.writeln(); // Add a newline for separation
+          promptBuffer.writeln(langModifier);
+        }
+      }
+    }
+
+    // Specific instructions for briefing text
+    promptBuffer.writeln(); // Add a newline for separation
+    promptBuffer.writeln('Deine Aufgabe ist es, eine kurze, atmosphärische Story-Einleitung für eine Mission zu generieren.');
+    promptBuffer.writeln('Der Text sollte rein deskriptiv sein, keine Fragen oder Rätsel enthalten und nicht länger als 5-7 Sätze sein.');
+    promptBuffer.writeln('Antworte IMMER NUR mit dem generierten Text, ohne jegliche zusätzliche Erklärungen oder JSON-Formatierung.');
 
     return promptBuffer.toString();
   }

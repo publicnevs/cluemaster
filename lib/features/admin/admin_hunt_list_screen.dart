@@ -189,15 +189,17 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
       print('[_navigateToNewHunt] - createNewHunt returned: ${newHunt.name}');
       if (mounted) {
         print('[_navigateToNewHunt] - Navigating to Dashboard with new provider');
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ChangeNotifierProvider.value(
-              value: newHuntProvider,
-              child: AdminDashboardScreen(hunt: newHunt),
+        WidgetsBinding.instance.addPostFrameCallback((_) { // Defer navigation
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ChangeNotifierProvider.value(
+                value: newHuntProvider,
+                child: AdminDashboardScreen(hunt: newHunt),
+              ),
             ),
-          ),
-        ).then((_) => _loadHunts());
+          ).then((_) => _loadHunts());
+        });
       } else {
         print('[_navigateToNewHunt] - Widget not mounted, cannot navigate');
       }

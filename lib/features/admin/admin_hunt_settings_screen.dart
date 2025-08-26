@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/ai_service.dart';
+import '../../core/services/ai_prompt_library.dart'; // Added this line
 import 'state/hunt_provider.dart';
 import 'services/editor_media_service.dart';
 import 'widgets/ai_image_generator_dialog.dart';
@@ -108,15 +109,87 @@ class AdminHuntSettingsScreen extends StatelessWidget {
             Text('Missions-Briefing',
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
-            TextFormField(
-              controller: briefingTextController,
-              decoration: const InputDecoration(
-                labelText: 'Story-Einleitung',
-                hintText: 'Agent 00Sven, Ihre Mission...',
-                alignLabelWithHint: true,
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 6,
+            Row( // Wrap in Row to add AI button
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: briefingTextController,
+                    decoration: const InputDecoration(
+                      labelText: 'Story-Einleitung',
+                      hintText: 'Agent 00Sven, Ihre Mission...',
+                      alignLabelWithHint: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 6,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // AI Button
+                Builder( // Use Builder to get a new context for ScaffoldMessenger
+                  builder: (innerContext) {
+                    return IconButton(
+                      icon: const Icon(Icons.auto_awesome),
+                      tooltip: 'KI-Text generieren',
+                      onPressed: () async {
+                        // Show loading indicator
+                        ScaffoldMessenger.of(innerContext).showSnackBar(
+                          const SnackBar(
+                            content: Row(
+                              children: [
+                                CircularProgressIndicator(),
+                                SizedBox(width: 16),
+                                Text('KI generiert Text...'),
+                              ],
+                            ),
+                            duration: Duration(days: 1), // Show indefinitely
+                          ),
+                        );
+
+                        try {
+                          final currentBriefingText = briefingTextController.text;
+                          final effectiveArchetype = hunt.archetype ?? AiPromptLibrary.defaultArchetype;
+                          final effectiveAgeGroup = hunt.ageGroup ?? AiPromptLibrary.defaultAgeGroup;
+                          final effectiveModifiers = hunt.selectedModifiers ?? [];
+
+                          final systemPrompt = AiPromptLibrary.generateBriefingSystemPrompt( // Use new method
+                            archetype: effectiveArchetype,
+                            ageGroup: effectiveAgeGroup,
+                            selectedModifiers: effectiveModifiers,
+                          );
+
+                          final generatedText = await aiService.generateMissionWithAi(
+                            currentBriefingText.isEmpty ? "Generiere eine kurze Story-Einleitung für eine Mission." : "Generiere eine kurze Story-Einleitung für eine Mission basierend auf: $currentBriefingText", // Refined user prompt
+                            systemPrompt: systemPrompt,
+                          );
+
+                          if (generatedText != null && generatedText.isNotEmpty) {
+                            briefingTextController.text = generatedText;
+                            // Save changes after AI generation
+                            await huntProvider.updateHuntSettings(
+                              nameController.text,
+                              briefingTextController.text,
+                              briefingImagePathNotifier.value,
+                              int.tryParse(targetTimeController.text) ?? 0,
+                              hunt.allowRiddleSkips,
+                              hunt.showDashboard,
+                            );
+                          }
+                        } catch (e) {
+                          ScaffoldMessenger.of(innerContext).showSnackBar(
+                            SnackBar(
+                              content: Text('Fehler bei KI-Generierung: ${e.toString()}'),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        } finally {
+                          ScaffoldMessenger.of(innerContext).hideCurrentSnackBar(); // Hide loading indicator
+                        }
+                      },
+                    );
+                  },
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             ValueListenableBuilder<String?>(
@@ -204,6 +277,12 @@ class AdminHuntSettingsScreen extends StatelessWidget {
                 return null;
               },
             ),
+            const SizedBox(height: 16),
+            // Display Archetype, Age Group, Modifiers
+            Text('Archetyp: ${hunt.archetype ?? 'Nicht ausgewählt'}', style: Theme.of(context).textTheme.bodyMedium),
+            Text('Altersgruppe: ${hunt.ageGroup ?? 'Nicht ausgewählt'}', style: Theme.of(context).textTheme.bodyMedium),
+            if (hunt.selectedModifiers != null && hunt.selectedModifiers!.isNotEmpty)
+              Text('Modifikatoren: ${hunt.selectedModifiers!.join(', ')}', style: Theme.of(context).textTheme.bodyMedium),
             const SizedBox(height: 16),
             SwitchListTile(
               title: const Text('Dashboard in der Übersicht anzeigen'),
