@@ -54,19 +54,24 @@ class ClueEditorModel extends ChangeNotifier {
   void updateRiddleData(Map<String, dynamic> riddleData) {
     final json = _clue.toJson();
 
-    // 1. Mische die neuen Daten in die bestehende JSON-Struktur.
-    // An dieser Stelle könnte json['pathSteps'] eine List<PathStep> sein, was den Fehler verursacht.
-    json.addAll(riddleData);
+    // Pre-process riddleData to ensure pathSteps are in the correct format (List<Map<String, dynamic>>)
+    if (riddleData.containsKey('pathSteps') && riddleData['pathSteps'] is List) {
+      final List<dynamic> incomingPathSteps = riddleData['pathSteps'];
+      if (incomingPathSteps.isNotEmpty && incomingPathSteps.first is PathStep) {
+        riddleData['pathSteps'] = incomingPathSteps.map((step) => (step as PathStep).toJson()).toList();
+      }
+    }
 
-    // 2. KORREKTUR: Prüfe explizit den Typ von pathSteps und konvertiere ihn bei Bedarf.
-    // Diese Prüfung fängt den Problemfall sicher ab.
+    // Now merge the pre-processed riddleData into the existing JSON structure.
+    json.addAll(riddleData);
+    
+    // The subsequent check for pathStepsValue is still good as a safeguard,
+    // but the primary conversion should happen before the addAll.
     final pathStepsValue = json['pathSteps'];
     if (pathStepsValue is List && pathStepsValue.isNotEmpty && pathStepsValue.first is PathStep) {
-        // Es ist eine Liste von Objekten, also wandeln wir sie in eine Liste von Maps um.
         json['pathSteps'] = pathStepsValue.map((step) => (step as PathStep).toJson()).toList();
     }
     
-    // 3. Erstelle das neue Clue-Objekt aus der jetzt garantiert korrekten JSON.
     _clue = Clue.fromJson(_clue.code, json);
     notifyListeners();
   }
