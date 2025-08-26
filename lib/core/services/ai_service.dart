@@ -8,6 +8,10 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
+// NEUE IMPORTE
+import 'package:image_gallery_saver/image_gallery_saver.dart'; 
+import 'package:permission_handler/permission_handler.dart';
+
 import 'api_keys.dart';
 //
 /// Service for handling interactions with AI APIs (Gemini, DALL-E).
@@ -80,12 +84,28 @@ class AiService {
         final imageBase64 = responseBody['data'][0]['b64_json'];
         final imageBytes = base64Decode(imageBase64);
         
+        // Schritt 1: Bild temporär für die App speichern (wie bisher)
         final dir = await getApplicationDocumentsDirectory();
         final fileName = 'ki-bild-${_uuid.v4()}.png';
         final imageFile = File('${dir.path}/$fileName');
         await imageFile.writeAsBytes(imageBytes);
         
-        debugPrint("🖼️ DALL-E 2-Bild erfolgreich gespeichert unter: ${imageFile.path}");
+        debugPrint("🖼️ Bild erfolgreich im App-Verzeichnis gespeichert: ${imageFile.path}");
+
+        // Schritt 2 (NEU): Eine Kopie in der Handy-Galerie speichern
+        final hasPermission = await _requestStoragePermission();
+        if (hasPermission) {
+          await ImageGallerySaver.saveImage(
+            imageBytes,
+            quality: 95,
+            name: fileName,
+          );
+          debugPrint("🖼️ Kopie des Bildes wurde in der Galerie gespeichert.");
+        } else {
+          debugPrint("⚠️ Keine Berechtigung zum Speichern in der Galerie.");
+        }
+        
+        // Schritt 3: Die lokale Datei an den Dialog zurückgeben, damit sie angezeigt werden kann
         return imageFile;
 
       } else {
@@ -95,5 +115,14 @@ class AiService {
       debugPrint("❌ Fehler bei der KI-Bildgenerierung: $e");
       rethrow;
     }
+  }
+  
+  /// Fragt die notwendige Berechtigung zum Speichern von Fotos an.
+  Future<bool> _requestStoragePermission() async {
+    var status = await Permission.photos.status;
+    if (!status.isGranted) {
+      status = await Permission.photos.request();
+    }
+    return status.isGranted;
   }
 }//
