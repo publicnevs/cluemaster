@@ -91,33 +91,27 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _buildStatusElement(
-                    icon: Icons.timer_outlined,
-                    text: displayTime,
-                    textColor: timeColor,
+                  SizedBox( // Fixed width for time element
+                    width: 120, // Adjust as needed
+                    child: _buildStatusElement(
+                      icon: Icons.timer_outlined,
+                      text: displayTime,
+                      textColor: timeColor,
+                      showGpsIndicator: isLocationTrackingActive, // New parameter
+                    ),
                   ),
-                  _buildGpsIndicator(isLocationTrackingActive),
-                  _buildStatusElement(
-                    icon: Icons.flag_outlined,
-                    text: '$viewedClues / $totalClues',
+                  SizedBox( // Fixed width for flag element
+                    width: 80, // Adjust as needed
+                    child: _buildStatusElement(
+                      icon: Icons.flag_outlined,
+                      text: '$viewedClues / $totalClues',
+                    ),
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _buildNotebookButton(context, soundService),
                       _buildInventoryButton(context, itemCount, soundService),
-                      // Add Dashboard Button
-                      IconButton(
-                        icon: const Icon(Icons.dashboard),
-                        tooltip: 'Dashboard',
-                        onPressed: () {
-                          soundService.playSound(SoundEffect.buttonClick);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => DashboardScreen()),
-                          );
-                        },
-                      ),
                       _buildMenuButton(context, soundService),
                     ],
                   ),
@@ -141,10 +135,21 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  Widget _buildStatusElement({required IconData icon, required String text, Color textColor = Colors.white}) {
+  Widget _buildStatusElement({required IconData icon, required String text, Color textColor = Colors.white, bool showGpsIndicator = false}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (showGpsIndicator) ...[ // New: Conditionally show GPS indicator
+          Tooltip(
+            message: 'Geofence-Ortung aktiv',
+            child: Icon(
+              Icons.satellite_alt_outlined,
+              color: Colors.greenAccent,
+              size: 16, // Adjusted size to match other icons
+            ),
+          ),
+          const SizedBox(width: 4), // Small space between GPS and clock icon
+        ],
         Icon(icon, color: Colors.white70, size: 16),
         const SizedBox(width: 6),
         Text(
@@ -163,6 +168,8 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     return IconButton(
       icon: const Icon(Icons.edit_note_outlined),
       tooltip: 'Notizbuch',
+      padding: EdgeInsets.zero, // Reduced padding
+      constraints: BoxConstraints.tightFor(width: 40, height: 40), // Fixed size
       onPressed: () {
         soundService.playSound(SoundEffect.buttonClick);
         Navigator.push(
@@ -189,6 +196,8 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       child: IconButton(
         icon: const Icon(Icons.backpack_outlined),
         tooltip: 'Inventar',
+        padding: EdgeInsets.zero, // Reduced padding
+        constraints: BoxConstraints.tightFor(width: 40, height: 40), // Fixed size
         onPressed: () {
           soundService.playSound(SoundEffect.buttonClick);
           Navigator.push(
@@ -207,7 +216,9 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
 
   Widget _buildMenuButton(BuildContext context, SoundService soundService) {
     return PopupMenuButton<String>(
-      icon: const Icon(Icons.menu),
+      icon: const Icon(Icons.menu, size: 20), // Reduced size to prevent overflow
+      padding: EdgeInsets.zero, // Reduced padding
+      constraints: BoxConstraints.tightFor(width: 40, height: 40), // Fixed size
       onSelected: (value) {
         soundService.playSound(SoundEffect.buttonClick);
         if (value == 'code_entry') {
@@ -243,6 +254,11 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               builder: (_) => AdminLoginScreen(targetHuntName: hunt.name),
             ),
           );
+        } else if (value == 'dashboard') { // New: Handle Dashboard selection
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => DashboardScreen()),
+          );
         }
       },
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
@@ -260,6 +276,14 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
             title: Text('Logbuch'),
           ),
         ),
+        if (hunt.showDashboard) // Conditional Dashboard button
+          const PopupMenuItem<String>(
+            value: 'dashboard',
+            child: ListTile(
+              leading: Icon(Icons.dashboard),
+              title: Text('Dashboard'),
+            ),
+          ),
         if (hunt.allowRiddleSkips && onSkipRiddle != null) ...[
           const PopupMenuDivider(),
           const PopupMenuItem<String>(

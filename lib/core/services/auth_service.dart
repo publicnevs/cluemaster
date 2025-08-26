@@ -23,7 +23,8 @@ class AuthService {
     if (_lastLoginTime == null) {
       return false;
     }
-    final bool isValid = DateTime.now().difference(_lastLoginTime!).inMinutes < 5;
+    // Check if the session is valid for 10 minutes
+    final bool isValid = DateTime.now().difference(_lastLoginTime!).inMinutes < 10;
     debugPrint("AuthService: Checking session. Valid: $isValid");
     return isValid;
   }

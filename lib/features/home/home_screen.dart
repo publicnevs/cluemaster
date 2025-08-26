@@ -87,6 +87,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       });
     } else if (_huntProgress.startTime == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Add starting items to collected items when a new game starts
+        if (_huntProgress.collectedItemIds.isEmpty) { // Only add if not already populated
+          _huntProgress.collectedItemIds.addAll(widget.hunt.startingItemIds);
+        }
         _processCode("STARTX");
       });
     } else {

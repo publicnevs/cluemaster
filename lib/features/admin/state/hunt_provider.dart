@@ -313,6 +313,7 @@ class HuntProvider with ChangeNotifier {
       ageGroup: ageGroup,
       aiSystemPrompt: aiSystemPrompt,
       selectedModifiers: selectedModifiers, // Store modifiers in Hunt object
+      targetTimeInMinutes: 15, // Set default target time to 15 minutes
       clues: clues,
       clueOrder: clueOrder,
     );
