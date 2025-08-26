@@ -105,9 +105,12 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     }
 
     Future<String?> generateAiImage() async {
-      final imagePath = await showDialog<String>(
-        context: context,
-        builder: (_) => AiImageGeneratorDialog(aiService: aiService),
+      final imagePath = await Navigator.push<String>( // Changed showDialog to Navigator.push
+        context,
+        MaterialPageRoute(
+          builder: (_) => AiImageGeneratorDialog(aiService: aiService),
+          fullscreenDialog: true, // Added fullscreenDialog
+        ),
       );
       if (imagePath != null) {
         return 'file://$imagePath';

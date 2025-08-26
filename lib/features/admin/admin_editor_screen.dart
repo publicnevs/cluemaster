@@ -227,11 +227,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   // NEUE, SAUBERE METHODE NUR FÜR HINTERGRUNDBILDER
   Future<void> _handleGenerateAiBackground(ClueEditorModel model) async {
-    final imagePath = await showDialog<String>(
-      context: context,
-      builder: (_) => AiImageGeneratorDialog(
-        aiService: _aiService,
-        systemPrompt: widget.hunt.aiSystemPrompt, // Pass the system prompt
+    final imagePath = await Navigator.push<String>( // Changed showDialog to Navigator.push
+      context,
+      MaterialPageRoute(
+        builder: (_) => AiImageGeneratorDialog(
+          aiService: _aiService,
+          systemPrompt: widget.hunt.aiSystemPrompt, // Pass the system prompt
+        ),
+        fullscreenDialog: true, // Added fullscreenDialog
       ),
     );
     if (imagePath != null && mounted) {

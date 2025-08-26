@@ -114,9 +114,12 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   }
 
   Future<void> _handleGenerateAiImage() async {
-    final imagePath = await showDialog<String>(
-      context: context,
-      builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+    final imagePath = await Navigator.push<String>( // Changed showDialog to Navigator.push
+      context,
+      MaterialPageRoute(
+        builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+        fullscreenDialog: true, // Added fullscreenDialog
+      ),
     );
     if (imagePath != null && mounted) {
       final newPath = 'file://$imagePath';

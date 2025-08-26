@@ -125,9 +125,12 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   }
 
   Future<void> _handleGenerateAiImageForItem() async {
-    final imagePath = await showDialog<String>(
-      context: context,
-      builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+    final imagePath = await Navigator.push<String>( // Changed showDialog to Navigator.push
+      context,
+      MaterialPageRoute(
+        builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+        fullscreenDialog: true, // Added fullscreenDialog
+      ),
     );
     if (imagePath != null && mounted) {
       final newPath = 'file://$imagePath';
