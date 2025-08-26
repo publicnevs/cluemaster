@@ -19,7 +19,13 @@ class PathDirectionScreen extends StatefulWidget {
 }
 
 class _PathDirectionScreenState extends State<PathDirectionScreen> {
-  // ... bestehende Variablen ...
+  final SoundService _soundService = SoundService();
+  StreamSubscription<Position>? _positionStream;
+  StreamSubscription<CompassEvent>? _compassStream;
+
+  int _currentStepIndex = 0;
+  Position? _stepStartPosition;
+
   double _distanceTraveled = 0;
   double? _heading = 0;
   bool _isLoading = true;
