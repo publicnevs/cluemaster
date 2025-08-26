@@ -130,13 +130,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
     if (imagePath != null && mounted) {
       final newPath = 'file://$imagePath';
-      // Prüfen, ob wir im Rätsel-Tab sind und einen Hintergrund setzen wollen
-      if (_tabController.index == 1 && (model.clue.riddleType == RiddleType.GPS || model.clue.riddleType == RiddleType.PATH_DIRECTION)) {
-        model.updateRiddleData({'backgroundImagePath': newPath});
-      } else {
-        // Ansonsten ist es der Haupt-Inhalt
-        model.updateContent(content: newPath);
-      }
+      // Aktualisiert jetzt immer das Haupt-Inhaltsbild
+      model.updateContent(content: newPath);
     }
   }
 
@@ -207,7 +202,18 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
 
-  
+  // NEUE, SAUBERE METHODE NUR FÜR HINTERGRUNDBILDER
+  Future<void> _handleGenerateAiBackground(ClueEditorModel model) async {
+    final imagePath = await showDialog<String>(
+      context: context,
+      builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+    );
+    if (imagePath != null && mounted) {
+      final newPath = 'file://$imagePath';
+      // Aktualisiert direkt und ohne Umwege das Hintergrundbild
+      model.updateRiddleData({'backgroundImagePath': newPath});
+    }
+  }
 
   void _updateHuntSettings(HuntProvider huntProvider) {
     huntProvider.updateHuntSettings(
@@ -394,7 +400,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                               onPickLocationOnMap: () => _pickLocationOnMap(editorModel),
                               onGetCurrentLocation: () => _handleGetCurrentLocation(editorModel),
                               onPickGpsBackgroundImage: () => _handlePickGpsBackgroundImage(editorModel),
-                              onGenerateAiImage: () => _handleGenerateAiImage(editorModel),
+                              onGenerateAiImage: () => _handleGenerateAiBackground(editorModel),
                               allowRiddleSkips: _allowRiddleSkips, // Pass the hunt-level setting
                               onAllowRiddleSkipsChanged: (value) { // Pass the onChanged callback
                                 setState(() {

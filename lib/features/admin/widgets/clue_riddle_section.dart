@@ -547,7 +547,7 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
                   ClipRRect(
                       borderRadius: BorderRadius.circular(8.0),
                       child: Image.file(
-                          File(widget.model.clue.backgroundImagePath!),
+                          File(Uri.parse(widget.model.clue.backgroundImagePath!).toFilePath()),
                           height: 150,
                           width: double.infinity,
                           fit: BoxFit.cover)),
