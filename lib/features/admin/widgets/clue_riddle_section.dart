@@ -285,7 +285,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
               const Divider(height: 40, thickness: 1),
             ],
           ),
-        _buildSectionHeader(context, 'Belohnung bei Rätsel-Lösung'),
+        _buildSectionHeader(context, 'Belohnung'),
         _buildItemDropdown(
           label: 'Belohnungs-Item',
           hint: 'Item nach Rätsel-Lösung',
@@ -297,17 +297,18 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
         TextFormField(
           controller: _rewardTextController,
           decoration: const InputDecoration(
-              labelText: 'Belohnungs-Text',
+              labelText: 'Belohnungstext',
               hintText: 'z.B. Gut gemacht, Agent!'),
-          maxLines: 3,
+          maxLines: 1,
         ),
         const Divider(height: 40, thickness: 1),
-        _buildSectionHeader(context, 'Einstellungen'),
+        _buildSectionHeader(context, 'Weiteres'),
         CheckboxListTile(
-          title: const Text('Rätsel dieser Mission überspringbar machen'),
-          subtitle: const Text('Diese Einstellung gilt für die gesamte Mission.'),
-          value: widget.allowRiddleSkips,
-          onChanged: widget.onAllowRiddleSkipsChanged,
+          title: const Text('Rätsel überspringbar?'),
+          value: widget.model.clue.allowRiddleSkip,
+          onChanged: (value) {
+            widget.model.updateRiddleData({'allowRiddleSkip': value ?? false});
+          },
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),

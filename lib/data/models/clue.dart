@@ -128,6 +128,7 @@ class Clue {
 
   // NEU: Speichert für jede Entscheidung, ob sie automatisch weiterleitet.
   final List<bool>? decisionAutoTriggers;
+  final bool allowRiddleSkip; // New property
 
   Clue({
     required this.code,
@@ -166,6 +167,7 @@ class Clue {
     this.pathSteps = const [],
     this.autostartMedia = false, // Default to false
     this.decisionAutoTriggers, // NEU im Konstruktor
+    this.allowRiddleSkip = false, // Default to false
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -233,6 +235,7 @@ class Clue {
               .toList()
           : [],
       autostartMedia: json['autostartMedia'] ?? false,
+      allowRiddleSkip: json['allowRiddleSkip'] ?? false,
     );
   }
 
@@ -273,6 +276,7 @@ class Clue {
       'itemInteractions': itemInteractions.map((i) => i.toJson()).toList(),
       'pathSteps': pathSteps.map((s) => s.toJson()).toList(),
       'autostartMedia': autostartMedia,
+      'allowRiddleSkip': allowRiddleSkip,
     };
   }
 }
