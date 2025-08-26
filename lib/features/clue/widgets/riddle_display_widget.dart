@@ -43,6 +43,7 @@ class RiddleDisplayWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    debugPrint('RiddleDisplayWidget: Clue RiddleType: ${clue.riddleType}');
     switch (clue.riddleType) {
       case RiddleType.PATH_DIRECTION:
         return _buildPathDirectionPrompt(context);
