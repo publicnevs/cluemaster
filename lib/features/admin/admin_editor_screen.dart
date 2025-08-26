@@ -45,9 +45,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   final _mediaService = EditorMediaService();
 
   late TabController _tabController;
-  late TextEditingController _nameController; // Declared here
+  late TextEditingController _nameController;
   Timer? _debounce;
-  bool _isInitialized = false;
 
   late TextEditingController _targetTimeController;
   late bool _allowRiddleSkips;
@@ -60,28 +59,28 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _mediaService.initializeRecorder();
+    _nameController = TextEditingController(); // Initialize here
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_isInitialized) {
-      final editorModel = Provider.of<ClueEditorModel>(context, listen: false);
-      _nameController = TextEditingController(text: editorModel.clue.name ?? ''); // Initialized here
-      _nameController.addListener(() {
-        if (_debounce?.isActive ?? false) _debounce!.cancel();
-        _debounce = Timer(const Duration(milliseconds: 750), () {
-          if (mounted && _nameController.text != editorModel.clue.name) {
-            editorModel.updateName(_nameController.text);
-          }
-        });
-      });
-
-      _targetTimeController = TextEditingController(
-          text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
-      _allowRiddleSkips = widget.hunt.allowRiddleSkips;
-      _isInitialized = true;
+    final editorModel = Provider.of<ClueEditorModel>(context, listen: false);
+    if (_nameController.text != (editorModel.clue.name ?? '')) {
+      _nameController.text = editorModel.clue.name ?? '';
     }
+    _nameController.addListener(() {
+      if (_debounce?.isActive ?? false) _debounce!.cancel();
+      _debounce = Timer(const Duration(milliseconds: 750), () {
+        if (mounted && _nameController.text != editorModel.clue.name) {
+          editorModel.updateName(_nameController.text);
+        }
+      });
+    });
+
+    _targetTimeController = TextEditingController(
+        text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
+    _allowRiddleSkips = widget.hunt.allowRiddleSkips;
   }
 
   @override
@@ -230,8 +229,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   Widget build(BuildContext context) {
     return Consumer<ClueEditorModel>(
       builder: (context, editorModel, child) {
-        final nameController = TextEditingController(text: editorModel.clue.name ?? '');
-
         final huntProvider = Provider.of<HuntProvider>(context, listen: false);
 
         // Combine default global items and hunt-specific items

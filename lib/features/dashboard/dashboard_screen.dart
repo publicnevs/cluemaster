@@ -165,8 +165,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   final result = await Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => ChangeNotifierProvider(
-                        create: (_) => ClueEditorModel()..initialize(clue),
+                      builder: (_) => MultiProvider(
+                        providers: [
+                          ChangeNotifierProvider(
+                            create: (_) => ClueEditorModel()..initialize(clue),
+                          ),
+                          ChangeNotifierProvider.value(
+                            value: huntProvider, // Use the existing huntProvider
+                          ),
+                        ],
                         child: AdminEditorScreen(
                           hunt: hunt,
                           codeToEdit: clue.code,
