@@ -31,10 +31,9 @@ class GeofenceTrigger {
   });
 
   factory GeofenceTrigger.fromJson(Map<String, dynamic> json) {
-    return GeofenceTrigger(
+  return GeofenceTrigger(
       id: json['id'],
-      latitude: json['latitude'],
-      // KORREKTUR: Hier stand fälschlicherweise 'latitude' statt 'longitude'
+      latitude: json['latitude'],    
       longitude: json['longitude'], 
       radius: json['radius'],
       message: json['message'],

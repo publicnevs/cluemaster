@@ -67,16 +67,21 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   void initState() {
     super.initState();
     _initializeControllers(widget.model.clue);
-    _initializePathStepData(widget.model.clue.pathSteps); // New initialization
+    _initializePathStepData(widget.model.clue.pathSteps);
+    widget.model.addListener(_onModelChanged);
   }
 
   @override
   void didUpdateWidget(covariant ClueRiddleSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Wenn sich das Clue-Objekt im Model ändert (z.B. durch Laden), aktualisiere die Controller.
+    if (widget.model != oldWidget.model) {
+      oldWidget.model.removeListener(_onModelChanged);
+      widget.model.addListener(_onModelChanged);
+    }
+    // Ensure controllers are updated if the clue object itself changes (e.g., on initial load or full clue replacement)
     if (widget.model.clue != oldWidget.model.clue) {
       _updateControllers(widget.model.clue);
-      _initializePathStepData(widget.model.clue.pathSteps); // Re-initialize path steps
+      _initializePathStepData(widget.model.clue.pathSteps);
     }
   }
 
@@ -195,6 +200,19 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
         {'radius': double.tryParse(_radiusController.text)}));
   }
 
+  void _onModelChanged() {
+    // Update controllers if the model's latitude/longitude changed
+    if (_latitudeController.text != (widget.model.clue.latitude?.toString() ?? '')) {
+      _latitudeController.text = widget.model.clue.latitude?.toString() ?? '';
+    }
+    if (_longitudeController.text != (widget.model.clue.longitude?.toString() ?? '')) {
+      _longitudeController.text = widget.model.clue.longitude?.toString() ?? '';
+    }
+    if (_radiusController.text != (widget.model.clue.radius?.toString() ?? '20')) {
+      _radiusController.text = widget.model.clue.radius?.toString() ?? '20';
+    }
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -209,6 +227,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     for (var data in _pathStepDataList) {
       data.dispose(); // Dispose controllers in _PathStepData
     }
+    widget.model.removeListener(_onModelChanged);
     super.dispose();
   }
 
