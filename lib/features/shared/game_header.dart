@@ -10,6 +10,7 @@ import '../clue/clue_list_screen.dart';
 import '../inventory/inventory_screen.dart';
 import 'notebook_screen.dart';
 import '../admin/admin_login_screen.dart';
+import '../dashboard/dashboard_screen.dart';
 
 class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   final Hunt hunt;
@@ -105,6 +106,18 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                     children: [
                       _buildNotebookButton(context, soundService),
                       _buildInventoryButton(context, itemCount, soundService),
+                      // Add Dashboard Button
+                      IconButton(
+                        icon: const Icon(Icons.dashboard),
+                        tooltip: 'Dashboard',
+                        onPressed: () {
+                          soundService.playSound(SoundEffect.buttonClick);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => DashboardScreen()),
+                          );
+                        },
+                      ),
                       _buildMenuButton(context, soundService),
                     ],
                   ),

@@ -150,9 +150,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           itemCount: clues.length,
           itemBuilder: (context, index) {
             final clue = clues[index];
+
+            // NEU: Logik zur Erstellung des Anzeigenamens
+            final displayName = (clue.name != null && clue.name!.isNotEmpty)
+                ? '${clue.name} (${clue.code})' // Zeigt "Name (CODE)" an
+                : clue.code;                  // Fallback: Zeigt nur den Code an
+
             return ListTile(
-              title: Text(clue.description ?? 'No description'),
-              subtitle: Text(clue.code),
+              title: Text(displayName), // <-- KORREKTUR
+              subtitle: Text(clue.description ?? 'Keine Beschreibung'), // <-- KORREKTUR
               trailing: IconButton(
                 icon: const Icon(Icons.edit),
                 onPressed: () async {
