@@ -67,6 +67,7 @@ class AdminHuntSettingsScreen extends StatelessWidget {
           briefingImagePathNotifier.value,
           int.tryParse(targetTimeController.text) ?? 0, // Parse to int, default to 0 if invalid
           hunt.allowRiddleSkips,
+          hunt.showDashboard,
         );
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -201,6 +202,14 @@ class AdminHuntSettingsScreen extends StatelessWidget {
                   return 'Bitte eine gültige Zahl eingeben.';
                 }
                 return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            SwitchListTile(
+              title: const Text('Dashboard in der Übersicht anzeigen'),
+              value: hunt.showDashboard,
+              onChanged: (bool value) {
+                huntProvider.updateShowDashboard(value);
               },
             ),
             const SizedBox(height: 32),

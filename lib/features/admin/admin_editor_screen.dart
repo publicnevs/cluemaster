@@ -208,6 +208,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       huntProvider.hunt.briefingImageUrl,
       int.tryParse(_targetTimeController.text),
       _allowRiddleSkips,
+      huntProvider.hunt.showDashboard,
     );
   }
 

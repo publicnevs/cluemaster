@@ -203,6 +203,7 @@ class HuntProvider with ChangeNotifier {
     String? briefingImagePath,
     int? newTargetTimeInMinutes,
     bool? newAllowRiddleSkips,
+    bool? newShowDashboard,
   ) async {
     _hunt = Hunt(
       name: newName,
@@ -214,11 +215,23 @@ class HuntProvider with ChangeNotifier {
       geofenceTriggers: _hunt.geofenceTriggers,
       clueOrder: _hunt.clueOrder,
       allowRiddleSkips: newAllowRiddleSkips ?? _hunt.allowRiddleSkips,
+      showDashboard: newShowDashboard ?? _hunt.showDashboard,
       primaryColorHex: _hunt.primaryColorHex,
       fontFamily: _hunt.fontFamily,
       targetTimeInMinutes: newTargetTimeInMinutes ?? _hunt.targetTimeInMinutes,
     );
     await saveChanges();
+  }
+
+  Future<void> updateShowDashboard(bool showDashboard) async {
+    await updateHuntSettings(
+      _hunt.name,
+      _hunt.briefingText,
+      _hunt.briefingImageUrl,
+      _hunt.targetTimeInMinutes,
+      _hunt.allowRiddleSkips,
+      showDashboard,
+    );
   }
 
   // --- NEU: Methode zum Aktualisieren der Geofences ---

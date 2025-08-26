@@ -14,6 +14,7 @@ import '../admin/admin_login_screen.dart';
 import 'briefing_screen.dart';
 import '../clue/statistics_screen.dart';
 import '../shared/about_screen.dart';
+import '../dashboard/dashboard_screen.dart';
 
 class HuntSelectionScreen extends StatefulWidget {
   const HuntSelectionScreen({super.key});
@@ -204,6 +205,17 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
             tooltip: 'Admin-Bereich',
             onPressed: _navigateToAdmin,
           ),
+          if (_hunts.any((hunt) => hunt.showDashboard))
+            IconButton(
+              icon: const Icon(Icons.dashboard),
+              tooltip: 'Dashboard',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => DashboardScreen()),
+                );
+              },
+            ),
         ],
       ),
       body: _isLoading

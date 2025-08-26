@@ -228,7 +228,6 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
         autoPlayMedia: _autoPlayMedia,
       );
       widget.onSave(trigger);
-      Navigator.pop(context);
     }
   }
 

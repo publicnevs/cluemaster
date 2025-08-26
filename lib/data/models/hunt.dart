@@ -79,6 +79,7 @@ class Hunt {
 
   // HINZUGEFÜGT: Die neue Einstellung für das Überspringen von Rätseln
   final bool allowRiddleSkips;
+  final bool showDashboard;
 
   Hunt({
     required this.name,
@@ -93,6 +94,7 @@ class Hunt {
     this.primaryColorHex,
     this.fontFamily,
     this.allowRiddleSkips = false,
+    this.showDashboard = false,
   })  : clues = clues ?? {},
         items = items ?? {},
         startingItemIds = startingItemIds ?? [],
@@ -133,6 +135,7 @@ class Hunt {
       fontFamily: json['fontFamily'],
       // HINZUGEFÜGT: Liest die Einstellung aus der JSON-Datei
       allowRiddleSkips: json['allowRiddleSkips'] ?? false,
+      showDashboard: json['showDashboard'] ?? false,
     );
   }
 
@@ -163,6 +166,7 @@ class Hunt {
       'fontFamily': fontFamily,
       // HINZUGEFÜGT: Schreibt die Einstellung in die JSON-Datei
       'allowRiddleSkips': allowRiddleSkips,
+      'showDashboard': showDashboard,
     };
   }
 }
