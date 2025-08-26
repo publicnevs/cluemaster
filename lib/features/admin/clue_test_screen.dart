@@ -36,7 +36,12 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
     //   startTime: DateTime.now(),
     //   collectedItemIds: widget.hunt.items.keys.toSet(),
     // );
-    _isSolved = widget.clue.solved;
+     @override
+void initState() {
+  super.initState();
+  // Die Zeile "_isSolved = widget.clue.solved;" wurde entfernt.
+  // _isSolved startet jetzt immer mit dem Standardwert 'false'.
+}
   }
 
   @override
