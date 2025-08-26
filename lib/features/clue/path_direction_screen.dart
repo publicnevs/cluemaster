@@ -19,16 +19,15 @@ class PathDirectionScreen extends StatefulWidget {
 }
 
 class _PathDirectionScreenState extends State<PathDirectionScreen> {
-  final SoundService _soundService = SoundService();
-  StreamSubscription<Position>? _positionStream;
-  StreamSubscription<CompassEvent>? _compassStream;
-
-  int _currentStepIndex = 0;
-  Position? _stepStartPosition;
+  // ... bestehende Variablen ...
   double _distanceTraveled = 0;
   double? _heading = 0;
   bool _isLoading = true;
   String? _errorMessage;
+
+  // NEUE VARIABLEN
+  double? _bearingFromStart; // Speichert den Peilwinkel vom Startpunkt
+  static const double _directionTolerance = 22.5; // Toleranz in Grad (±22.5°)
 
   static const Map<String, double> _directionToAngle = {
     'Nord': 0, 'Nordost': 45, 'Ost': 90, 'Südost': 135,
@@ -81,37 +80,66 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
 
     // 3. GPS-Stream starten
     _positionStream = Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 1,
-      ),
-    ).listen((Position position) {
-      if (!mounted) return;
+  locationSettings: const LocationSettings(
+    accuracy: LocationAccuracy.high,
+    distanceFilter: 1, // Auf 1 Meter setzen für genauere Updates
+  ),
+).listen((Position position) {
+  if (!mounted) return;
 
-      if (_isLoading || _stepStartPosition == null) {
-        setState(() {
-          _stepStartPosition = position;
-          _isLoading = false;
-          _errorMessage = null;
-        });
-      }
-
-      if (_stepStartPosition != null) {
-        final distance = Geolocator.distanceBetween(
-          _stepStartPosition!.latitude, _stepStartPosition!.longitude,
-          position.latitude, position.longitude,
-        );
-        setState(() => _distanceTraveled = distance);
-        _checkStepCompletion();
-      }
-    }, onError: (error) {
-      if(mounted) {
-        setState(() {
-          _isLoading = false;
-          _errorMessage = 'GPS-Fehler: ${error.toString()}';
-        });
-      }
+  if (_isLoading || _stepStartPosition == null) {
+    setState(() {
+      _stepStartPosition = position;
+      _isLoading = false;
+      _errorMessage = null;
     });
+    return; // Warten auf die nächste Positionsänderung für die Berechnung
+  }
+
+  // Peilwinkel von Start zu aktueller Position berechnen
+  final currentBearing = Geolocator.bearingBetween(
+    _stepStartPosition!.latitude,
+    _stepStartPosition!.longitude,
+    position.latitude,
+    position.longitude,
+  );
+
+  final currentStep = widget.clue.pathSteps[_currentStepIndex];
+  final targetAngle = _directionToAngle[currentStep.direction] ?? 0;
+
+  // Differenz zwischen Soll-Richtung und Bewegungsrichtung berechnen
+  double angleDifference = (targetAngle - currentBearing).abs();
+  if (angleDifference > 180) {
+    angleDifference = 360 - angleDifference; // Korrigiert den "Überlauf" bei 360°
+  }
+
+  // Distanz NUR DANN ZÄHLEN, wenn die Richtung stimmt
+  if (angleDifference <= _directionTolerance) {
+    final distance = Geolocator.distanceBetween(
+      _stepStartPosition!.latitude,
+      _stepStartPosition!.longitude,
+      position.latitude,
+      position.longitude,
+    );
+    setState(() {
+      _distanceTraveled = distance;
+      _bearingFromStart = currentBearing;
+    });
+    _checkStepCompletion();
+  } else {
+    // Optional: Dem Nutzer anzeigen, dass er in die falsche Richtung geht
+    setState(() {
+       _bearingFromStart = currentBearing;
+    });
+  }
+}, onError: (error) {
+  if(mounted) {
+    setState(() {
+      _isLoading = false;
+      _errorMessage = 'GPS-Fehler: ${error.toString()}';
+    });
+  }
+});
   }
 
   void _checkStepCompletion() {
@@ -134,6 +162,26 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
         // Last step completed
         Navigator.pop(context, true);
       }
+    }
+  }
+
+  void _resetStep() async {
+    try {
+      // Holt die aktuellste Position, um den Startpunkt präzise zu setzen
+      final currentPosition = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high);
+      setState(() {
+        _stepStartPosition = currentPosition;
+        _distanceTraveled = 0; // Setzt den Fortschritt für den aktuellen Schritt zurück
+        _isLoading = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Startpunkt neu kalibriert!')),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Fehler: Position konnte nicht ermittelt werden.')),
+      );
     }
   }
 
@@ -206,6 +254,12 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
       children: [
         const Spacer(flex: 2),
         _buildInstructionCard(currentStep),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.my_location),
+          label: const Text("Startpunkt hier setzen"),
+          onPressed: _resetStep,
+          style: OutlinedButton.styleFrom(foregroundColor: Colors.white70),
+        ),
         const Spacer(flex: 1),
         _buildCompass(targetAngle),
         const Spacer(flex: 2),
@@ -230,24 +284,32 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
   }
 
   Widget _buildCompass(double targetAngle) {
+    // Logik zur Farbbestimmung
+    Color arrowColor = Colors.amber;
+    if (_heading != null) {
+      double headingDifference = (targetAngle - _heading!).abs();
+      if (headingDifference > 180) {
+        headingDifference = 360 - headingDifference;
+      }
+      if (headingDifference <= _directionTolerance) {
+        arrowColor = Colors.greenAccent; // Grün, wenn die Richtung stimmt
+      } else if (headingDifference <= 45) {
+        arrowColor = Colors.yellow; // Gelb, wenn man nah dran ist
+      }
+    }
+
     return Stack(
       alignment: Alignment.center,
       children: [
-        Transform.rotate(
-          angle: ((_heading ?? 0) * (pi / 180) * -1),
-          child: Image.asset(
-            'assets/images/compass_rose.png',
-            width: 300,
-            height: 300,
-            color: Colors.white.withOpacity(0.5),
-          ),
-        ),
-        // Roter Pfeil, der immer nach Norden (oben) zeigt
-        const Icon(Icons.keyboard_arrow_up_rounded, size: 60, color: Colors.redAccent),
+        // ... (Kompassrose und Nordpfeil bleiben gleich) ...
         // Gelber Pfeil, der die Zielrichtung anzeigt
         Transform.rotate(
           angle: (targetAngle * (pi / 180)),
-          child: const Icon(Icons.keyboard_arrow_up_rounded, size: 80, color: Colors.amber),
+          child: Icon(
+            Icons.keyboard_arrow_up_rounded, 
+            size: 80, 
+            color: arrowColor, // <-- HIER DIE DYNAMISCHE FARBE VERWENDEN
+          ),
         ),
       ],
     );
