@@ -126,6 +126,18 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     }
   }
 
+  Future<void> _handleGenerateAiMessage() async {
+    final generatedMessage = await _aiService.generateMissionWithAi(
+      "Generate a concise, descriptive, riddle-free message (1-2 sentences) for a GEO trigger. Archetype: ${widget.hunt.archetype ?? 'Abenteuerlich'}, Age Group: ${widget.hunt.ageGroup ?? 'Alle'}, Modifiers: ${widget.hunt.selectedModifiers?.join(', ') ?? 'Keine'}. Default flavor: adventurous.",
+      systemPrompt: widget.hunt.aiSystemPrompt,
+    );
+    if (generatedMessage != null && mounted) {
+      setState(() {
+        _messageController.text = generatedMessage;
+      });
+    }
+  }
+
   Future<void> _toggleRecording() async {
     if (!_isRecorderInitialized) return;
 
@@ -278,6 +290,12 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
               maxLines: 4,
               validator: (v) =>
                   (v == null || v.isEmpty) ? 'Nachricht ist ein Pflichtfeld.' : null,
+            ),
+            const SizedBox(height: 8),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text('KI-Nachricht generieren'),
+              onPressed: _handleGenerateAiMessage,
             ),
             const SizedBox(height: 24),
             Text('Standort & Radius',

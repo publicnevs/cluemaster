@@ -13,6 +13,8 @@ class ClueContentSection extends StatelessWidget {
   final VoidCallback onToggleRecording;
   // NEU: Der fehlende Parameter
   final VoidCallback onGenerateAiImage;
+  final VoidCallback onGenerateAiText;
+  final VoidCallback onGenerateAiDescription;
 
   const ClueContentSection({
     super.key,
@@ -22,6 +24,8 @@ class ClueContentSection extends StatelessWidget {
     required this.onToggleRecording,
     // NEU: Im Konstruktor hinzugefügt
     required this.onGenerateAiImage,
+    required this.onGenerateAiText,
+    required this.onGenerateAiDescription,
   });
 
   @override
@@ -77,14 +81,27 @@ class ClueContentSection extends StatelessWidget {
           TextFormField(
             controller: contentController,
             decoration: const InputDecoration(labelText: 'Inhalt (Text)'),
-            maxLines: 3,
+            maxLines: 10, // Changed from 3 to 10
             validator: (v) => (v == null || v.trim().isEmpty) ? 'Inhalt erforderlich' : null,
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton.icon( // Added AI Text Button
+            icon: const Icon(Icons.auto_awesome),
+            label: const Text('KI-Text generieren'),
+            onPressed: onGenerateAiText,
           ),
           const SizedBox(height: 8),
           _buildTextEffectField(),
           TextFormField(
             controller: descriptionController,
             decoration: const InputDecoration(labelText: 'Beschreibung (optional)'),
+            maxLines: 4, // Changed from default to 4
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton.icon( // Added AI Description Button
+            icon: const Icon(Icons.auto_awesome),
+            label: const Text('KI-Beschreibung generieren'),
+            onPressed: onGenerateAiDescription,
           ),
         ] else ...[
           TextFormField(
@@ -135,6 +152,13 @@ class ClueContentSection extends StatelessWidget {
           TextFormField(
             controller: descriptionController,
             decoration: const InputDecoration(labelText: 'Beschreibung (optional)'),
+            maxLines: 4, // Changed from default to 4
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton.icon( // Added AI Description Button
+            icon: const Icon(Icons.auto_awesome),
+            label: const Text('KI-Beschreibung generieren'),
+            onPressed: onGenerateAiDescription,
           ),
         ]
       ],

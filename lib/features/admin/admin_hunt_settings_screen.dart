@@ -121,7 +121,7 @@ class AdminHuntSettingsScreen extends StatelessWidget {
                       alignLabelWithHint: true,
                       border: OutlineInputBorder(),
                     ),
-                    maxLines: 6,
+                    maxLines: 10,
                   ),
                 ),
                 const SizedBox(width: 8),

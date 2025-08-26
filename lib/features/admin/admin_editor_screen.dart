@@ -137,6 +137,26 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
 
+  Future<void> _handleGenerateAiText(ClueEditorModel model) async {
+    final generatedText = await _aiService.generateMissionWithAi(
+      "Generate a descriptive, riddle-free text (3-5 sentences) for a station. Archetype: ${widget.hunt.archetype ?? 'Abenteuerlich'}, Age Group: ${widget.hunt.ageGroup ?? 'Alle'}, Modifiers: ${widget.hunt.selectedModifiers?.join(', ') ?? 'Keine'}. Default flavor: adventurous.",
+      systemPrompt: widget.hunt.aiSystemPrompt,
+    );
+    if (generatedText != null && mounted) {
+      model.updateContent(content: generatedText);
+    }
+  }
+
+  Future<void> _handleGenerateAiDescription(ClueEditorModel model) async {
+    final generatedDescription = await _aiService.generateMissionWithAi(
+      "Generate a short, descriptive, riddle-free text (1-2 sentences) for a station description. Archetype: ${widget.hunt.archetype ?? 'Abenteuerlich'}, Age Group: ${widget.hunt.ageGroup ?? 'Alle'}, Modifiers: ${widget.hunt.selectedModifiers?.join(', ') ?? 'Keine'}. Default flavor: adventurous.",
+      systemPrompt: widget.hunt.aiSystemPrompt,
+    );
+    if (generatedDescription != null && mounted) {
+      model.updateContent(description: generatedDescription);
+    }
+  }
+
   Future<void> _pickLocationOnMap(ClueEditorModel model) async {
     final clue = model.clue;
     Navigator.push<MapPickerResult>(
@@ -391,6 +411,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                   onPickMedia: (source, type) => _handlePickMedia(source, type, editorModel),
                                   onToggleRecording: () => _handleToggleRecording(editorModel),
                                   onGenerateAiImage: () => _handleGenerateAiImage(editorModel),
+                                  onGenerateAiText: () => _handleGenerateAiText(editorModel),
+                                  onGenerateAiDescription: () => _handleGenerateAiDescription(editorModel),
                                 ),
                                 const SizedBox(height: 16),
                                 _buildRequiredItemDropdown(editorModel, combinedAllItems), // Pass combinedAllItems

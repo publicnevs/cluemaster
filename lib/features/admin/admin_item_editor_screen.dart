@@ -137,6 +137,19 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     }
   }
 
+  Future<void> _handleGenerateAiDescriptionForItem() async {
+    final generatedDescription = await _aiService.generateMissionWithAi(
+      "Generate a concise, descriptive, riddle-free text (1-2 sentences) for an item description. Default flavor: adventurous.",
+      // Assuming hunt details are not directly available here, so no archetype/age group/modifiers
+      // If needed, these would need to be passed into this screen.
+    );
+    if (generatedDescription != null && mounted) {
+      setState(() {
+        _descriptionController.text = generatedDescription;
+      });
+    }
+  }
+
   void _submitForm() {
     if (_formKey.currentState!.validate()) {
       final newItem = Item(
@@ -246,6 +259,12 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
                   hintText: 'z.B. Ein alter, rostiger Schlüssel.',
                 ),
                 maxLines: 2,
+              ),
+              const SizedBox(height: 8),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('KI-Beschreibung generieren'),
+                onPressed: _handleGenerateAiDescriptionForItem,
               ),
               const SizedBox(height: 16),
               TextFormField(
