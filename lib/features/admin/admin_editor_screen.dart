@@ -249,6 +249,11 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       int.tryParse(_targetTimeController.text),
       _allowRiddleSkips,
       huntProvider.hunt.showDashboard,
+      huntProvider.hunt.archetype, // Pass existing archetype
+      huntProvider.hunt.ageGroup, // Pass existing ageGroup
+      huntProvider.hunt.aiSystemPrompt, // Pass existing aiSystemPrompt
+      huntProvider.hunt.selectedModifiers, // Pass existing selectedModifiers
+      huntProvider.hunt.aiLanguage, // Pass existing aiLanguage
     );
   }
 

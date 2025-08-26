@@ -220,6 +220,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                           final generatedText = await aiService.generateMissionWithAi(
                             currentBriefingText.isEmpty ? "Generiere eine kurze Story-Einleitung für eine Mission." : "Generiere eine kurze Story-Einleitung für eine Mission basierend auf: $currentBriefingText", // Refined user prompt
                             systemPrompt: systemPrompt,
+                            aiLanguage: _selectedAiLanguage, // Pass AI language
                           );
 
                           if (generatedText != null && generatedText.isNotEmpty) {
@@ -232,6 +233,11 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                               int.tryParse(targetTimeController.text) ?? 0,
                               hunt.allowRiddleSkips,
                               hunt.showDashboard,
+                              _selectedArchetype, // Pass existing archetype
+                              _selectedAgeGroup, // Pass existing ageGroup
+                              _aiSystemPromptController.text, // Pass existing aiSystemPrompt
+                              _selectedModifiersController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(), // Parse and pass new modifiers
+                              _selectedAiLanguage, // Pass existing aiLanguage
                             );
                           }
                         } catch (e) {
@@ -410,7 +416,14 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               title: const Text('Dashboard in der Übersicht anzeigen'),
               value: hunt.showDashboard,
               onChanged: (bool value) {
-                huntProvider.updateShowDashboard(value);
+                huntProvider.updateShowDashboard(
+                  value,
+                  hunt.archetype, // Pass existing archetype
+                  hunt.ageGroup, // Pass existing ageGroup
+                  hunt.aiSystemPrompt, // Pass existing aiSystemPrompt
+                  hunt.selectedModifiers, // Pass existing selectedModifiers
+                  hunt.aiLanguage, // Pass existing aiLanguage
+                );
               },
             ),
             const SizedBox(height: 32),
