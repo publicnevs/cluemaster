@@ -13,6 +13,7 @@ class ClueEditorModel extends ChangeNotifier {
 
   // Initialisiert das Modell mit den Startdaten.
   void initialize(Clue initialClue) {
+    // Erstellt eine tiefe Kopie, um das Original nicht zu verändern
     _clue = Clue.fromJson(initialClue.code, initialClue.toJson());
   }
 
@@ -21,56 +22,73 @@ class ClueEditorModel extends ChangeNotifier {
   // um die UI über die Änderung zu informieren.
 
   void updateName(String name) {
-    _clue = Clue.fromJson(clue.code, clue.toJson()..['name'] = name);
+    final json = _clue.toJson();
+    json['name'] = name;
+    _clue = Clue.fromJson(_clue.code, json);
     notifyListeners();
   }
 
   void updateCode(String code) {
-    // Der Code ist der Schlüssel, daher müssen wir das Objekt neu erstellen.
-    final oldJson = clue.toJson();
+    final oldJson = _clue.toJson();
     _clue = Clue.fromJson(code, oldJson);
     notifyListeners();
   }
 
   void updateRequiredItemId(String? itemId) {
-    _clue = Clue.fromJson(clue.code, clue.toJson()..['requiredItemId'] = itemId);
+    final json = _clue.toJson();
+    json['requiredItemId'] = itemId;
+    _clue = Clue.fromJson(_clue.code, json);
     notifyListeners();
   }
   
-  void updateContent(String type, String content, String description, ImageEffect iEffect, TextEffect tEffect) {
-    final json = clue.toJson();
-    json['type'] = type;
-    json['content'] = content;
-    json['description'] = description;
-    json['imageEffect'] = iEffect.toString();
-    json['textEffect'] = tEffect.toString();
-    _clue = Clue.fromJson(clue.code, json);
+  void updateContent({String? type, String? content, String? description, ImageEffect? imageEffect, TextEffect? textEffect, bool? autostartMedia}) {
+    final json = _clue.toJson();
+    if (type != null) json['type'] = type;
+    if (content != null) json['content'] = content;
+    if (description != null) json['description'] = description;
+    if (imageEffect != null) json['imageEffect'] = imageEffect.toString();
+    if (textEffect != null) json['textEffect'] = textEffect.toString();
+    if (autostartMedia != null) json['autostartMedia'] = autostartMedia;
+    _clue = Clue.fromJson(_clue.code, json);
     notifyListeners();
   }
   
   void updateRiddleData(Map<String, dynamic> riddleData) {
-    final json = clue.toJson();
-    // Alle Schlüssel aus den Rätseldaten in die Haupt-JSON mergen
+    final json = _clue.toJson();
     riddleData.forEach((key, value) {
-      json[key] = value;
+       if (value is Enum) {
+        json[key] = value.toString();
+      // KORREKTUR: Hier wird geprüft, ob es sich um eine Liste von PathStep-Objekten handelt.
+      // Falls ja, wird sie korrekt in eine JSON-kompatible Liste umgewandelt.
+      } else if (key == 'pathSteps' && value is List) {
+        if (value.every((item) => item is PathStep)) {
+          json[key] = value.map((s) => (s as PathStep).toJson()).toList();
+        } else {
+          json[key] = value;
+        }
+      }
+      else {
+        json[key] = value;
+      }
     });
-    _clue = Clue.fromJson(clue.code, json);
+    _clue = Clue.fromJson(_clue.code, json);
+    debugPrint('ClueEditorModel: updateRiddleData called. New clue latitude: ${_clue.latitude}, longitude: ${_clue.longitude}');
     notifyListeners();
   }
 
   void updateLogicData(Map<String, dynamic> logicData) {
-    final json = clue.toJson();
+    final json = _clue.toJson();
     logicData.forEach((key, value) {
       json[key] = value;
     });
-    _clue = Clue.fromJson(clue.code, json);
+    _clue = Clue.fromJson(_clue.code, json);
     notifyListeners();
   }
   
   void updateItemInteractions(List<ItemInteraction> interactions) {
-    final json = clue.toJson();
+    final json = _clue.toJson();
     json['itemInteractions'] = interactions.map((i) => i.toJson()).toList();
-    _clue = Clue.fromJson(clue.code, json);
+    _clue = Clue.fromJson(_clue.code, json);
     notifyListeners();
   }
 }

@@ -205,7 +205,6 @@ class Clue {
       patternAnswer: json['patternAnswer'],
       options: json['options'] != null ? List<String>.from(json['options']) : null,
       decisionNextClueCodes: json['decisionNextClueCodes'] != null ? List<String>.from(json['decisionNextClueCodes']) : null,
-      // NEU: Liest die Auto-Trigger-Flags aus der JSON
       decisionAutoTriggers: json['decisionAutoTriggers'] != null ? List<bool>.from(json['decisionAutoTriggers']) : null,
       hint1: json['hint1'],
       hint2: json['hint2'],
@@ -254,7 +253,6 @@ class Clue {
       if (patternAnswer != null) 'patternAnswer': patternAnswer,
       if (options != null) 'options': options,
       if (decisionNextClueCodes != null) 'decisionNextClueCodes': decisionNextClueCodes,
-      // NEU: Schreibt die Auto-Trigger-Flags in die JSON
       if (decisionAutoTriggers != null) 'decisionAutoTriggers': decisionAutoTriggers,
       if (hint1 != null) 'hint1': hint1,
       if (hint2 != null) 'hint2': hint2,

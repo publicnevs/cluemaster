@@ -28,7 +28,7 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
   double _distanceTraveled = 0;
   double? _heading = 0;
   bool _isLoading = true;
-  String? _errorMessage; // NEU: Für Fehlermeldungen
+  String? _errorMessage;
 
   static const Map<String, double> _directionToAngle = {
     'Nord': 0, 'Nordost': 45, 'Ost': 90, 'Südost': 135,
@@ -49,8 +49,8 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
     super.dispose();
   }
 
-  // KORRIGIERT: Die Methode prüft jetzt Berechtigungen, bevor sie startet.
   Future<void> _initializeAndStartListeners() async {
+    setState(() => _isLoading = true);
     // 1. Berechtigungen prüfen
     LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
@@ -88,7 +88,7 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
     ).listen((Position position) {
       if (!mounted) return;
 
-      if (_isLoading) {
+      if (_isLoading || _stepStartPosition == null) {
         setState(() {
           _stepStartPosition = position;
           _isLoading = false;
@@ -105,26 +105,33 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
         _checkStepCompletion();
       }
     }, onError: (error) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'GPS-Fehler: ${error.toString()}';
-      });
+      if(mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'GPS-Fehler: ${error.toString()}';
+        });
+      }
     });
   }
 
   void _checkStepCompletion() {
+    if (_currentStepIndex >= widget.clue.pathSteps.length) return;
+
     final currentStep = widget.clue.pathSteps[_currentStepIndex];
-    if (_distanceTraveled >= currentStep.distance - 2) {
+    if (_distanceTraveled >= currentStep.distance) { // Trigger when distance is met or exceeded
       _soundService.playSound(SoundEffect.success);
       Vibration.vibrate(duration: 200);
 
       if (_currentStepIndex < widget.clue.pathSteps.length - 1) {
+        // Move to the next step
         setState(() {
           _currentStepIndex++;
           _distanceTraveled = 0;
+          _stepStartPosition = null; // Reset start position for the new step
           _isLoading = true; 
         });
       } else {
+        // Last step completed
         Navigator.pop(context, true);
       }
     }
@@ -160,20 +167,35 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
     );
   }
 
-  // KORRIGIERT: Eigene Methode für den Body, um Fehlerzustände anzuzeigen.
   Widget _buildBody(PathStep currentStep, double targetAngle, double progress) {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 16),
+          Text("Warte auf GPS-Signal...", style: TextStyle(color: Colors.white70)),
+        ],
+      ));
     }
 
     if (_errorMessage != null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
-          child: Text(
-            _errorMessage!,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.redAccent, fontSize: 18),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, color: Colors.redAccent, size: 50),
+              const SizedBox(height: 16),
+              Text(
+                _errorMessage!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.redAccent, fontSize: 18),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(onPressed: _initializeAndStartListeners, child: const Text("Erneut versuchen"))
+            ],
           ),
         ),
       );
@@ -220,7 +242,9 @@ class _PathDirectionScreenState extends State<PathDirectionScreen> {
             color: Colors.white.withOpacity(0.5),
           ),
         ),
+        // Roter Pfeil, der immer nach Norden (oben) zeigt
         const Icon(Icons.keyboard_arrow_up_rounded, size: 60, color: Colors.redAccent),
+        // Gelber Pfeil, der die Zielrichtung anzeigt
         Transform.rotate(
           angle: (targetAngle * (pi / 180)),
           child: const Icon(Icons.keyboard_arrow_up_rounded, size: 80, color: Colors.amber),
