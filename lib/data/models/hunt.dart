@@ -34,7 +34,8 @@ class GeofenceTrigger {
     return GeofenceTrigger(
       id: json['id'],
       latitude: json['latitude'],
-      longitude: json['latitude'], // KORREKTUR: Hier stand fälschlicherweise 'latitude' statt 'longitude'
+      // KORREKTUR: Hier stand fälschlicherweise 'latitude' statt 'longitude'
+      longitude: json['longitude'], 
       radius: json['radius'],
       message: json['message'],
       rewardItemId: json['rewardItemId'],
@@ -77,7 +78,6 @@ class Hunt {
   final String? primaryColorHex;
   final String? fontFamily;
 
-  // HINZUGEFÜGT: Die neue Einstellung für das Überspringen von Rätseln
   final bool allowRiddleSkips;
   final bool showDashboard;
 
@@ -133,7 +133,6 @@ class Hunt {
           : [],
       primaryColorHex: json['primaryColorHex'],
       fontFamily: json['fontFamily'],
-      // HINZUGEFÜGT: Liest die Einstellung aus der JSON-Datei
       allowRiddleSkips: json['allowRiddleSkips'] ?? false,
       showDashboard: json['showDashboard'] ?? false,
     );
@@ -164,7 +163,6 @@ class Hunt {
       'clueOrder': clueOrder,
       'primaryColorHex': primaryColorHex,
       'fontFamily': fontFamily,
-      // HINZUGEFÜGT: Schreibt die Einstellung in die JSON-Datei
       'allowRiddleSkips': allowRiddleSkips,
       'showDashboard': showDashboard,
     };
