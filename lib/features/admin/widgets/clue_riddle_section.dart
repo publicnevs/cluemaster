@@ -248,13 +248,6 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextFormField(
-          controller: _questionController,
-          decoration: const InputDecoration(
-              labelText: 'Aufgabenstellung / Frage',
-              hintText: 'Leer lassen für eine normale Station ohne Rätsel'),
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
           readOnly: true,
           controller:
               TextEditingController(text: _getRiddleTypeName(clue.riddleType)),
@@ -269,6 +262,13 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
               widget.model.updateRiddleData({'riddleType': selectedType});
             }
           },
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _questionController,
+          decoration: const InputDecoration(
+              labelText: 'Aufgabenstellung / Frage',
+              hintText: 'Leer lassen für eine normale Station ohne Rätsel'),
         ),
         const SizedBox(height: 16),
         if (clue.riddleType != RiddleType.NONE) // Conditionally render riddle fields
