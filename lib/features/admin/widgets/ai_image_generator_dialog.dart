@@ -102,9 +102,9 @@ class _AiImageGeneratorDialogState extends State<AiImageGeneratorDialog> {
         ],
       ),
       body: SafeArea(
-        child: Row(
+        child: Column(
           children: [
-            // Left side: Image Preview
+            // Top side: Image Preview
             Expanded(
               flex: 3, // Takes 3/5 of the space
               child: Center(
@@ -118,7 +118,7 @@ class _AiImageGeneratorDialogState extends State<AiImageGeneratorDialog> {
                           ),
               ),
             ),
-            // Right side: Controls
+            // Bottom side: Controls
             Expanded(
               flex: 2, // Takes 2/5 of the space
               child: SingleChildScrollView(
@@ -203,6 +203,10 @@ class _AiImageGeneratorDialogState extends State<AiImageGeneratorDialog> {
                           DropdownMenuItem(value: 'Unheimlich', child: Text('Unheimlich')),
                           DropdownMenuItem(value: 'Neutral', child: Text('Neutral')),
                           DropdownMenuItem(value: 'Melancholisch', child: Text('Melancholisch')),
+                          DropdownMenuItem(value: 'Fröhlich', child: Text('Fröhlich')),
+                          DropdownMenuItem(value: 'Friedlich', child: Text('Friedlich')),
+                          DropdownMenuItem(value: 'Dramatisch', child: Text('Dramatisch')),
+                          DropdownMenuItem(value: 'Mysteriös', child: Text('Mysteriös')),
                         ],
                         onChanged: (String? newValue) {
                           setState(() {
