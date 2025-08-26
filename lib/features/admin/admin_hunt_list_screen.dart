@@ -48,112 +48,142 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     final numberOfStationsController = TextEditingController(text: '6'); // Default to 6 stations
     String? selectedArchetype;
     String? selectedAgeGroup;
+    List<String> selectedModifiers = []; // New: To store selected modifiers
 
     final archetypes = AiPromptLibrary.archetypePrompts.keys.toList();
     final ageGroups = AiPromptLibrary.ageGroupPrompts.keys.toList();
+    final availableModifiers = AiPromptLibrary.languageModifiers.keys.toList(); // New: Get available modifiers
 
-    final result = await showDialog<Map<String, String?>>(
+    final result = await showDialog<Map<String, dynamic>>( // Changed type to dynamic
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Neue Mission erstellen'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(hintText: 'Name der Mission'),
+      builder: (context) => StatefulBuilder( // Use StatefulBuilder to update dialog state
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('Neue Mission erstellen'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    decoration: const InputDecoration(hintText: 'Name der Mission'),
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    decoration: const InputDecoration(
+                      labelText: 'Wähle einen Archetyp',
+                      border: OutlineInputBorder(),
+                    ),
+                    value: selectedArchetype,
+                    items: archetypes.map((String archetype) {
+                      return DropdownMenuItem<String>(
+                        value: archetype,
+                        child: Text(archetype),
+                      );
+                    }).toList(),
+                    onChanged: (String? newValue) {
+                      setDialogState(() { // Update state using setDialogState
+                        selectedArchetype = newValue;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    decoration: const InputDecoration(
+                      labelText: 'Wähle eine Altersgruppe',
+                      border: OutlineInputBorder(),
+                    ),
+                    value: selectedAgeGroup,
+                    items: ageGroups.map((String ageGroup) {
+                      return DropdownMenuItem<String>(
+                        value: ageGroup,
+                        child: Text(ageGroup),
+                      );
+                    }).toList(),
+                    onChanged: (String? newValue) {
+                      setDialogState(() { // Update state using setDialogState
+                        selectedAgeGroup = newValue;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: numberOfStationsController,
+                    decoration: const InputDecoration(
+                      labelText: 'Anzahl der Stationen',
+                      hintText: 'z.B. 6',
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType: TextInputType.number,
+                  ),
+                  const SizedBox(height: 16),
+                  // New: Modifiers selection
+                  const Text('Zusätzliche Modifikatoren:', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ...availableModifiers.map((modifier) {
+                    return CheckboxListTile(
+                      title: Text(modifier),
+                      value: selectedModifiers.contains(modifier),
+                      onChanged: (bool? value) {
+                        setDialogState(() { // Update state using setDialogState
+                          if (value == true) {
+                            selectedModifiers.add(modifier);
+                          } else {
+                            selectedModifiers.remove(modifier);
+                          }
+                        });
+                      },
+                    );
+                  }).toList(),
+                ],
               ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(
-                  labelText: 'Wähle einen Archetyp',
-                  border: OutlineInputBorder(),
-                ),
-                value: selectedArchetype,
-                items: archetypes.map((String archetype) {
-                  return DropdownMenuItem<String>(
-                    value: archetype,
-                    child: Text(archetype),
-                  );
-                }).toList(),
-                onChanged: (String? newValue) {
-                  selectedArchetype = newValue;
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  print('[_navigateToNewHunt] - Dialog: Abbrechen pressed');
+                  Navigator.pop(context);
                 },
+                child: const Text('Abbrechen'),
               ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(
-                  labelText: 'Wähle eine Altersgruppe',
-                  border: OutlineInputBorder(),
-                ),
-                value: selectedAgeGroup,
-                items: ageGroups.map((String ageGroup) {
-                  return DropdownMenuItem<String>(
-                    value: ageGroup,
-                    child: Text(ageGroup),
-                  );
-                }).toList(),
-                onChanged: (String? newValue) {
-                  selectedAgeGroup = newValue;
+              TextButton(
+                onPressed: () {
+                  final numberOfStations = int.tryParse(numberOfStationsController.text);
+                  if (nameController.text.isNotEmpty &&
+                      selectedArchetype != null &&
+                      selectedAgeGroup != null &&
+                      numberOfStations != null &&
+                      numberOfStations > 0) {
+                    print('[_navigateToNewHunt] - Dialog: Erstellen pressed with name: ${nameController.text}, archetype: $selectedArchetype, ageGroup: $selectedAgeGroup, stations: $numberOfStations, modifiers: $selectedModifiers');
+                    Navigator.pop(context, {
+                      'name': nameController.text,
+                      'archetype': selectedArchetype,
+                      'ageGroup': selectedAgeGroup,
+                      'numberOfStations': numberOfStations, // Pass as int
+                      'selectedModifiers': selectedModifiers, // Pass the list of modifiers
+                    });
+                  } else {
+                    print('[_navigateToNewHunt] - Dialog: Erstellen pressed with missing/invalid info');
+                  }
                 },
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: numberOfStationsController,
-                decoration: const InputDecoration(
-                  labelText: 'Anzahl der Stationen',
-                  hintText: 'z.B. 6',
-                  border: OutlineInputBorder(),
-                ),
-                keyboardType: TextInputType.number,
+                child: const Text('Erstellen'),
               ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              print('[_navigateToNewHunt] - Dialog: Abbrechen pressed');
-              Navigator.pop(context);
-            },
-            child: const Text('Abbrechen'),
-          ),
-          TextButton(
-            onPressed: () {
-              final numberOfStations = int.tryParse(numberOfStationsController.text);
-              if (nameController.text.isNotEmpty &&
-                  selectedArchetype != null &&
-                  selectedAgeGroup != null &&
-                  numberOfStations != null &&
-                  numberOfStations > 0) {
-                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with name: ${nameController.text}, archetype: $selectedArchetype, ageGroup: $selectedAgeGroup, stations: $numberOfStations');
-                Navigator.pop(context, {
-                  'name': nameController.text,
-                  'archetype': selectedArchetype,
-                  'ageGroup': selectedAgeGroup,
-                  'numberOfStations': numberOfStations.toString(), // Pass as string to map
-                });
-              } else {
-                print('[_navigateToNewHunt] - Dialog: Erstellen pressed with missing/invalid info');
-              }
-            },
-            child: const Text('Erstellen'),
-          ),
-        ],
+          );
+        },
       ),
     );
 
     print('[_navigateToNewHunt] - result: $result');
 
-    if (result != null && result['name'] != null && result['archetype'] != null && result['ageGroup'] != null && result['numberOfStations'] != null) {
+    if (result != null && result['name'] != null && result['archetype'] != null && result['ageGroup'] != null && result['numberOfStations'] != null && result['selectedModifiers'] != null) {
       final newHuntProvider = HuntProvider(); // Create a new instance
       print('[_navigateToNewHunt] - Calling createNewHunt on new provider');
       final newHunt = await newHuntProvider.createNewHunt(
         result['name']!,
         archetype: result['archetype']!,
         ageGroup: result['ageGroup']!,
-        numberOfStations: int.parse(result['numberOfStations']!), // Parse back to int
+        numberOfStations: result['numberOfStations']!,
+        selectedModifiers: List<String>.from(result['selectedModifiers']!), // Cast back to List<String>
       );
       newHuntProvider.loadHunt(newHunt); // Load the newly created hunt into the provider
       print('[_navigateToNewHunt] - createNewHunt returned: ${newHunt.name}');

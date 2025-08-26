@@ -262,10 +262,12 @@ class HuntProvider with ChangeNotifier {
     required String archetype,
     required String ageGroup,
     required int numberOfStations,
+    List<String>? selectedModifiers, // New parameter
   }) async {
     final aiSystemPrompt = AiPromptLibrary.generateSystemPrompt(
       archetype: archetype,
       ageGroup: ageGroup,
+      selectedModifiers: selectedModifiers, // Pass modifiers
     );
 
     final Map<String, Clue> clues = {};
@@ -310,6 +312,7 @@ class HuntProvider with ChangeNotifier {
       archetype: archetype,
       ageGroup: ageGroup,
       aiSystemPrompt: aiSystemPrompt,
+      selectedModifiers: selectedModifiers, // Store modifiers in Hunt object
       clues: clues,
       clueOrder: clueOrder,
     );

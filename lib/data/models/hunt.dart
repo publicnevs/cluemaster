@@ -82,6 +82,7 @@ class Hunt {
   final String? archetype;
   final String? ageGroup;
   final String? aiSystemPrompt;
+  final List<String>? selectedModifiers; // New field
 
   Hunt({
     required this.name,
@@ -100,6 +101,7 @@ class Hunt {
     this.archetype,
     this.ageGroup,
     this.aiSystemPrompt,
+    this.selectedModifiers, // New field in constructor
   })  : clues = clues ?? {},
         items = items ?? {},
         startingItemIds = startingItemIds ?? [],
@@ -143,6 +145,9 @@ class Hunt {
       archetype: json['archetype'] as String?,
       ageGroup: json['ageGroup'] as String?,
       aiSystemPrompt: json['aiSystemPrompt'] as String?,
+      selectedModifiers: json['selectedModifiers'] != null
+          ? List<String>.from(json['selectedModifiers'])
+          : null, // New field fromJson
     );
   }
 
@@ -176,6 +181,7 @@ class Hunt {
       if (archetype != null) 'archetype': archetype,
       if (ageGroup != null) 'ageGroup': ageGroup,
       if (aiSystemPrompt != null) 'aiSystemPrompt': aiSystemPrompt,
+      if (selectedModifiers != null) 'selectedModifiers': selectedModifiers, // New field toJson
     };
   }
 }
