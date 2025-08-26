@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert'; // Added for JSON parsing
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -130,15 +131,75 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   }
 
   Future<void> _handleGenerateAiMessage() async {
-    final generatedMessage = await _aiService.generateMissionWithAi(
-      "Generate a concise, descriptive, riddle-free message (1-2 sentences) for a GEO trigger. Archetype: ${widget.hunt.archetype ?? 'Abenteuerlich'}, Age Group: ${widget.hunt.ageGroup ?? 'Alle'}, Modifiers: ${widget.hunt.selectedModifiers?.join(', ') ?? 'Keine'}. Default flavor: adventurous.",
-      systemPrompt: widget.hunt.aiSystemPrompt,
-      aiLanguage: widget.hunt.aiLanguage, // Pass AI language
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Text('KI generiert Nachricht...'),
+          ],
+        ),
+        duration: Duration(days: 1), // Show indefinitely
+      ),
     );
-    if (generatedMessage != null && mounted) {
-      setState(() {
-        _messageController.text = generatedMessage;
-      });
+
+    try {
+      final currentMessage = _messageController.text.trim();
+      final effectiveArchetype = widget.hunt.archetype ?? AiPromptLibrary.defaultArchetype;
+      final effectiveAgeGroup = widget.hunt.ageGroup ?? AiPromptLibrary.defaultAgeGroup;
+      final effectiveModifiers = widget.hunt.selectedModifiers ?? [];
+
+      final systemPrompt = AiPromptLibrary.generateSystemPrompt(
+        archetype: effectiveArchetype,
+        ageGroup: effectiveAgeGroup,
+        selectedModifiers: effectiveModifiers,
+      );
+
+      if (systemPrompt == null) {
+        throw Exception('Fehler beim Generieren des System-Prompts.');
+      }
+
+      final generatedRawMessage = await _aiService.generateMissionWithAi(
+        currentMessage.isEmpty ? "Generiere eine kurze, prägnante Nachricht für den Spieler bei einem Geofence-Trigger." : "Generiere eine kurze, prägnante Nachricht für den Spieler bei einem Geofence-Trigger basierend auf: $currentMessage",
+        systemPrompt: systemPrompt,
+        aiLanguage: widget.hunt.aiLanguage,
+      );
+
+      if (generatedRawMessage != null && generatedRawMessage.isNotEmpty && mounted) {
+        String finalMessage = generatedRawMessage;
+        try {
+          final jsonResponse = jsonDecode(generatedRawMessage);
+          if (jsonResponse is Map && jsonResponse.containsKey('message')) {
+            finalMessage = jsonResponse['message'] as String;
+          } else if (jsonResponse is Map && jsonResponse.containsKey('description')) {
+            finalMessage = jsonResponse['description'] as String;
+          } else if (jsonResponse is Map && jsonResponse.containsKey('content')) {
+            finalMessage = jsonResponse['content'] as String;
+          }
+        } catch (e) {
+          debugPrint('Warning: Could not parse AI generated message as JSON. Using raw text. Error: $e');
+          // Fallback to raw text if JSON parsing fails
+        }
+        setState(() {
+          _messageController.text = finalMessage;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Fehler bei KI-Generierung: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      }
     }
   }
 

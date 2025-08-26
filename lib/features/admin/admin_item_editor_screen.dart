@@ -1,6 +1,7 @@
 // lib/features/admin/admin_item_editor_screen.dart
 
 import 'dart:io';
+import 'dart:convert'; // Added for JSON parsing
 import 'package:flutter/material.dart';
 import 'package:flutter_sound/flutter_sound.dart'; // NEUER IMPORT
 import 'package:image_picker/image_picker.dart';
@@ -8,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:uuid/uuid.dart';
 import 'package:clue_master/core/services/ai_service.dart';
+import 'package:clue_master/core/services/ai_prompt_library.dart'; // Added for AI prompt library
 import 'package:clue_master/features/admin/widgets/ai_image_generator_dialog.dart';
 
 import '../../data/models/item.dart';
@@ -141,16 +143,74 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   }
 
   Future<void> _handleGenerateAiDescriptionForItem() async {
-    final generatedDescription = await _aiService.generateMissionWithAi(
-      "Generate a concise, descriptive, riddle-free text (1-2 sentences) for an item description. Default flavor: adventurous.",
-      // Assuming hunt details are not directly available here, so no archetype/age group/modifiers
-      // If needed, these would need to be passed into this screen.
-      aiLanguage: null, // Pass null for AI language as it's not available here
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Text('KI generiert Beschreibung...'),
+          ],
+        ),
+        duration: Duration(days: 1), // Show indefinitely
+      ),
     );
-    if (generatedDescription != null && mounted) {
-      setState(() {
-        _descriptionController.text = generatedDescription;
-      });
+
+    try {
+      final currentDescription = _descriptionController.text.trim();
+      // Assuming hunt details are not directly available here, so using defaults
+      final effectiveArchetype = AiPromptLibrary.defaultArchetype;
+      final effectiveAgeGroup = AiPromptLibrary.defaultAgeGroup;
+      final effectiveModifiers = <String>[]; // No modifiers available here
+
+      final systemPrompt = AiPromptLibrary.generateSystemPrompt(
+        archetype: effectiveArchetype,
+        ageGroup: effectiveAgeGroup,
+        selectedModifiers: effectiveModifiers,
+      );
+
+      if (systemPrompt == null) {
+        throw Exception('Fehler beim Generieren des System-Prompts.');
+      }
+
+      final generatedRawDescription = await _aiService.generateMissionWithAi(
+        currentDescription.isEmpty ? "Generiere eine sehr kurze, ein bis zwei Sätze lange Beschreibung für ein Item." : "Generiere eine sehr kurze, ein bis zwei Sätze lange Beschreibung für ein Item basierend auf: $currentDescription",
+        systemPrompt: systemPrompt,
+        aiLanguage: null, // AI language not available here
+      );
+
+      if (generatedRawDescription != null && generatedRawDescription.isNotEmpty && mounted) {
+        String finalDescription = generatedRawDescription;
+        try {
+          final jsonResponse = jsonDecode(generatedRawDescription);
+          if (jsonResponse is Map && jsonResponse.containsKey('description')) {
+            finalDescription = jsonResponse['description'] as String;
+          } else if (jsonResponse is Map && jsonResponse.containsKey('content')) {
+            finalDescription = jsonResponse['content'] as String;
+          }
+        } catch (e) {
+          debugPrint('Warning: Could not parse AI generated item description as JSON. Using raw text. Error: $e');
+          // Fallback to raw text if JSON parsing fails
+        }
+        setState(() {
+          _descriptionController.text = finalDescription;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Fehler bei KI-Generierung: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      }
     }
   }
 

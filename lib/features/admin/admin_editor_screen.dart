@@ -1,7 +1,9 @@
 // lib/features/admin/admin_editor_screen.dart
 
 import 'dart:async';
+import 'dart:convert'; // Added for JSON parsing
 import 'package:clue_master/core/services/ai_service.dart';
+import 'package:clue_master/core/services/ai_prompt_library.dart';
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:clue_master/data/repositories/hunt_repository.dart';
 import 'package:flutter/material.dart';
@@ -138,23 +140,140 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   }
 
   Future<void> _handleGenerateAiText(ClueEditorModel model) async {
-    final generatedText = await _aiService.generateMissionWithAi(
-      "Generate a descriptive, riddle-free text (3-5 sentences) for a station. Archetype: ${widget.hunt.archetype ?? 'Abenteuerlich'}, Age Group: ${widget.hunt.ageGroup ?? 'Alle'}, Modifiers: ${widget.hunt.selectedModifiers?.join(', ') ?? 'Keine'}. Default flavor: adventurous.",
-      systemPrompt: widget.hunt.aiSystemPrompt,
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Text('KI generiert Text...'),
+          ],
+        ),
+        duration: Duration(days: 1), // Show indefinitely
+      ),
     );
-    if (generatedText != null && mounted) {
-      model.updateContent(content: generatedText);
+
+    try {
+      final currentContent = model.clue.content ?? '';
+      final effectiveArchetype = widget.hunt.archetype ?? AiPromptLibrary.defaultArchetype;
+      final effectiveAgeGroup = widget.hunt.ageGroup ?? AiPromptLibrary.defaultAgeGroup;
+      final effectiveModifiers = widget.hunt.selectedModifiers ?? [];
+
+      final systemPrompt = AiPromptLibrary.generateSystemPrompt(
+        archetype: effectiveArchetype,
+        ageGroup: effectiveAgeGroup,
+        selectedModifiers: effectiveModifiers,
+      );
+
+      if (systemPrompt == null) {
+        throw Exception('Fehler beim Generieren des System-Prompts.');
+      }
+
+      final generatedRawText = await _aiService.generateMissionWithAi(
+        currentContent.isEmpty ? "Generiere einen kurzen, prägnanten beschreibenden Text für eine Station." : "Generiere einen kurzen, prägnanten beschreibenden Text für eine Station basierend auf: $currentContent",
+        systemPrompt: systemPrompt,
+        aiLanguage: widget.hunt.aiLanguage,
+      );
+
+      if (generatedRawText != null && generatedRawText.isNotEmpty && mounted) {
+        String finalContent = generatedRawText;
+        try {
+          final jsonResponse = jsonDecode(generatedRawText);
+          if (jsonResponse is Map && jsonResponse.containsKey('description')) {
+            finalContent = jsonResponse['description'] as String;
+          } else if (jsonResponse is Map && jsonResponse.containsKey('content')) {
+            finalContent = jsonResponse['content'] as String;
+          }
+        } catch (e) {
+          debugPrint('Warning: Could not parse AI generated text as JSON. Using raw text. Error: $e');
+          // Fallback to raw text if JSON parsing fails
+        }
+        model.updateContent(content: finalContent);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Fehler bei KI-Generierung: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      }
     }
   }
 
   Future<void> _handleGenerateAiDescription(ClueEditorModel model) async {
-    final generatedDescription = await _aiService.generateMissionWithAi(
-      "Generate a short, descriptive, riddle-free text (1-2 sentences) for a station description. Archetype: ${widget.hunt.archetype ?? 'Abenteuerlich'}, Age Group: ${widget.hunt.ageGroup ?? 'Alle'}, Modifiers: ${widget.hunt.selectedModifiers?.join(', ') ?? 'Keine'}. Default flavor: adventurous.",
-      systemPrompt: widget.hunt.aiSystemPrompt,
-      aiLanguage: widget.hunt.aiLanguage, // Pass AI language
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Text('KI generiert Beschreibung...'),
+          ],
+        ),
+        duration: Duration(days: 1), // Show indefinitely
+      ),
     );
-    if (generatedDescription != null && mounted) {
-      model.updateContent(description: generatedDescription);
+
+    try {
+      final currentDescription = model.clue.description ?? '';
+      final effectiveArchetype = widget.hunt.archetype ?? AiPromptLibrary.defaultArchetype;
+      final effectiveAgeGroup = widget.hunt.ageGroup ?? AiPromptLibrary.defaultAgeGroup;
+      final effectiveModifiers = widget.hunt.selectedModifiers ?? [];
+
+      final systemPrompt = AiPromptLibrary.generateSystemPrompt(
+        archetype: effectiveArchetype,
+        ageGroup: effectiveAgeGroup,
+        selectedModifiers: effectiveModifiers,
+      );
+
+      if (systemPrompt == null) {
+        throw Exception('Fehler beim Generieren des System-Prompts.');
+      }
+
+      final generatedRawDescription = await _aiService.generateMissionWithAi(
+        currentDescription.isEmpty ? "Generiere eine sehr kurze, ein bis zwei Sätze lange Beschreibung für eine Station." : "Generiere eine sehr kurze, ein bis zwei Sätze lange Beschreibung für eine Station basierend auf: $currentDescription",
+        systemPrompt: systemPrompt,
+        aiLanguage: widget.hunt.aiLanguage,
+      );
+
+      if (generatedRawDescription != null && generatedRawDescription.isNotEmpty && mounted) {
+        String finalDescription = generatedRawDescription;
+        try {
+          final jsonResponse = jsonDecode(generatedRawDescription);
+          if (jsonResponse is Map && jsonResponse.containsKey('description')) {
+            finalDescription = jsonResponse['description'] as String;
+          } else if (jsonResponse is Map && jsonResponse.containsKey('content')) {
+            finalDescription = jsonResponse['content'] as String;
+          }
+        } catch (e) {
+          debugPrint('Warning: Could not parse AI generated description as JSON. Using raw text. Error: $e');
+          // Fallback to raw text if JSON parsing fails
+        }
+        model.updateContent(description: finalDescription);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Fehler bei KI-Generierung: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      }
     }
   }
 
