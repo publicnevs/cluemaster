@@ -25,22 +25,9 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   String? _selectedAgeGroup;
   String? _selectedAiLanguage;
 
-  static const List<String> _archetypeOptions = [
-    'Abenteuerlich',
-    'Detektiv',
-    'Fantasy',
-    'Science-Fiction',
-    'Historisch',
-    'Horror',
-    'Humorvoll',
-  ];
+  
 
-  static const List<String> _ageGroupOptions = [
-    'Alle',
-    'Kinder (6-12)',
-    'Jugendliche (13-17)',
-    'Erwachsene (18+)',
-  ];
+  
 
   static const List<String> _languageOptions = [
     'Deutsch',
@@ -353,7 +340,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             DropdownButtonFormField<String>(
               value: _selectedArchetype,
               decoration: const InputDecoration(labelText: 'Archetyp'),
-              items: _archetypeOptions.map((String value) {
+              items: AiPromptLibrary.archetypePrompts.keys.map((String value) {
                 return DropdownMenuItem<String>(
                   value: value,
                   child: Text(value),
@@ -369,7 +356,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             DropdownButtonFormField<String>(
               value: _selectedAgeGroup,
               decoration: const InputDecoration(labelText: 'Altersgruppe'),
-              items: _ageGroupOptions.map((String value) {
+              items: AiPromptLibrary.ageGroupPrompts.keys.map((String value) {
                 return DropdownMenuItem<String>(
                   value: value,
                   child: Text(value),

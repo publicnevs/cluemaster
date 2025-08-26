@@ -46,13 +46,12 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     print('[_navigateToNewHunt] - Start');
     final nameController = TextEditingController();
     final numberOfStationsController = TextEditingController(text: '6'); // Default to 6 stations
-    String? selectedArchetype;
-    String? selectedAgeGroup;
-    List<String> selectedModifiers = []; // New: To store selected modifiers
-
     final archetypes = AiPromptLibrary.archetypePrompts.keys.toList();
     final ageGroups = AiPromptLibrary.ageGroupPrompts.keys.toList();
     final availableModifiers = AiPromptLibrary.languageModifiers.keys.toList(); // New: Get available modifiers
+    String? selectedArchetype = archetypes.isNotEmpty ? archetypes.first : null;
+    String? selectedAgeGroup = ageGroups.isNotEmpty ? ageGroups.first : null;
+    List<String> selectedModifiers = []; // New: To store selected modifiers
 
     final result = await showDialog<Map<String, dynamic>>( // Changed type to dynamic
       context: context,
