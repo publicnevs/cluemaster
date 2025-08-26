@@ -18,8 +18,6 @@ class ClueEditorModel extends ChangeNotifier {
   }
 
   // --- Methoden zum Aktualisieren der Daten ---
-  // Jede Methode ändert eine Eigenschaft und ruft dann notifyListeners() auf,
-  // um die UI über die Änderung zu informieren.
 
   void updateName(String name) {
     final json = _clue.toJson();
@@ -55,24 +53,21 @@ class ClueEditorModel extends ChangeNotifier {
   
   void updateRiddleData(Map<String, dynamic> riddleData) {
     final json = _clue.toJson();
-    riddleData.forEach((key, value) {
-       if (value is Enum) {
-        json[key] = value.toString();
-      // KORREKTUR: Hier wird geprüft, ob es sich um eine Liste von PathStep-Objekten handelt.
-      // Falls ja, wird sie korrekt in eine JSON-kompatible Liste umgewandelt.
-      } else if (key == 'pathSteps' && value is List) {
-        if (value.every((item) => item is PathStep)) {
-          json[key] = value.map((s) => (s as PathStep).toJson()).toList();
-        } else {
-          json[key] = value;
-        }
-      }
-      else {
-        json[key] = value;
-      }
-    });
+
+    // 1. Mische die neuen Daten in die bestehende JSON-Struktur.
+    // An dieser Stelle könnte json['pathSteps'] eine List<PathStep> sein, was den Fehler verursacht.
+    json.addAll(riddleData);
+
+    // 2. KORREKTUR: Prüfe explizit den Typ von pathSteps und konvertiere ihn bei Bedarf.
+    // Diese Prüfung fängt den Problemfall sicher ab.
+    final pathStepsValue = json['pathSteps'];
+    if (pathStepsValue is List && pathStepsValue.isNotEmpty && pathStepsValue.first is PathStep) {
+        // Es ist eine Liste von Objekten, also wandeln wir sie in eine Liste von Maps um.
+        json['pathSteps'] = pathStepsValue.map((step) => (step as PathStep).toJson()).toList();
+    }
+    
+    // 3. Erstelle das neue Clue-Objekt aus der jetzt garantiert korrekten JSON.
     _clue = Clue.fromJson(_clue.code, json);
-    debugPrint('ClueEditorModel: updateRiddleData called. New clue latitude: ${_clue.latitude}, longitude: ${_clue.longitude}');
     notifyListeners();
   }
 
