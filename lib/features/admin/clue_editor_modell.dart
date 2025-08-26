@@ -52,27 +52,46 @@ class ClueEditorModel extends ChangeNotifier {
   }
   
   void updateRiddleData(Map<String, dynamic> riddleData) {
-    final json = _clue.toJson();
+    final currentClueJson = _clue.toJson(); // Get current state as JSON
 
-    // Pre-process riddleData to ensure pathSteps are in the correct format (List<Map<String, dynamic>>)
-    if (riddleData.containsKey('pathSteps') && riddleData['pathSteps'] is List) {
+    // Create a mutable copy of the JSON to modify
+    final Map<String, dynamic> newClueJson = Map.from(currentClueJson);
+
+    // Handle pathSteps specifically from riddleData
+    if (riddleData.containsKey('pathSteps')) {
       final List<dynamic> incomingPathSteps = riddleData['pathSteps'];
-      if (incomingPathSteps.isNotEmpty && incomingPathSteps.first is PathStep) {
-        riddleData['pathSteps'] = incomingPathSteps.map((step) => (step as PathStep).toJson()).toList();
+      if (incomingPathSteps is List) {
+        // Convert all PathStep objects to their JSON representation
+        newClueJson['pathSteps'] = incomingPathSteps.map((item) {
+          if (item is PathStep) {
+            return item.toJson();
+          }
+          return item; // Assume it's already a Map<String, dynamic> or other valid type
+        }).toList();
+      } else {
+        // If pathSteps is not a list, just assign it directly (e.g., null)
+        newClueJson['pathSteps'] = incomingPathSteps;
       }
+      // Remove pathSteps from riddleData so it's not merged again by addAll
+      riddleData.remove('pathSteps');
     }
 
-    // Now merge the pre-processed riddleData into the existing JSON structure.
-    json.addAll(riddleData);
-    
-    // The subsequent check for pathStepsValue is still good as a safeguard,
-    // but the primary conversion should happen before the addAll.
-    final pathStepsValue = json['pathSteps'];
-    if (pathStepsValue is List && pathStepsValue.isNotEmpty && pathStepsValue.first is PathStep) {
-        json['pathSteps'] = pathStepsValue.map((step) => (step as PathStep).toJson()).toList();
+    // Merge the rest of the riddleData (excluding pathSteps, which are already handled)
+    newClueJson.addAll(riddleData);
+
+    // Ensure any remaining PathStep objects (e.g., if they came from currentClueJson and weren't overwritten)
+    // are also converted before creating the new Clue object. This is a final safeguard.
+    final finalPathStepsValue = newClueJson['pathSteps'];
+    if (finalPathStepsValue is List) {
+      newClueJson['pathSteps'] = finalPathStepsValue.map((item) {
+        if (item is PathStep) {
+          return item.toJson();
+        }
+        return item;
+      }).toList();
     }
-    
-    _clue = Clue.fromJson(_clue.code, json);
+
+    _clue = Clue.fromJson(_clue.code, newClueJson);
     notifyListeners();
   }
 
