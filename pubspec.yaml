@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  provider: ^6.1.2 # <--- DIESE ZEILE HINZUFÜGEN
+  provider: ^6.1.2
   flutter_dotenv: ^5.1.0
   google_generative_ai: ^0.4.7
   
@@ -29,7 +29,7 @@ dependencies:
   image_picker: ^1.0.0
   uuid: ^4.0.0
   path: ^1.9.0
-  
+  saver_gallery: ^3.0.6
   # Audio
   flutter_sound: ^9.2.13
   just_audio: ^0.9.40
@@ -53,7 +53,10 @@ dependencies:
   file_picker: ^10.2.0
   confetti: ^0.7.0
   http: ^1.2.1
-  image_gallery_saver: ^2.0.3
+
+  # KORRIGIERT: Veraltetes Paket ersetzt
+  
+  
 
 dev_dependencies:
   flutter_test:

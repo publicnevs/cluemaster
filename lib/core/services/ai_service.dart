@@ -8,12 +8,12 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
-// NEUE IMPORTE
-import 'package:image_gallery_saver/image_gallery_saver.dart'; 
+// FINALE, KORREKTE IMPORTE
+import 'package:saver_gallery/saver_gallery.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'api_keys.dart';
-//
+
 /// Service for handling interactions with AI APIs (Gemini, DALL-E).
 class AiService {
   static const _uuid = Uuid();
@@ -24,7 +24,8 @@ class AiService {
       throw Exception('Gemini API Key ist nicht in der .env-Datei konfiguriert.');
     }
     
-    final model = GenerativeModel(model: 'gemini-1.5-flash-latest', apiKey: geminiApiKey);
+    // UPGRADE: von flash zu pro
+    final model = GenerativeModel(model: 'gemini-1.5-pro-latest', apiKey: geminiApiKey);
     final content = <Content>[];
     if (systemPrompt != null) {
       content.add(Content.text(systemPrompt));
@@ -34,7 +35,7 @@ class AiService {
     if (aiLanguage != null && aiLanguage.isNotEmpty) {
       languageInstruction = 'Antworte in der Sprache: $aiLanguage. ';
     } else {
-      languageInstruction = 'Antworte in der Sprache: Deutsch. '; // Default to German
+      languageInstruction = 'Antworte in der Sprache: Deutsch. ';
     }
 
     content.add(Content.text(languageInstruction + prompt));
@@ -48,10 +49,10 @@ class AiService {
     }
   }
 
-  /// **BILD-KÜNSTLER (DALL-E 2):** Generiert ein Bild, speichert es und gibt die Datei zurück.
+  /// **BILD-KÜNSTLER (DALL-E):** Generiert ein Bild, speichert es und gibt die Datei zurück.
   Future<File?> generateAndSaveImage(String prompt, {String? systemPrompt}) async {
     final fullPrompt = systemPrompt != null ? '$systemPrompt\n$prompt' : prompt;
-    debugPrint("🤖 Starte DALL-E 2 Bildgenerierung für Prompt: '$fullPrompt'");
+    debugPrint("🤖 Starte DALL-E 3 Bildgenerierung für Prompt: '$fullPrompt'");
 
     if (openAiApiKey.isEmpty) {
       throw Exception('OpenAI API Key nicht in .env-Datei gefunden.');
@@ -64,7 +65,7 @@ class AiService {
       "prompt": fullPrompt,
       "n": 1,
       "size": "1024x1024",
-      "quality": "hd", // Added quality parameter
+      "quality": "hd",
       "response_format": "b64_json"
     });
 
@@ -80,32 +81,30 @@ class AiService {
 
       if (response.statusCode == 200) {
         final responseBody = jsonDecode(response.body);
-        
         final imageBase64 = responseBody['data'][0]['b64_json'];
         final imageBytes = base64Decode(imageBase64);
         
-        // Schritt 1: Bild temporär für die App speichern (wie bisher)
-        final dir = await getApplicationDocumentsDirectory();
+        // 1. Bild temporär für die App speichern (wichtig für die Vorschau im Dialog)
+        final dir = await getTemporaryDirectory();
         final fileName = 'ki-bild-${_uuid.v4()}.png';
         final imageFile = File('${dir.path}/$fileName');
         await imageFile.writeAsBytes(imageBytes);
-        
-        debugPrint("🖼️ Bild erfolgreich im App-Verzeichnis gespeichert: ${imageFile.path}");
+        debugPrint("🖼️ Bild erfolgreich im App-Cache gespeichert: ${imageFile.path}");
 
-        // Schritt 2 (NEU): Eine Kopie in der Handy-Galerie speichern
+        // 2. Kopie in der Handy-Galerie mit dem saver_gallery-Paket speichern
         final hasPermission = await _requestStoragePermission();
         if (hasPermission) {
-          await ImageGallerySaver.saveImage(
-            imageBytes,
-            quality: 95,
-            name: fileName,
-          );
+          await SaverGallery.saveFile(
+              file: imageFile.path,
+              name: fileName,
+              androidRelativePath: "Pictures/MissionControl",
+              androidExistNotSave: false);
           debugPrint("🖼️ Kopie des Bildes wurde in der Galerie gespeichert.");
         } else {
           debugPrint("⚠️ Keine Berechtigung zum Speichern in der Galerie.");
         }
         
-        // Schritt 3: Die lokale Datei an den Dialog zurückgeben, damit sie angezeigt werden kann
+        // 3. Lokale Datei an den Dialog zurückgeben
         return imageFile;
 
       } else {
@@ -125,4 +124,4 @@ class AiService {
     }
     return status.isGranted;
   }
-}//
+}
