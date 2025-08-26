@@ -47,6 +47,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   late TabController _tabController;
   late TextEditingController _nameController; // Declared here
   Timer? _debounce;
+  bool _isInitialized = false;
 
   late TextEditingController _targetTimeController;
   late bool _allowRiddleSkips;
@@ -59,21 +60,28 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _mediaService.initializeRecorder();
+  }
 
-    final editorModel = Provider.of<ClueEditorModel>(context, listen: false);
-    _nameController = TextEditingController(text: editorModel.clue.name ?? ''); // Initialized here
-    _nameController.addListener(() {
-      if (_debounce?.isActive ?? false) _debounce!.cancel();
-      _debounce = Timer(const Duration(milliseconds: 750), () {
-        if (mounted && _nameController.text != editorModel.clue.name) {
-          editorModel.updateName(_nameController.text);
-        }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_isInitialized) {
+      final editorModel = Provider.of<ClueEditorModel>(context, listen: false);
+      _nameController = TextEditingController(text: editorModel.clue.name ?? ''); // Initialized here
+      _nameController.addListener(() {
+        if (_debounce?.isActive ?? false) _debounce!.cancel();
+        _debounce = Timer(const Duration(milliseconds: 750), () {
+          if (mounted && _nameController.text != editorModel.clue.name) {
+            editorModel.updateName(_nameController.text);
+          }
+        });
       });
-    });
 
-    _targetTimeController = TextEditingController(
-        text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
-    _allowRiddleSkips = widget.hunt.allowRiddleSkips;
+      _targetTimeController = TextEditingController(
+          text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
+      _allowRiddleSkips = widget.hunt.allowRiddleSkips;
+      _isInitialized = true;
+    }
   }
 
   @override
