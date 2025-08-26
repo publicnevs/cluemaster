@@ -151,6 +151,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     final generatedDescription = await _aiService.generateMissionWithAi(
       "Generate a short, descriptive, riddle-free text (1-2 sentences) for a station description. Archetype: ${widget.hunt.archetype ?? 'Abenteuerlich'}, Age Group: ${widget.hunt.ageGroup ?? 'Alle'}, Modifiers: ${widget.hunt.selectedModifiers?.join(', ') ?? 'Keine'}. Default flavor: adventurous.",
       systemPrompt: widget.hunt.aiSystemPrompt,
+      aiLanguage: widget.hunt.aiLanguage, // Pass AI language
     );
     if (generatedDescription != null && mounted) {
       model.updateContent(description: generatedDescription);

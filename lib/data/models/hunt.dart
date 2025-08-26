@@ -83,6 +83,7 @@ class Hunt {
   final String? ageGroup;
   final String? aiSystemPrompt;
   final List<String>? selectedModifiers; // New field
+  final String? aiLanguage; // New field
 
   Hunt({
     required this.name,
@@ -102,6 +103,7 @@ class Hunt {
     this.ageGroup,
     this.aiSystemPrompt,
     this.selectedModifiers, // New field in constructor
+    this.aiLanguage, // New field in constructor
   })  : clues = clues ?? {},
         items = items ?? {},
         startingItemIds = startingItemIds ?? [],
@@ -148,6 +150,7 @@ class Hunt {
       selectedModifiers: json['selectedModifiers'] != null
           ? List<String>.from(json['selectedModifiers'])
           : null, // New field fromJson
+      aiLanguage: json['aiLanguage'] as String?, // New field fromJson
     );
   }
 
@@ -182,6 +185,7 @@ class Hunt {
       if (ageGroup != null) 'ageGroup': ageGroup,
       if (aiSystemPrompt != null) 'aiSystemPrompt': aiSystemPrompt,
       if (selectedModifiers != null) 'selectedModifiers': selectedModifiers, // New field toJson
+      if (aiLanguage != null) 'aiLanguage': aiLanguage, // New field toJson
     };
   }
 }

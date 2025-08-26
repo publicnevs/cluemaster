@@ -15,7 +15,7 @@ class AiService {
   static const _uuid = Uuid();
 
   /// **TEXT-ASSISTENT (Gemini):** Generiert eine komplette Mission basierend auf einem Prompt.
-  Future<String?> generateMissionWithAi(String prompt, {String? systemPrompt}) async {
+  Future<String?> generateMissionWithAi(String prompt, {String? systemPrompt, String? aiLanguage}) async {
     if (geminiApiKey.isEmpty) {
       throw Exception('Gemini API Key ist nicht in der .env-Datei konfiguriert.');
     }
@@ -25,7 +25,15 @@ class AiService {
     if (systemPrompt != null) {
       content.add(Content.text(systemPrompt));
     }
-    content.add(Content.text(prompt));
+
+    String languageInstruction = '';
+    if (aiLanguage != null && aiLanguage.isNotEmpty) {
+      languageInstruction = 'Antworte in der Sprache: $aiLanguage. ';
+    } else {
+      languageInstruction = 'Antworte in der Sprache: Deutsch. '; // Default to German
+    }
+
+    content.add(Content.text(languageInstruction + prompt));
     
     try {
       final response = await model.generateContent(content);

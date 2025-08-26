@@ -142,6 +142,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
       "Generate a concise, descriptive, riddle-free text (1-2 sentences) for an item description. Default flavor: adventurous.",
       // Assuming hunt details are not directly available here, so no archetype/age group/modifiers
       // If needed, these would need to be passed into this screen.
+      aiLanguage: null, // Pass null for AI language as it's not available here
     );
     if (generatedDescription != null && mounted) {
       setState(() {

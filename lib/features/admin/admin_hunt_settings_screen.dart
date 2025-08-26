@@ -11,8 +11,63 @@ import 'state/hunt_provider.dart';
 import 'services/editor_media_service.dart';
 import 'widgets/ai_image_generator_dialog.dart';
 
-class AdminHuntSettingsScreen extends StatelessWidget {
+class AdminHuntSettingsScreen extends StatefulWidget {
   const AdminHuntSettingsScreen({super.key});
+
+  @override
+  State<AdminHuntSettingsScreen> createState() => _AdminHuntSettingsScreenState();
+}
+
+class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
+  late TextEditingController _aiSystemPromptController;
+  late TextEditingController _selectedModifiersController;
+  String? _selectedArchetype;
+  String? _selectedAgeGroup;
+  String? _selectedAiLanguage;
+
+  static const List<String> _archetypeOptions = [
+    'Abenteuerlich',
+    'Detektiv',
+    'Fantasy',
+    'Science-Fiction',
+    'Historisch',
+    'Horror',
+    'Humorvoll',
+  ];
+
+  static const List<String> _ageGroupOptions = [
+    'Alle',
+    'Kinder (6-12)',
+    'Jugendliche (13-17)',
+    'Erwachsene (18+)',
+  ];
+
+  static const List<String> _languageOptions = [
+    'Deutsch',
+    'English',
+    'Español',
+    'Français',
+    'Altdeutsch',
+    'Mittelalterdeutsch',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final hunt = Provider.of<HuntProvider>(context, listen: false).hunt;
+    _aiSystemPromptController = TextEditingController(text: hunt.aiSystemPrompt ?? '');
+    _selectedModifiersController = TextEditingController(text: hunt.selectedModifiers?.join(', ') ?? '');
+    _selectedArchetype = hunt.archetype;
+    _selectedAgeGroup = hunt.ageGroup;
+    _selectedAiLanguage = hunt.aiLanguage;
+  }
+
+  @override
+  void dispose() {
+    _aiSystemPromptController.dispose();
+    _selectedModifiersController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +124,10 @@ class AdminHuntSettingsScreen extends StatelessWidget {
           int.tryParse(targetTimeController.text) ?? 0, // Parse to int, default to 0 if invalid
           hunt.allowRiddleSkips,
           hunt.showDashboard,
+          _selectedArchetype, // Pass new archetype
+          _selectedAgeGroup, // Pass new age group
+          _aiSystemPromptController.text, // Pass new AI system prompt
+          _selectedModifiersController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(), // Parse and pass new modifiers
         );
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -277,12 +336,75 @@ class AdminHuntSettingsScreen extends StatelessWidget {
                 return null;
               },
             ),
+            const SizedBox(height: 32),
+            Text('KI-Einstellungen', style: Theme.of(context).textTheme.titleLarge),
+            const Divider(),
             const SizedBox(height: 16),
-            // Display Archetype, Age Group, Modifiers
-            Text('Archetyp: ${hunt.archetype ?? 'Nicht ausgewählt'}', style: Theme.of(context).textTheme.bodyMedium),
-            Text('Altersgruppe: ${hunt.ageGroup ?? 'Nicht ausgewählt'}', style: Theme.of(context).textTheme.bodyMedium),
-            if (hunt.selectedModifiers != null && hunt.selectedModifiers!.isNotEmpty)
-              Text('Modifikatoren: ${hunt.selectedModifiers!.join(', ')}', style: Theme.of(context).textTheme.bodyMedium),
+            DropdownButtonFormField<String>(
+              value: _selectedArchetype,
+              decoration: const InputDecoration(labelText: 'Archetyp'),
+              items: _archetypeOptions.map((String value) {
+                return DropdownMenuItem<String>(
+                  value: value,
+                  child: Text(value),
+                );
+              }).toList(),
+              onChanged: (String? newValue) {
+                setState(() {
+                  _selectedArchetype = newValue;
+                });
+              },
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              value: _selectedAgeGroup,
+              decoration: const InputDecoration(labelText: 'Altersgruppe'),
+              items: _ageGroupOptions.map((String value) {
+                return DropdownMenuItem<String>(
+                  value: value,
+                  child: Text(value),
+                );
+              }).toList(),
+              onChanged: (String? newValue) {
+                setState(() {
+                  _selectedAgeGroup = newValue;
+                });
+              },
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _selectedModifiersController,
+              decoration: const InputDecoration(
+                labelText: 'Modifikatoren (Komma-getrennt)',
+                hintText: 'z.B. lustig, gruselig, schnell',
+              ),
+              maxLines: 3,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _aiSystemPromptController,
+              decoration: const InputDecoration(
+                labelText: 'KI System Prompt (optional)',
+                hintText: 'Zusätzliche Anweisungen für die KI',
+              ),
+              maxLines: 5,
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              value: _selectedAiLanguage,
+              decoration: const InputDecoration(labelText: 'KI Sprache'),
+              items: _languageOptions.map((String value) {
+                return DropdownMenuItem<String>(
+                  value: value,
+                  child: Text(value),
+                );
+              }).toList(),
+              onChanged: (String? newValue) {
+                setState(() {
+                  _selectedAiLanguage = newValue;
+                });
+              },
+            ),
             const SizedBox(height: 16),
             SwitchListTile(
               title: const Text('Dashboard in der Übersicht anzeigen'),
@@ -293,7 +415,9 @@ class AdminHuntSettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 32),
             ElevatedButton.icon(
-              onPressed: saveHunt,
+              onPressed: () async { // Made onPressed async
+                await saveHunt(); // Await saveHunt
+              },
               icon: const Icon(Icons.save),
               label: const Text('Mission speichern'),
               style: ElevatedButton.styleFrom(

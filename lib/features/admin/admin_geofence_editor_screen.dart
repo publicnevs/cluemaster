@@ -130,6 +130,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     final generatedMessage = await _aiService.generateMissionWithAi(
       "Generate a concise, descriptive, riddle-free message (1-2 sentences) for a GEO trigger. Archetype: ${widget.hunt.archetype ?? 'Abenteuerlich'}, Age Group: ${widget.hunt.ageGroup ?? 'Alle'}, Modifiers: ${widget.hunt.selectedModifiers?.join(', ') ?? 'Keine'}. Default flavor: adventurous.",
       systemPrompt: widget.hunt.aiSystemPrompt,
+      aiLanguage: widget.hunt.aiLanguage, // Pass AI language
     );
     if (generatedMessage != null && mounted) {
       setState(() {

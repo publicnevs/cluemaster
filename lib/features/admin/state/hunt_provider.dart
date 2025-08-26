@@ -205,6 +205,11 @@ class HuntProvider with ChangeNotifier {
     int? newTargetTimeInMinutes,
     bool? newAllowRiddleSkips,
     bool? newShowDashboard,
+    String? newArchetype, // New parameter
+    String? newAgeGroup, // New parameter
+    String? newAiSystemPrompt, // New parameter
+    List<String>? newSelectedModifiers, // New parameter
+    String? newAiLanguage, // New parameter
   ) async {
     _hunt = Hunt(
       name: newName,
@@ -220,6 +225,11 @@ class HuntProvider with ChangeNotifier {
       primaryColorHex: _hunt.primaryColorHex,
       fontFamily: _hunt.fontFamily,
       targetTimeInMinutes: newTargetTimeInMinutes ?? _hunt.targetTimeInMinutes,
+      archetype: newArchetype ?? _hunt.archetype, // Use new parameter
+      ageGroup: newAgeGroup ?? _hunt.ageGroup, // Use new parameter
+      aiSystemPrompt: newAiSystemPrompt ?? _hunt.aiSystemPrompt, // Use new parameter
+      selectedModifiers: newSelectedModifiers ?? _hunt.selectedModifiers, // Use new parameter
+      aiLanguage: newAiLanguage ?? _hunt.aiLanguage, // Use new parameter
     );
     await saveChanges();
   }
@@ -232,6 +242,11 @@ class HuntProvider with ChangeNotifier {
       _hunt.targetTimeInMinutes,
       _hunt.allowRiddleSkips,
       showDashboard,
+      _hunt.archetype, // Pass existing archetype
+      _hunt.ageGroup, // Pass existing ageGroup
+      _hunt.aiSystemPrompt, // Pass existing aiSystemPrompt
+      _hunt.selectedModifiers, // Pass existing selectedModifiers
+      _hunt.aiLanguage, // Pass existing aiLanguage
     );
   }
 
@@ -263,6 +278,7 @@ class HuntProvider with ChangeNotifier {
     required String ageGroup,
     required int numberOfStations,
     List<String>? selectedModifiers, // New parameter
+    String? aiLanguage, // New parameter
   }) async {
     final aiSystemPrompt = AiPromptLibrary.generateSystemPrompt(
       archetype: archetype,
@@ -313,6 +329,7 @@ class HuntProvider with ChangeNotifier {
       ageGroup: ageGroup,
       aiSystemPrompt: aiSystemPrompt,
       selectedModifiers: selectedModifiers, // Store modifiers in Hunt object
+      aiLanguage: aiLanguage, // Store aiLanguage in Hunt object
       targetTimeInMinutes: 15, // Set default target time to 15 minutes
       clues: clues,
       clueOrder: clueOrder,
@@ -345,6 +362,7 @@ class HuntProvider with ChangeNotifier {
       ageGroup: _hunt.ageGroup,
       aiSystemPrompt: _hunt.aiSystemPrompt,
       selectedModifiers: _hunt.selectedModifiers,
+      aiLanguage: _hunt.aiLanguage, // Pass existing aiLanguage
     );
     await saveChanges();
   }
