@@ -258,7 +258,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
             children: [
               Icon(Icons.pin_outlined),
               SizedBox(width: 16),
-              Text('Code eingeben'),
+              Expanded(child: Text('Code eingeben')),
             ],
           ),
         ),
@@ -268,7 +268,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
             children: [
               Icon(Icons.list_alt_outlined),
               SizedBox(width: 16),
-              Text('Logbuch'),
+              Expanded(child: Text('Logbuch')),
             ],
           ),
         ),
@@ -279,7 +279,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               children: [
                 Icon(Icons.dashboard),
                 SizedBox(width: 16),
-                Text('Dashboard'),
+                Expanded(child: Text('Dashboard')),
               ],
             ),
           ),
@@ -291,7 +291,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               children: [
                 Icon(Icons.next_plan_outlined, color: Colors.orangeAccent),
                 SizedBox(width: 16),
-                Text('Rätsel überspringen'),
+                Expanded(child: Text('Rätsel überspringen')),
               ],
             ),
           ),
@@ -303,7 +303,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
             children: [
               Icon(Icons.admin_panel_settings_outlined),
               SizedBox(width: 16),
-              Text('Admin'),
+              Expanded(child: Text('Admin')),
             ],
           ),
         ),
