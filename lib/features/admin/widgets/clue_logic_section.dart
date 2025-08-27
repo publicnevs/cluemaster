@@ -78,13 +78,10 @@ class ClueLogicSection extends StatelessWidget {
             margin: const EdgeInsets.symmetric(vertical: 4),
             child: ListTile(
               leading: const Icon(Icons.card_giftcard),
-              title: Text(item.name),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+              title: Text(item.name, overflow: TextOverflow.ellipsis, maxLines: 1, style: const TextStyle(fontSize: 14)),
+              subtitle: Row(
                 children: [
-                  // NEU: Dropdown für RewardType pro Item
-                  SizedBox(
-                    width: 150, // Angepasste Breite
+                  Expanded(
                     child: DropdownButtonFormField<RewardType>(
                       value: reward.rewardType,
                       items: const [
@@ -109,38 +106,14 @@ class ClueLogicSection extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 60,
-                    child: TextFormField(
-                      initialValue: reward.quantity.toString(),
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      textAlign: TextAlign.center,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        prefixText: 'x ',
-                      ),
-                      onChanged: (value) {
-                        final quantity = int.tryParse(value) ?? 1;
-                        final updatedRewards = List<Reward>.from(model.clue.rewards);
-                        updatedRewards[index] = Reward(
-                          itemId: reward.itemId,
-                          quantity: quantity,
-                          rewardType: reward.rewardType,
-                        );
-                        model.updateLogicData({'rewards': updatedRewards});
-                      },
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    onPressed: () {
-                      final updatedRewards = List<Reward>.from(model.clue.rewards)..removeAt(index);
-                      model.updateLogicData({'rewards': updatedRewards});
-                    },
-                  ),
                 ],
+              ),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                onPressed: () {
+                  final updatedRewards = List<Reward>.from(model.clue.rewards)..removeAt(index);
+                  model.updateLogicData({'rewards': updatedRewards});
+                },
               ),
             ),
           );
