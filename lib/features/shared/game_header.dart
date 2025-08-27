@@ -224,97 +224,118 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _buildMenuButton(BuildContext context, SoundService soundService) {
-    return PopupMenuButton<String>(
-      icon: const Icon(Icons.menu, size: 20), // Reduced size to prevent overflow
-      padding: EdgeInsets.zero, // Reduced padding
-      constraints: BoxConstraints.tightFor(width: 40, height: 40), // Fixed size
-      onSelected: (value) {
+    return IconButton(
+      icon: const Icon(Icons.menu, size: 20),
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+      tooltip: 'Menü öffnen',
+      onPressed: () {
         soundService.playSound(SoundEffect.buttonClick);
-        if (value == 'code_entry') {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(
-              settings: const RouteSettings(name: HomeScreen.routeName),
-              builder: (context) => HomeScreen(
-                hunt: hunt,
-                huntProgress: huntProgress,
-              ),
-            ),
-            (Route<dynamic> route) => route.isFirst,
-          );
-        } else if (value == 'list') {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ClueListScreen(
-                hunt: hunt,
-                huntProgress: huntProgress,
-                // KORREKTUR: Hier den GPS-Status übergeben
-                isLocationTrackingActive: isLocationTrackingActive,
-              ),
-            ),
-          );
-        } else if (value == 'skip_riddle') {
-          onSkipRiddle?.call();
-        } else if (value == 'admin') {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => AdminLoginScreen(targetHuntName: hunt.name),
-            ),
-          );
-        } else if (value == 'dashboard') { // New: Handle Dashboard selection
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => DashboardScreen()),
-          );
-        }
+        _showMenuDialog(context, soundService);
       },
-      itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-        const PopupMenuItem<String>(
-          value: 'code_entry',
-          child: SizedBox(
-            width: 200,
-            child: ListTile(
-              leading: Icon(Icons.pin_outlined),
-              title: Text('Code eingeben'),
+    );
+  }
+
+  void _showMenuDialog(BuildContext context, SoundService soundService) {
+    showDialog(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          backgroundColor: Colors.grey[900],
+          title: const Text('Menü', style: TextStyle(color: Colors.white, fontFamily: 'SpecialElite')),
+          content: SingleChildScrollView(
+            child: ListBody(
+              children: <Widget>[
+                ListTile(
+                  leading: const Icon(Icons.pin_outlined, color: Colors.white70),
+                  title: const Text('Code eingeben', style: TextStyle(color: Colors.white)),
+                  onTap: () {
+                    soundService.playSound(SoundEffect.buttonClick);
+                    Navigator.of(dialogContext).pop(); // Close dialog
+                    Navigator.pushAndRemoveUntil(
+                      context,
+                      MaterialPageRoute(
+                        settings: const RouteSettings(name: HomeScreen.routeName),
+                        builder: (context) => HomeScreen(
+                          hunt: hunt,
+                          huntProgress: huntProgress,
+                        ),
+                      ),
+                      (Route<dynamic> route) => route.isFirst,
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.list_alt_outlined, color: Colors.white70),
+                  title: const Text('Logbuch', style: TextStyle(color: Colors.white)),
+                  onTap: () {
+                    soundService.playSound(SoundEffect.buttonClick);
+                    Navigator.of(dialogContext).pop(); // Close dialog
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ClueListScreen(
+                          hunt: hunt,
+                          huntProgress: huntProgress,
+                          isLocationTrackingActive: isLocationTrackingActive,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                if (hunt.showDashboard)
+                  ListTile(
+                    leading: const Icon(Icons.dashboard, color: Colors.white70),
+                    title: const Text('Dashboard', style: TextStyle(color: Colors.white)),
+                    onTap: () {
+                      soundService.playSound(SoundEffect.buttonClick);
+                      Navigator.of(dialogContext).pop(); // Close dialog
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => DashboardScreen()),
+                      );
+                    },
+                  ),
+                if (hunt.allowRiddleSkips && onSkipRiddle != null) ...[
+                  const Divider(color: Colors.white24),
+                  ListTile(
+                    leading: const Icon(Icons.next_plan_outlined, color: Colors.orangeAccent),
+                    title: const Text('Rätsel überspringen', style: TextStyle(color: Colors.white)),
+                    onTap: () {
+                      soundService.playSound(SoundEffect.buttonClick);
+                      Navigator.of(dialogContext).pop(); // Close dialog
+                      onSkipRiddle?.call();
+                    },
+                  ),
+                ],
+                const Divider(color: Colors.white24),
+                ListTile(
+                  leading: const Icon(Icons.admin_panel_settings_outlined, color: Colors.white70),
+                  title: const Text('Admin', style: TextStyle(color: Colors.white)),
+                  onTap: () {
+                    soundService.playSound(SoundEffect.buttonClick);
+                    Navigator.of(dialogContext).pop(); // Close dialog
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AdminLoginScreen(targetHuntName: hunt.name),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
           ),
-        ),
-        const PopupMenuItem<String>(
-          value: 'list',
-          child: ListTile(
-            leading: Icon(Icons.list_alt_outlined),
-            title: Text('Logbuch'),
-          ),
-        ),
-        if (hunt.showDashboard)
-          const PopupMenuItem<String>(
-            value: 'dashboard',
-            child: ListTile(
-              leading: Icon(Icons.dashboard),
-              title: Text('Dashboard'),
+          actions: <Widget>[
+            TextButton(
+              child: const Text('Schließen', style: TextStyle(color: Colors.white)),
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+              },
             ),
-          ),
-        if (hunt.allowRiddleSkips && onSkipRiddle != null) ...[
-          const PopupMenuDivider(),
-          const PopupMenuItem<String>(
-            value: 'skip_riddle',
-            child: ListTile(
-              leading: Icon(Icons.next_plan_outlined, color: Colors.orangeAccent),
-              title: Text('Rätsel überspringen'),
-            ),
-          ),
-        ],
-        const PopupMenuDivider(),
-        const PopupMenuItem<String>(
-          value: 'admin',
-          child: ListTile(
-            leading: Icon(Icons.admin_panel_settings_outlined),
-            title: Text('Admin'),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 
