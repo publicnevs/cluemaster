@@ -273,9 +273,12 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
         const PopupMenuItem<String>(
           value: 'code_entry',
-          child: ListTile( // <--- SizedBox wurde entfernt
-            leading: Icon(Icons.pin_outlined),
-            title: Text('Code eingeben'),
+          child: SizedBox(
+            width: 200,
+            child: ListTile(
+              leading: Icon(Icons.pin_outlined),
+              title: Text('Code eingeben'),
+            ),
           ),
         ),
         const PopupMenuItem<String>(
