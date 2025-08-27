@@ -92,7 +92,6 @@ enum TextEffect {
 // NEU: Definiert, wie Belohnungen vergeben werden.
 enum RewardType {
   AUTO, // Automatisch beim Betreten
-  CHOICE, // Spieler wählt aus einer Liste
   ALL, // Alle Belohnungen auf einmal nach dem Rätsel
 }
 

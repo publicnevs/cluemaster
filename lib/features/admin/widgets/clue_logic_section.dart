@@ -49,7 +49,7 @@ class ClueLogicSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(context, 'Item-Management bei Ankunft'),
+        _buildSectionHeader(context, 'Itemmangement'),
         Text(
           'Lege fest, ob Spieler bei Betreten der Station Items erhalten oder verlieren.',
           style: Theme.of(context).textTheme.bodySmall,
@@ -72,7 +72,6 @@ class ClueLogicSection extends StatelessWidget {
       items: const [
         DropdownMenuItem(value: RewardType.ALL, child: Text('Alle Belohnungen nach Rätsel')),
         DropdownMenuItem(value: RewardType.AUTO, child: Text('Belohnungen bei Ankunft')),
-        DropdownMenuItem(value: RewardType.CHOICE, child: Text('Spieler wählt Belohnung')),
       ],
       onChanged: (value) {
         if (value != null) {

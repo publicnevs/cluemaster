@@ -563,11 +563,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Future<void> _grantRewards() async {
     if (widget.clue.rewards.isEmpty) return;
 
-    // TODO: Für RewardType.CHOICE hier einen Dialog anzeigen
-    if (widget.clue.rewardType == RewardType.CHOICE) {
-      debugPrint("Belohnungs-Typ 'CHOICE' ausgelöst, aber UI fehlt. Vergebe vorerst alle Items.");
-    }
-
     List<Item> newItems = [];
     for (final reward in widget.clue.rewards) {
       if (widget.huntProgress.collectedItemIds.add(reward.itemId)) {
