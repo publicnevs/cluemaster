@@ -71,14 +71,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     if (_nameController.text != (editorModel.clue.name ?? '')) {
       _nameController.text = editorModel.clue.name ?? '';
     }
-    _nameController.addListener(() {
-      if (_debounce?.isActive ?? false) _debounce!.cancel();
-      _debounce = Timer(const Duration(milliseconds: 750), () {
-        if (mounted && _nameController.text != editorModel.clue.name) {
-          editorModel.updateName(_nameController.text);
-        }
-      });
-    });
 
     _targetTimeController = TextEditingController(
         text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
@@ -106,6 +98,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   
 
   void _save(ClueEditorModel model) {
+    model.updateName(_nameController.text);
     if (_formKey.currentState!.validate()) {
       final updatedMap = {model.clue.code: model.clue};
       Navigator.pop(context, updatedMap);
@@ -420,7 +413,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 labelText: 'Stations-Name',
                                 isDense: true,
                               ),
-                              onChanged: editorModel.updateName,
                             ),
                             const SizedBox(height: 8),
                             Row(
