@@ -285,22 +285,6 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
               const Divider(height: 40, thickness: 1),
             ],
           ),
-        _buildSectionHeader(context, 'Belohnung'),
-        _buildItemDropdown(
-          label: 'Belohnungs-Item',
-          hint: 'Item nach Rätsel-Lösung',
-          currentValue: clue.rewardItemId,
-          onChanged: (value) =>
-              widget.model.updateRiddleData({'rewardItemId': value}),
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _rewardTextController,
-          decoration: const InputDecoration(
-              labelText: 'Belohnungstext',
-              hintText: 'z.B. Gut gemacht, Agent!'),
-          maxLines: 1,
-        ),
         const Divider(height: 40, thickness: 1),
         _buildSectionHeader(context, 'Weiteres'),
         CheckboxListTile(

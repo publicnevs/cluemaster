@@ -212,4 +212,44 @@ class AiPromptLibrary {
 
     return promptBuffer.toString();
   }
+
+  /// =======================================================================
+  /// 7. GENERATOR-FUNKTION FÜR REINEN TEXT
+  /// Baut den System-Prompt für die Generierung von allgemeinen Textblöcken.
+  /// =======================================================================
+  static String? generatePlainTextSystemPrompt({
+    required String archetype,
+    required String ageGroup,
+    List<String>? selectedModifiers,
+  }) {
+    final base = archetypePrompts[archetype];
+    final ageModifier = ageGroupPrompts[ageGroup];
+
+    if (base == null || ageModifier == null) {
+      return null;
+    }
+
+    final StringBuffer promptBuffer = StringBuffer();
+    promptBuffer.writeln(base);
+    promptBuffer.writeln();
+    promptBuffer.writeln(ageModifier);
+
+    if (selectedModifiers != null && selectedModifiers.isNotEmpty) {
+      for (final modifierKey in selectedModifiers) {
+        final langModifier = languageModifiers[modifierKey];
+        if (langModifier != null) {
+          promptBuffer.writeln();
+          promptBuffer.writeln(langModifier);
+        }
+      }
+    }
+
+    // Spezifische Anweisungen für reinen Text
+    promptBuffer.writeln();
+    promptBuffer.writeln('Deine Aufgabe ist es, einen passenden Text basierend auf dem Thema und den Stichworten des Nutzers zu generieren.');
+    promptBuffer.writeln('Der Text sollte kreativ und atmosphärisch sein.');
+    promptBuffer.writeln('Antworte IMMER NUR mit dem generierten Text, ohne jegliche zusätzliche Erklärungen, Titel oder JSON-Formatierung.');
+
+    return promptBuffer.toString();
+  }
 }

@@ -1,6 +1,8 @@
 // lib/features/clue/clue_detail_screen.dart
 
 import 'dart:async';
+import 'dart:io';
+import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 import 'package:vibration/vibration.dart';
 
@@ -585,32 +587,75 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Future<void> _showItemRewardDialog(Item item) async {
+    final confettiController = ConfettiController(duration: const Duration(seconds: 2));
+    confettiController.play();
+
+    // Eine kleine Hilfsfunktion, um das Item-Icon oder Bild anzuzeigen
+    Widget buildItemThumbnail(Item item, Color accentColor) {
+      if (item.thumbnailPath.startsWith('ICON:')) {
+        final iconName = item.thumbnailPath.replaceFirst('ICON:', '');
+        IconData iconData;
+        switch (iconName) {
+          case 'highlight': iconData = Icons.highlight; break;
+          case 'password': iconData = Icons.password; break;
+          default: iconData = Icons.construction;
+        }
+        return Icon(iconData, size: 80, color: accentColor);
+      } else if (item.thumbnailPath.isNotEmpty) {
+        if (item.thumbnailPath.startsWith('file://')) {
+          return Image.file(File(item.thumbnailPath.replaceFirst('file://', '')), height: 80, fit: BoxFit.contain);
+        } else {
+          return Image.asset(item.thumbnailPath, height: 80, fit: BoxFit.contain);
+        }
+      }
+      return Icon(Icons.category_outlined, size: 80, color: Colors.white38);
+    }
+
     return showDialog<void>(
       context: context,
-      barrierDismissible: false, // User must tap button!
+      barrierDismissible: false,
       builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Gegenstand erhalten!'),
-          content: SingleChildScrollView(
-            child: ListBody(
-              children: <Widget>[
-                // Hier könnte man das Item-Bild anzeigen, wenn es einen Pfad gibt
-                Icon(item.itemCategory == ItemCategory.REGULAR ? Icons.inventory_2_outlined : Icons.construction, size: 60, color: Colors.amber),
-                const SizedBox(height: 20),
-                Text(item.name, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
-                if (item.description != null && item.description!.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(item.description!, textAlign: TextAlign.center),
-                ]
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            AlertDialog(
+              title: const Text('Gegenstand erhalten!'),
+              content: SingleChildScrollView(
+                child: ListBody(
+                  children: <Widget>[
+                    buildItemThumbnail(item, Colors.amber),
+                    const SizedBox(height: 20),
+                    Text(
+                      item.name, 
+                      textAlign: TextAlign.center, 
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.amber)
+                    ),
+                    if (item.description != null && item.description!.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(item.description!, textAlign: TextAlign.center),
+                    ]
+                  ],
+                ),
+              ),
+              actionsAlignment: MainAxisAlignment.center,
+              actions: <Widget>[
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.check),
+                  label: const Text('Super!'),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                ),
               ],
             ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: const Text('Einsammeln'),
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConfettiWidget(
+                confettiController: confettiController,
+                blastDirectionality: BlastDirectionality.explosive,
+                shouldLoop: false,
+                colors: const [Colors.green, Colors.blue, Colors.pink, Colors.orange, Colors.purple],
+              ),
             ),
           ],
         );

@@ -149,7 +149,7 @@ class _AiTextGeneratorDialogState extends State<AiTextGeneratorDialog> {
               const SizedBox(height: 8),
               TextField(
                 controller: _keywordController,
-                maxLines: 3,
+                maxLines: 5,
                 decoration: const InputDecoration(
                   border: OutlineInputBorder(),
                   hintText: 'Gib hier Stichworte oder einen Rohtext ein...',

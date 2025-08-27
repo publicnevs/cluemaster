@@ -132,7 +132,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     final effectiveAgeGroup = widget.hunt.ageGroup ?? AiPromptLibrary.defaultAgeGroup;
     final effectiveModifiers = widget.hunt.selectedModifiers ?? [];
 
-    final systemPrompt = AiPromptLibrary.generateSystemPrompt(
+    final systemPrompt = AiPromptLibrary.generatePlainTextSystemPrompt(
       archetype: effectiveArchetype,
       ageGroup: effectiveAgeGroup,
       selectedModifiers: effectiveModifiers,
@@ -168,7 +168,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     final effectiveAgeGroup = widget.hunt.ageGroup ?? AiPromptLibrary.defaultAgeGroup;
     final effectiveModifiers = widget.hunt.selectedModifiers ?? [];
 
-    final systemPrompt = AiPromptLibrary.generateSystemPrompt(
+    final systemPrompt = AiPromptLibrary.generatePlainTextSystemPrompt(
       archetype: effectiveArchetype,
       ageGroup: effectiveAgeGroup,
       selectedModifiers: effectiveModifiers,
