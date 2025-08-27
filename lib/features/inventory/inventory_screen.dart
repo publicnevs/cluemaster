@@ -101,7 +101,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         children: [
           // === INTERAKTIVE WERKZEUGE ===
           if (categorizedItems[ItemCategory.INTERACTIVE]!.isNotEmpty) ...[
-            _buildCategoryHeader('🔧 Werkzeuge', categorizedItems[ItemCategory.INTERACTIVE]!.length),
+            _buildCategoryHeader('🛠️ Werkzeuge', categorizedItems[ItemCategory.INTERACTIVE]!.length),
             const SizedBox(height: 8),
             _buildItemGrid(categorizedItems[ItemCategory.INTERACTIVE]!, Colors.orange.shade300),
             const SizedBox(height: 24),
@@ -109,7 +109,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
           // === NACHSCHLAGEWERKE ===
           if (categorizedItems[ItemCategory.INFO]!.isNotEmpty) ...[
-            _buildCategoryHeader('📚 Nachschlagewerke', categorizedItems[ItemCategory.INFO]!.length),
+            _buildCategoryHeader('📖 Nachschlagewerke', categorizedItems[ItemCategory.INFO]!.length),
             const SizedBox(height: 8),
             _buildItemGrid(categorizedItems[ItemCategory.INFO]!, Colors.green.shade300),
             const SizedBox(height: 24),
@@ -117,7 +117,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
           // === FUNDSTÜCKE & HINWEISE ===
           if (categorizedItems[ItemCategory.REGULAR]!.isNotEmpty) ...[
-            _buildCategoryHeader('💎 Fundstücke & Hinweise', categorizedItems[ItemCategory.REGULAR]!.length),
+            _buildCategoryHeader('💡 Fundstücke & Hinweise', categorizedItems[ItemCategory.REGULAR]!.length),
             const SizedBox(height: 8),
             _buildItemGrid(categorizedItems[ItemCategory.REGULAR]!, Colors.amber.shade200),
           ],
