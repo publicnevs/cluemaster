@@ -70,7 +70,11 @@ class ClueEditorModel extends ChangeNotifier {
   void updateLogicData(Map<String, dynamic> logicData) {
     final json = _clue.toJson();
     logicData.forEach((key, value) {
-      json[key] = value;
+      if (key == 'rewards' && value is List<Reward>) {
+        json[key] = value.map((r) => r.toJson()).toList();
+      } else {
+        json[key] = value;
+      }
     });
     _clue = Clue.fromJson(_clue.code, json);
     debugPrint('ClueEditorModel: updateLogicData called. New rewards: ${_clue.rewards.map((r) => r.itemId).join(', ')}');
