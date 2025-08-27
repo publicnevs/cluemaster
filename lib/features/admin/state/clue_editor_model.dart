@@ -73,6 +73,7 @@ class ClueEditorModel extends ChangeNotifier {
       json[key] = value;
     });
     _clue = Clue.fromJson(_clue.code, json);
+    debugPrint('ClueEditorModel: updateLogicData called. New rewards: ${_clue.rewards.map((r) => r.itemId).join(', ')}');
     notifyListeners();
   }
   
