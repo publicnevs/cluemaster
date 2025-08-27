@@ -66,19 +66,31 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: double.infinity,
+              Stack(
                 alignment: Alignment.center,
-                child: Text(
-                  hunt.name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'SpecialElite',
+                children: [
+                  // Centered Title
+                  Container(
+                    width: double.infinity,
+                    alignment: Alignment.center,
+                    child: Text(
+                      hunt.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'SpecialElite',
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                  overflow: TextOverflow.ellipsis,
-                ),
+                  // GPS Indicator aligned to the left
+                  if (isLocationTrackingActive)
+                    Positioned(
+                      left: 0,
+                      child: _buildGpsIndicator(isLocationTrackingActive),
+                    ),
+                ],
               ),
               const SizedBox(height: 8),
               LinearProgressIndicator(
@@ -101,7 +113,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                             icon: Icons.timer_outlined,
                             text: displayTime,
                             textColor: timeColor,
-                            showGpsIndicator: isLocationTrackingActive,
                           ),
                         ),
                         const SizedBox(width: 16),
@@ -144,21 +155,10 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  Widget _buildStatusElement({required IconData icon, required String text, Color textColor = Colors.white, bool showGpsIndicator = false}) {
+  Widget _buildStatusElement({required IconData icon, required String text, Color textColor = Colors.white}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (showGpsIndicator) ...[ // New: Conditionally show GPS indicator
-          Tooltip(
-            message: 'Geofence-Ortung aktiv',
-            child: Icon(
-              Icons.satellite_alt_outlined,
-              color: Colors.greenAccent,
-              size: 16, // Adjusted size to match other icons
-            ),
-          ),
-          const SizedBox(width: 4), // Small space between GPS and clock icon
-        ],
         Icon(icon, color: Colors.white70, size: 16),
         const SizedBox(width: 6),
         Text(
