@@ -89,32 +89,22 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               ),
               const SizedBox(height: 8),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  SizedBox( // Fixed width for time element
-                    width: 120, // Adjust as needed
-                    child: _buildStatusElement(
-                      icon: Icons.timer_outlined,
-                      text: displayTime,
-                      textColor: timeColor,
-                      showGpsIndicator: isLocationTrackingActive, // New parameter
-                    ),
+                  _buildStatusElement(
+                    icon: Icons.timer_outlined,
+                    text: displayTime,
+                    textColor: timeColor,
+                    showGpsIndicator: isLocationTrackingActive,
                   ),
-                  SizedBox( // Fixed width for flag element
-                    width: 80, // Adjust as needed
-                    child: _buildStatusElement(
-                      icon: Icons.flag_outlined,
-                      text: '$viewedClues / $totalClues',
-                    ),
+                  const SizedBox(width: 16),
+                  _buildStatusElement(
+                    icon: Icons.flag_outlined,
+                    text: '$viewedClues / $totalClues',
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildNotebookButton(context, soundService),
-                      _buildInventoryButton(context, itemCount, soundService),
-                      _buildMenuButton(context, soundService),
-                    ],
-                  ),
+                  const Spacer(),
+                  _buildNotebookButton(context, soundService),
+                  _buildInventoryButton(context, itemCount, soundService),
+                  _buildMenuButton(context, soundService),
                 ],
               ),
             ],
