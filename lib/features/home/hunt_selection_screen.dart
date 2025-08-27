@@ -178,41 +178,27 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
           children: [
             CircularProgressIndicator(),
             SizedBox(width: 16),
-            Text("Hold a tag near the phone..."),
+            // Wrapped the Text widget in Expanded to prevent overflow
+            Expanded(child: Text("Hold a tag near the phone...")),
           ],
         ),
       ),
     );
 
     nfc_manager.NfcManager.instance.startSession(
-      pollingOptions: {
-        nfc_manager.NfcPollingOption.iso14443,
-        nfc_manager.NfcPollingOption.iso15693,
-      },
       onDiscovered: (nfc_manager.NfcTag tag) async {
         try {
-          // Cast the generic data object to the correct type
-          final data = tag.data as Map<String, dynamic>;
-          final ndefData = data['ndef'];
-
-          if (ndefData == null || ndefData['cachedMessage'] == null) {
+          // This is the correct way to get NDEF data
+          final ndef = nfc_manager.Ndef.from(tag);
+          if (ndef == null || ndef.cachedMessage == null) {
             debugPrint('No NDEF message found on the tag.');
             nfc_manager.NfcManager.instance.stopSession();
             Navigator.of(context, rootNavigator: true).pop();
             return;
           }
 
-          final Map<dynamic, dynamic> cachedMessage = ndefData['cachedMessage'];
-          if (cachedMessage['records'] == null || (cachedMessage['records'] as List).isEmpty) {
-             debugPrint('No records found in NDEF message.');
-            nfc_manager.NfcManager.instance.stopSession();
-            Navigator.of(context, rootNavigator: true).pop();
-            return;
-          }
-          
-          final Map<dynamic, dynamic> firstRecord = (cachedMessage['records'] as List).first;
-          final payloadFromServer = firstRecord['payload'] as List<dynamic>;
-          final payload = Uint8List.fromList(payloadFromServer.cast<int>());
+          final record = ndef.cachedMessage!.records.first;
+          final payload = record.payload;
 
           final languageCodeLength = payload[0] & 0x3F;
           final text = utf8.decode(payload.sublist(1 + languageCodeLength));
