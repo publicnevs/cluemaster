@@ -45,5 +45,7 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NFCReaderUsageDescription</key>
+	<string>Wird zum Scannen von Missions-Hinweisen benötigt.</string>
 </dict>
 </plist>

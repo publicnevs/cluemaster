@@ -2,19 +2,23 @@
 
 // ignore_for_file: use_build_context_synchronously
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:flutter/material.dart';
+import 'package:nfc_manager/nfc_manager.dart' as nfc_manager;
 
 import '../../core/services/import_export_service.dart';
 import '../../data/models/hunt.dart';
 import '../../data/repositories/hunt_repository.dart';
-import 'home_screen.dart';
 import '../admin/admin_login_screen.dart';
-import 'briefing_screen.dart';
 import '../clue/statistics_screen.dart';
-import '../shared/about_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../shared/about_screen.dart';
+import 'briefing_screen.dart';
+import 'home_screen.dart';
 
 class HuntSelectionScreen extends StatefulWidget {
   const HuntSelectionScreen({super.key});
@@ -109,7 +113,6 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
           collectedItemIds: Set<String>.from(freshHunt.startingItemIds),
         );
         _navigateToGame(freshHunt, newProgress);
-
       } else if (choice == 'continue') {
         _navigateToGame(hunt, savedProgress);
       }
@@ -139,7 +142,8 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('Die Mission "$result" wurde erfolgreich importiert.'),
+            content:
+                Text('Die Mission "$result" wurde erfolgreich importiert.'),
             backgroundColor: Colors.green),
       );
       _loadData();
@@ -157,6 +161,87 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     }
   }
 
+  Future<void> _startNfcScan(BuildContext context) async {
+    bool isAvailable = await nfc_manager.NfcManager.instance.isAvailable();
+    if (!isAvailable) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('NFC is not available on this device.')),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) => const AlertDialog(
+        title: Text("Scanning for NFC Tag"),
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Text("Hold a tag near the phone..."),
+          ],
+        ),
+      ),
+    );
+
+    nfc_manager.NfcManager.instance.startSession(
+      pollingOptions: {
+        nfc_manager.NfcPollingOption.iso14443,
+        nfc_manager.NfcPollingOption.iso15693,
+      },
+      onDiscovered: (nfc_manager.NfcTag tag) async {
+        try {
+          // Cast the generic data object to the correct type
+          final data = tag.data as Map<String, dynamic>;
+          final ndefData = data['ndef'];
+
+          if (ndefData == null || ndefData['cachedMessage'] == null) {
+            debugPrint('No NDEF message found on the tag.');
+            nfc_manager.NfcManager.instance.stopSession();
+            Navigator.of(context, rootNavigator: true).pop();
+            return;
+          }
+
+          final Map<dynamic, dynamic> cachedMessage = ndefData['cachedMessage'];
+          if (cachedMessage['records'] == null || (cachedMessage['records'] as List).isEmpty) {
+             debugPrint('No records found in NDEF message.');
+            nfc_manager.NfcManager.instance.stopSession();
+            Navigator.of(context, rootNavigator: true).pop();
+            return;
+          }
+          
+          final Map<dynamic, dynamic> firstRecord = (cachedMessage['records'] as List).first;
+          final payloadFromServer = firstRecord['payload'] as List<dynamic>;
+          final payload = Uint8List.fromList(payloadFromServer.cast<int>());
+
+          final languageCodeLength = payload[0] & 0x3F;
+          final text = utf8.decode(payload.sublist(1 + languageCodeLength));
+
+          nfc_manager.NfcManager.instance.stopSession();
+          Navigator.of(context, rootNavigator: true).pop();
+
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text("NFC Tag Read!"),
+              content: Text("Content: $text"),
+              actions: [
+                TextButton(
+                  child: const Text("OK"),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+          );
+        } catch (e) {
+          debugPrint("Error processing NFC tag: $e");
+          nfc_manager.NfcManager.instance.stopSession();
+          Navigator.of(context, rootNavigator: true).pop();
+        }
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -167,6 +252,13 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
           style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 2),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.nfc),
+            tooltip: 'NFC Test-Scan starten',
+            onPressed: () {
+              _startNfcScan(context);
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Liste neu laden',
@@ -205,7 +297,6 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
             tooltip: 'Admin-Bereich',
             onPressed: _navigateToAdmin,
           ),
-          
         ],
       ),
       body: _isLoading
@@ -226,13 +317,16 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                   itemCount: _hunts.length,
                   itemBuilder: (context, index) {
                     final hunt = _hunts[index];
-                    
+
                     return Card(
                       clipBehavior: Clip.antiAlias,
                       margin: const EdgeInsets.symmetric(vertical: 6.0),
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withOpacity(0.2),
                           child: Text(
                             '${index + 1}',
                             style: TextStyle(
@@ -241,7 +335,9 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                             ),
                           ),
                         ),
-                        title: Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        title: Text(hunt.name,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
                         subtitle: Text('${hunt.clues.length} Stationen'),
                         trailing: const Icon(
                           Icons.chevron_right,
