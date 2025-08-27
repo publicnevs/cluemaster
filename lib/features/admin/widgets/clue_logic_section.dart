@@ -78,7 +78,7 @@ class ClueLogicSection extends StatelessWidget {
             margin: const EdgeInsets.symmetric(vertical: 4),
             child: ListTile(
               leading: const Icon(Icons.card_giftcard),
-              title: Text(item.name, overflow: TextOverflow.ellipsis, maxLines: 1, style: const TextStyle(fontSize: 14)),
+              title: Text(item.name, overflow: TextOverflow.ellipsis, maxLines: 1, style: const TextStyle(fontSize: 12)),
               subtitle: Row(
                 children: [
                   Expanded(
