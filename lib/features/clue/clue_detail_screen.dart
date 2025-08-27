@@ -125,27 +125,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
 
     // 2. Auto-Belohnungen vergeben
-    if (widget.clue.rewardType == RewardType.AUTO && widget.clue.rewards.isNotEmpty) {
-      List<String> rewardedItemNames = [];
-      for (Reward reward in widget.clue.rewards) {
-        // Annahme: Items sind einzigartig und werden nur einmal hinzugefügt.
-        // Für stapelbare Items müsste die Logik im HuntProgress angepasst werden.
-        if (widget.huntProgress.collectedItemIds.add(reward.itemId)) {
-          final item = _allAvailableItems[reward.itemId];
-          if (item != null) {
-            rewardedItemNames.add(item.name);
-          }
-        }
-      }
-      if (rewardedItemNames.isNotEmpty && mounted) {
-        _soundService.playSound(SoundEffect.clueUnlocked);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Item${rewardedItemNames.length > 1 ? 's' : ''} erhalten: ${rewardedItemNames.join(', ')}'),
-            backgroundColor: Colors.green[800],
-          ),
-        );
-      }
+    if (widget.clue.rewardType == RewardType.AUTO) {
+      await _grantRewards();
     }
   }
 
@@ -368,7 +349,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                     if (widget.clue.isRiddle || _isInteractionPending) ...[
                       const Divider(height: 24, thickness: 1, color: Colors.white24),
                       if (_isSolved && !widget.clue.isDecisionRiddle)
-                        RewardWidget(rewardText: widget.clue.rewardText)
+                        const SizedBox.shrink()
                       else if (widget.clue.isRiddle)
                         RiddleDisplayWidget(
                           clue: widget.clue,
@@ -578,41 +559,63 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Future<void> _grantRewards() async {
-    final rewardType = widget.clue.rewardType;
-    if (rewardType == RewardType.AUTO || widget.clue.rewards.isEmpty) {
-      return; // Auto-Rewards werden nur bei Ankunft vergeben
-    }
+    if (widget.clue.rewards.isEmpty) return;
 
     // TODO: Für RewardType.CHOICE hier einen Dialog anzeigen
-    if (rewardType == RewardType.CHOICE) {
-      // Vorerst werden bei CHOICE alle Items vergeben, bis die UI implementiert ist
+    if (widget.clue.rewardType == RewardType.CHOICE) {
       debugPrint("Belohnungs-Typ 'CHOICE' ausgelöst, aber UI fehlt. Vergebe vorerst alle Items.");
     }
 
-    List<String> rewardedItemNames = [];
+    List<Item> newItems = [];
     for (final reward in widget.clue.rewards) {
       if (widget.huntProgress.collectedItemIds.add(reward.itemId)) {
         final item = _allAvailableItems[reward.itemId];
         if (item != null) {
-          rewardedItemNames.add(item.name);
+          newItems.add(item);
         }
       }
     }
 
-    if (rewardedItemNames.isNotEmpty && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.inventory_2_outlined, color: Colors.amber),
-              const SizedBox(width: 8),
-              Text('Erhalten: ${rewardedItemNames.join(', ')}'),
-            ],
-          ),
-          backgroundColor: Colors.green[800],
-        ),
-      );
+    if (newItems.isNotEmpty && mounted) {
+      _soundService.playSound(SoundEffect.clueUnlocked);
+      for (final item in newItems) {
+        await _showItemRewardDialog(item);
+      }
     }
+  }
+
+  Future<void> _showItemRewardDialog(Item item) async {
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false, // User must tap button!
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Gegenstand erhalten!'),
+          content: SingleChildScrollView(
+            child: ListBody(
+              children: <Widget>[
+                // Hier könnte man das Item-Bild anzeigen, wenn es einen Pfad gibt
+                Icon(item.itemCategory == ItemCategory.REGULAR ? Icons.inventory_2_outlined : Icons.construction, size: 60, color: Colors.amber),
+                const SizedBox(height: 20),
+                Text(item.name, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+                if (item.description != null && item.description!.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(item.description!, textAlign: TextAlign.center),
+                ]
+              ],
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              child: const Text('Einsammeln'),
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _showHintConfirmationDialog(int hintLevel) async {
