@@ -55,7 +55,14 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
         throw Exception('Die KI hat keine gültige Antwort geliefert.');
       }
 
-      String jsonString = responseText.replaceAll('```json', '').replaceAll('```', '').trim();
+      // Robuste JSON-Extraktion
+      final startIndex = responseText.indexOf('{');
+      final endIndex = responseText.lastIndexOf('}');
+      if (startIndex == -1 || endIndex == -1) {
+        throw Exception('Antwort enthielt kein valides JSON-Objekt.');
+      }
+      final jsonString = responseText.substring(startIndex, endIndex + 1);
+      
       final jsonResponse = jsonDecode(jsonString);
       final generatedHunt = Hunt.fromJson(jsonResponse);
 
@@ -188,7 +195,7 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 16.0),
           children: [
             _buildSectionHeader('1. Was ist das Thema?'),
             TextFormField(
@@ -273,7 +280,7 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
                 icon: const Icon(Icons.auto_awesome),
                 label: const Text('Mission generieren'),
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),
             if (_errorMessage != null) ...[
