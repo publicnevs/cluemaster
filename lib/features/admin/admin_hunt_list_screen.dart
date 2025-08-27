@@ -57,7 +57,6 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
 
     Future<void> _navigateToNewHunt() async {
     _safeNavigate(() async {
-      print('[_navigateToNewHunt] - Start');
       final nameController = TextEditingController();
       final numberOfStationsController = TextEditingController(text: '6'); // Default to 6 stations
       final archetypes = AiPromptLibrary.archetypePrompts.keys.toList();
@@ -87,7 +86,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                         labelText: 'Wähle einen Archetyp',
                         border: OutlineInputBorder(),
                       ),
-                      value: selectedArchetype,
+                      initialValue: selectedArchetype,
                       items: archetypes.map((String archetype) {
                         return DropdownMenuItem<String>(
                           value: archetype,
@@ -106,7 +105,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                         labelText: 'Wähle eine Altersgruppe',
                         border: OutlineInputBorder(),
                       ),
-                      value: selectedAgeGroup,
+                      initialValue: selectedAgeGroup,
                       items: ageGroups.map((String ageGroup) {
                         return DropdownMenuItem<String>(
                           value: ageGroup,
@@ -152,7 +151,6 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
               actions: [
                 TextButton(
                   onPressed: () {
-                    print('[_navigateToNewHunt] - Dialog: Abbrechen pressed');
                     Navigator.pop(context);
                   },
                   child: const Text('Abbrechen'),
@@ -165,7 +163,6 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                         selectedAgeGroup != null &&
                         numberOfStations != null &&
                         numberOfStations > 0) {
-                      print('[_navigateToNewHunt] - Dialog: Erstellen pressed with name: ${nameController.text}, archetype: $selectedArchetype, ageGroup: $selectedAgeGroup, stations: $numberOfStations, modifiers: $selectedModifiers');
                       Navigator.pop(context, {
                         'name': nameController.text,
                         'archetype': selectedArchetype,
@@ -174,7 +171,6 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                         'selectedModifiers': selectedModifiers,
                       });
                     } else {
-                      print('[_navigateToNewHunt] - Dialog: Erstellen pressed with missing/invalid info');
                     }
                   },
                   child: const Text('Erstellen'),
@@ -185,11 +181,8 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         ),
       );
 
-      print('[_navigateToNewHunt] - result: $result');
-
       if (result != null && result['name'] != null && result['archetype'] != null && result['ageGroup'] != null && result['numberOfStations'] != null && result['selectedModifiers'] != null) {
         final newHuntProvider = HuntProvider();
-        print('[_navigateToNewHunt] - Calling createNewHunt on new provider');
         final newHunt = await newHuntProvider.createNewHunt(
           result['name']!,
           archetype: result['archetype']!,
@@ -198,9 +191,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
           selectedModifiers: List<String>.from(result['selectedModifiers']!),
         );
         newHuntProvider.loadHunt(newHunt);
-        print('[_navigateToNewHunt] - createNewHunt returned: ${newHunt.name}');
         if (mounted) {
-          print('[_navigateToNewHunt] - Navigating to Dashboard with new provider');
           await Navigator.push(
             context,
             MaterialPageRoute(
@@ -213,212 +204,8 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
           _loadHunts();
         }
       } else {
-        print('[_navigateToNewHunt] - User cancelled or missing/invalid info');
-      }
-      print('[_navigateToNewHunt] - End');
-    });
-  }
-
-  // Removed _navigateToDashboard as it's now inlined for new hunt creation
-  // void _navigateToDashboard(Hunt hunt) {
-  //   Navigator.push(
-  //     context,
-  //     MaterialPageRoute(
-  //       builder: (_) => AdminDashboardScreen(hunt: hunt),
-  //     ),
-  //   ).then((_) => _loadHunts());
-  // }
-
-  void _navigateToDashboard(Hunt hunt) {
-    _safeNavigate(() async {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => AdminDashboardScreen(hunt: hunt),
-        ),
-      );
-      _loadHunts();
-    });
-  }
-
-  void _navigateToMissionControl(Hunt hunt) {
-    _safeNavigate(() async {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ChangeNotifierProvider.value(
-            value: HuntProvider()..loadHunt(hunt),
-            child: const AdminMissionControlScreen(),
-          ),
-        ),
-      );
-    });
-  }
-
-  Future<void> _deleteHunt(Hunt huntToDelete) async {
-    final confirm = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-              title: const Text('Mission löschen?'),
-              content: Text(
-                  'Möchtest du die Mission "${huntToDelete.name}" wirklich endgültig löschen?'),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Abbrechen')),
-                TextButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Löschen')),
-              ],
-            ));
-
-    if (confirm == true) {
-      _hunts.removeWhere((hunt) => hunt.name == huntToDelete.name);
-      await _huntRepository.saveHunts(_hunts);
-      _loadHunts();
-    }
-  }
-
-  Future<void> _importHunt() async {
-    final result = await _importExportService.importHunt();
-    if (!mounted) return;
-
-    if (result == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Import abgebrochen.')),
-      );
-    } else if (result == "ERROR") {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Fehler: Die Datei konnte nicht importiert werden.'),
-            backgroundColor: Colors.red),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text('Die Mission "$result" wurde erfolgreich importiert.'),
-            backgroundColor: Colors.green),
-      );
-      _loadHunts();
-    }
-  }
-
-  Future<void> _navigateToAiGenerator() async {
-    _safeNavigate(() async {
-      final bool? missionCreated = await Navigator.push<bool>(
-        context,
-        MaterialPageRoute(builder: (_) => const AdminAiGeneratorScreen()),
-      );
-      if (missionCreated == true && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Neue KI-Mission wurde zur Liste hinzugefügt!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _loadHunts();
       }
     });
-  }
-
-  // Removed _navigateToDashboard as it's now inlined for new hunt creation
-  // void _navigateToDashboard(Hunt hunt) {
-  //   Navigator.push(
-  //     context,
-  //     MaterialPageRoute(
-  //       builder: (_) => AdminDashboardScreen(hunt: hunt),
-  //     ),
-  //   ).then((_) => _loadHunts());
-  // }
-
-  void _navigateToDashboard(Hunt hunt) {
-    _safeNavigate(() async {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => AdminDashboardScreen(hunt: hunt),
-        ),
-      );
-      _loadHunts();
-    });
-  }
-
-  void _navigateToMissionControl(Hunt hunt) {
-    _safeNavigate(() async {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ChangeNotifierProvider.value(
-            value: HuntProvider()..loadHunt(hunt),
-            child: const AdminMissionControlScreen(),
-          ),
-        ),
-      );
-    });
-  }
-
-  Future<void> _deleteHunt(Hunt huntToDelete) async {
-    final confirm = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-              title: const Text('Mission löschen?'),
-              content: Text(
-                  'Möchtest du die Mission "${huntToDelete.name}" wirklich endgültig löschen?'),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Abbrechen')),
-                TextButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Löschen')),
-              ],
-            ));
-
-    if (confirm == true) {
-      _hunts.removeWhere((hunt) => hunt.name == huntToDelete.name);
-      await _huntRepository.saveHunts(_hunts);
-      _loadHunts();
-    }
-  }
-
-  Future<void> _importHunt() async {
-    final result = await _importExportService.importHunt();
-    if (!mounted) return;
-
-    if (result == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Import abgebrochen.')),
-      );
-    } else if (result == "ERROR") {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Fehler: Die Datei konnte nicht importiert werden.'),
-            backgroundColor: Colors.red),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text('Die Mission "$result" wurde erfolgreich importiert.'),
-            backgroundColor: Colors.green),
-      );
-      _loadHunts();
-    }
-  }
-
-  Future<void> _navigateToAiGenerator() async {
-    final bool? missionCreated = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => const AdminAiGeneratorScreen()),
-    );
-    if (missionCreated == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Neue KI-Mission wurde zur Liste hinzugefügt!'),
-          backgroundColor: Colors.green,
-        ),
-      );
-      _loadHunts();
-    }
   }
 
   Future<void> _exportHuntWithFeedback(Hunt hunt) async {
@@ -447,7 +234,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      onPopInvoked: (didPop) {
+      onPopInvokedWithResult: (didPop, result) {
         if (didPop || _isNavigating) return;
         Navigator.of(context).maybePop(true);
       },

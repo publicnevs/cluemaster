@@ -1,5 +1,8 @@
 // lib/features/shared/media_widgets.dart
 
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:clue_master/data/models/clue.dart';
 import 'package:flutter/material.dart';
