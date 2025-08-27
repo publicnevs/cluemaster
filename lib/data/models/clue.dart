@@ -78,6 +78,7 @@ enum ImageEffect {
   PUZZLE,
   INVERT_COLORS,
   BLACK_AND_WHITE,
+  BLUR,
 }
 
 enum TextEffect {

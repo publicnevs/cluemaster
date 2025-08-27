@@ -1,8 +1,6 @@
 // lib/features/shared/media_widgets.dart
 
-import 'dart:async';
-import 'dart:io';
-import 'dart:math';
+import 'dart:ui' as ui;
 import 'package:clue_master/data/models/clue.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,70 +8,139 @@ import 'package:image/image.dart' as img;
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
 
+// NEU: Ein interaktives Widget für Bilder mit schaltbaren Effekten
+class InteractiveImageWrapper extends StatefulWidget {
+  final Clue clue;
+  const InteractiveImageWrapper({super.key, required this.clue});
+
+  @override
+  State<InteractiveImageWrapper> createState() => _InteractiveImageWrapperState();
+}
+
+class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
+  late ImageEffect _currentEffect;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentEffect = widget.clue.imageEffect;
+  }
+
+  void _setEffect(ImageEffect effect) {
+    setState(() {
+      // Wenn der aktuelle Effekt erneut geklickt wird, deaktiviere ihn.
+      if (_currentEffect == effect) {
+        _currentEffect = ImageEffect.NONE;
+      } else {
+        _currentEffect = effect;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Wenn der Puzzle-Effekt aktiv ist, zeige nur das Puzzle-Widget an.
+    if (_currentEffect == ImageEffect.PUZZLE) {
+      return Column(
+        children: [
+          ImagePuzzleWidget(imagePath: widget.clue.content),
+          const SizedBox(height: 16),
+          _buildEffectButtons(),
+        ],
+      );
+    }
+
+    Widget image = widget.clue.content.startsWith('file://')
+        ? Image.file(File(widget.clue.content.replaceFirst('file://', '')))
+        : Image.asset(widget.clue.content);
+
+    // Wende den ausgewählten Filter an
+    if (_currentEffect == ImageEffect.BLACK_AND_WHITE) {
+      image = ColorFiltered(
+        colorFilter: const ColorFilter.matrix([
+          0.2126, 0.7152, 0.0722, 0, 0,
+          0.2126, 0.7152, 0.0722, 0, 0,
+          0.2126, 0.7152, 0.0722, 0, 0,
+          0,      0,      0,      1, 0,
+        ]),
+        child: image,
+      );
+    } else if (_currentEffect == ImageEffect.INVERT_COLORS) {
+      image = ColorFiltered(
+        colorFilter: const ColorFilter.matrix([
+          -1, 0,  0,  0, 255,
+           0,-1,  0,  0, 255,
+           0, 0, -1,  0, 255,
+           0, 0,  0,  1, 0,
+        ]),
+        child: image,
+      );
+    } else if (_currentEffect == ImageEffect.BLUR) {
+      image = ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
+        child: image,
+      );
+    }
+
+    return Column(
+      children: [
+        image,
+        const SizedBox(height: 16),
+        _buildEffectButtons(),
+      ],
+    );
+  }
+
+  Widget _buildEffectButtons() {
+    return Wrap(
+      spacing: 8.0,
+      alignment: WrapAlignment.center,
+      children: [
+        _buildEffectButton(ImageEffect.BLACK_AND_WHITE, Icons.filter_b_and_w_outlined, 'S/W'),
+        _buildEffectButton(ImageEffect.INVERT_COLORS, Icons.invert_colors_on_outlined, 'Invert'),
+        _buildEffectButton(ImageEffect.BLUR, Icons.blur_on_outlined, 'Unschärfe'),
+        _buildEffectButton(ImageEffect.PUZZLE, Icons.extension_outlined, 'Puzzle'),
+      ],
+    );
+  }
+
+  Widget _buildEffectButton(ImageEffect effect, IconData icon, String tooltip) {
+    final bool isSelected = _currentEffect == effect;
+    return IconButton(
+      icon: Icon(icon),
+      iconSize: 28,
+      tooltip: tooltip,
+      color: isSelected ? Theme.of(context).colorScheme.secondary : Colors.white70,
+      onPressed: () => _setEffect(effect),
+    );
+  }
+}
+
+
 Widget buildMediaWidgetForClue({required Clue clue}) {
   Widget mediaWidget;
   switch (clue.type) {
-    // ============================================================
-    // ÄNDERUNG: Die Logik für Text-Hinweise wurde komplett überarbeitet.
-    // ============================================================
     case 'text':
-      // Das Widget für Text-Hinweise ist jetzt eine eigene Spalte.
       mediaWidget = Column(
         children: [
-          // 1. Der "Inhalt" wird immer als normaler, unverschlüsselter Text angezeigt.
           Text(
             clue.content,
             style: const TextStyle(fontSize: 18),
             textAlign: TextAlign.center,
           ),
-          // 2. Nur wenn eine "Beschreibung" existiert, wird diese als zweiter Teil angezeigt.
           if (clue.description != null && clue.description!.isNotEmpty) ...[
             const SizedBox(height: 24),
             const Divider(thickness: 1, color: Colors.white24),
             const SizedBox(height: 24),
-            // 3. Der Texteffekt wird jetzt auf die "Beschreibung" angewendet.
-            //    Die Schriftart ist nicht mehr kursiv.
             MorseCodeWidget(text: clue.description!, effect: clue.textEffect),
           ]
         ],
       );
-      // Für Text-Hinweise geben wir das Widget direkt zurück, da es seine eigene Struktur hat.
       return mediaWidget;
 
     case 'image':
-      final image = clue.content.startsWith('file://')
-          ? Image.file(File(clue.content.replaceFirst('file://', '')))
-          : Image.asset(clue.content);
-
-      switch (clue.imageEffect) {
-        case ImageEffect.BLACK_AND_WHITE:
-          mediaWidget = ColorFiltered(
-            colorFilter: const ColorFilter.matrix([
-              0.2126, 0.7152, 0.0722, 0, 0,
-              0.2126, 0.7152, 0.0722, 0, 0,
-              0.2126, 0.7152, 0.0722, 0, 0,
-              0,      0,      0,      1, 0,
-            ]),
-            child: image,
-          );
-          break;
-        case ImageEffect.INVERT_COLORS:
-          mediaWidget = ColorFiltered(
-            colorFilter: const ColorFilter.matrix([
-              -1, 0,  0,  0, 255,
-               0,-1,  0,  0, 255,
-               0, 0, -1,  0, 255,
-               0, 0,  0,  1, 0,
-            ]),
-            child: image,
-          );
-          break;
-        case ImageEffect.PUZZLE:
-          mediaWidget = ImagePuzzleWidget(imagePath: clue.content);
-          break;
-        case ImageEffect.NONE:
-          mediaWidget = image;
-      }
+      // Das neue interaktive Widget wird hier verwendet
+      mediaWidget = InteractiveImageWrapper(clue: clue);
       break;
     case 'audio':
       mediaWidget = AudioPlayerWidget(path: clue.content, autostart: clue.autostartMedia);
