@@ -46,11 +46,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         
         // Diese Funktion kapselt die Navigationslogik, um sie wiederzuverwenden.
         void exitAdminMode() {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (_) => const HuntSelectionScreen()),
-            (route) => false,
-          );
+          // Spult den Stack sicher zurück bis zur allerersten Route.
+          // Da die erste Route zum HuntSelectionScreen führt, ist dies der
+          // stabile Weg, um aus dem Admin-Bereich zurückzukehren.
+          Navigator.of(context).popUntil((route) => route.isFirst);
         }
 
         return WillPopScope(
