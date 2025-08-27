@@ -208,6 +208,99 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
     });
   }
 
+  void _navigateToDashboard(Hunt hunt) {
+    _safeNavigate(() async {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AdminDashboardScreen(hunt: hunt),
+        ),
+      );
+      _loadHunts();
+    });
+  }
+
+  void _navigateToMissionControl(Hunt hunt) {
+    _safeNavigate(() async {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider.value(
+            value: HuntProvider()..loadHunt(hunt),
+            child: const AdminMissionControlScreen(),
+          ),
+        ),
+      );
+    });
+  }
+
+  Future<void> _deleteHunt(Hunt huntToDelete) async {
+    final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+              title: const Text('Mission löschen?'),
+              content: Text(
+                  'Möchtest du die Mission "${huntToDelete.name}" wirklich endgültig löschen?'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Abbrechen')),
+                TextButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Löschen')),
+              ],
+            ));
+
+    if (confirm == true) {
+      _hunts.removeWhere((hunt) => hunt.name == huntToDelete.name);
+      await _huntRepository.saveHunts(_hunts);
+      _loadHunts();
+    }
+  }
+
+  Future<void> _importHunt() async {
+    final result = await _importExportService.importHunt();
+    if (!mounted) return;
+
+    if (result == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Import abgebrochen.')),
+      );
+    } else if (result == "ERROR") {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Fehler: Die Datei konnte nicht importiert werden.'),
+            backgroundColor: Colors.red),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text('Die Mission "$result" wurde erfolgreich importiert.'),
+            backgroundColor: Colors.green),
+      );
+      _loadHunts();
+    }
+  }
+
+  Future<void> _navigateToAiGenerator() async {
+    _safeNavigate(() async {
+      final bool? missionCreated = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => const AdminAiGeneratorScreen()),
+      );
+      if (missionCreated == true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Neue KI-Mission wurde zur Liste hinzugefügt!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        _loadHunts();
+      }
+    });
+  }
+
+
   Future<void> _exportHuntWithFeedback(Hunt hunt) async {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
