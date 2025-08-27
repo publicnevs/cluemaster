@@ -87,9 +87,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       });
     } else if (_huntProgress.startTime == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        // Add starting items to collected items when a new game starts
-        if (_huntProgress.collectedItemIds.isEmpty) { // Only add if not already populated
-          _huntProgress.collectedItemIds.addAll(widget.hunt.startingItemIds);
+        // Add any starting items the player doesn't already have.
+        // This ensures that resuming a game after an admin adds new starting
+        // items will grant the new items without duplicating existing ones.
+        for (var itemId in widget.hunt.startingItemIds) {
+          _huntProgress.collectedItemIds.add(itemId);
         }
         _processCode("STARTX");
       });
