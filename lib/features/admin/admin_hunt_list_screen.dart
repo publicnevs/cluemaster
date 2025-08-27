@@ -331,7 +331,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
       canPop: false,
       onPopInvoked: (didPop) {
         if (didPop) return;
-        Navigator.of(context).pop(true);
+        Navigator.of(context).maybePop(true);
       },
       child: Scaffold(
         appBar: AppBar(
