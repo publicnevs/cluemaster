@@ -29,19 +29,8 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
   @override
   void initState() {
     super.initState();
-    // Create a dummy HuntProgress for testing.
-    // Give all items to the user for testing purposes.
-    // _huntProgress = HuntProgress(
-    //   huntName: widget.hunt.name,
-    //   startTime: DateTime.now(),
-    //   collectedItemIds: widget.hunt.items.keys.toSet(),
-    // );
-     @override
-void initState() {
-  super.initState();
-  // Die Zeile "_isSolved = widget.clue.solved;" wurde entfernt.
-  // _isSolved startet jetzt immer mit dem Standardwert 'false'.
-}
+    // Der initState-Block ist jetzt sauber und enthält keine Logik,
+    // da _isSolved bereits standardmäßig auf 'false' initialisiert wird.
   }
 
   @override

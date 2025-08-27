@@ -25,9 +25,14 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   String? _selectedAgeGroup;
   String? _selectedAiLanguage;
 
-  
+  late GlobalKey<FormState> _formKey;
+  late TextEditingController _nameController;
+  late TextEditingController _briefingTextController;
+  late TextEditingController _targetTimeController;
+  late ValueNotifier<String?> _briefingImagePathNotifier;
 
-  
+  late final EditorMediaService _mediaService;
+  late final AiService _aiService;
 
   static const List<String> _languageOptions = [
     'Deutsch',
@@ -47,13 +52,81 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _selectedArchetype = hunt.archetype;
     _selectedAgeGroup = hunt.ageGroup;
     _selectedAiLanguage = hunt.aiLanguage;
+
+    _formKey = GlobalKey<FormState>();
+    _nameController = TextEditingController(text: hunt.name);
+    _briefingTextController = TextEditingController(text: hunt.briefingText ?? '');
+    _targetTimeController = TextEditingController(text: hunt.targetTimeInMinutes?.toString() ?? '');
+    _briefingImagePathNotifier = ValueNotifier<String?>(hunt.briefingImageUrl);
+
+    _mediaService = EditorMediaService();
+    _aiService = AiService();
   }
 
   @override
   void dispose() {
     _aiSystemPromptController.dispose();
     _selectedModifiersController.dispose();
+    _nameController.dispose();
+    _briefingTextController.dispose();
+    _targetTimeController.dispose();
+    _briefingImagePathNotifier.dispose();
     super.dispose();
+  }
+
+  Future<void> _saveHunt(HuntProvider huntProvider) async {
+    if (_formKey.currentState!.validate()) {
+      await huntProvider.updateHuntSettings(
+        _nameController.text,
+        _briefingTextController.text,
+        _briefingImagePathNotifier.value,
+        int.tryParse(_targetTimeController.text) ?? 0,
+        huntProvider.hunt.allowRiddleSkips,
+        huntProvider.hunt.showDashboard,
+        _selectedArchetype,
+        _selectedAgeGroup,
+        _aiSystemPromptController.text,
+        _selectedModifiersController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
+        _selectedAiLanguage,
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Mission "${_nameController.text}" gespeichert.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleImageSelection(Future<String?> Function() getImage) async {
+    final newPath = await getImage();
+    if (newPath != null) {
+      _briefingImagePathNotifier.value = newPath;
+    }
+  }
+
+  Future<String?> _pickImageFromCamera() async {
+    return await _mediaService.pickMedia(ImageSource.camera, 'image');
+  }
+
+  Future<String?> _pickImageFromGallery() async {
+    return await _mediaService.pickMedia(ImageSource.gallery, 'image');
+  }
+
+  Future<String?> _generateAiImage() async {
+    final imagePath = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
+        fullscreenDialog: true,
+      ),
+    );
+    if (imagePath != null) {
+      return 'file://$imagePath';
+    }
+    return null;
   }
 
   @override
@@ -61,79 +134,9 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     final huntProvider = Provider.of<HuntProvider>(context);
     final hunt = huntProvider.hunt;
 
-    final nameController = TextEditingController(text: hunt.name);
-    final briefingTextController =
-        TextEditingController(text: hunt.briefingText ?? '');
-    final targetTimeController = TextEditingController(text: hunt.targetTimeInMinutes?.toString() ?? '');
-    // We need a way to manage the state of the briefing image path within the widget,
-    // as it can be changed by the user before saving.
-    // Using a ValueNotifier is a simple way to do this without a full StatefulWidget.
-    final briefingImagePathNotifier =
-        ValueNotifier<String?>(hunt.briefingImageUrl);
-
-    final formKey = GlobalKey<FormState>();
-    final mediaService = EditorMediaService();
-    final aiService = AiService();
-
-    Future<void> handleImageSelection(
-        Future<String?> Function() getImage) async {
-      final newPath = await getImage();
-      if (newPath != null) {
-        briefingImagePathNotifier.value = newPath;
-      }
-    }
-
-    Future<String?> pickImageFromCamera() async {
-      return await mediaService.pickMedia(ImageSource.camera, 'image');
-    }
-
-    Future<String?> pickImageFromGallery() async {
-      return await mediaService.pickMedia(ImageSource.gallery, 'image');
-    }
-
-    Future<String?> generateAiImage() async {
-      final imagePath = await Navigator.push<String>( // Changed showDialog to Navigator.push
-        context,
-        MaterialPageRoute(
-          builder: (_) => AiImageGeneratorDialog(aiService: aiService),
-          fullscreenDialog: true, // Added fullscreenDialog
-        ),
-      );
-      if (imagePath != null) {
-        return 'file://$imagePath';
-      }
-      return null;
-    }
-
-    Future<void> saveHunt() async {
-      if (formKey.currentState!.validate()) {
-        await huntProvider.updateHuntSettings(
-          nameController.text,
-          briefingTextController.text,
-          briefingImagePathNotifier.value,
-          int.tryParse(targetTimeController.text) ?? 0, // Parse to int, default to 0 if invalid
-          hunt.allowRiddleSkips,
-          hunt.showDashboard,
-          _selectedArchetype, // Pass new archetype
-          _selectedAgeGroup, // Pass new age group
-          _aiSystemPromptController.text, // Pass new AI system prompt
-          _selectedModifiersController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(), // Parse and pass new modifiers
-          _selectedAiLanguage, // Pass new AI language
-        );
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Mission "${nameController.text}" gespeichert.'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      }
-    }
-
     return Scaffold(
       body: Form(
-        key: formKey,
+        key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -141,7 +144,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
-              controller: nameController,
+              controller: _nameController,
               decoration: const InputDecoration(
                 labelText: 'Name der Mission *',
                 hintText: 'z.B. Schatzsuche im Park',
@@ -164,7 +167,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               children: [
                 Expanded(
                   child: TextFormField(
-                    controller: briefingTextController,
+                    controller: _briefingTextController,
                     decoration: const InputDecoration(
                       labelText: 'Story-Einleitung',
                       hintText: 'Agent 00Sven, Ihre Mission...',
@@ -197,7 +200,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                         );
 
                         try {
-                          final currentBriefingText = briefingTextController.text;
+                          final currentBriefingText = _briefingTextController.text;
                           final effectiveArchetype = hunt.archetype ?? AiPromptLibrary.defaultArchetype;
                           final effectiveAgeGroup = hunt.ageGroup ?? AiPromptLibrary.defaultAgeGroup;
                           final effectiveModifiers = hunt.selectedModifiers ?? [];
@@ -208,20 +211,20 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                             selectedModifiers: effectiveModifiers,
                           );
 
-                          final generatedText = await aiService.generateMissionWithAi(
+                                                    final generatedText = await _aiService.generateMissionWithAi(
                             currentBriefingText.isEmpty ? "Generiere eine kurze Story-Einleitung für eine Mission." : "Generiere eine kurze Story-Einleitung für eine Mission basierend auf: $currentBriefingText", // Refined user prompt
                             systemPrompt: systemPrompt,
                             aiLanguage: _selectedAiLanguage, // Pass AI language
                           );
 
                           if (generatedText != null && generatedText.isNotEmpty) {
-                            briefingTextController.text = generatedText;
+                            _briefingTextController.text = generatedText;
                             // Save changes after AI generation
                             await huntProvider.updateHuntSettings(
-                              nameController.text,
-                              briefingTextController.text,
-                              briefingImagePathNotifier.value,
-                              int.tryParse(targetTimeController.text) ?? 0,
+                              _nameController.text,
+                              _briefingTextController.text,
+                              _briefingImagePathNotifier.value,
+                              int.tryParse(_targetTimeController.text) ?? 0,
                               hunt.allowRiddleSkips,
                               hunt.showDashboard,
                               _selectedArchetype, // Pass existing archetype
@@ -249,7 +252,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             ),
             const SizedBox(height: 16),
             ValueListenableBuilder<String?>(
-              valueListenable: briefingImagePathNotifier,
+              valueListenable: _briefingImagePathNotifier,
               builder: (context, briefingImagePath, child) {
                 return Container(
                   height: 200,
@@ -279,31 +282,31 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               children: [
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 8)), // Reduced padding
-                  onPressed: () => handleImageSelection(pickImageFromCamera),
+                  onPressed: () => _handleImageSelection(_pickImageFromCamera),
                   icon: const Icon(Icons.camera_alt_outlined),
                   label: const Text('Kamera', style: TextStyle(fontSize: 12)),
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 8)), // Reduced padding
-                  onPressed: () => handleImageSelection(pickImageFromGallery),
+                  onPressed: () => _handleImageSelection(_pickImageFromGallery),
                   icon: const Icon(Icons.photo_library_outlined),
                   label: const Text('Galerie', style: TextStyle(fontSize: 12)),
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 8)), // Reduced padding
-                  onPressed: () => handleImageSelection(generateAiImage),
+                  onPressed: () => _handleImageSelection(_generateAiImage),
                   icon: const Icon(Icons.auto_awesome_outlined),
                   label: const Text('KI-Bild', style: TextStyle(fontSize: 12)),
                 ),
                 ValueListenableBuilder<String?>(
-                  valueListenable: briefingImagePathNotifier,
+                  valueListenable: _briefingImagePathNotifier,
                   builder: (context, briefingImagePath, child) {
                     if (briefingImagePath == null) {
                       return const SizedBox.shrink();
                     }
                     return TextButton.icon(
                       onPressed: () {
-                        briefingImagePathNotifier.value = null;
+                        _briefingImagePathNotifier.value = null;
                       },
                       icon: const Icon(Icons.delete_outline),
                       label: const Text('Entfernen'),
@@ -317,7 +320,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             const SizedBox(height: 32),
             const SizedBox(height: 32),
             TextFormField(
-              controller: targetTimeController,
+              controller: _targetTimeController,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
                 labelText: 'Missionszeit (Minuten)',
@@ -412,8 +415,8 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             ),
             const SizedBox(height: 32),
             ElevatedButton.icon(
-              onPressed: () async { // Made onPressed async
-                await saveHunt(); // Await saveHunt
+              onPressed: () async {
+                await _saveHunt(huntProvider); // Call the new class method
               },
               icon: const Icon(Icons.save),
               label: const Text('Mission speichern'),

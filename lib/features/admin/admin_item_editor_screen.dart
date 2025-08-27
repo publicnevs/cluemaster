@@ -165,7 +165,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
       final effectiveAgeGroup = AiPromptLibrary.defaultAgeGroup;
       final effectiveModifiers = <String>[]; // No modifiers available here
 
-      final systemPrompt = AiPromptLibrary.generateSystemPrompt(
+      final systemPrompt = AiPromptLibrary.generatePlainTextSystemPrompt(
         archetype: effectiveArchetype,
         ageGroup: effectiveAgeGroup,
         selectedModifiers: effectiveModifiers,

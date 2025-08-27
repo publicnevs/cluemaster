@@ -114,11 +114,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   }
 
   Future<void> _handleGenerateAiImage(ClueEditorModel model) async {
-    final imagePath = await showDialog<String>(
-      context: context,
-      builder: (_) => AiImageGeneratorDialog(
-        aiService: _aiService,
-        systemPrompt: widget.hunt.aiSystemPrompt,
+    final imagePath = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AiImageGeneratorDialog(
+          aiService: _aiService,
+          systemPrompt: widget.hunt.aiSystemPrompt,
+        ),
+        fullscreenDialog: true,
       ),
     );
     if (imagePath != null && mounted) {
