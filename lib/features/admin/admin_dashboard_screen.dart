@@ -43,55 +43,66 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       create: (_) => HuntProvider()..loadHunt(widget.hunt),
       child: Builder(builder: (context) {
         final huntProvider = Provider.of<HuntProvider>(context);
-        return Scaffold(
-          appBar: AppBar(
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Mission Editor',
-                  style: TextStyle(fontSize: 20),
-                ),
-                Text(
-                  huntProvider.hunt.name,
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ],
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.exit_to_app),
-                tooltip: 'Zurück zur User-Ansicht',
-                onPressed: () {
-                  Navigator.pushAndRemoveUntil(
-                    context,
-                    MaterialPageRoute(builder: (_) => const HuntSelectionScreen()),
-                    (route) => false,
-                  );
-                },
+        
+        // Diese Funktion kapselt die Navigationslogik, um sie wiederzuverwenden.
+        void exitAdminMode() {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (_) => const HuntSelectionScreen()),
+            (route) => false,
+          );
+        }
+
+        return WillPopScope(
+          // Fängt den "Zurück"-Button des Systems ab
+          onWillPop: () async {
+            exitAdminMode();
+            // `false` zurückgeben, da wir die Navigation selbst übernehmen
+            return false;
+          },
+          child: Scaffold(
+            appBar: AppBar(
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Mission Editor',
+                    style: TextStyle(fontSize: 20),
+                  ),
+                  Text(
+                    huntProvider.hunt.name,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ],
               ),
-            ],
-            bottom: TabBar(
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.exit_to_app),
+                  tooltip: 'Zurück zur User-Ansicht',
+                  onPressed: exitAdminMode, // Verwendet die gekapselte Funktion
+                ),
+              ],
+              bottom: TabBar(
+                controller: _tabController,
+                tabs: const [
+                  Tab(icon: Icon(Icons.settings_outlined), child: Text('Mis.', style: TextStyle(fontSize: 10))),
+                  Tab(icon: Icon(Icons.list_alt_outlined), child: Text('Station', style: TextStyle(fontSize: 10))),
+                  Tab(icon: Icon(Icons.location_on), child: Text('Geo', style: TextStyle(fontSize: 10))),
+                  Tab(icon: Icon(Icons.inventory_2_outlined), child: Text('Items', style: TextStyle(fontSize: 10))),
+                  Tab(icon: Icon(Icons.hub_outlined), child: Text('Flow', style: TextStyle(fontSize: 10))),
+                ],
+              ),
+            ),
+            body: TabBarView(
               controller: _tabController,
-              tabs: const [
-                Tab(icon: Icon(Icons.settings_outlined), child: Text('Mis.', style: TextStyle(fontSize: 10))),
-                Tab(icon: Icon(Icons.list_alt_outlined), child: Text('Station', style: TextStyle(fontSize: 10))),
-                Tab(icon: Icon(Icons.location_on), child: Text('Geo', style: TextStyle(fontSize: 10))),
-                Tab(icon: Icon(Icons.inventory_2_outlined), child: Text('Items', style: TextStyle(fontSize: 10))),
-                Tab(icon: Icon(Icons.hub_outlined), child: Text('Flow', style: TextStyle(fontSize: 10))),
+              children: [
+                const AdminHuntSettingsScreen(),
+                const StationsTabView(),
+                const AdminGeofenceListScreen(),
+                AdminItemManagerScreen(hunt: huntProvider.hunt),
+                const AdminMissionControlScreen(),
               ],
             ),
-          ),
-          body: TabBarView(
-            controller: _tabController,
-            children: [
-              const AdminHuntSettingsScreen(),
-              const StationsTabView(),
-              // KORREKTUR: Der 'hunt'-Parameter wurde hier entfernt.
-              const AdminGeofenceListScreen(),
-              AdminItemManagerScreen(hunt: huntProvider.hunt),
-              const AdminMissionControlScreen(),
-            ],
           ),
         );
       }),

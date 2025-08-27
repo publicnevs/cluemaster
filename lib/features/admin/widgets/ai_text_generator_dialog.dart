@@ -48,16 +48,28 @@ class _AiTextGeneratorDialogState extends State<AiTextGeneratorDialog> {
   }
 
   String _sanitizeAiText(String rawText) {
-    String sanitized = rawText;
-    // Remove labels like "Description:", "Titel:", etc. at the beginning of the string
-    sanitized = sanitized.replaceFirst(RegExp(r'^\s*(description|titel|title|text|inhalt)\s*:\s*', caseSensitive: false), '');
-    // Remove JSON-like structures or brackets
-    sanitized = sanitized.replaceAll(RegExp(r'\{.*?\}|\[.*?\]'), '');
-    // Remove markdown headers
-    sanitized = sanitized.replaceAll(RegExp(r'^\s*#+\s*', multiLine: true), '');
-    // Trim whitespace and remove excessive newlines
-    sanitized = sanitized.trim().replaceAll(RegExp(r'\n{3,}'), '\n\n');
-    return sanitized;
+    String s = rawText;
+
+    // 1) Remove label prefixes at the beginning of a line (case-insensitive, multiline)
+    s = s.replaceAll(RegExp(r'^\s*(description|beschreibung|titel|title)\s*:?\s*', caseSensitive: false, multiLine: true), '');
+
+    // 2) Remove technical blocks in curly and square brackets
+    s = s.replaceAll(RegExp(r'\{[^}]*\}'), '');
+    s = s.replaceAll(RegExp(r'\[[^\]]*\]'), '');
+
+    // 3) Remove instructional text in parentheses (conservative approach)
+    s = s.replaceAll(RegExp(r'\((Bitte .*?|Note: .*?|TODO: .*?)\)'), '');
+
+    // 4) Remove list markers and markdown headers at the beginning of a line
+    s = s.replaceAll(RegExp(r'^\s*#{1,6}\s+', multiLine: true), '');
+    s = s.replaceAll(RegExp(r'^\s*[\-\*\]\d]+\)\s*', multiLine: true), '');
+
+    // 5) Normalize whitespace
+    s = s.replaceAll(RegExp(r'[ \t]+'), ' '); // Replace multiple spaces/tabs with a single space
+    s = s.replaceAll(RegExp(r'\n{3,}'), '\n\n'); // Reduce 3+ newlines to 2
+    s = s.trim(); // Trim leading/trailing whitespace from the whole string
+
+    return s;
   }
 
   Future<void> _generateText() async {

@@ -48,11 +48,24 @@ class _ClueContentSectionState extends State<ClueContentSection> {
   @override
   void didUpdateWidget(ClueContentSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.model.clue.content != _contentController.text) {
-      _contentController.text = widget.model.clue.content ?? '';
+    final modelContent = widget.model.clue.content ?? '';
+    if (modelContent != _contentController.text) {
+      final currentSelection = _contentController.selection;
+      _contentController.text = modelContent;
+      // Try to restore the cursor position
+      if (currentSelection.baseOffset < modelContent.length) {
+        _contentController.selection = currentSelection;
+      }
     }
-    if (widget.model.clue.description != _descriptionController.text) {
-      _descriptionController.text = widget.model.clue.description ?? '';
+
+    final modelDescription = widget.model.clue.description ?? '';
+    if (modelDescription != _descriptionController.text) {
+      final currentSelection = _descriptionController.selection;
+      _descriptionController.text = modelDescription;
+      // Try to restore the cursor position
+      if (currentSelection.baseOffset < modelDescription.length) {
+        _descriptionController.selection = currentSelection;
+      }
     }
   }
 
