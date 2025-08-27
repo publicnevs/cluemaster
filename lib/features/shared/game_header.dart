@@ -89,22 +89,41 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               ),
               const SizedBox(height: 8),
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween, // Sorgt für die Trennung von links & rechts
                 children: [
-                  _buildStatusElement(
-                    icon: Icons.timer_outlined,
-                    text: displayTime,
-                    textColor: timeColor,
-                    showGpsIndicator: isLocationTrackingActive,
+                  // KORREKTUR 1: Linke Seite in eine eigene flexible Row gruppieren
+                  Flexible(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: _buildStatusElement(
+                            icon: Icons.timer_outlined,
+                            text: displayTime,
+                            textColor: timeColor,
+                            showGpsIndicator: isLocationTrackingActive,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Flexible(
+                          child: _buildStatusElement(
+                            icon: Icons.flag_outlined,
+                            text: '$viewedClues / $totalClues',
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 16),
-                  _buildStatusElement(
-                    icon: Icons.flag_outlined,
-                    text: '$viewedClues / $totalClues',
+
+                  // Rechte Seite bleibt wie sie ist
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildNotebookButton(context, soundService),
+                      _buildInventoryButton(context, itemCount, soundService),
+                      _buildMenuButton(context, soundService),
+                    ],
                   ),
-                  const Spacer(),
-                  _buildNotebookButton(context, soundService),
-                  _buildInventoryButton(context, itemCount, soundService),
-                  _buildMenuButton(context, soundService),
                 ],
               ),
             ],
@@ -254,12 +273,9 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
         const PopupMenuItem<String>(
           value: 'code_entry',
-          child: SizedBox(
-            width: 200,
-            child: ListTile(
-              leading: Icon(Icons.pin_outlined),
-              title: Text('Code eingeben'),
-            ),
+          child: ListTile( // <--- SizedBox wurde entfernt
+            leading: Icon(Icons.pin_outlined),
+            title: Text('Code eingeben'),
           ),
         ),
         const PopupMenuItem<String>(
