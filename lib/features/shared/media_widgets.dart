@@ -29,28 +29,11 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
     _currentEffect = widget.clue.imageEffect;
   }
 
-  void _setEffect(ImageEffect effect) {
-    setState(() {
-      // Wenn der aktuelle Effekt erneut geklickt wird, deaktiviere ihn.
-      if (_currentEffect == effect) {
-        _currentEffect = ImageEffect.NONE;
-      } else {
-        _currentEffect = effect;
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     // Wenn der Puzzle-Effekt aktiv ist, zeige nur das Puzzle-Widget an.
     if (_currentEffect == ImageEffect.PUZZLE) {
-      return Column(
-        children: [
-          ImagePuzzleWidget(imagePath: widget.clue.content),
-          const SizedBox(height: 16),
-          _buildEffectButtons(),
-        ],
-      );
+      return ImagePuzzleWidget(imagePath: widget.clue.content);
     }
 
     Widget image = widget.clue.content.startsWith('file://')
@@ -85,37 +68,7 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
       );
     }
 
-    return Column(
-      children: [
-        image,
-        const SizedBox(height: 16),
-        _buildEffectButtons(),
-      ],
-    );
-  }
-
-  Widget _buildEffectButtons() {
-    return Wrap(
-      spacing: 8.0,
-      alignment: WrapAlignment.center,
-      children: [
-        _buildEffectButton(ImageEffect.BLACK_AND_WHITE, Icons.filter_b_and_w_outlined, 'S/W'),
-        _buildEffectButton(ImageEffect.INVERT_COLORS, Icons.invert_colors_on_outlined, 'Invert'),
-        _buildEffectButton(ImageEffect.BLUR, Icons.blur_on_outlined, 'Unschärfe'),
-        _buildEffectButton(ImageEffect.PUZZLE, Icons.extension_outlined, 'Puzzle'),
-      ],
-    );
-  }
-
-  Widget _buildEffectButton(ImageEffect effect, IconData icon, String tooltip) {
-    final bool isSelected = _currentEffect == effect;
-    return IconButton(
-      icon: Icon(icon),
-      iconSize: 28,
-      tooltip: tooltip,
-      color: isSelected ? Theme.of(context).colorScheme.secondary : Colors.white70,
-      onPressed: () => _setEffect(effect),
-    );
+    return image;
   }
 }
 

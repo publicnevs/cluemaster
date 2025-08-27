@@ -10,7 +10,7 @@ import '../clue/clue_list_screen.dart';
 import '../inventory/inventory_screen.dart';
 import 'notebook_screen.dart';
 import '../admin/admin_login_screen.dart';
-import '../admin/admin_hunt_list_screen.dart';
+import '../home/hunt_selection_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 
 class GameHeader extends StatelessWidget implements PreferredSizeWidget {
@@ -333,7 +333,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                     Navigator.pushAndRemoveUntil(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const AdminHuntListScreen(),
+                        builder: (_) => const HuntSelectionScreen(),
                       ),
                       (route) => false, // Remove all previous routes
                     );

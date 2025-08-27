@@ -10,7 +10,7 @@ import 'state/hunt_provider.dart';
 import 'package:clue_master/features/admin/items/admin_item_manager_screen.dart';
 import 'stations_tab_view.dart';
 import 'admin_geofence_list_screen.dart';
-import 'package:clue_master/features/dashboard/dashboard_screen.dart';
+import 'package:clue_master/features/home/hunt_selection_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final Hunt hunt;
@@ -60,12 +60,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             ),
             actions: [
               IconButton(
-                icon: const Icon(Icons.dashboard),
-                tooltip: 'Dashboard',
+                icon: const Icon(Icons.exit_to_app),
+                tooltip: 'Zurück zur User-Ansicht',
                 onPressed: () {
-                  Navigator.push(
+                  Navigator.pushAndRemoveUntil(
                     context,
-                    MaterialPageRoute(builder: (_) => const DashboardScreen()),
+                    MaterialPageRoute(builder: (_) => const HuntSelectionScreen()),
+                    (route) => false,
                   );
                 },
               ),
