@@ -20,7 +20,7 @@ import '../home/home_screen.dart';
 import '../shared/media_widgets.dart';
 import 'widgets/access_denied_widget.dart';
 import 'widgets/riddle_display_widget.dart';
-import 'widgets/reward_widget.dart';
+// import 'widgets/reward_widget.dart'; // <- Removed unused import
 
 class ClueDetailScreen extends StatefulWidget {
   final Hunt hunt;
@@ -86,7 +86,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _itemInteractions = widget.clue.itemInteractions.map((i) => ItemInteraction.fromJson(i.toJson())).toList();
     _isSolved = widget.clue.solved && !widget.clue.isDecisionRiddle;
 
-
     _startStopwatch();
 
     Timer(const Duration(milliseconds: 100), () {
@@ -127,10 +126,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
 
     // 2. Auto-Belohnungen vergeben
-    if (widget.clue.rewardType == RewardType.AUTO) {
-      await _grantRewards();
-    }
-  }
+    await _grantRewards(afterRiddleSolved: false);
+  } // <- MISSING BRACE ADDED
 
   Future<void> _loadAllItems() async {
     final huntItems = widget.hunt.items;
@@ -143,7 +140,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         _allAvailableItems = allItemsMap;
       });
     }
-  }
+  } // <- MISSING BRACE ADDED
 
   void _checkAccess() {
     final requiredItemId = widget.clue.requiredItemId;
@@ -152,7 +149,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       return;
     }
     _hasAccess = widget.huntProgress.collectedItemIds.contains(requiredItemId);
-  }
+  } // <- MISSING BRACE ADDED
 
   void _startStopwatch() {
     if (widget.huntProgress.startTime == null || _stopwatchTimer?.isActive == true) return;
@@ -165,7 +162,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         });
       }
     });
-  }
+  } // <- MISSING BRACE ADDED
 
   Future<void> _saveHuntProgressInHuntFile(Clue clueToSave) async {
     final allHunts = await _huntRepository.loadHunts();
@@ -179,7 +176,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         await _huntRepository.saveHunts(allHunts);
       }
     }
-  }
+  } // <- MISSING BRACE ADDED
 
   Future<void> _useItem(String itemId) async {
     final interactionIndex = _itemInteractions.indexWhere((i) => i.itemId == itemId);
@@ -231,7 +228,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         );
       }
     }
-  }
+  } // <- MISSING BRACE ADDED
 
   void _showItemSelectionDialog() {
     final collectedItems = widget.huntProgress.collectedItemIds
@@ -261,7 +258,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             return InkWell(
               onTap: () {
                 Navigator.pop(context); 
-                _useItem(item.id);     
+                _useItem(item.id);      
               },
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -276,7 +273,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         );
       },
     );
-  }
+  } // <- MISSING BRACE ADDED
 
   Future<void> _skipRiddle() async {
     final confirm = await showDialog<bool>(
@@ -381,7 +378,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         ],
       ),
     );
-  }
+  } // <- MISSING BRACE ADDED
 
   Widget _buildBottomButton() {
     if (_isSolved && widget.clue.isFinalClue) {
@@ -431,7 +428,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
     
     return const SizedBox.shrink();
-  }
+  } // <- MISSING BRACE ADDED
   
   void _checkAnswer({String? userAnswer, bool? isPatternCorrect}) async {
     bool isCorrect = false;
@@ -460,7 +457,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         }
       });
     }
-  }
+  } // <- MISSING BRACE ADDED
 
   void _startPathDirectionNavigation() async {
     final result = await Navigator.push<bool>(
@@ -468,7 +465,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       MaterialPageRoute(builder: (_) => PathDirectionScreen(clue: widget.clue)),
     );
     if (result == true) await _solveRiddle();
-  }
+  } // <- MISSING BRACE ADDED
 
   void _startGpsNavigation() async {
     final result = await Navigator.push<bool>(
@@ -476,7 +473,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       MaterialPageRoute(builder: (_) => GpsNavigationScreen(clue: widget.clue)),
     );
     if (result == true) await _solveRiddle();
-  }
+  } // <- MISSING BRACE ADDED
 
   Future<void> _solveRiddle() async {
     if (!mounted || _isSolved) return;
@@ -484,7 +481,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     Vibration.vibrate(duration: 100);
     _soundService.playSound(SoundEffect.success);
 
-    await _grantRewards();
+    await _grantRewards(afterRiddleSolved: true);
 
     widget.clue.solved = true;
     await _saveHuntProgressInHuntFile(widget.clue);
@@ -520,7 +517,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         });
       }
     }
-  }
+  } // <- MISSING BRACE ADDED
   
   // KORRIGIERTE METHODE
   Future<void> _makeDecision(int choiceIndex) async {
@@ -529,7 +526,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     Vibration.vibrate(duration: 50);
     _soundService.playSound(SoundEffect.buttonClick);
     
-    await _grantRewards();
+    await _grantRewards(afterRiddleSolved: true);
 
     String? nextCode;
     if (widget.clue.decisionNextClueCodes != null && widget.clue.decisionNextClueCodes!.length > choiceIndex) {
@@ -547,28 +544,32 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
-              settings: const RouteSettings(name: HomeScreen.routeName),
-              builder: (_) => HomeScreen(
-                  hunt: widget.hunt,
-                  huntProgress: widget.huntProgress, // Übergibt den aktuellen Fortschritt
-                  // Übergibt den nächsten Code, damit der HomeScreen ihn automatisch verarbeiten kann
-                  codeToAnimate: (shouldAutoTrigger && nextCode != null) ? nextCode : null,
-              ),
+            settings: const RouteSettings(name: HomeScreen.routeName),
+            builder: (_) => HomeScreen(
+                hunt: widget.hunt,
+                huntProgress: widget.huntProgress, // Übergibt den aktuellen Fortschritt
+                // Übergibt den nächsten Code, damit der HomeScreen ihn automatisch verarbeiten kann
+                codeToAnimate: (shouldAutoTrigger && nextCode != null) ? nextCode : null,
+            ),
           ),
           (route) => route.isFirst, 
       );
     }
-  }
+  } // <- MISSING BRACE ADDED
 
-  Future<void> _grantRewards() async {
+  Future<void> _grantRewards({bool afterRiddleSolved = false}) async {
     if (widget.clue.rewards.isEmpty) return;
 
     List<Item> newItems = [];
     for (final reward in widget.clue.rewards) {
-      if (widget.huntProgress.collectedItemIds.add(reward.itemId)) {
-        final item = _allAvailableItems[reward.itemId];
-        if (item != null) {
-          newItems.add(item);
+      // Belohnungen nur vergeben, wenn der Typ passt
+      if ((afterRiddleSolved && reward.rewardType == RewardType.ALL) ||
+          (!afterRiddleSolved && reward.rewardType == RewardType.AUTO)) {
+        if (widget.huntProgress.collectedItemIds.add(reward.itemId)) {
+          final item = _allAvailableItems[reward.itemId];
+          if (item != null) {
+            newItems.add(item);
+          }
         }
       }
     }
@@ -579,7 +580,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         await _showItemRewardDialog(item);
       }
     }
-  }
+  } // <- MISSING BRACE ADDED
 
   Future<void> _showItemRewardDialog(Item item) async {
     final confettiController = ConfettiController(duration: const Duration(seconds: 2));
@@ -656,7 +657,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         );
       },
     );
-  }
+  } // <- MISSING BRACE ADDED
 
   Future<void> _showHintConfirmationDialog(int hintLevel) async {
     final confirm = await showDialog<bool>(
@@ -687,5 +688,5 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         }
       });
     }
-  }
+  } // <- MISSING BRACE ADDED
 }

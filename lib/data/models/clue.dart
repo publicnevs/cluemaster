@@ -99,13 +99,17 @@ enum RewardType {
 class Reward {
   final String itemId;
   final int quantity;
+  final RewardType rewardType;
 
-  Reward({required this.itemId, this.quantity = 1});
+  Reward({required this.itemId, this.quantity = 1, this.rewardType = RewardType.ALL});
 
   factory Reward.fromJson(Map<String, dynamic> json) {
     return Reward(
       itemId: json['itemId'],
       quantity: json['quantity'] ?? 1,
+      rewardType: RewardType.values.firstWhere(
+          (e) => e.toString() == json['rewardType'],
+          orElse: () => RewardType.ALL),
     );
   }
 
@@ -113,6 +117,7 @@ class Reward {
     return {
       'itemId': itemId,
       'quantity': quantity,
+      'rewardType': rewardType.toString(),
     };
   }
 }
@@ -160,7 +165,6 @@ class Clue {
 
   // NEU: Item-Management
   final List<Reward> rewards;
-  final RewardType rewardType;
   final List<String> itemsToRemove;
 
 
@@ -204,7 +208,6 @@ class Clue {
     this.allowRiddleSkip = false,
     // NEU: Initialisierer
     this.rewards = const [],
-    this.rewardType = RewardType.ALL,
     this.itemsToRemove = const [],
   });
 
@@ -286,9 +289,6 @@ class Clue {
       allowRiddleSkip: json['allowRiddleSkip'] ?? false,
       // NEU: Deserialisierung
       rewards: rewards,
-      rewardType: RewardType.values.firstWhere(
-          (e) => e.toString() == json['rewardType'],
-          orElse: () => RewardType.ALL),
       itemsToRemove: json['itemsToRemove'] != null ? List<String>.from(json['itemsToRemove']) : [],
     );
   }
@@ -332,7 +332,6 @@ class Clue {
       'allowRiddleSkip': allowRiddleSkip,
       // NEU: Serialisierung
       'rewards': rewards.map((r) => r.toJson()).toList(),
-      'rewardType': rewardType.toString(),
       'itemsToRemove': itemsToRemove,
     };
   }

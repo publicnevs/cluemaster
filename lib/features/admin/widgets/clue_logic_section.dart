@@ -49,15 +49,14 @@ class ClueLogicSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(context, 'Itemmangement'),
+        _buildSectionHeader(context, 'Itemmanagement'),
         Text(
           'Lege fest, ob Spieler bei Betreten der Station Items erhalten oder verlieren.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 24),
         _buildSectionHeader(context, 'Belohnungen', size: 18),
-        _buildRewardTypeDropdown(),
-        const SizedBox(height: 8),
+        
         _buildRewardList(context),
         const SizedBox(height: 24),
         _buildSectionHeader(context, 'Items entfernen', size: 18),
@@ -66,25 +65,7 @@ class ClueLogicSection extends StatelessWidget {
     );
   }
 
-  Widget _buildRewardTypeDropdown() {
-    return DropdownButtonFormField<RewardType>(
-      value: model.clue.rewardType,
-      items: const [
-        DropdownMenuItem(value: RewardType.ALL, child: Text('Alle Belohnungen nach Rätsel')),
-        DropdownMenuItem(value: RewardType.AUTO, child: Text('Belohnungen bei Ankunft')),
-      ],
-      onChanged: (value) {
-        if (value != null) {
-          model.updateLogicData({'rewardType': value});
-        }
-      },
-      decoration: const InputDecoration(
-        labelText: 'Vergabe-Art',
-        border: OutlineInputBorder(),
-        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      ),
-    );
-  }
+  
 
   Widget _buildRewardList(BuildContext context) {
     return Column(
@@ -101,6 +82,34 @@ class ClueLogicSection extends StatelessWidget {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // NEU: Dropdown für RewardType pro Item
+                  SizedBox(
+                    width: 150, // Angepasste Breite
+                    child: DropdownButtonFormField<RewardType>(
+                      value: reward.rewardType,
+                      items: const [
+                        DropdownMenuItem(value: RewardType.ALL, child: Text('Nach Rätsel')),
+                        DropdownMenuItem(value: RewardType.AUTO, child: Text('Bei Ankunft')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          final updatedRewards = List<Reward>.from(model.clue.rewards);
+                          updatedRewards[index] = Reward(
+                            itemId: reward.itemId,
+                            quantity: reward.quantity,
+                            rewardType: value,
+                          );
+                          model.updateLogicData({'rewards': updatedRewards});
+                        }
+                      },
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                        labelText: 'Art',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   SizedBox(
                     width: 60,
                     child: TextFormField(
@@ -115,7 +124,11 @@ class ClueLogicSection extends StatelessWidget {
                       onChanged: (value) {
                         final quantity = int.tryParse(value) ?? 1;
                         final updatedRewards = List<Reward>.from(model.clue.rewards);
-                        updatedRewards[index] = Reward(itemId: reward.itemId, quantity: quantity);
+                        updatedRewards[index] = Reward(
+                          itemId: reward.itemId,
+                          quantity: quantity,
+                          rewardType: reward.rewardType,
+                        );
                         model.updateLogicData({'rewards': updatedRewards});
                       },
                     ),
