@@ -254,57 +254,42 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
         const PopupMenuItem<String>(
           value: 'code_entry',
-          child: Row(
-            children: [
-              Icon(Icons.pin_outlined),
-              SizedBox(width: 16),
-              Expanded(child: Text('Code eingeben')),
-            ],
+          child: ListTile(
+            leading: Icon(Icons.pin_outlined),
+            title: Text('Code eingeben'),
           ),
         ),
         const PopupMenuItem<String>(
           value: 'list',
-          child: Row(
-            children: [
-              Icon(Icons.list_alt_outlined),
-              SizedBox(width: 16),
-              Expanded(child: Text('Logbuch')),
-            ],
+          child: ListTile(
+            leading: Icon(Icons.list_alt_outlined),
+            title: Text('Logbuch'),
           ),
         ),
         if (hunt.showDashboard)
           const PopupMenuItem<String>(
             value: 'dashboard',
-            child: Row(
-              children: [
-                Icon(Icons.dashboard),
-                SizedBox(width: 16),
-                Expanded(child: Text('Dashboard')),
-              ],
+            child: ListTile(
+              leading: Icon(Icons.dashboard),
+              title: Text('Dashboard'),
             ),
           ),
         if (hunt.allowRiddleSkips && onSkipRiddle != null) ...[
           const PopupMenuDivider(),
           const PopupMenuItem<String>(
             value: 'skip_riddle',
-            child: Row(
-              children: [
-                Icon(Icons.next_plan_outlined, color: Colors.orangeAccent),
-                SizedBox(width: 16),
-                Expanded(child: Text('Rätsel überspringen')),
-              ],
+            child: ListTile(
+              leading: Icon(Icons.next_plan_outlined, color: Colors.orangeAccent),
+              title: Text('Rätsel überspringen'),
             ),
           ),
         ],
         const PopupMenuDivider(),
         const PopupMenuItem<String>(
           value: 'admin',
-          child: Row(
-            children: [
-              Icon(Icons.admin_panel_settings_outlined),
-              SizedBox(width: 16),
-              Expanded(child: Text('Admin')),
-            ],
+          child: ListTile(
+            leading: Icon(Icons.admin_panel_settings_outlined),
+            title: Text('Admin'),
           ),
         ),
       ],
