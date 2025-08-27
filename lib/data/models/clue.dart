@@ -88,6 +88,35 @@ enum TextEffect {
   MIRROR_WORDS,
 }
 
+// NEU: Definiert, wie Belohnungen vergeben werden.
+enum RewardType {
+  AUTO, // Automatisch beim Betreten
+  CHOICE, // Spieler wählt aus einer Liste
+  ALL, // Alle Belohnungen auf einmal nach dem Rätsel
+}
+
+// NEU: Definiert eine Item-Belohnung
+class Reward {
+  final String itemId;
+  final int quantity;
+
+  Reward({required this.itemId, this.quantity = 1});
+
+  factory Reward.fromJson(Map<String, dynamic> json) {
+    return Reward(
+      itemId: json['itemId'],
+      quantity: json['quantity'] ?? 1,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'itemId': itemId,
+      'quantity': quantity,
+    };
+  }
+}
+
 class Clue {
   final String code;
   final String? name;
@@ -116,7 +145,7 @@ class Clue {
   final bool isFinalClue;
   final bool autoTriggerNextClue;
   final List<String>? decisionNextClueCodes;
-  final String? rewardItemId;
+  final String? rewardItemId; // VERALTET, wird durch 'rewards' ersetzt
   final String? requiredItemId;
   final int? timedTriggerAfterSeconds;
   final String? timedTriggerMessage;
@@ -124,11 +153,16 @@ class Clue {
   final String? timedTriggerNextClueCode;
   final List<ItemInteraction> itemInteractions;
   final List<PathStep> pathSteps;
-  final bool autostartMedia; // New property
+  final bool autostartMedia;
 
-  // NEU: Speichert für jede Entscheidung, ob sie automatisch weiterleitet.
   final List<bool>? decisionAutoTriggers;
-  final bool allowRiddleSkip; // New property
+  final bool allowRiddleSkip;
+
+  // NEU: Item-Management
+  final List<Reward> rewards;
+  final RewardType rewardType;
+  final List<String> itemsToRemove;
+
 
   Clue({
     required this.code,
@@ -165,9 +199,13 @@ class Clue {
     this.decisionNextClueCodes,
     this.itemInteractions = const [],
     this.pathSteps = const [],
-    this.autostartMedia = false, // Default to false
-    this.decisionAutoTriggers, // NEU im Konstruktor
-    this.allowRiddleSkip = false, // Default to false
+    this.autostartMedia = false,
+    this.decisionAutoTriggers,
+    this.allowRiddleSkip = false,
+    // NEU: Initialisierer
+    this.rewards = const [],
+    this.rewardType = RewardType.ALL,
+    this.itemsToRemove = const [],
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -178,6 +216,17 @@ class Clue {
   bool get isPathDirectionRiddle => isRiddle && riddleType == RiddleType.PATH_DIRECTION;
 
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
+    // Migrationslogik für das alte 'rewardItemId'
+    List<Reward> rewards = [];
+    if (json['rewards'] != null) {
+      rewards = (json['rewards'] as List)
+          .map((rewardJson) => Reward.fromJson(rewardJson))
+          .toList();
+    } else if (json['rewardItemId'] != null) {
+      // Wenn nur das alte Feld existiert, erstelle eine Belohnung daraus
+      rewards.add(Reward(itemId: json['rewardItemId']));
+    }
+
     return Clue(
       code: code,
       name: json['name'],
@@ -218,7 +267,6 @@ class Clue {
       nextClueCode: json['nextClueCode'],
       isFinalClue: json['isFinalClue'] ?? false,
       autoTriggerNextClue: json['autoTriggerNextClue'] ?? true,
-      rewardItemId: json['rewardItemId'],
       requiredItemId: json['requiredItemId'],
       timedTriggerAfterSeconds: json['timedTriggerAfterSeconds'],
       timedTriggerMessage: json['timedTriggerMessage'],
@@ -236,6 +284,12 @@ class Clue {
           : [],
       autostartMedia: json['autostartMedia'] ?? false,
       allowRiddleSkip: json['allowRiddleSkip'] ?? false,
+      // NEU: Deserialisierung
+      rewards: rewards,
+      rewardType: RewardType.values.firstWhere(
+          (e) => e.toString() == json['rewardType'],
+          orElse: () => RewardType.ALL),
+      itemsToRemove: json['itemsToRemove'] != null ? List<String>.from(json['itemsToRemove']) : [],
     );
   }
 
@@ -267,7 +321,6 @@ class Clue {
       if (nextClueCode != null) 'nextClueCode': nextClueCode,
       'isFinalClue': isFinalClue,
       'autoTriggerNextClue': autoTriggerNextClue,
-      if (rewardItemId != null) 'rewardItemId': rewardItemId,
       if (requiredItemId != null) 'requiredItemId': requiredItemId,
       if (timedTriggerAfterSeconds != null) 'timedTriggerAfterSeconds': timedTriggerAfterSeconds,
       if (timedTriggerMessage != null) 'timedTriggerMessage': timedTriggerMessage,
@@ -277,6 +330,10 @@ class Clue {
       'pathSteps': pathSteps.map((s) => s.toJson()).toList(),
       'autostartMedia': autostartMedia,
       'allowRiddleSkip': allowRiddleSkip,
+      // NEU: Serialisierung
+      'rewards': rewards.map((r) => r.toJson()).toList(),
+      'rewardType': rewardType.toString(),
+      'itemsToRemove': itemsToRemove,
     };
   }
 }

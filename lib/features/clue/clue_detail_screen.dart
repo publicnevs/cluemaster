@@ -70,6 +70,13 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     super.initState();
     _loadAllItems();
     _checkAccess();
+
+    if (_hasAccess && !widget.clue.hasBeenViewed) {
+      _handleStationEntryEvents();
+      widget.clue.hasBeenViewed = true;
+      widget.clue.viewedTimestamp = DateTime.now();
+      _saveHuntProgressInHuntFile(widget.clue);
+    }
     
     _currentContent = widget.clue.content;
     _currentContentType = widget.clue.type;
@@ -77,11 +84,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _itemInteractions = widget.clue.itemInteractions.map((i) => ItemInteraction.fromJson(i.toJson())).toList();
     _isSolved = widget.clue.solved && !widget.clue.isDecisionRiddle;
 
-    if (_hasAccess && !widget.clue.hasBeenViewed) {
-      widget.clue.hasBeenViewed = true;
-      widget.clue.viewedTimestamp = DateTime.now();
-      _saveHuntProgressInHuntFile(widget.clue);
-    }
 
     _startStopwatch();
 
@@ -98,6 +100,53 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _stopwatchTimer?.cancel();
     _hint2Timer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _handleStationEntryEvents() async {
+    // 1. Items entfernen
+    if (widget.clue.itemsToRemove.isNotEmpty) {
+      List<String> removedItemNames = [];
+      for (String itemId in widget.clue.itemsToRemove) {
+        if (widget.huntProgress.collectedItemIds.remove(itemId)) {
+          final item = _allAvailableItems[itemId];
+          if (item != null) {
+            removedItemNames.add(item.name);
+          }
+        }
+      }
+      if (removedItemNames.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Item${removedItemNames.length > 1 ? 's' : ''} entfernt: ${removedItemNames.join(', ')}'),
+            backgroundColor: Colors.orange[800],
+          ),
+        );
+      }
+    }
+
+    // 2. Auto-Belohnungen vergeben
+    if (widget.clue.rewardType == RewardType.AUTO && widget.clue.rewards.isNotEmpty) {
+      List<String> rewardedItemNames = [];
+      for (Reward reward in widget.clue.rewards) {
+        // Annahme: Items sind einzigartig und werden nur einmal hinzugefügt.
+        // Für stapelbare Items müsste die Logik im HuntProgress angepasst werden.
+        if (widget.huntProgress.collectedItemIds.add(reward.itemId)) {
+          final item = _allAvailableItems[reward.itemId];
+          if (item != null) {
+            rewardedItemNames.add(item.name);
+          }
+        }
+      }
+      if (rewardedItemNames.isNotEmpty && mounted) {
+        _soundService.playSound(SoundEffect.clueUnlocked);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Item${rewardedItemNames.length > 1 ? 's' : ''} erhalten: ${rewardedItemNames.join(', ')}'),
+            backgroundColor: Colors.green[800],
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _loadAllItems() async {
@@ -452,7 +501,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     Vibration.vibrate(duration: 100);
     _soundService.playSound(SoundEffect.success);
 
-    _awardItemReward();
+    await _grantRewards();
 
     widget.clue.solved = true;
     await _saveHuntProgressInHuntFile(widget.clue);
@@ -497,7 +546,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     Vibration.vibrate(duration: 50);
     _soundService.playSound(SoundEffect.buttonClick);
     
-    _awardItemReward();
+    await _grantRewards();
 
     String? nextCode;
     if (widget.clue.decisionNextClueCodes != null && widget.clue.decisionNextClueCodes!.length > choiceIndex) {
@@ -528,26 +577,41 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 
-  void _awardItemReward() {
-    final rewardItemId = widget.clue.rewardItemId;
-    if (rewardItemId != null && rewardItemId.isNotEmpty) {
-      if (widget.huntProgress.collectedItemIds.add(rewardItemId)) {
-        final item = _allAvailableItems[rewardItemId];
-        final itemName = item?.name ?? 'unbekannter Gegenstand';
-        
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.inventory_2_outlined, color: Colors.amber),
-                const SizedBox(width: 8),
-                Text('Gegenstand erhalten: $itemName'),
-              ],
-            ),
-            backgroundColor: Colors.green[800],
-          ),
-        );
+  Future<void> _grantRewards() async {
+    final rewardType = widget.clue.rewardType;
+    if (rewardType == RewardType.AUTO || widget.clue.rewards.isEmpty) {
+      return; // Auto-Rewards werden nur bei Ankunft vergeben
+    }
+
+    // TODO: Für RewardType.CHOICE hier einen Dialog anzeigen
+    if (rewardType == RewardType.CHOICE) {
+      // Vorerst werden bei CHOICE alle Items vergeben, bis die UI implementiert ist
+      debugPrint("Belohnungs-Typ 'CHOICE' ausgelöst, aber UI fehlt. Vergebe vorerst alle Items.");
+    }
+
+    List<String> rewardedItemNames = [];
+    for (final reward in widget.clue.rewards) {
+      if (widget.huntProgress.collectedItemIds.add(reward.itemId)) {
+        final item = _allAvailableItems[reward.itemId];
+        if (item != null) {
+          rewardedItemNames.add(item.name);
+        }
       }
+    }
+
+    if (rewardedItemNames.isNotEmpty && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.inventory_2_outlined, color: Colors.amber),
+              const SizedBox(width: 8),
+              Text('Erhalten: ${rewardedItemNames.join(', ')}'),
+            ],
+          ),
+          backgroundColor: Colors.green[800],
+        ),
+      );
     }
   }
 
