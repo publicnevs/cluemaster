@@ -220,7 +220,7 @@ class ClueLogicSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(context, 'Interaktions-Items (bei Rätsel)'),
+        _buildSectionHeader(context, 'Interaktionen'),
         Text(
           'Definiere hier, was passiert, wenn ein Spieler einen Gegenstand während eines Rätsels anwendet.',
           style: Theme.of(context).textTheme.bodySmall,
