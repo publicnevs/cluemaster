@@ -380,7 +380,10 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => MagicalScannerScreen(clue: widget.clue),
+                              builder: (_) => MagicalScannerScreen(
+                                clue: widget.clue,
+                                onComplete: _solveRiddle,
+                              ),
                             ),
                           );
                         },
