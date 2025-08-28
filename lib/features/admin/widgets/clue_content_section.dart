@@ -103,6 +103,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             DropdownMenuItem(value: 'image', child: Text('Bild')),
             DropdownMenuItem(value: 'audio', child: Text('Audio')),
             DropdownMenuItem(value: 'video', child: Text('Video')),
+            DropdownMenuItem(value: 'photo_task', child: Text('Foto-Aufgabe')),
           ],
           onChanged: (value) {
             if (value != null) {
@@ -150,6 +151,36 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             label: const Text('KI-Beschreibung generieren'),
             onPressed: widget.onGenerateAiDescription,
           ),
+        ] else if (widget.model.clue.type == 'photo_task') ...[
+          TextFormField(
+            initialValue: widget.model.clue.taskDescription,
+            decoration: const InputDecoration(labelText: 'Aufgabenbeschreibung'),
+            minLines: 3,
+            maxLines: 10,
+            onChanged: (value) {
+              widget.model.updateContent(taskDescription: value);
+            },
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            value: widget.model.clue.shareOptions?.method ?? 'whatsapp',
+            items: const [
+              DropdownMenuItem(value: 'whatsapp', child: Text('WhatsApp')),
+              DropdownMenuItem(value: 'other', child: Text('Andere')),
+            ],
+            onChanged: (value) {
+              widget.model.updateContent(shareOptions: ShareOptions(method: value ?? 'whatsapp', shareText: widget.model.clue.shareOptions?.shareText ?? ''));
+            },
+            decoration: const InputDecoration(labelText: 'Teilen-Methode'),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            initialValue: widget.model.clue.shareOptions?.shareText,
+            decoration: const InputDecoration(labelText: 'Text zum Teilen'),
+            onChanged: (value) {
+              widget.model.updateContent(shareOptions: ShareOptions(method: widget.model.clue.shareOptions?.method ?? 'whatsapp', shareText: value));
+            },
+          ),
         ] else ...[
           TextFormField(
             controller: _contentController,
@@ -184,14 +215,36 @@ class _ClueContentSectionState extends State<ClueContentSection> {
           ),
           const SizedBox(height: 8),
           if (widget.model.clue.type == 'audio' || widget.model.clue.type == 'video')
-            CheckboxListTile(
-              title: const Text('Medien automatisch abspielen'),
-              value: widget.model.clue.autostartMedia,
-              onChanged: (value) {
-                widget.model.updateContent(autostartMedia: value ?? false);
-              },
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
+            Column(
+              children: [
+                CheckboxListTile(
+                  title: const Text('Medien automatisch abspielen'),
+                  value: widget.model.clue.autostartMedia,
+                  onChanged: (value) {
+                    widget.model.updateContent(autostartMedia: value ?? false);
+                  },
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                CheckboxListTile(
+                  title: const Text('Endlosschleife'),
+                  value: widget.model.clue.mediaOptions.loop,
+                  onChanged: (value) {
+                    widget.model.updateContent(mediaOptions: MediaOptions(loop: value ?? false, hideControls: widget.model.clue.mediaOptions.hideControls));
+                  },
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                CheckboxListTile(
+                  title: const Text('Steuerelemente ausblenden'),
+                  value: widget.model.clue.mediaOptions.hideControls,
+                  onChanged: (value) {
+                    widget.model.updateContent(mediaOptions: MediaOptions(loop: widget.model.clue.mediaOptions.loop, hideControls: value ?? false));
+                  },
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ],
             ),
           const SizedBox(height: 8),
           if (widget.model.clue.type == 'image') _buildImageEffectField(),

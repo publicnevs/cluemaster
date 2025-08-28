@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:vibration/vibration.dart';
 
 import 'package:clue_master/features/clue/gps_navigation_screen.dart';
@@ -67,6 +69,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   late List<ItemInteraction> _itemInteractions;
 
   StreamSubscription<Position>? _positionStream;
+  XFile? _takenImage;
 
   bool get _isInteractionPending => _itemInteractions.any((i) => !i.hasBeenUsed);
 
@@ -364,6 +367,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                   children: [
                     if (widget.clue.type == 'gps_location' && widget.clue.stimulus != null)
                       _buildStimulusWidget(widget.clue.stimulus!)
+                    else if (widget.clue.type == 'photo_task')
+                      _buildPhotoTaskWidget()
                     else
                       buildMediaWidgetForClue(
                         clue: Clue(
@@ -437,7 +442,55 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     );
   }
 
+  Widget _buildPhotoTaskWidget() {
+    return Column(
+      children: [
+        if (widget.clue.taskDescription != null)
+          Text(
+            widget.clue.taskDescription!,
+            style: Theme.of(context).textTheme.headlineSmall,
+            textAlign: TextAlign.center,
+          ),
+        const SizedBox(height: 16),
+        if (_takenImage != null)
+          Image.file(File(_takenImage!.path))
+        else
+          const Icon(Icons.camera_alt, size: 120, color: Colors.grey),
+      ],
+    );
+  }
+
   Widget _buildBottomButton() {
+    if (widget.clue.type == 'photo_task') {
+      if (_takenImage == null) {
+        return ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+          onPressed: _takePhoto,
+          icon: const Icon(Icons.camera_alt),
+          label: const Text('Foto aufnehmen'),
+        );
+      } else {
+        return Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _takePhoto,
+                child: const Text('Neu'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: _sharePhoto,
+                icon: const Icon(Icons.share),
+                label: const Text('Teilen'),
+              ),
+            ),
+          ],
+        );
+      }
+    }
+
     if (_isSolved && widget.clue.isFinalClue) {
       return const SizedBox.shrink();
     }
@@ -487,6 +540,25 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     return const SizedBox.shrink();
   }
   
+  Future<void> _takePhoto() async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: ImageSource.camera);
+    if (image != null) {
+      setState(() {
+        _takenImage = image;
+      });
+    }
+  }
+
+  Future<void> _sharePhoto() async {
+    if (_takenImage == null) return;
+    final shareOptions = widget.clue.shareOptions;
+    if (shareOptions != null) {
+      await Share.shareXFiles([_takenImage!], text: shareOptions.shareText);
+      _solveRiddle();
+    }
+  }
+
   void _checkAnswer({String? userAnswer, bool? isPatternCorrect}) async {
     bool isCorrect = false;
     if (isPatternCorrect != null) {

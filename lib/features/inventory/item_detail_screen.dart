@@ -1,5 +1,6 @@
 // lib/features/inventory/item_detail_screen.dart
 
+import 'package:clue_master/data/models/clue.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../data/models/item.dart';
@@ -159,9 +160,9 @@ class ItemDetailScreen extends StatelessWidget {
                 : Image.asset(item.content);
           
           case ItemContentType.audio:
-            return AudioPlayerWidget(path: item.content);
+            return AudioPlayerWidget(path: item.content, mediaOptions: const MediaOptions());
           case ItemContentType.video:
-            return VideoPlayerWidget(path: item.content);
+            return VideoPlayerWidget(path: item.content, mediaOptions: const MediaOptions());
           default:
             return Text('Unbekannter Item-Inhaltstyp: ${item.contentType}');
         }

@@ -199,6 +199,53 @@ class Location {
   }
 }
 
+// NEU: Klasse für Medienoptionen
+class MediaOptions {
+  final bool loop;
+  final bool hideControls;
+
+  const MediaOptions({this.loop = false, this.hideControls = false});
+
+  factory MediaOptions.fromJson(Map<String, dynamic> json) {
+    return MediaOptions(
+      loop: json['loop'] ?? false,
+      hideControls: json['hideControls'] ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'loop': loop,
+      'hideControls': hideControls,
+    };
+  }
+}
+
+// NEU: Klasse für Share-Optionen
+class ShareOptions {
+  final String method;
+  final String shareText;
+  final String? recipient;
+
+  ShareOptions({required this.method, required this.shareText, this.recipient});
+
+  factory ShareOptions.fromJson(Map<String, dynamic> json) {
+    return ShareOptions(
+      method: json['method'],
+      shareText: json['shareText'],
+      recipient: json['recipient'],
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'method': method,
+      'shareText': shareText,
+      if (recipient != null) 'recipient': recipient,
+    };
+  }
+}
+
 class Clue {
   final String code;
   final String? name;
@@ -246,6 +293,11 @@ class Clue {
   // NEU: GPS-Station Felder
   final Stimulus? stimulus;
   final Location? location;
+  final MediaOptions mediaOptions;
+
+  // NEU: Foto-Aufgabe Felder
+  final String? taskDescription;
+  final ShareOptions? shareOptions;
 
 
   Clue({
@@ -290,6 +342,9 @@ class Clue {
     this.itemsToRemove = const [],
     this.stimulus,
     this.location,
+    this.mediaOptions = const MediaOptions(),
+    this.taskDescription,
+    this.shareOptions,
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -384,6 +439,9 @@ class Clue {
       itemsToRemove: json['itemsToRemove'] != null ? List<String>.from(json['itemsToRemove']) : [],
       stimulus: json['stimulus'] != null ? Stimulus.fromJson(json['stimulus']) : null,
       location: json['location'] != null ? Location.fromJson(json['location']) : null,
+      mediaOptions: json['mediaOptions'] != null ? MediaOptions.fromJson(json['mediaOptions']) : const MediaOptions(),
+      taskDescription: json['taskDescription'],
+      shareOptions: json['shareOptions'] != null ? ShareOptions.fromJson(json['shareOptions']) : null,
     );
   }
 
@@ -428,6 +486,9 @@ class Clue {
       'itemsToRemove': itemsToRemove,
       if (stimulus != null) 'stimulus': stimulus!.toJson(),
       if (location != null) 'location': location!.toJson(),
+      'mediaOptions': mediaOptions.toJson(),
+      if (taskDescription != null) 'taskDescription': taskDescription,
+      if (shareOptions != null) 'shareOptions': shareOptions!.toJson(),
     };
   }
 }
