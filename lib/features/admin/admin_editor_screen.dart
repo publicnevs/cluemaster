@@ -442,6 +442,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                             onGenerateAiImage: () => _handleGenerateAiImage(editorModel),
                             onGenerateAiText: () => _handleGenerateAiText(editorModel),
                             onGenerateAiDescription: () => _handleGenerateAiDescription(editorModel),
+                            allItems: combinedAllItems,
                           ),
                           const SizedBox(height: 16),
                           _buildRequiredItemDropdown(editorModel, combinedAllItems),

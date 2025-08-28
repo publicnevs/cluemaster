@@ -83,25 +83,6 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
         imageFilter: ui.ImageFilter.blur(sigmaX: 15.0, sigmaY: 15.0),
         child: image,
       );
-    } else if (_currentEffect == ImageEffect.posterize) {
-      // This is a placeholder for the posterize effect.
-      // The actual implementation requires more complex image manipulation.
-      image = ColorFiltered(
-        colorFilter: const ColorFilter.matrix([
-          0.393, 0.769, 0.189, 0, 0,
-          0.349, 0.686, 0.168, 0, 0,
-          0.272, 0.534, 0.131, 0, 0,
-          0,     0,     0,     1, 0,
-        ]),
-        child: image,
-      );
-    } else if (_currentEffect == ImageEffect.parchment) {
-      image = Stack(
-        children: [
-          image,
-          Image.asset('assets/images/parchment_overlay.png', fit: BoxFit.cover),
-        ],
-      );
     }
 
     return image;

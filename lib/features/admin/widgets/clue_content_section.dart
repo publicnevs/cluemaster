@@ -4,6 +4,7 @@ import 'package:clue_master/features/admin/state/clue_editor_model.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../data/models/clue.dart';
+import '../../../data/models/item.dart';
 import 'dart:async';
 
 class ClueContentSection extends StatefulWidget {
@@ -14,6 +15,7 @@ class ClueContentSection extends StatefulWidget {
   final VoidCallback onGenerateAiImage;
   final VoidCallback onGenerateAiText;
   final VoidCallback onGenerateAiDescription;
+  final List<Item> allItems;
 
   const ClueContentSection({
     super.key,
@@ -24,6 +26,7 @@ class ClueContentSection extends StatefulWidget {
     required this.onGenerateAiImage,
     required this.onGenerateAiText,
     required this.onGenerateAiDescription,
+    required this.allItems,
   });
 
   @override
@@ -154,7 +157,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
           ),
         ] else if (widget.model.clue.type == 'magical_scanner') ...[
           TextFormField(
-            initialValue: widget.model.clue.magicalScanner?.videoAsset,
+            initialValue: widget.model.clue.magicalScanner?.videoAsset ?? 'assets/images/magical_scanner.mp4',
             decoration: const InputDecoration(labelText: 'Video-Asset'),
             onChanged: (value) {
               widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: value));
@@ -183,12 +186,26 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             decoration: const InputDecoration(labelText: 'Bewegungsempfindlichkeit'),
           ),
           const SizedBox(height: 16),
-          TextFormField(
-            initialValue: widget.model.clue.magicalScanner?.inventoryItem,
-            decoration: const InputDecoration(labelText: 'Belohnungs-Item (optional)'),
+          DropdownButtonFormField<String>(
+            value: widget.model.clue.magicalScanner?.inventoryItem,
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Keine Belohnung')),
+              ...widget.allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))),
+            ],
             onChanged: (value) {
-              widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: widget.model.clue.magicalScanner!.videoAsset, inventoryItem: value));
+               final currentScanner = widget.model.clue.magicalScanner ?? MagicalScanner(videoAsset: 'assets/images/magical_scanner.mp4');
+               widget.model.updateContent(
+                magicalScanner: MagicalScanner(
+                  videoAsset: currentScanner.videoAsset,
+                  scanTimeS: currentScanner.scanTimeS,
+                  movementSensitivity: currentScanner.movementSensitivity,
+                  tapToPause: currentScanner.tapToPause,
+                  videoVolume: currentScanner.videoVolume,
+                  inventoryItem: value,
+                ),
+              );
             },
+            decoration: const InputDecoration(labelText: 'Belohnungs-Item (optional)'),
           ),
           const SizedBox(height: 16),
           CheckboxListTile(
@@ -297,8 +314,6 @@ class _ClueContentSectionState extends State<ClueContentSection> {
           DropdownMenuItem(value: ImageEffect.blackAndWhite, child: Text('Schwarz-Weiß')),
           DropdownMenuItem(value: ImageEffect.blur, child: Text('Blur (Leicht)')),
           DropdownMenuItem(value: ImageEffect.blurStrong, child: Text('Blur (Stark)')),
-          DropdownMenuItem(value: ImageEffect.posterize, child: Text('Posterize')),
-          DropdownMenuItem(value: ImageEffect.parchment, child: Text('Pergament-Overlay')),
           DropdownMenuItem(value: ImageEffect.revealMask, child: Text('Nebel/Schleier')),
           DropdownMenuItem(value: ImageEffect.fragmentation, child: Text('Fragmentierung')),
           DropdownMenuItem(value: ImageEffect.timeTrigger, child: Text('Zeit-Trigger (Polaroid)')),

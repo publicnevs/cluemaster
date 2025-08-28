@@ -94,7 +94,7 @@ class AboutScreen extends StatelessWidget {
                   'GPS-Rätsel: Spieler muss einen realen Ort finden, mit Kompass und Live-Distanzanzeige.',
                   'Muster-Rätsel: Spieler muss auf einem 3x3-Gitter ein Muster korrekt nachzeichnen.',
                   'Entscheidungs-Rätsel: Ermöglicht Story-Verzweigungen durch Auswahl aus mehreren Wegen.',
-                  'Gestaffeltes Hilfesystem: Nach 2 und 4 Fehlversuchen können optional Hilfetexte angefordert werden.',
+                  'Gestaffeltes Hilfesystem: Nach 2 und 4 Fehlversuchen können Hilfetexte angefordert werden.',
                 ],
               ),
               _FeatureSubSection(

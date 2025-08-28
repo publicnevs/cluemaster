@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 class TimeTriggerWidget extends StatefulWidget {
@@ -9,7 +11,8 @@ class TimeTriggerWidget extends StatefulWidget {
   State<TimeTriggerWidget> createState() => _TimeTriggerWidgetState();
 }
 
-class _TimeTriggerWidgetState extends State<TimeTriggerWidget> with SingleTickerProviderStateMixin {
+class _TimeTriggerWidgetState extends State<TimeTriggerWidget>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _animation;
 
@@ -20,7 +23,9 @@ class _TimeTriggerWidgetState extends State<TimeTriggerWidget> with SingleTicker
       vsync: this,
       duration: const Duration(seconds: 15),
     );
-    _animation = Tween<double>(begin: 0, end: 1).animate(_controller);
+    _animation = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeIn),
+    );
     _controller.forward();
   }
 
@@ -32,19 +37,60 @@ class _TimeTriggerWidgetState extends State<TimeTriggerWidget> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _animation,
-      builder: (context, child) {
-        return ColorFiltered(
-          colorFilter: ColorFilter.matrix([
-            1, 0, 0, 0, 0,
-            0, 1, 0, 0, 0,
-            0, 0, 1, 0, 0,
-            0, 0, 0, _animation.value, 0,
-          ]),
-          child: Image.asset(widget.imagePath),
-        );
-      },
+    final image = widget.imagePath.startsWith('file://')
+        ? Image.file(File(widget.imagePath.replaceFirst('file://', '')), fit: BoxFit.cover)
+        : Image.asset(widget.imagePath, fit: BoxFit.cover);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: Colors.grey[300]!, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.2),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(12.0),
+      child: AspectRatio(
+        aspectRatio: 1.0,
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: AnimatedBuilder(
+            animation: _animation,
+            builder: (context, child) {
+              final sat = _animation.value;
+              final unsat = 1 - sat;
+
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Image with saturation animation
+                  ColorFiltered(
+                    colorFilter: ColorFilter.matrix([
+                      0.2126 + 0.7874 * sat, 0.7152 * unsat, 0.0722 * unsat, 0, 0,
+                      0.2126 * unsat, 0.7152 + 0.2848 * sat, 0.0722 * unsat, 0, 0,
+                      0.2126 * unsat, 0.7152 * unsat, 0.0722 + 0.9278 * sat, 0, 0,
+                      0, 0, 0, 1, 0,
+                    ]),
+                    child: child,
+                  ),
+                  // Brown overlay with opacity animation
+                  Opacity(
+                    opacity: 1 - _animation.value,
+                    child: Container(
+                      color: const Color(0xFF6d4c41), // A darker, more typical brown
+                    ),
+                  ),
+                ],
+              );
+            },
+            child: image,
+          ),
+        ),
+      ),
     );
   }
 }

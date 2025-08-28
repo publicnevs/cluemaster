@@ -510,7 +510,7 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(context, 'Gestaffelte Hilfe (Optional)'),
+        _buildSectionHeader(context, 'Gestaffelte Hilfe'),
         TextFormField(
           controller: _hint1Controller,
           decoration: const InputDecoration(labelText: '1. Hilfe'),

@@ -81,8 +81,6 @@ enum ImageEffect {
   blackAndWhite,
   blur,
   blurStrong,
-  posterize,
-  parchment,
   revealMask, // NEU
   fragmentation, // NEU
   timeTrigger, // NEU
