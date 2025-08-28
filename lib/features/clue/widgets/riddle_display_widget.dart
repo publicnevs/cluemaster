@@ -7,17 +7,11 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import '../../../data/models/clue.dart';
 import '../../../data/models/hunt.dart'; // New import for GeofenceTrigger
 
-import 'hint_section_widget.dart';
-
 class RiddleDisplayWidget extends StatelessWidget {
   final Clue clue;
   final TextEditingController answerController;
   final String? errorMessage;
-  final bool hint1Triggered;
-  final bool hint2Triggered;
-  final bool isHint2ButtonVisible;
   final Function({String? userAnswer, bool? isPatternCorrect}) onCheckAnswer;
-  final Function(int) onShowHint;
   final VoidCallback onStartGpsNavigation;
   final VoidCallback onStartPathDirectionNavigation;
   final Function(int) onMakeDecision;
@@ -29,11 +23,7 @@ class RiddleDisplayWidget extends StatelessWidget {
     required this.clue,
     required this.answerController,
     this.errorMessage,
-    required this.hint1Triggered,
-    required this.hint2Triggered,
-    required this.isHint2ButtonVisible,
     required this.onCheckAnswer,
-    required this.onShowHint,
     required this.onStartGpsNavigation,
     required this.onStartPathDirectionNavigation,
     required this.onMakeDecision,
@@ -45,16 +35,16 @@ class RiddleDisplayWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     debugPrint('RiddleDisplayWidget: Clue RiddleType: ${clue.riddleType}');
     switch (clue.riddleType) {
-      case RiddleType.PATH_DIRECTION:
+      case RiddleType.pathDirection:
         return _buildPathDirectionPrompt(context);
-      case RiddleType.GPS:
+      case RiddleType.gps:
         return _buildGpsRiddlePrompt(context);
-      case RiddleType.MULTIPLE_CHOICE:
+      case RiddleType.multipleChoice:
         return _buildTextualRiddleWidget(context, isMultipleChoice: true);
-      case RiddleType.DECISION:
+      case RiddleType.decision:
         return _buildDecisionRiddleWidget(context);
       
-      case RiddleType.TEXT:
+      case RiddleType.text:
       default:
         return _buildTextualRiddleWidget(context, isMultipleChoice: false);
     }
@@ -161,13 +151,6 @@ class RiddleDisplayWidget extends StatelessWidget {
             padding: const EdgeInsets.only(top: 16.0),
             child: Text(errorMessage!, style: const TextStyle(color: Colors.redAccent, fontSize: 16)),
           ),
-        HintSectionWidget(
-          clue: clue,
-          hint1Triggered: hint1Triggered,
-          hint2Triggered: hint2Triggered,
-          isHint2ButtonVisible: isHint2ButtonVisible,
-          onShowHint: onShowHint,
-        ),
         _buildGeofenceHints(), // New: Display triggered geofences
       ],
     );

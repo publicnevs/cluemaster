@@ -131,7 +131,7 @@ class _StationCardState extends State<StationCard> {
                     Row(
                       children: [
                         _buildTypeIndicator(),
-                        if (!widget.clue.isFinalClue && widget.clue.riddleType != RiddleType.DECISION)
+                        if (!widget.clue.isFinalClue && widget.clue.riddleType != RiddleType.decision)
                           Padding(
                             padding: const EdgeInsets.only(left: 8.0),
                             child: InkWell(
@@ -184,28 +184,28 @@ class _StationCardState extends State<StationCard> {
 
     if (widget.clue.isRiddle) {
       switch (widget.clue.riddleType) {
-        case RiddleType.TEXT:
+        case RiddleType.text:
           icon = Icons.text_fields;
           tooltip = 'Text-Rätsel';
           break;
-        case RiddleType.MULTIPLE_CHOICE:
+        case RiddleType.multipleChoice:
           icon = Icons.radio_button_checked;
           tooltip = 'Multiple-Choice-Rätsel';
           break;
-        case RiddleType.GPS:
+        case RiddleType.gps:
           icon = Icons.location_on;
           tooltip = 'GPS-Rätsel';
           break;
-        case RiddleType.DECISION:
+        case RiddleType.decision:
           icon = Icons.call_split;
           tooltip = 'Entscheidungs-Rätsel';
           break;
         
-        case RiddleType.PATH_DIRECTION:
+        case RiddleType.pathDirection:
           icon = Icons.alt_route;
           tooltip = 'Wegbeschreibung-Rätsel';
           break;
-        case RiddleType.NONE:
+        case RiddleType.none:
           icon = Icons.info_outline;
           tooltip = 'Kein Rätsel';
           break;

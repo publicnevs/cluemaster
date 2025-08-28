@@ -85,8 +85,8 @@ class ClueLogicSection extends StatelessWidget {
                     child: DropdownButtonFormField<RewardType>(
                       value: reward.rewardType,
                       items: const [
-                        DropdownMenuItem(value: RewardType.ALL, child: Text('Nach Rätsel')),
-                        DropdownMenuItem(value: RewardType.AUTO, child: Text('Bei Ankunft')),
+                        DropdownMenuItem(value: RewardType.all, child: Text('Nach Rätsel')),
+                        DropdownMenuItem(value: RewardType.auto, child: Text('Bei Ankunft')),
                       ],
                       onChanged: (value) {
                         if (value != null) {

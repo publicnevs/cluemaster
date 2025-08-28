@@ -8,7 +8,7 @@ class HintSectionWidget extends StatelessWidget {
   final Clue clue;
   final bool hint1Triggered;
   final bool hint2Triggered;
-  final bool isHint2ButtonVisible;
+  final bool solutionTriggered;
   final Function(int) onShowHint;
 
   const HintSectionWidget({
@@ -16,56 +16,76 @@ class HintSectionWidget extends StatelessWidget {
     required this.clue,
     required this.hint1Triggered,
     required this.hint2Triggered,
-    required this.isHint2ButtonVisible,
+    required this.solutionTriggered,
     required this.onShowHint,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (!clue.help.hasHints) {
+      return const SizedBox.shrink(); // No help available
+    }
+
     return Column(
       children: [
-        if (hint1Triggered && clue.hint1 != null)
-          _buildHintCard(1, clue.hint1!),
+        if (hint1Triggered && clue.help.hint1 != null)
+          _buildHintCard(1, clue.help.hint1!, Icons.lightbulb_outline, Colors.amber),
         
-        if (hint2Triggered && clue.hint2 != null)
-          _buildHintCard(2, clue.hint2!),
+        if (hint2Triggered && clue.help.hint2 != null)
+          _buildHintCard(2, clue.help.hint2!, Icons.lightbulb, Colors.orange),
 
-        if (clue.hint1 != null && !hint1Triggered)
-          _buildHintRequestButton(1),
+        if (solutionTriggered && clue.help.solution != null)
+          _buildHintCard(3, clue.help.solution!, Icons.vpn_key, Colors.redAccent),
 
-        if (isHint2ButtonVisible && !hint2Triggered)
-          _buildHintRequestButton(2),
+        if (clue.help.hint1 != null && !hint1Triggered)
+          _buildHintRequestButton(1, 'Hinweis 1 anfordern', Icons.lightbulb_outline, Colors.amber),
+
+        if (clue.help.hint2 != null && hint1Triggered && !hint2Triggered)
+          _buildHintRequestButton(2, 'Hinweis 2 anfordern', Icons.lightbulb, Colors.orange),
+        
+        if (clue.help.solution != null && (clue.help.hint2 == null ? hint1Triggered : hint2Triggered) && !solutionTriggered)
+          _buildHintRequestButton(3, 'Lösung anzeigen', Icons.vpn_key, Colors.redAccent),
       ],
     );
   }
 
-  Widget _buildHintCard(int level, String hintText) {
+  Widget _buildHintCard(int level, String hintText, IconData icon, Color color) {
+    String title;
+    if (level == 1) {
+      title = "Hilfe 1";
+    } else if (level == 2) {
+      title = "Hilfe 2";
+    } else {
+      title = "Lösung";
+    }
+
     return Card(
       margin: const EdgeInsets.only(top: 24),
-      color: Colors.amber.withOpacity(0.2),
+      color: color.withOpacity(0.2),
       child: Padding(
         padding: const EdgeInsets.all(12.0),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.lightbulb_outline, color: Colors.amber),
+            Icon(icon, color: color),
             const SizedBox(width: 12),
-            Expanded(child: MarkdownBody(data: "Hilfe $level: $hintText")),
+            Expanded(child: MarkdownBody(data: "**$title:** $hintText")),
           ],
         ),
       ),
     ); 
   }
 
-  Widget _buildHintRequestButton(int hintLevel) {
+  Widget _buildHintRequestButton(int hintLevel, String label, IconData icon, Color color) {
     return Padding(
       padding: const EdgeInsets.only(top: 24.0),
       child: OutlinedButton.icon(
-        icon: const Icon(Icons.lightbulb_outline),
-        label: Text('Hinweis $hintLevel anfordern'),
+        icon: Icon(icon),
+        label: Text(label),
         onPressed: () => onShowHint(hintLevel),
         style: OutlinedButton.styleFrom(
-          foregroundColor: Colors.amber,
-          side: BorderSide(color: Colors.amber.withOpacity(0.5)),
+          foregroundColor: color,
+          side: BorderSide(color: color.withOpacity(0.5)),
         ),
       ),
     );

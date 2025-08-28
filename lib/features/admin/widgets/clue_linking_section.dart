@@ -40,7 +40,7 @@ class ClueLinkingSection extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
         ),
         // Blendet die folgenden Optionen aus, wenn es die finale Station ist ODER ein Entscheidungsrätsel
-        if (!isFinalClue && riddleType != RiddleType.DECISION) ...[
+        if (!isFinalClue && riddleType != RiddleType.decision) ...[
           const SizedBox(height: 16),
           TextFormField(
             controller: nextClueCodeController,

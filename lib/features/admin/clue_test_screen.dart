@@ -109,10 +109,6 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
                 answerController: _answerController,
                 errorMessage: _errorMessage,
                 onCheckAnswer: _checkAnswer,
-                hint1Triggered: false,
-                hint2Triggered: false,
-                isHint2ButtonVisible: false,
-                onShowHint: (level) {},
                 onStartGpsNavigation: _startGpsNavigation,
                 onStartPathDirectionNavigation: _startPathDirectionNavigation,
                 onMakeDecision: _makeDecision,
@@ -181,3 +177,4 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
     }
   }
 }
+

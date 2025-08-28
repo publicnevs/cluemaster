@@ -32,7 +32,7 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
   @override
   Widget build(BuildContext context) {
     // Wenn der Puzzle-Effekt aktiv ist, zeige nur das Puzzle-Widget an.
-    if (_currentEffect == ImageEffect.PUZZLE) {
+    if (_currentEffect == ImageEffect.puzzle) {
       return ImagePuzzleWidget(imagePath: widget.clue.content);
     }
 
@@ -41,7 +41,7 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
         : Image.asset(widget.clue.content);
 
     // Wende den ausgewählten Filter an
-    if (_currentEffect == ImageEffect.BLACK_AND_WHITE) {
+    if (_currentEffect == ImageEffect.blackAndWhite) {
       image = ColorFiltered(
         colorFilter: const ColorFilter.matrix([
           0.2126, 0.7152, 0.0722, 0, 0,
@@ -51,7 +51,7 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
         ]),
         child: image,
       );
-    } else if (_currentEffect == ImageEffect.INVERT_COLORS) {
+    } else if (_currentEffect == ImageEffect.invertColors) {
       image = ColorFiltered(
         colorFilter: const ColorFilter.matrix([
           -1, 0,  0,  0, 255,
@@ -61,7 +61,7 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
         ]),
         child: image,
       );
-    } else if (_currentEffect == ImageEffect.BLUR) {
+    } else if (_currentEffect == ImageEffect.blur) {
       image = ImageFiltered(
         imageFilter: ui.ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
         child: image,
@@ -134,7 +134,7 @@ class MorseCodeWidget extends StatefulWidget {
   const MorseCodeWidget({
     super.key,
     required this.text,
-    this.effect = TextEffect.NONE,
+    this.effect = TextEffect.none,
   });
 
   @override
@@ -172,15 +172,15 @@ class _MorseCodeWidgetState extends State<MorseCodeWidget> {
 
   String _applyEffect(String content, TextEffect effect) {
     switch (effect) {
-      case TextEffect.MORSE_CODE:
+      case TextEffect.morseCode:
         return _toMorseCode(content);
-      case TextEffect.REVERSE:
+      case TextEffect.reverse:
         return content.split('').reversed.join('');
-      case TextEffect.NO_VOWELS:
+      case TextEffect.noVowels:
         return content.replaceAll(RegExp(r'[aeiouAEIOU]'), '');
-      case TextEffect.MIRROR_WORDS:
+      case TextEffect.mirrorWords:
         return content.split(' ').map((word) => word.split('').reversed.join('')).join(' ');
-      case TextEffect.NONE:
+      case TextEffect.none:
         return content;
     }
   }
@@ -228,7 +228,7 @@ class _MorseCodeWidgetState extends State<MorseCodeWidget> {
   @override
   Widget build(BuildContext context) {
     final displayText = _applyEffect(widget.text, widget.effect);
-    final isMorse = widget.effect == TextEffect.MORSE_CODE;
+    final isMorse = widget.effect == TextEffect.morseCode;
 
     return Column(
       children: [
@@ -252,6 +252,7 @@ class _MorseCodeWidgetState extends State<MorseCodeWidget> {
     );
   }
 }
+
 
 // ... (Rest der Datei: ImagePuzzleWidget, AudioPlayerWidget, VideoPlayerWidget bleiben unverändert)
 class ImagePuzzleWidget extends StatefulWidget {

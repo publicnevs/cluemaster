@@ -1,9 +1,10 @@
-// lib/features/clue/clue_detail_screen.dart
+import 'package:clue_master/features/clue/widgets/hint_section_widget.dart';
 
 import 'dart:async';
 import 'dart:io';
 import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:vibration/vibration.dart';
 
 import 'package:clue_master/features/clue/gps_navigation_screen.dart';
@@ -53,8 +54,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   
   bool _hint1Triggered = false;
   bool _hint2Triggered = false;
+  bool _solutionTriggered = false;
   Timer? _hint2Timer;
-  bool _isHint2ButtonVisible = false;
 
   Timer? _stopwatchTimer;
   Duration _elapsedDuration = Duration.zero;
@@ -64,6 +65,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   late String _currentContentType;
   String? _currentDescription;
   late List<ItemInteraction> _itemInteractions;
+
+  StreamSubscription<Position>? _positionStream;
 
   bool get _isInteractionPending => _itemInteractions.any((i) => !i.hasBeenUsed);
 
@@ -86,6 +89,10 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _itemInteractions = widget.clue.itemInteractions.map((i) => ItemInteraction.fromJson(i.toJson())).toList();
     _isSolved = widget.clue.solved && !widget.clue.isDecisionRiddle;
 
+    if (widget.clue.type == 'gps_location' && !_isSolved) {
+      _startGpsMonitoring();
+    }
+
     _startStopwatch();
 
     Timer(const Duration(milliseconds: 100), () {
@@ -100,7 +107,29 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _soundService.dispose();
     _stopwatchTimer?.cancel();
     _hint2Timer?.cancel();
+    _positionStream?.cancel();
     super.dispose();
+  }
+
+  Future<void> _startGpsMonitoring() async {
+    final locationSettings = const LocationSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 10,
+    );
+    _positionStream = Geolocator.getPositionStream(locationSettings: locationSettings).listen((Position position) {
+      if (widget.clue.location != null) {
+        final distance = Geolocator.distanceBetween(
+          position.latitude,
+          position.longitude,
+          widget.clue.location!.latitude,
+          widget.clue.location!.longitude,
+        );
+        if (distance <= widget.clue.location!.radius) {
+          _solveRiddle();
+          _positionStream?.cancel();
+        }
+      }
+    });
   }
 
   Future<void> _handleStationEntryEvents() async {
@@ -127,7 +156,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
     // 2. Auto-Belohnungen vergeben
     await _grantRewards(afterRiddleSolved: false);
-  } // <- MISSING BRACE ADDED
+  }
 
   Future<void> _loadAllItems() async {
     final huntItems = widget.hunt.items;
@@ -140,7 +169,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         _allAvailableItems = allItemsMap;
       });
     }
-  } // <- MISSING BRACE ADDED
+  }
 
   void _checkAccess() {
     final requiredItemId = widget.clue.requiredItemId;
@@ -149,7 +178,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       return;
     }
     _hasAccess = widget.huntProgress.collectedItemIds.contains(requiredItemId);
-  } // <- MISSING BRACE ADDED
+  }
 
   void _startStopwatch() {
     if (widget.huntProgress.startTime == null || _stopwatchTimer?.isActive == true) return;
@@ -162,7 +191,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         });
       }
     });
-  } // <- MISSING BRACE ADDED
+  }
 
   Future<void> _saveHuntProgressInHuntFile(Clue clueToSave) async {
     final allHunts = await _huntRepository.loadHunts();
@@ -176,7 +205,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         await _huntRepository.saveHunts(allHunts);
       }
     }
-  } // <- MISSING BRACE ADDED
+  }
 
   Future<void> _useItem(String itemId) async {
     final interactionIndex = _itemInteractions.indexWhere((i) => i.itemId == itemId);
@@ -228,7 +257,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         );
       }
     }
-  } // <- MISSING BRACE ADDED
+  }
 
   void _showItemSelectionDialog() {
     final collectedItems = widget.huntProgress.collectedItemIds
@@ -273,7 +302,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         );
       },
     );
-  } // <- MISSING BRACE ADDED
+  }
 
   Future<void> _skipRiddle() async {
     final confirm = await showDialog<bool>(
@@ -333,39 +362,46 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                 duration: const Duration(milliseconds: 500),
                 child: Column(
                   children: [
-                    buildMediaWidgetForClue(
-                      clue: Clue(
-                        type: _currentContentType,
-                        content: _currentContent,
-                        description: _currentDescription,
-                        imageEffect: widget.clue.imageEffect,
-                        textEffect: widget.clue.textEffect,
-                        code: widget.clue.code,
-                        autostartMedia: widget.clue.autostartMedia, 
+                    if (widget.clue.type == 'gps_location' && widget.clue.stimulus != null)
+                      _buildStimulusWidget(widget.clue.stimulus!)
+                    else
+                      buildMediaWidgetForClue(
+                        clue: Clue(
+                          type: _currentContentType,
+                          content: _currentContent,
+                          description: _currentDescription,
+                          imageEffect: widget.clue.imageEffect,
+                          textEffect: widget.clue.textEffect,
+                          code: widget.clue.code,
+                          autostartMedia: widget.clue.autostartMedia, 
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 16),
-                    if (widget.clue.isRiddle || _isInteractionPending) ...[
+                    if (widget.clue.isRiddle) ...[
                       const Divider(height: 24, thickness: 1, color: Colors.white24),
-                      if (_isSolved && !widget.clue.isDecisionRiddle)
+                      if (_isSolved)
                         const SizedBox.shrink()
-                      else if (widget.clue.isRiddle)
+                      else
                         RiddleDisplayWidget(
                           clue: widget.clue,
                           answerController: _answerController,
                           errorMessage: _errorMessage,
-                          hint1Triggered: _hint1Triggered,
-                          hint2Triggered: _hint2Triggered,
-                          isHint2ButtonVisible: _isHint2ButtonVisible,
                           onCheckAnswer: _checkAnswer,
-                          onShowHint: _showHintConfirmationDialog,
                           onStartGpsNavigation: _startGpsNavigation,
                           onStartPathDirectionNavigation: _startPathDirectionNavigation,
                           onMakeDecision: _makeDecision,
                           triggeredGeofenceIds: widget.huntProgress.triggeredGeofenceIds,
                           allGeofenceTriggers: widget.hunt.geofenceTriggers,
                         )
-                    ]
+                    ],
+                    // Unabhängige Hilfe-Sektion
+                    HintSectionWidget(
+                      clue: widget.clue,
+                      hint1Triggered: _hint1Triggered,
+                      hint2Triggered: _hint2Triggered,
+                      solutionTriggered: _solutionTriggered,
+                      onShowHint: _showHintConfirmationDialog,
+                    ),
                   ],
                 ),
               ),
@@ -378,7 +414,28 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         ],
       ),
     );
-  } // <- MISSING BRACE ADDED
+  }
+
+  Widget _buildStimulusWidget(Stimulus stimulus) {
+    return Column(
+      children: [
+        Text(
+          "Findet den folgenden Ort:",
+          style: Theme.of(context).textTheme.headlineSmall,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 16),
+        buildMediaWidgetForClue(
+          clue: Clue(
+            type: stimulus.type,
+            content: stimulus.content,
+            description: stimulus.description,
+            code: 'stimulus',
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _buildBottomButton() {
     if (_isSolved && widget.clue.isFinalClue) {
@@ -428,7 +485,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
     
     return const SizedBox.shrink();
-  } // <- MISSING BRACE ADDED
+  }
   
   void _checkAnswer({String? userAnswer, bool? isPatternCorrect}) async {
     bool isCorrect = false;
@@ -457,7 +514,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         }
       });
     }
-  } // <- MISSING BRACE ADDED
+  }
 
   void _startPathDirectionNavigation() async {
     final result = await Navigator.push<bool>(
@@ -465,7 +522,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       MaterialPageRoute(builder: (_) => PathDirectionScreen(clue: widget.clue)),
     );
     if (result == true) await _solveRiddle();
-  } // <- MISSING BRACE ADDED
+  }
 
   void _startGpsNavigation() async {
     final result = await Navigator.push<bool>(
@@ -473,7 +530,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       MaterialPageRoute(builder: (_) => GpsNavigationScreen(clue: widget.clue)),
     );
     if (result == true) await _solveRiddle();
-  } // <- MISSING BRACE ADDED
+  }
 
   Future<void> _solveRiddle() async {
     if (!mounted || _isSolved) return;
@@ -517,7 +574,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         });
       }
     }
-  } // <- MISSING BRACE ADDED
+  }
   
   // KORRIGIERTE METHODE
   Future<void> _makeDecision(int choiceIndex) async {
@@ -555,7 +612,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           (route) => route.isFirst, 
       );
     }
-  } // <- MISSING BRACE ADDED
+  }
 
   Future<void> _grantRewards({bool afterRiddleSolved = false}) async {
     if (widget.clue.rewards.isEmpty) return;
@@ -563,8 +620,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     List<Item> newItems = [];
     for (final reward in widget.clue.rewards) {
       // Belohnungen nur vergeben, wenn der Typ passt
-      if ((afterRiddleSolved && reward.rewardType == RewardType.ALL) ||
-          (!afterRiddleSolved && reward.rewardType == RewardType.AUTO)) {
+      if ((afterRiddleSolved && reward.rewardType == RewardType.all) ||
+          (!afterRiddleSolved && reward.rewardType == RewardType.auto)) {
         if (widget.huntProgress.collectedItemIds.add(reward.itemId)) {
           final item = _allAvailableItems[reward.itemId];
           if (item != null) {
@@ -580,7 +637,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         await _showItemRewardDialog(item);
       }
     }
-  } // <- MISSING BRACE ADDED
+  }
 
   Future<void> _showItemRewardDialog(Item item) async {
     final confettiController = ConfettiController(duration: const Duration(seconds: 2));
@@ -657,36 +714,49 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         );
       },
     );
-  } // <- MISSING BRACE ADDED
+  }
 
   Future<void> _showHintConfirmationDialog(int hintLevel) async {
+    final String title = hintLevel == 3 ? 'Lösung anzeigen?' : 'Hinweis anfordern?';
+    final String content = hintLevel == 3
+        ? 'Bist du sicher? Die Station wird dadurch sofort als gelöst markiert. Dies führt zu erheblichem Punktabzug.'
+        : 'Bist du sicher? Das Anfordern von Hinweisen führt zu Punktabzug in der Endauswertung.';
+
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hinweis anfordern?'),
-        content: const Text(
-            'Bist du sicher? Das Anfordern von Hinweisen führt zu Punktabzug in der Endauswertung.'),
+        title: Text(title),
+        content: Text(content),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Abbrechen')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Ja, Hinweis anzeigen')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(hintLevel == 3 ? 'Ja, Lösung anzeigen' : 'Ja, Hinweis anzeigen'),
+            style: TextButton.styleFrom(foregroundColor: hintLevel == 3 ? Colors.redAccent : Colors.orangeAccent),
+          ),
         ],
       ),
     );
 
     if (confirm == true) {
       setState(() {
-        widget.huntProgress.hintsUsed++;
         if (hintLevel == 1) {
+          widget.huntProgress.hintsUsed++;
           _hint1Triggered = true;
-          if (widget.clue.hint2 != null) {
-            _hint2Timer = Timer(const Duration(seconds: 30), () {
-              if (mounted) setState(() => _isHint2ButtonVisible = true);
-            });
-          }
         } else if (hintLevel == 2) {
+          widget.huntProgress.hintsUsed++;
           _hint2Triggered = true;
+        } else if (hintLevel == 3) {
+          widget.huntProgress.skippedRiddlesCount++; // Zählt als Skip
+          _solutionTriggered = true;
+          // Verzögert das automatische Lösen, damit der User die Lösung lesen kann
+          Future.delayed(const Duration(seconds: 3), () {
+            if (mounted && !_isSolved) {
+              _solveRiddle();
+            }
+          });
         }
       });
     }
-  } // <- MISSING BRACE ADDED
+  }
 }

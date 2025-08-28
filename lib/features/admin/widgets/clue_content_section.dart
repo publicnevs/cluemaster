@@ -219,12 +219,12 @@ class _ClueContentSectionState extends State<ClueContentSection> {
       child: DropdownButtonFormField<ImageEffect>(
         value: widget.model.clue.imageEffect,
         items: const [
-          DropdownMenuItem(value: ImageEffect.NONE, child: Text('Kein Effekt')),
-          DropdownMenuItem(value: ImageEffect.PUZZLE, child: Text('Puzzle (9 Teile)')),
-          DropdownMenuItem(value: ImageEffect.INVERT_COLORS, child: Text('Farben invertieren')),
-          DropdownMenuItem(value: ImageEffect.BLACK_AND_WHITE, child: Text('Schwarz-Weiß')),
+          DropdownMenuItem(value: ImageEffect.none, child: Text('Kein Effekt')),
+          DropdownMenuItem(value: ImageEffect.puzzle, child: Text('Puzzle (9 Teile)')),
+          DropdownMenuItem(value: ImageEffect.invertColors, child: Text('Farben invertieren')),
+          DropdownMenuItem(value: ImageEffect.blackAndWhite, child: Text('Schwarz-Weiß')),
         ],
-        onChanged: (value) => widget.model.updateContent(imageEffect: value ?? ImageEffect.NONE),
+        onChanged: (value) => widget.model.updateContent(imageEffect: value ?? ImageEffect.none),
         decoration: const InputDecoration(labelText: 'Optionaler Bild-Effekt'),
       ),
     );
@@ -236,13 +236,13 @@ class _ClueContentSectionState extends State<ClueContentSection> {
       child: DropdownButtonFormField<TextEffect>(
         value: widget.model.clue.textEffect,
         items: const [
-          DropdownMenuItem(value: TextEffect.NONE, child: Text('Kein Effekt')),
-          DropdownMenuItem(value: TextEffect.MORSE_CODE, child: Text('Morsecode')),
-          DropdownMenuItem(value: TextEffect.REVERSE, child: Text('Text rückwärts')),
-          DropdownMenuItem(value: TextEffect.NO_VOWELS, child: Text('Ohne Vokale')),
-          DropdownMenuItem(value: TextEffect.MIRROR_WORDS, child: Text('Wörter spiegeln')),
+          DropdownMenuItem(value: TextEffect.none, child: Text('Kein Effekt')),
+          DropdownMenuItem(value: TextEffect.morseCode, child: Text('Morsecode')),
+          DropdownMenuItem(value: TextEffect.reverse, child: Text('Text rückwärts')),
+          DropdownMenuItem(value: TextEffect.noVowels, child: Text('Ohne Vokale')),
+          DropdownMenuItem(value: TextEffect.mirrorWords, child: Text('Wörter spiegeln')),
         ],
-        onChanged: (value) => widget.model.updateContent(textEffect: value ?? TextEffect.NONE),
+        onChanged: (value) => widget.model.updateContent(textEffect: value ?? TextEffect.none),
         decoration: const InputDecoration(labelText: 'Optionaler Text-Effekt'),
       ),
     );

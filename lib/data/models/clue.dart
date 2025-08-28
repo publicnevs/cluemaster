@@ -65,34 +65,34 @@ class ItemInteraction {
 }
 
 enum RiddleType {
-  NONE,
-  TEXT,
-  MULTIPLE_CHOICE,
-  GPS,
-  DECISION,
-  PATH_DIRECTION,
+  none,
+  text,
+  multipleChoice,
+  gps,
+  decision,
+  pathDirection,
 }
 
 enum ImageEffect {
-  NONE,
-  PUZZLE,
-  INVERT_COLORS,
-  BLACK_AND_WHITE,
-  BLUR,
+  none,
+  puzzle,
+  invertColors,
+  blackAndWhite,
+  blur,
 }
 
 enum TextEffect {
-  NONE,
-  MORSE_CODE,
-  REVERSE,
-  NO_VOWELS,
-  MIRROR_WORDS,
+  none,
+  morseCode,
+  reverse,
+  noVowels,
+  mirrorWords,
 }
 
 // NEU: Definiert, wie Belohnungen vergeben werden.
 enum RewardType {
-  AUTO, // Automatisch beim Betreten
-  ALL, // Alle Belohnungen auf einmal nach dem Rätsel
+  auto, // Automatisch beim Betreten
+  all, // Alle Belohnungen auf einmal nach dem Rätsel
 }
 
 // NEU: Definiert eine Item-Belohnung
@@ -101,7 +101,7 @@ class Reward {
   final int quantity;
   final RewardType rewardType;
 
-  Reward({required this.itemId, this.quantity = 1, this.rewardType = RewardType.ALL});
+  Reward({required this.itemId, this.quantity = 1, this.rewardType = RewardType.all});
 
   factory Reward.fromJson(Map<String, dynamic> json) {
     return Reward(
@@ -109,7 +109,7 @@ class Reward {
       quantity: json['quantity'] ?? 1,
       rewardType: RewardType.values.firstWhere(
           (e) => e.toString() == json['rewardType'],
-          orElse: () => RewardType.ALL),
+          orElse: () => RewardType.all),
     );
   }
 
@@ -118,6 +118,83 @@ class Reward {
       'itemId': itemId,
       'quantity': quantity,
       'rewardType': rewardType.toString(),
+    };
+  }
+}
+
+// NEU: Klasse für gestaffelte Hilfe
+class Help {
+  final String? hint1;
+  final String? hint2;
+  final String? solution;
+
+  const Help({this.hint1, this.hint2, this.solution});
+
+  factory Help.fromJson(Map<String, dynamic> json) {
+    return Help(
+      hint1: json['hint1'],
+      hint2: json['hint2'],
+      solution: json['solution'],
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      if (hint1 != null) 'hint1': hint1,
+      if (hint2 != null) 'hint2': hint2,
+      if (solution != null) 'solution': solution,
+    };
+  }
+
+  bool get hasHints => hint1 != null || hint2 != null || solution != null;
+}
+
+// NEU: Klasse für den Stimulus einer GPS-Station
+class Stimulus {
+  final String type;
+  final String content;
+  final String? description;
+
+  Stimulus({required this.type, required this.content, this.description});
+
+  factory Stimulus.fromJson(Map<String, dynamic> json) {
+    return Stimulus(
+      type: json['type'],
+      content: json['content'],
+      description: json['description'],
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'type': type,
+      'content': content,
+      if (description != null) 'description': description,
+    };
+  }
+}
+
+// NEU: Klasse für die Location einer GPS-Station
+class Location {
+  final double latitude;
+  final double longitude;
+  final double radius;
+
+  Location({required this.latitude, required this.longitude, required this.radius});
+
+  factory Location.fromJson(Map<String, dynamic> json) {
+    return Location(
+      latitude: json['latitude'],
+      longitude: json['longitude'],
+      radius: json['radius'],
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'latitude': latitude,
+      'longitude': longitude,
+      'radius': radius,
     };
   }
 }
@@ -140,11 +217,10 @@ class Clue {
   final String? answer;
   final String? patternAnswer;
   final List<String>? options;
-  final String? hint1;
-  final String? hint2;
-  final double? latitude;
-  final double? longitude;
-  final double? radius;
+  final Help help; // ERSETZT hint1, hint2
+  final double? latitude; // VERALTET, wird durch 'location' ersetzt
+  final double? longitude; // VERALTET, wird durch 'location' ersetzt
+  final double? radius; // VERALTET, wird durch 'location' ersetzt
   final String? rewardText;
   final String? nextClueCode;
   final bool isFinalClue;
@@ -167,6 +243,10 @@ class Clue {
   final List<Reward> rewards;
   final List<String> itemsToRemove;
 
+  // NEU: GPS-Station Felder
+  final Stimulus? stimulus;
+  final Location? location;
+
 
   Clue({
     required this.code,
@@ -178,15 +258,14 @@ class Clue {
     required this.content,
     this.description,
     this.backgroundImagePath,
-    this.imageEffect = ImageEffect.NONE,
-    this.textEffect = TextEffect.NONE,
+    this.imageEffect = ImageEffect.none,
+    this.textEffect = TextEffect.none,
     this.question,
-    this.riddleType = RiddleType.NONE,
+    this.riddleType = RiddleType.none,
     this.answer,
     this.patternAnswer,
     this.options,
-    this.hint1,
-    this.hint2,
+    this.help = const Help(), // ERSETZT hint1, hint2
     this.latitude,
     this.longitude,
     this.radius,
@@ -209,14 +288,16 @@ class Clue {
     // NEU: Initialisierer
     this.rewards = const [],
     this.itemsToRemove = const [],
+    this.stimulus,
+    this.location,
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
-  bool get isGpsRiddle => isRiddle && riddleType == RiddleType.GPS;
-  bool get isMultipleChoice => isRiddle && riddleType == RiddleType.MULTIPLE_CHOICE;
-  bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.DECISION;
+  bool get isGpsRiddle => isRiddle && riddleType == RiddleType.gps;
+  bool get isMultipleChoice => isRiddle && riddleType == RiddleType.multipleChoice;
+  bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.decision;
   
-  bool get isPathDirectionRiddle => isRiddle && riddleType == RiddleType.PATH_DIRECTION;
+  bool get isPathDirectionRiddle => isRiddle && riddleType == RiddleType.pathDirection;
 
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
     // Migrationslogik für das alte 'rewardItemId'
@@ -228,6 +309,18 @@ class Clue {
     } else if (json['rewardItemId'] != null) {
       // Wenn nur das alte Feld existiert, erstelle eine Belohnung daraus
       rewards.add(Reward(itemId: json['rewardItemId']));
+    }
+
+    // Migrationslogik für gestaffelte Hilfe
+    Help help;
+    if (json['help'] != null) {
+      help = Help.fromJson(json['help']);
+    } else {
+      help = Help(
+        hint1: json['hint1'],
+        hint2: json['hint2'],
+        solution: json['solution'], // 'solution' könnte auch auf oberster Ebene existieren
+      );
     }
 
     return Clue(
@@ -244,25 +337,24 @@ class Clue {
       backgroundImagePath: json['backgroundImagePath'],
       imageEffect: ImageEffect.values.firstWhere(
           (e) => e.toString() == json['imageEffect'],
-          orElse: () => ImageEffect.NONE),
+          orElse: () => ImageEffect.none),
       textEffect: TextEffect.values.firstWhere(
           (e) => e.toString() == json['textEffect'],
-          orElse: () => TextEffect.NONE),
+          orElse: () => TextEffect.none),
       question: json['question'],
       riddleType: RiddleType.values.firstWhere(
           (e) => e.toString() == json['riddleType'], orElse: () {
         if (json['options'] != null && (json['options'] as List).isNotEmpty) {
-          return RiddleType.MULTIPLE_CHOICE;
+          return RiddleType.multipleChoice;
         }
-        return RiddleType.TEXT;
+        return RiddleType.text;
       }),
       answer: json['answer'],
       patternAnswer: json['patternAnswer'],
       options: json['options'] != null ? List<String>.from(json['options']) : null,
       decisionNextClueCodes: json['decisionNextClueCodes'] != null ? List<String>.from(json['decisionNextClueCodes']) : null,
       decisionAutoTriggers: json['decisionAutoTriggers'] != null ? List<bool>.from(json['decisionAutoTriggers']) : null,
-      hint1: json['hint1'],
-      hint2: json['hint2'],
+      help: help, // ERSETZT hint1, hint2
       latitude: json['latitude'],
       longitude: json['longitude'],
       radius: json['radius'],
@@ -290,6 +382,8 @@ class Clue {
       // NEU: Deserialisierung
       rewards: rewards,
       itemsToRemove: json['itemsToRemove'] != null ? List<String>.from(json['itemsToRemove']) : [],
+      stimulus: json['stimulus'] != null ? Stimulus.fromJson(json['stimulus']) : null,
+      location: json['location'] != null ? Location.fromJson(json['location']) : null,
     );
   }
 
@@ -312,8 +406,7 @@ class Clue {
       if (options != null) 'options': options,
       if (decisionNextClueCodes != null) 'decisionNextClueCodes': decisionNextClueCodes,
       if (decisionAutoTriggers != null) 'decisionAutoTriggers': decisionAutoTriggers,
-      if (hint1 != null) 'hint1': hint1,
-      if (hint2 != null) 'hint2': hint2,
+      if (help.hasHints) 'help': help.toJson(), // ERSETZT hint1, hint2
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
       if (radius != null) 'radius': radius,
@@ -333,6 +426,8 @@ class Clue {
       // NEU: Serialisierung
       'rewards': rewards.map((r) => r.toJson()).toList(),
       'itemsToRemove': itemsToRemove,
+      if (stimulus != null) 'stimulus': stimulus!.toJson(),
+      if (location != null) 'location': location!.toJson(),
     };
   }
 }

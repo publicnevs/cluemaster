@@ -55,6 +55,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   late TextEditingController _answerController;
   late TextEditingController _hint1Controller;
   late TextEditingController _hint2Controller;
+  late TextEditingController _solutionController; // NEU
   late TextEditingController _rewardTextController;
   late TextEditingController _latitudeController;
   late TextEditingController _longitudeController;
@@ -88,8 +89,9 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   void _initializeControllers(Clue clue) {
     _questionController = TextEditingController(text: clue.question ?? '');
     _answerController = TextEditingController(text: clue.answer ?? '');
-    _hint1Controller = TextEditingController(text: clue.hint1 ?? '');
-    _hint2Controller = TextEditingController(text: clue.hint2 ?? '');
+    _hint1Controller = TextEditingController(text: clue.help.hint1 ?? '');
+    _hint2Controller = TextEditingController(text: clue.help.hint2 ?? '');
+    _solutionController = TextEditingController(text: clue.help.solution ?? ''); // NEU
     _rewardTextController = TextEditingController(text: clue.rewardText ?? '');
     _latitudeController =
         TextEditingController(text: clue.latitude?.toString() ?? '');
@@ -133,11 +135,14 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     if (_answerController.text != (clue.answer ?? '')) {
       _answerController.text = clue.answer ?? '';
     }
-    if (_hint1Controller.text != (clue.hint1 ?? '')) {
-      _hint1Controller.text = clue.hint1 ?? '';
+    if (_hint1Controller.text != (clue.help.hint1 ?? '')) {
+      _hint1Controller.text = clue.help.hint1 ?? '';
     }
-    if (_hint2Controller.text != (clue.hint2 ?? '')) {
-      _hint2Controller.text = clue.hint2 ?? '';
+    if (_hint2Controller.text != (clue.help.hint2 ?? '')) {
+      _hint2Controller.text = clue.help.hint2 ?? '';
+    }
+    if (_solutionController.text != (clue.help.solution ?? '')) { // NEU
+      _solutionController.text = clue.help.solution ?? '';
     }
     if (_rewardTextController.text != (clue.rewardText ?? '')) {
       _rewardTextController.text = clue.rewardText ?? '';
@@ -186,10 +191,6 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
         {'question': _questionController.text.trim().isEmpty ? null : _questionController.text.trim()}));
     _answerController.addListener(
         () => _onRiddleDataChanged({'answer': _answerController.text}));
-    _hint1Controller.addListener(
-        () => _onRiddleDataChanged({'hint1': _hint1Controller.text}));
-    _hint2Controller.addListener(
-        () => _onRiddleDataChanged({'hint2': _hint2Controller.text}));
     _rewardTextController.addListener(() =>
         _onRiddleDataChanged({'rewardText': _rewardTextController.text}));
     _latitudeController.addListener(() => _onRiddleDataChanged(
@@ -198,6 +199,20 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
         {'longitude': double.tryParse(_longitudeController.text)}));
     _radiusController.addListener(() => _onRiddleDataChanged(
         {'radius': double.tryParse(_radiusController.text)}));
+    
+    // Listener für Hilfe
+    _hint1Controller.addListener(() => _updateHelp());
+    _hint2Controller.addListener(() => _updateHelp());
+    _solutionController.addListener(() => _updateHelp());
+  }
+
+  void _updateHelp() {
+    final newHelp = Help(
+      hint1: _hint1Controller.text.isNotEmpty ? _hint1Controller.text : null,
+      hint2: _hint2Controller.text.isNotEmpty ? _hint2Controller.text : null,
+      solution: _solutionController.text.isNotEmpty ? _solutionController.text : null,
+    );
+    _onRiddleDataChanged({'help': newHelp});
   }
 
   void _onModelChanged() {
@@ -220,6 +235,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     _answerController.dispose();
     _hint1Controller.dispose();
     _hint2Controller.dispose();
+    _solutionController.dispose(); // NEU
     _rewardTextController.dispose();
     _latitudeController.dispose();
     _longitudeController.dispose();
@@ -253,7 +269,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
               TextEditingController(text: _getRiddleTypeName(clue.riddleType)),
           decoration: const InputDecoration(
             labelText: 'Art des Rätsels',
-            suffixIcon: const Icon(Icons.arrow_drop_down),
+            suffixIcon: Icon(Icons.arrow_drop_down),
           ),
           onTap: () async {
             final selectedType =
@@ -264,27 +280,29 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
           },
         ),
         const SizedBox(height: 16),
-        TextFormField(
-          controller: _questionController,
-          decoration: const InputDecoration(
-              labelText: 'Aufgabenstellung / Frage',
-              hintText: 'Leer lassen für eine normale Station ohne Rätsel'),
-        ),
+        if (clue.riddleType != RiddleType.gps)
+          TextFormField(
+            controller: _questionController,
+            decoration: const InputDecoration(
+                labelText: 'Aufgabenstellung / Frage',
+                hintText: 'Leer lassen für eine normale Station ohne Rätsel'),
+          ),
         const SizedBox(height: 16),
-        if (clue.riddleType != RiddleType.NONE) // Conditionally render riddle fields
+        if (clue.riddleType != RiddleType.none) // Conditionally render riddle fields
           Column(
             children: [
-              if (clue.riddleType == RiddleType.PATH_DIRECTION)
+              if (clue.riddleType == RiddleType.pathDirection)
                 _buildPathDirectionRiddleFields(context)
-              else if (clue.riddleType == RiddleType.GPS)
+              else if (clue.riddleType == RiddleType.gps)
                 _buildGpsRiddleFields(context, clue)
-              else if (clue.riddleType == RiddleType.DECISION)
+              else if (clue.riddleType == RiddleType.decision)
                 _buildDecisionRiddleFields(context)
               else
                 _buildTextRiddleFields(context),
               const Divider(height: 40, thickness: 1),
             ],
           ),
+        _buildHintFields(context), // Hilfe-Sektion wird jetzt immer angezeigt
         const Divider(height: 40, thickness: 1),
         _buildSectionHeader(context, 'Weiteres'),
         CheckboxListTile(
@@ -438,7 +456,7 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
   }
 
   Widget _buildTextRiddleFields(BuildContext context) {
-    if (widget.model.clue.riddleType == RiddleType.MULTIPLE_CHOICE) {
+    if (widget.model.clue.riddleType == RiddleType.multipleChoice) {
       final clue = widget.model.clue;
       final options = List<String>.from(clue.options ?? []);
       while (options.length < 6) {
@@ -474,8 +492,6 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
                 }
               },
             ),
-          const SizedBox(height: 16),
-          _buildHintFields(context),
         ],
       );
     }
@@ -486,8 +502,6 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
           controller: _answerController,
           decoration: const InputDecoration(labelText: 'Korrekte Antwort'),
         ),
-        const SizedBox(height: 16),
-        _buildHintFields(context),
       ],
     );
   }
@@ -504,7 +518,12 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
         const SizedBox(height: 8),
         TextFormField(
           controller: _hint2Controller,
-          decoration: const InputDecoration(labelText: 'Auflösung'),
+          decoration: const InputDecoration(labelText: '2. Hilfe'),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _solutionController,
+          decoration: const InputDecoration(labelText: 'Lösung'),
         ),
       ],
     );
@@ -583,9 +602,9 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
             style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         if (pathSteps.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16.0),
-            child: const Center(child: const Text('Füge den ersten Schritt hinzu.')),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16.0),
+            child: Center(child: Text('Füge den ersten Schritt hinzu.')),
           ),
         ListView.builder(
           shrinkWrap: true,
@@ -674,17 +693,17 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
 
   String _getRiddleTypeName(RiddleType type) {
     switch (type) {
-      case RiddleType.NONE:
+      case RiddleType.none:
         return 'Kein Rätsel';
-      case RiddleType.TEXT:
+      case RiddleType.text:
         return 'Text-Antwort';
-      case RiddleType.MULTIPLE_CHOICE:
+      case RiddleType.multipleChoice:
         return 'Multiple-Choice';
-      case RiddleType.GPS:
+      case RiddleType.gps:
         return 'GPS-Ort finden';
-      case RiddleType.DECISION:
+      case RiddleType.decision:
         return 'Entscheidung (Verzweigung)';
-      case RiddleType.PATH_DIRECTION:
+      case RiddleType.pathDirection:
         return 'Wegbeschreibung (Schatzkarte)';
     }
   }
@@ -719,28 +738,6 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
       child: Text(title,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)));
 
-  Widget _buildItemDropdown(
-          {required String label,
-          required String hint,
-          required String? currentValue,
-          required ValueChanged<String?> onChanged}) =>
-      Container(
-        width: double.infinity,
-        child: DropdownButtonFormField<String>(
-          value: widget.availableItems.any((i) => i.id == currentValue)
-              ? currentValue
-              : null,
-          items: [
-            const DropdownMenuItem<String>(
-                value: null,
-                child: Text('Kein Item',
-                    style: TextStyle(fontStyle: FontStyle.italic))),
-            ...widget.availableItems
-                .map((item) =>
-                    DropdownMenuItem<String>(value: item.id, child: Text(item.name, overflow: TextOverflow.ellipsis, maxLines: 1,)))
-          ],
-          onChanged: onChanged,
-          decoration: InputDecoration(labelText: label, hintText: hint),
-        ),
-      );
+  
 }
+
