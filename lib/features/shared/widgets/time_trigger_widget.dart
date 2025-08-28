@@ -1,11 +1,12 @@
 import 'dart:io';
-
+import 'dart:math';
 import 'package:flutter/material.dart';
 
 class TimeTriggerWidget extends StatefulWidget {
   final String imagePath;
+  final int stationProgress;
 
-  const TimeTriggerWidget({super.key, required this.imagePath});
+  const TimeTriggerWidget({super.key, required this.imagePath, required this.stationProgress});
 
   @override
   State<TimeTriggerWidget> createState() => _TimeTriggerWidgetState();
@@ -19,9 +20,15 @@ class _TimeTriggerWidgetState extends State<TimeTriggerWidget>
   @override
   void initState() {
     super.initState();
+
+    // Calculate duration based on station progress
+    // The formula is: 20s - (progress - 2) * 2s
+    // Clamped between 4s and 20s.
+    final int durationInSeconds = (20 - (widget.stationProgress - 2) * 2).clamp(4, 20);
+
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 15),
+      duration: Duration(seconds: durationInSeconds),
     );
     _animation = Tween<double>(begin: 0, end: 1).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeIn),

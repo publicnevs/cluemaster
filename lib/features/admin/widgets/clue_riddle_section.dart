@@ -53,16 +53,13 @@ class ClueRiddleSection extends StatefulWidget {
 class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   late TextEditingController _questionController;
   late TextEditingController _answerController;
-  late TextEditingController _hint1Controller;
-  late TextEditingController _hint2Controller;
-  late TextEditingController _solutionController; // NEU
   late TextEditingController _rewardTextController;
   late TextEditingController _latitudeController;
   late TextEditingController _longitudeController;
   late TextEditingController _radiusController;
 
   Timer? _debounce;
-  List<_PathStepData> _pathStepDataList = []; // New list for fixed steps
+  final List<_PathStepData> _pathStepDataList = [];
 
   @override
   void initState() {
@@ -79,7 +76,6 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
       oldWidget.model.removeListener(_onModelChanged);
       widget.model.addListener(_onModelChanged);
     }
-    // Ensure controllers are updated if the clue object itself changes (e.g., on initial load or full clue replacement)
     if (widget.model.clue != oldWidget.model.clue) {
       _updateControllers(widget.model.clue);
       _initializePathStepData(widget.model.clue.pathSteps);
@@ -89,9 +85,6 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   void _initializeControllers(Clue clue) {
     _questionController = TextEditingController(text: clue.question ?? '');
     _answerController = TextEditingController(text: clue.answer ?? '');
-    _hint1Controller = TextEditingController(text: clue.help.hint1 ?? '');
-    _hint2Controller = TextEditingController(text: clue.help.hint2 ?? '');
-    _solutionController = TextEditingController(text: clue.help.solution ?? ''); // NEU
     _rewardTextController = TextEditingController(text: clue.rewardText ?? '');
     _latitudeController =
         TextEditingController(text: clue.latitude?.toString() ?? '');
@@ -103,46 +96,35 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   }
 
   void _initializePathStepData(List<PathStep> pathSteps) {
-    // Dispose old controllers first
     for (var data in _pathStepDataList) {
       data.dispose();
     }
+    _pathStepDataList.clear();
 
-    _pathStepDataList = List.generate(4, (index) {
-      if (index < pathSteps.length) {
-        final step = pathSteps[index];
-        return _PathStepData(
+    for (int i = 0; i < 4; i++) {
+      if (i < pathSteps.length) {
+        final step = pathSteps[i];
+        _pathStepDataList.add(_PathStepData(
           isActive: true,
           direction: step.direction,
           initialDistance: step.distance.toString(),
-        );
+        ));
+      } else {
+        _pathStepDataList.add(_PathStepData());
       }
-      return _PathStepData(); // Default inactive step
-    });
+    }
 
-    // Add listeners to distance controllers
     for (var data in _pathStepDataList) {
       data.distanceController.addListener(_onPathStepDataChanged);
     }
   }
 
   void _updateControllers(Clue clue) {
-    // Diese Methode stellt sicher, dass die Textfelder die aktuellen Daten aus dem Model anzeigen,
-    // ohne die Cursorposition des Benutzers unnötig zu stören.
     if (_questionController.text != (clue.question ?? '')) {
       _questionController.text = clue.question ?? '';
     }
     if (_answerController.text != (clue.answer ?? '')) {
       _answerController.text = clue.answer ?? '';
-    }
-    if (_hint1Controller.text != (clue.help.hint1 ?? '')) {
-      _hint1Controller.text = clue.help.hint1 ?? '';
-    }
-    if (_hint2Controller.text != (clue.help.hint2 ?? '')) {
-      _hint2Controller.text = clue.help.hint2 ?? '';
-    }
-    if (_solutionController.text != (clue.help.solution ?? '')) { // NEU
-      _solutionController.text = clue.help.solution ?? '';
     }
     if (_rewardTextController.text != (clue.rewardText ?? '')) {
       _rewardTextController.text = clue.rewardText ?? '';
@@ -158,7 +140,6 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     }
   }
 
-  // Debounce-Funktion, um das Model nicht bei jedem Tastendruck zu aktualisieren.
   void _onRiddleDataChanged(Map<String, dynamic> data) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
     _debounce = Timer(const Duration(milliseconds: 500), () {
@@ -166,9 +147,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     });
   }
 
-  // New method to handle changes in path step data
   void _onPathStepDataChanged() {
-    // This will be called by distance controllers. Debounce it.
     if (_debounce?.isActive ?? false) _debounce!.cancel();
     _debounce = Timer(const Duration(milliseconds: 500), () {
       _updatePathStepsInModel();
@@ -176,14 +155,14 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   }
 
   void _updatePathStepsInModel() {
-    final List<PathStep> newPathSteps = [];
-    for (var data in _pathStepDataList) {
-      if (data.isActive) {
-        final distance = int.tryParse(data.distanceController.text) ?? 0;
-        newPathSteps.add(PathStep(direction: data.direction, distance: distance));
-      }
-    }
-    _onRiddleDataChanged({'pathSteps': newPathSteps}); // Pass the constructed list
+    final newPathSteps = _pathStepDataList
+        .where((data) => data.isActive)
+        .map((data) => PathStep(
+              direction: data.direction,
+              distance: int.tryParse(data.distanceController.text) ?? 0,
+            ))
+        .toList();
+    _onRiddleDataChanged({'pathSteps': newPathSteps});
   }
 
   void _addListeners() {
@@ -199,31 +178,16 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
         {'longitude': double.tryParse(_longitudeController.text)}));
     _radiusController.addListener(() => _onRiddleDataChanged(
         {'radius': double.tryParse(_radiusController.text)}));
-    
-    // Listener für Hilfe
-    _hint1Controller.addListener(() => _updateHelp());
-    _hint2Controller.addListener(() => _updateHelp());
-    _solutionController.addListener(() => _updateHelp());
-  }
-
-  void _updateHelp() {
-    final newHelp = Help(
-      hint1: _hint1Controller.text.isNotEmpty ? _hint1Controller.text : null,
-      hint2: _hint2Controller.text.isNotEmpty ? _hint2Controller.text : null,
-      solution: _solutionController.text.isNotEmpty ? _solutionController.text : null,
-    );
-    _onRiddleDataChanged({'help': newHelp});
   }
 
   void _onModelChanged() {
-    // Update controllers if the model's latitude/longitude changed
     if (_latitudeController.text != (widget.model.clue.latitude?.toString() ?? '')) {
       _latitudeController.text = widget.model.clue.latitude?.toString() ?? '';
     }
     if (_longitudeController.text != (widget.model.clue.longitude?.toString() ?? '')) {
       _longitudeController.text = widget.model.clue.longitude?.toString() ?? '';
     }
-    if (_radiusController.text != (widget.model.clue.radius?.toString() ?? '20')) {
+     if (_radiusController.text != (widget.model.clue.radius?.toString() ?? '20')) {
       _radiusController.text = widget.model.clue.radius?.toString() ?? '20';
     }
   }
@@ -233,15 +197,12 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     _debounce?.cancel();
     _questionController.dispose();
     _answerController.dispose();
-    _hint1Controller.dispose();
-    _hint2Controller.dispose();
-    _solutionController.dispose(); // NEU
     _rewardTextController.dispose();
     _latitudeController.dispose();
     _longitudeController.dispose();
     _radiusController.dispose();
     for (var data in _pathStepDataList) {
-      data.dispose(); // Dispose controllers in _PathStepData
+      data.dispose();
     }
     widget.model.removeListener(_onModelChanged);
     super.dispose();
@@ -249,7 +210,6 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
 
   @override
   Widget build(BuildContext context) {
-    // Das gesamte Formular ist jetzt immer sichtbar.
     return ListView(
       padding: const EdgeInsets.all(16.0),
       children: [
@@ -288,7 +248,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
                 hintText: 'Leer lassen für eine normale Station ohne Rätsel'),
           ),
         const SizedBox(height: 16),
-        if (clue.riddleType != RiddleType.none) // Conditionally render riddle fields
+        if (clue.riddleType != RiddleType.none)
           Column(
             children: [
               if (clue.riddleType == RiddleType.pathDirection)
@@ -302,8 +262,6 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
               const Divider(height: 40, thickness: 1),
             ],
           ),
-        _buildHintFields(context), // Hilfe-Sektion wird jetzt immer angezeigt
-        const Divider(height: 40, thickness: 1),
         _buildSectionHeader(context, 'Weiteres'),
         CheckboxListTile(
           title: const Text('Rätsel überspringbar?'),
@@ -362,7 +320,6 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
                   onPressed: widget.onGetCurrentLocation,
                 ),
         ),
-        // KORREKTUR: Dies ist die gefixte Zeile, die den Overflow verhindert.
         Padding(
           padding: const EdgeInsets.only(top: 16.0),
           child: Row(
@@ -501,29 +458,6 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
         TextFormField(
           controller: _answerController,
           decoration: const InputDecoration(labelText: 'Korrekte Antwort'),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHintFields(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader(context, 'Gestaffelte Hilfe'),
-        TextFormField(
-          controller: _hint1Controller,
-          decoration: const InputDecoration(labelText: '1. Hilfe'),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _hint2Controller,
-          decoration: const InputDecoration(labelText: '2. Hilfe'),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _solutionController,
-          decoration: const InputDecoration(labelText: 'Lösung'),
         ),
       ],
     );
@@ -679,7 +613,6 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
             icon: const Icon(Icons.add),
             label: const Text('Schritt hinzufügen'),
             onPressed: () {
-              debugPrint('Schritt hinzufügen button pressed!');
               final newSteps = List<PathStep>.from(pathSteps)
                 ..add(PathStep(direction: 'Nord', distance: 10));
               _onRiddleDataChanged({'pathSteps': newSteps});
@@ -739,7 +672,4 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
       padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
       child: Text(title,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)));
-
-  
 }
-

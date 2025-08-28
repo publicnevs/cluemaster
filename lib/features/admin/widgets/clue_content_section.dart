@@ -3,9 +3,11 @@
 import 'package:clue_master/features/admin/state/clue_editor_model.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 import '../../../data/models/clue.dart';
 import '../../../data/models/item.dart';
 import 'dart:async';
+import 'dart:io';
 
 class ClueContentSection extends StatefulWidget {
   final ClueEditorModel model;
@@ -36,40 +38,89 @@ class ClueContentSection extends StatefulWidget {
 class _ClueContentSectionState extends State<ClueContentSection> {
   late final TextEditingController _contentController;
   late final TextEditingController _descriptionController;
+  late final TextEditingController _hint1Controller;
+  late final TextEditingController _hint2Controller;
+  late final TextEditingController _solutionController;
   Timer? _debounce;
+  VideoPlayerController? _videoController;
 
   @override
   void initState() {
     super.initState();
-    _contentController = TextEditingController(text: widget.model.clue.content);
-    _descriptionController = TextEditingController(text: widget.model.clue.description ?? '');
+    final clue = widget.model.clue;
+    _contentController = TextEditingController(text: clue.content);
+    _descriptionController = TextEditingController(text: clue.description ?? '');
+    _hint1Controller = TextEditingController(text: clue.help.hint1 ?? '');
+    _hint2Controller = TextEditingController(text: clue.help.hint2 ?? '');
+    _solutionController = TextEditingController(text: clue.help.solution ?? '');
 
     _contentController.addListener(_updateModelWithDebounce);
     _descriptionController.addListener(_updateModelWithDebounce);
+    _hint1Controller.addListener(_updateHelpWithDebounce);
+    _hint2Controller.addListener(_updateHelpWithDebounce);
+    _solutionController.addListener(_updateHelpWithDebounce);
+
+    _initializeVideoController(clue.content);
   }
 
   @override
   void didUpdateWidget(ClueContentSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final modelContent = widget.model.clue.content ?? '';
+    final clue = widget.model.clue;
+
+    // Update content controller
+    final modelContent = clue.content ?? '';
     if (modelContent != _contentController.text) {
-      final currentSelection = _contentController.selection;
-      _contentController.text = modelContent;
-      // Try to restore the cursor position
-      if (currentSelection.baseOffset < modelContent.length) {
-        _contentController.selection = currentSelection;
-      }
+      _updateControllerText(_contentController, modelContent);
+      _initializeVideoController(modelContent);
     }
 
-    final modelDescription = widget.model.clue.description ?? '';
+    // Update description controller
+    final modelDescription = clue.description ?? '';
     if (modelDescription != _descriptionController.text) {
-      final currentSelection = _descriptionController.selection;
-      _descriptionController.text = modelDescription;
-      // Try to restore the cursor position
-      if (currentSelection.baseOffset < modelDescription.length) {
-        _descriptionController.selection = currentSelection;
-      }
+      _updateControllerText(_descriptionController, modelDescription);
     }
+
+    // Update help controllers
+    if ((clue.help.hint1 ?? '') != _hint1Controller.text) {
+      _updateControllerText(_hint1Controller, clue.help.hint1 ?? '');
+    }
+    if ((clue.help.hint2 ?? '') != _hint2Controller.text) {
+      _updateControllerText(_hint2Controller, clue.help.hint2 ?? '');
+    }
+    if ((clue.help.solution ?? '') != _solutionController.text) {
+      _updateControllerText(_solutionController, clue.help.solution ?? '');
+    }
+  }
+
+  void _updateControllerText(TextEditingController controller, String newText) {
+    final currentSelection = controller.selection;
+    controller.text = newText;
+    if (currentSelection.baseOffset <= newText.length) {
+      controller.selection = currentSelection;
+    }
+  }
+
+  Future<void> _initializeVideoController(String path) async {
+    if (widget.model.clue.type != 'video' || !path.startsWith('file://')) {
+      _videoController?.dispose();
+      _videoController = null;
+      return;
+    }
+
+    if (_videoController != null && _videoController!.dataSource == path) return;
+
+    await _videoController?.dispose();
+    final file = File(path.replaceFirst('file://', ''));
+    if (!await file.exists()) {
+      setState(() => _videoController = null);
+      return;
+    }
+
+    _videoController = VideoPlayerController.file(file)
+      ..initialize().then((_) {
+        if (mounted) setState(() {});
+      });
   }
 
   void _updateModelWithDebounce() {
@@ -84,13 +135,34 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     });
   }
 
+  void _updateHelpWithDebounce() {
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) {
+        final newHelp = Help(
+          hint1: _hint1Controller.text.isNotEmpty ? _hint1Controller.text : null,
+          hint2: _hint2Controller.text.isNotEmpty ? _hint2Controller.text : null,
+          solution: _solutionController.text.isNotEmpty ? _solutionController.text : null,
+        );
+        widget.model.updateRiddleData({'help': newHelp});
+      }
+    });
+  }
+
   @override
   void dispose() {
     _contentController.removeListener(_updateModelWithDebounce);
     _descriptionController.removeListener(_updateModelWithDebounce);
+    _hint1Controller.removeListener(_updateHelpWithDebounce);
+    _hint2Controller.removeListener(_updateHelpWithDebounce);
+    _solutionController.removeListener(_updateHelpWithDebounce);
     _contentController.dispose();
     _descriptionController.dispose();
+    _hint1Controller.dispose();
+    _hint2Controller.dispose();
+    _solutionController.dispose();
     _debounce?.cancel();
+    _videoController?.dispose();
     super.dispose();
   }
 
@@ -118,14 +190,18 @@ class _ClueContentSectionState extends State<ClueContentSection> {
         ),
         const SizedBox(height: 8),
         _buildMediaContentField(context),
+        _buildHintFields(context),
       ],
     );
   }
 
   Widget _buildMediaContentField(BuildContext context) {
+    final clue = widget.model.clue;
+    final hasContent = clue.content.isNotEmpty;
+
     return Column(
       children: [
-        if (widget.model.clue.type == 'text') ...[
+        if (clue.type == 'text') ...[
           TextFormField(
             controller: _contentController,
             decoration: const InputDecoration(labelText: 'Inhalt (Text)'),
@@ -155,9 +231,37 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             label: const Text('KI-Beschreibung generieren'),
             onPressed: widget.onGenerateAiDescription,
           ),
-        ] else if (widget.model.clue.type == 'magical_scanner') ...[
+        ] else if (clue.type == 'photo_task') ...[
           TextFormField(
-            initialValue: widget.model.clue.magicalScanner?.videoAsset ?? 'assets/images/magical_scanner.mp4',
+            controller: _descriptionController,
+            decoration: const InputDecoration(labelText: 'Aufgabenstellung für den Spieler'),
+            minLines: 3,
+            maxLines: 10,
+            validator: (v) => (v == null || v.trim().isEmpty) ? 'Aufgabenstellung erforderlich' : null,
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.auto_awesome),
+            label: const Text('KI-Aufgabenstellung generieren'),
+            onPressed: widget.onGenerateAiDescription,
+          ),
+        ] else if (clue.type == 'photo_task') ...[
+          TextFormField(
+            controller: _descriptionController,
+            decoration: const InputDecoration(labelText: 'Aufgabenstellung für den Spieler'),
+            minLines: 3,
+            maxLines: 10,
+            validator: (v) => (v == null || v.trim().isEmpty) ? 'Aufgabenstellung erforderlich' : null,
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.auto_awesome),
+            label: const Text('KI-Aufgabenstellung generieren'),
+            onPressed: widget.onGenerateAiDescription,
+          ),
+        ] else if (clue.type == 'magical_scanner') ...[
+          TextFormField(
+            initialValue: clue.magicalScanner?.videoAsset ?? 'assets/images/magical_scanner.mp4',
             decoration: const InputDecoration(labelText: 'Video-Asset'),
             onChanged: (value) {
               widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: value));
@@ -165,7 +269,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
           ),
           const SizedBox(height: 16),
           TextFormField(
-            initialValue: widget.model.clue.magicalScanner?.scanTimeS.toString(),
+            initialValue: clue.magicalScanner?.scanTimeS.toString(),
             decoration: const InputDecoration(labelText: 'Scan-Zeit (Sekunden)'),
             keyboardType: TextInputType.number,
             onChanged: (value) {
@@ -174,7 +278,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
-            value: widget.model.clue.magicalScanner?.movementSensitivity ?? 'medium',
+            value: clue.magicalScanner?.movementSensitivity ?? 'medium',
             items: const [
               DropdownMenuItem(value: 'low', child: Text('Niedrig')),
               DropdownMenuItem(value: 'medium', child: Text('Mittel')),
@@ -187,13 +291,13 @@ class _ClueContentSectionState extends State<ClueContentSection> {
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
-            value: widget.model.clue.magicalScanner?.inventoryItem,
+            value: clue.magicalScanner?.inventoryItem,
             items: [
               const DropdownMenuItem(value: null, child: Text('Keine Belohnung')),
               ...widget.allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))),
             ],
             onChanged: (value) {
-               final currentScanner = widget.model.clue.magicalScanner ?? MagicalScanner(videoAsset: 'assets/images/magical_scanner.mp4');
+               final currentScanner = clue.magicalScanner ?? MagicalScanner(videoAsset: 'assets/images/magical_scanner.mp4');
                widget.model.updateContent(
                 magicalScanner: MagicalScanner(
                   videoAsset: currentScanner.videoAsset,
@@ -210,7 +314,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
           const SizedBox(height: 16),
           CheckboxListTile(
             title: const Text('Tippen zum Pausieren erlauben'),
-            value: widget.model.clue.magicalScanner?.tapToPause ?? true,
+            value: clue.magicalScanner?.tapToPause ?? true,
             onChanged: (value) {
               widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: widget.model.clue.magicalScanner!.videoAsset, tapToPause: value ?? true));
             },
@@ -218,10 +322,17 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             contentPadding: EdgeInsets.zero,
           ),
         ] else ...[
+          if (hasContent) ...[
+            _buildMediaPreview(clue),
+            const SizedBox(height: 12),
+          ],
           TextFormField(
             controller: _contentController,
             readOnly: true,
-            decoration: InputDecoration(labelText: 'Dateipfad (${widget.model.clue.type})'),
+            decoration: InputDecoration(
+              labelText: 'Dateipfad (${clue.type})',
+              hintText: 'Wähle eine Datei aus',
+            ),
             validator: (v) => (v == null || v.trim().isEmpty) ? 'Datei erforderlich' : null,
           ),
           const SizedBox(height: 8),
@@ -230,17 +341,17 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             runSpacing: 4.0,
             alignment: WrapAlignment.center,
             children: [
-              if (widget.model.clue.type == 'image' || widget.model.clue.type == 'video') ...[
-                ElevatedButton.icon(icon: const Icon(Icons.photo_library), label: const Text('Galerie'), onPressed: () => widget.onPickMedia(ImageSource.gallery, widget.model.clue.type)),
-                ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: const Text('Kamera'), onPressed: () => widget.onPickMedia(ImageSource.camera, widget.model.clue.type)),
+              if (clue.type == 'image' || clue.type == 'video') ...[
+                ElevatedButton.icon(icon: const Icon(Icons.photo_library), label: const Text('Galerie'), onPressed: () => widget.onPickMedia(ImageSource.gallery, clue.type)),
+                ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: const Text('Kamera'), onPressed: () => widget.onPickMedia(ImageSource.camera, clue.type)),
               ],
-              if (widget.model.clue.type == 'image')
+              if (clue.type == 'image')
                 ElevatedButton.icon(
                   icon: const Icon(Icons.auto_awesome),
                   label: const Text('KI-Bild'),
                   onPressed: widget.onGenerateAiImage,
                 ),
-              if (widget.model.clue.type == 'audio')
+              if (clue.type == 'audio')
                 ElevatedButton.icon(
                   icon: Icon(widget.isRecording ? Icons.stop : Icons.mic),
                   label: Text(widget.isRecording ? 'Stopp' : 'Aufnehmen'),
@@ -250,12 +361,12 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             ],
           ),
           const SizedBox(height: 8),
-          if (widget.model.clue.type == 'audio' || widget.model.clue.type == 'video')
+          if (clue.type == 'audio' || clue.type == 'video')
             Column(
               children: [
                 CheckboxListTile(
                   title: const Text('Medien automatisch abspielen'),
-                  value: widget.model.clue.autostartMedia,
+                  value: clue.autostartMedia,
                   onChanged: (value) {
                     widget.model.updateContent(autostartMedia: value ?? false);
                   },
@@ -264,18 +375,18 @@ class _ClueContentSectionState extends State<ClueContentSection> {
                 ),
                 CheckboxListTile(
                   title: const Text('Endlosschleife'),
-                  value: widget.model.clue.mediaOptions.loop,
+                  value: clue.mediaOptions.loop,
                   onChanged: (value) {
-                    widget.model.updateContent(mediaOptions: MediaOptions(loop: value ?? false, hideControls: widget.model.clue.mediaOptions.hideControls));
+                    widget.model.updateContent(mediaOptions: MediaOptions(loop: value ?? false, hideControls: clue.mediaOptions.hideControls));
                   },
                   controlAffinity: ListTileControlAffinity.leading,
                   contentPadding: EdgeInsets.zero,
                 ),
                 CheckboxListTile(
                   title: const Text('Steuerelemente ausblenden'),
-                  value: widget.model.clue.mediaOptions.hideControls,
+                  value: clue.mediaOptions.hideControls,
                   onChanged: (value) {
-                    widget.model.updateContent(mediaOptions: MediaOptions(loop: widget.model.clue.mediaOptions.loop, hideControls: value ?? false));
+                    widget.model.updateContent(mediaOptions: MediaOptions(loop: clue.mediaOptions.loop, hideControls: value ?? false));
                   },
                   controlAffinity: ListTileControlAffinity.leading,
                   contentPadding: EdgeInsets.zero,
@@ -283,7 +394,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
               ],
             ),
           const SizedBox(height: 8),
-          if (widget.model.clue.type == 'image') _buildImageEffectField(),
+          if (clue.type == 'image') _buildImageEffectField(),
           TextFormField(
             controller: _descriptionController,
             decoration: const InputDecoration(labelText: 'Beschreibung (optional)'),
@@ -302,6 +413,73 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     );
   }
 
+  Widget _buildHintFields(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Divider(height: 40, thickness: 1),
+        Text('Gestaffelte Hilfe', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _hint1Controller,
+          decoration: const InputDecoration(labelText: '1. Hilfe'),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _hint2Controller,
+          decoration: const InputDecoration(labelText: '2. Hilfe'),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _solutionController,
+          decoration: const InputDecoration(labelText: 'Lösung'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMediaPreview(Clue clue) {
+    final path = clue.content;
+    Widget preview;
+
+    switch (clue.type) {
+      case 'image':
+        preview = path.startsWith('file://')
+            ? Image.file(File(path.replaceFirst('file://', '')), fit: BoxFit.cover)
+            : Image.asset(path, fit: BoxFit.cover);
+        break;
+      case 'video':
+        if (_videoController != null && _videoController!.value.isInitialized) {
+          preview = AspectRatio(
+            aspectRatio: _videoController!.value.aspectRatio,
+            child: VideoPlayer(_videoController!),
+          );
+        } else {
+          preview = const Center(child: CircularProgressIndicator());
+        }
+        break;
+      case 'audio':
+        preview = const Icon(Icons.audiotrack, size: 80, color: Colors.white54);
+        break;
+      default:
+        return const SizedBox.shrink();
+    }
+
+    return Container(
+      height: 150,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.black26,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: preview,
+      ),
+    );
+  }
+
   Widget _buildImageEffectField() {
     return Padding(
       padding: const EdgeInsets.only(top: 8.0, bottom: 8.0),
@@ -309,7 +487,6 @@ class _ClueContentSectionState extends State<ClueContentSection> {
         value: widget.model.clue.imageEffect,
         items: const [
           DropdownMenuItem(value: ImageEffect.none, child: Text('Kein Effekt')),
-          DropdownMenuItem(value: ImageEffect.puzzle, child: Text('Puzzle (9 Teile)')),
           DropdownMenuItem(value: ImageEffect.invertColors, child: Text('Farben invertieren')),
           DropdownMenuItem(value: ImageEffect.blackAndWhite, child: Text('Schwarz-Weiß')),
           DropdownMenuItem(value: ImageEffect.blur, child: Text('Blur (Leicht)')),
@@ -318,6 +495,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
           DropdownMenuItem(value: ImageEffect.fragmentation, child: Text('Fragmentierung')),
           DropdownMenuItem(value: ImageEffect.timeTrigger, child: Text('Zeit-Trigger (Polaroid)')),
           DropdownMenuItem(value: ImageEffect.mosaic, child: Text('Mosaik / Verpixelt')),
+          DropdownMenuItem(value: ImageEffect.puzzle, child: Text('Puzzle (9 Teile)')),
         ],
         onChanged: (value) => widget.model.updateContent(imageEffect: value ?? ImageEffect.none),
         decoration: const InputDecoration(labelText: 'Optionaler Bild-Effekt'),

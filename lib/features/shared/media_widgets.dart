@@ -18,7 +18,8 @@ import 'package:video_player/video_player.dart';
 // NEU: Ein interaktives Widget für Bilder mit schaltbaren Effekten
 class InteractiveImageWrapper extends StatefulWidget {
   final Clue clue;
-  const InteractiveImageWrapper({super.key, required this.clue});
+  final int stationProgress;
+  const InteractiveImageWrapper({super.key, required this.clue, required this.stationProgress});
 
   @override
   State<InteractiveImageWrapper> createState() => _InteractiveImageWrapperState();
@@ -43,7 +44,7 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
     } else if (_currentEffect == ImageEffect.fragmentation) {
       return FragmentationWidget(imagePath: widget.clue.content);
     } else if (_currentEffect == ImageEffect.timeTrigger) {
-      return TimeTriggerWidget(imagePath: widget.clue.content);
+      return TimeTriggerWidget(imagePath: widget.clue.content, stationProgress: widget.stationProgress);
     } else if (_currentEffect == ImageEffect.mosaic) {
       return MosaicWidget(imagePath: widget.clue.content);
     }
@@ -90,7 +91,7 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
 }
 
 
-Widget buildMediaWidgetForClue({required Clue clue}) {
+Widget buildMediaWidgetForClue({required Clue clue, int stationProgress = 1}) {
   Widget mediaWidget;
   switch (clue.type) {
     case 'text':
@@ -113,7 +114,7 @@ Widget buildMediaWidgetForClue({required Clue clue}) {
 
     case 'image':
       // Das neue interaktive Widget wird hier verwendet
-      mediaWidget = InteractiveImageWrapper(clue: clue);
+      mediaWidget = InteractiveImageWrapper(clue: clue, stationProgress: stationProgress);
       break;
     case 'audio':
       mediaWidget = AudioPlayerWidget(

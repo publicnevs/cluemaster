@@ -76,7 +76,6 @@ enum RiddleType {
 
 enum ImageEffect {
   none,
-  puzzle,
   invertColors,
   blackAndWhite,
   blur,
@@ -85,6 +84,7 @@ enum ImageEffect {
   fragmentation, // NEU
   timeTrigger, // NEU
   mosaic, // NEU
+  puzzle,
 }
 
 enum TextEffect {

@@ -402,6 +402,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                           code: widget.clue.code,
                           autostartMedia: widget.clue.autostartMedia, 
                         ),
+                        stationProgress: widget.hunt.clues.values.where((c) => c.hasBeenViewed).length,
                       ),
                     const SizedBox(height: 16),
                     if (widget.clue.isRiddle) ...[
@@ -417,6 +418,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                             code: widget.clue.code,
                             autostartMedia: widget.clue.autostartMedia,
                           ),
+                          stationProgress: widget.hunt.clues.values.where((c) => c.hasBeenViewed).length,
                         )
                       else
                         RiddleDisplayWidget(
@@ -469,6 +471,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             description: stimulus.description,
             code: 'stimulus',
           ),
+          stationProgress: widget.hunt.clues.values.where((c) => c.hasBeenViewed).length,
         ),
       ],
     );

@@ -27,7 +27,7 @@ class _FragmentationWidgetState extends State<FragmentationWidget>
 
     _animations = List.generate(_gridSize * _gridSize, (index) {
       final random = Random();
-      final dx = (random.nextDouble() - 0.5) * 2.0; // Random value between -1.0 and 1.0
+      final dx = (random.nextDouble() - 0.5) * 2.0;
       final dy = (random.nextDouble() - 0.5) * 2.0;
       return Tween<Offset>(
         begin: Offset(dx, dy),
@@ -53,18 +53,18 @@ class _FragmentationWidgetState extends State<FragmentationWidget>
         : Image.asset(widget.imagePath, fit: BoxFit.cover);
 
     return ClipRect(
-      child: GridView.builder(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: _gridSize,
-        ),
-        itemCount: _gridSize * _gridSize,
-        itemBuilder: (context, index) {
-          int row = index ~/ _gridSize;
-          int col = index % _gridSize;
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          return GridView.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: _gridSize,
+            ),
+            itemCount: _gridSize * _gridSize,
+            itemBuilder: (context, index) {
+              int row = index ~/ _gridSize;
+              int col = index % _gridSize;
 
-          return AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) {
               return FractionalTranslation(
                 translation: _animations[index].value,
                 child: ClipPath(
@@ -73,11 +73,10 @@ class _FragmentationWidgetState extends State<FragmentationWidget>
                     col: col,
                     gridSize: _gridSize,
                   ),
-                  child: child,
+                  child: image,
                 ),
               );
             },
-            child: image,
           );
         },
       ),
@@ -100,6 +99,7 @@ class _FragmentClipper extends CustomClipper<Path> {
     final double x = col * pieceWidth;
     final double y = row * pieceHeight;
 
+    // Create a path for a single grid cell
     path.addRect(Rect.fromLTWH(x, y, pieceWidth, pieceHeight));
     return path;
   }
