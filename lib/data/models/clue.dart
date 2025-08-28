@@ -254,6 +254,47 @@ class ShareOptions {
   }
 }
 
+// NEU: Klasse für den Magischen Scanner
+class MagicalScanner {
+  final int scanTimeS;
+  final String movementSensitivity;
+  final String videoAsset;
+  final double videoVolume;
+  final bool tapToPause;
+  final String? inventoryItem;
+
+  MagicalScanner({
+    this.scanTimeS = 10,
+    this.movementSensitivity = 'medium',
+    required this.videoAsset,
+    this.videoVolume = 1.0,
+    this.tapToPause = true,
+    this.inventoryItem,
+  });
+
+  factory MagicalScanner.fromJson(Map<String, dynamic> json) {
+    return MagicalScanner(
+      scanTimeS: json['scan_time_s'] ?? 10,
+      movementSensitivity: json['movement_sensitivity'] ?? 'medium',
+      videoAsset: json['video_asset'],
+      videoVolume: json['video_volume'] ?? 1.0,
+      tapToPause: json['tap_to_pause'] ?? true,
+      inventoryItem: json['inventory_item'],
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'scan_time_s': scanTimeS,
+      'movement_sensitivity': movementSensitivity,
+      'video_asset': videoAsset,
+      'video_volume': videoVolume,
+      'tap_to_pause': tapToPause,
+      if (inventoryItem != null) 'inventory_item': inventoryItem,
+    };
+  }
+}
+
 class Clue {
   final String code;
   final String? name;
@@ -307,6 +348,9 @@ class Clue {
   final String? taskDescription;
   final ShareOptions? shareOptions;
 
+  // NEU: Magischer Scanner Feld
+  final MagicalScanner? magicalScanner;
+
 
   Clue({
     required this.code,
@@ -353,6 +397,7 @@ class Clue {
     this.mediaOptions = const MediaOptions(),
     this.taskDescription,
     this.shareOptions,
+    this.magicalScanner,
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -450,6 +495,7 @@ class Clue {
       mediaOptions: json['mediaOptions'] != null ? MediaOptions.fromJson(json['mediaOptions']) : const MediaOptions(),
       taskDescription: json['taskDescription'],
       shareOptions: json['shareOptions'] != null ? ShareOptions.fromJson(json['shareOptions']) : null,
+      magicalScanner: json['magicalScanner'] != null ? MagicalScanner.fromJson(json['magicalScanner']) : null,
     );
   }
 
@@ -497,6 +543,7 @@ class Clue {
       'mediaOptions': mediaOptions.toJson(),
       if (taskDescription != null) 'taskDescription': taskDescription,
       if (shareOptions != null) 'shareOptions': shareOptions!.toJson(),
+      if (magicalScanner != null) 'magicalScanner': magicalScanner!.toJson(),
     };
   }
 }

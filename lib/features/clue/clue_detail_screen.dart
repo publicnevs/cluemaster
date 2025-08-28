@@ -1,3 +1,4 @@
+import 'package:clue_master/features/clue/magical_scanner_screen.dart';
 import 'package:clue_master/features/clue/widgets/hint_section_widget.dart';
 
 import 'dart:async';
@@ -373,6 +374,18 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                       _buildStimulusWidget(widget.clue.stimulus!)
                     else if (widget.clue.type == 'photo_task')
                       _buildPhotoTaskWidget()
+                    else if (widget.clue.type == 'magical_scanner')
+                      ElevatedButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => MagicalScannerScreen(clue: widget.clue),
+                            ),
+                          );
+                        },
+                        child: const Text('Scanner starten'),
+                      )
                     else if (widget.clue.riddleType == RiddleType.revealImage && !_isSolved)
                       const SizedBox.shrink() // Das Rätsel-Widget zeigt das Bild
                     else

@@ -104,6 +104,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             DropdownMenuItem(value: 'audio', child: Text('Audio')),
             DropdownMenuItem(value: 'video', child: Text('Video')),
             DropdownMenuItem(value: 'photo_task', child: Text('Foto-Aufgabe')),
+            DropdownMenuItem(value: 'magical_scanner', child: Text('Magischer Scanner')),
           ],
           onChanged: (value) {
             if (value != null) {
@@ -151,35 +152,53 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             label: const Text('KI-Beschreibung generieren'),
             onPressed: widget.onGenerateAiDescription,
           ),
-        ] else if (widget.model.clue.type == 'photo_task') ...[
+        ] else if (widget.model.clue.type == 'magical_scanner') ...[
           TextFormField(
-            initialValue: widget.model.clue.taskDescription,
-            decoration: const InputDecoration(labelText: 'Aufgabenbeschreibung'),
-            minLines: 3,
-            maxLines: 10,
+            initialValue: widget.model.clue.magicalScanner?.videoAsset,
+            decoration: const InputDecoration(labelText: 'Video-Asset'),
             onChanged: (value) {
-              widget.model.updateContent(taskDescription: value);
+              widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: value));
+            },
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            initialValue: widget.model.clue.magicalScanner?.scanTimeS.toString(),
+            decoration: const InputDecoration(labelText: 'Scan-Zeit (Sekunden)'),
+            keyboardType: TextInputType.number,
+            onChanged: (value) {
+              widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: widget.model.clue.magicalScanner!.videoAsset, scanTimeS: int.tryParse(value) ?? 10));
             },
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
-            value: widget.model.clue.shareOptions?.method ?? 'whatsapp',
+            value: widget.model.clue.magicalScanner?.movementSensitivity ?? 'medium',
             items: const [
-              DropdownMenuItem(value: 'whatsapp', child: Text('WhatsApp')),
-              DropdownMenuItem(value: 'other', child: Text('Andere')),
+              DropdownMenuItem(value: 'low', child: Text('Niedrig')),
+              DropdownMenuItem(value: 'medium', child: Text('Mittel')),
+              DropdownMenuItem(value: 'high', child: Text('Hoch')),
             ],
             onChanged: (value) {
-              widget.model.updateContent(shareOptions: ShareOptions(method: value ?? 'whatsapp', shareText: widget.model.clue.shareOptions?.shareText ?? ''));
+              widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: widget.model.clue.magicalScanner!.videoAsset, movementSensitivity: value ?? 'medium'));
             },
-            decoration: const InputDecoration(labelText: 'Teilen-Methode'),
+            decoration: const InputDecoration(labelText: 'Bewegungsempfindlichkeit'),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           TextFormField(
-            initialValue: widget.model.clue.shareOptions?.shareText,
-            decoration: const InputDecoration(labelText: 'Text zum Teilen'),
+            initialValue: widget.model.clue.magicalScanner?.inventoryItem,
+            decoration: const InputDecoration(labelText: 'Belohnungs-Item (optional)'),
             onChanged: (value) {
-              widget.model.updateContent(shareOptions: ShareOptions(method: widget.model.clue.shareOptions?.method ?? 'whatsapp', shareText: value));
+              widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: widget.model.clue.magicalScanner!.videoAsset, inventoryItem: value));
             },
+          ),
+          const SizedBox(height: 16),
+          CheckboxListTile(
+            title: const Text('Tippen zum Pausieren erlauben'),
+            value: widget.model.clue.magicalScanner?.tapToPause ?? true,
+            onChanged: (value) {
+              widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: widget.model.clue.magicalScanner!.videoAsset, tapToPause: value ?? true));
+            },
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
           ),
         ] else ...[
           TextFormField(
