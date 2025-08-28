@@ -705,6 +705,8 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
         return 'Entscheidung (Verzweigung)';
       case RiddleType.pathDirection:
         return 'Wegbeschreibung (Schatzkarte)';
+      case RiddleType.revealImage:
+        return 'Bild aufdecken';
     }
   }
 

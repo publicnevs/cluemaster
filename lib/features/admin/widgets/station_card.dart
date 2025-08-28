@@ -205,6 +205,10 @@ class _StationCardState extends State<StationCard> {
           icon = Icons.alt_route;
           tooltip = 'Wegbeschreibung-Rätsel';
           break;
+        case RiddleType.revealImage:
+          icon = Icons.image_search;
+          tooltip = 'Bild aufdecken';
+          break;
         case RiddleType.none:
           icon = Icons.info_outline;
           tooltip = 'Kein Rätsel';

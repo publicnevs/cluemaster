@@ -70,6 +70,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
   StreamSubscription<Position>? _positionStream;
   XFile? _takenImage;
+  ImageEffect? _imageEffectOverride;
 
   bool get _isInteractionPending => _itemInteractions.any((i) => !i.hasBeenUsed);
 
@@ -244,6 +245,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         _currentDescription = interaction.successDescription ?? _currentDescription;
         interaction.hasBeenUsed = true; 
         _isSolved = true;
+        if (_currentContentType == 'image') {
+          _imageEffectOverride = ImageEffect.none;
+        }
       });
       
       await _saveHuntProgressInHuntFile(widget.clue);
@@ -369,13 +373,15 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                       _buildStimulusWidget(widget.clue.stimulus!)
                     else if (widget.clue.type == 'photo_task')
                       _buildPhotoTaskWidget()
+                    else if (widget.clue.riddleType == RiddleType.revealImage && !_isSolved)
+                      const SizedBox.shrink() // Das Rätsel-Widget zeigt das Bild
                     else
                       buildMediaWidgetForClue(
                         clue: Clue(
                           type: _currentContentType,
                           content: _currentContent,
                           description: _currentDescription,
-                          imageEffect: widget.clue.imageEffect,
+                          imageEffect: _imageEffectOverride ?? widget.clue.imageEffect,
                           textEffect: widget.clue.textEffect,
                           code: widget.clue.code,
                           autostartMedia: widget.clue.autostartMedia, 
@@ -385,7 +391,17 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                     if (widget.clue.isRiddle) ...[
                       const Divider(height: 24, thickness: 1, color: Colors.white24),
                       if (_isSolved)
-                        const SizedBox.shrink()
+                        buildMediaWidgetForClue(
+                          clue: Clue(
+                            type: _currentContentType,
+                            content: _currentContent,
+                            description: _currentDescription,
+                            imageEffect: ImageEffect.none,
+                            textEffect: widget.clue.textEffect,
+                            code: widget.clue.code,
+                            autostartMedia: widget.clue.autostartMedia,
+                          ),
+                        )
                       else
                         RiddleDisplayWidget(
                           clue: widget.clue,

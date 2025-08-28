@@ -246,3 +246,4 @@ class RiddleDisplayWidget extends StatelessWidget {
     );
   }
 }
+

@@ -1,5 +1,9 @@
 // lib/features/shared/media_widgets.dart
 
+import 'package:clue_master/features/shared/widgets/fragmentation_widget.dart';
+import 'package:clue_master/features/shared/widgets/mosaic_widget.dart';
+import 'package:clue_master/features/shared/widgets/reveal_mask_widget.dart';
+import 'package:clue_master/features/shared/widgets/time_trigger_widget.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -34,6 +38,14 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
     // Wenn der Puzzle-Effekt aktiv ist, zeige nur das Puzzle-Widget an.
     if (_currentEffect == ImageEffect.puzzle) {
       return ImagePuzzleWidget(imagePath: widget.clue.content);
+    } else if (_currentEffect == ImageEffect.revealMask) {
+      return RevealMaskWidget(imagePath: widget.clue.content);
+    } else if (_currentEffect == ImageEffect.fragmentation) {
+      return FragmentationWidget(imagePath: widget.clue.content);
+    } else if (_currentEffect == ImageEffect.timeTrigger) {
+      return TimeTriggerWidget(imagePath: widget.clue.content);
+    } else if (_currentEffect == ImageEffect.mosaic) {
+      return MosaicWidget(imagePath: widget.clue.content);
     }
 
     Widget image = widget.clue.content.startsWith('file://')
@@ -65,6 +77,30 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
       image = ImageFiltered(
         imageFilter: ui.ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
         child: image,
+      );
+    } else if (_currentEffect == ImageEffect.blurStrong) {
+      image = ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(sigmaX: 15.0, sigmaY: 15.0),
+        child: image,
+      );
+    } else if (_currentEffect == ImageEffect.posterize) {
+      // This is a placeholder for the posterize effect.
+      // The actual implementation requires more complex image manipulation.
+      image = ColorFiltered(
+        colorFilter: const ColorFilter.matrix([
+          0.393, 0.769, 0.189, 0, 0,
+          0.349, 0.686, 0.168, 0, 0,
+          0.272, 0.534, 0.131, 0, 0,
+          0,     0,     0,     1, 0,
+        ]),
+        child: image,
+      );
+    } else if (_currentEffect == ImageEffect.parchment) {
+      image = Stack(
+        children: [
+          image,
+          Image.asset('assets/images/parchment_overlay.png', fit: BoxFit.cover),
+        ],
       );
     }
 
