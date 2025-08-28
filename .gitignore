@@ -43,6 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/.kotlin/
 
 # API Keys - Diese Datei niemals versionieren!
 /lib/core/services/api_keys.dart
