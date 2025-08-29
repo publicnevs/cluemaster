@@ -160,7 +160,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, color: Colors.white70, size: 16),
+        Icon(icon, size: 16),
         const SizedBox(width: 6),
         Text(
           text,
@@ -176,7 +176,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
 
   Widget _buildNotebookButton(BuildContext context, SoundService soundService) {
     return IconButton(
-      icon: const Icon(Icons.edit_note_outlined, color: Colors.amber),
+      icon: const Icon(Icons.edit_note_outlined, color: Colors.white),
       tooltip: 'Notizbuch',
       padding: EdgeInsets.zero, // Reduced padding
       constraints: BoxConstraints.tightFor(width: 40, height: 40), // Fixed size
@@ -248,7 +248,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
             child: ListBody(
               children: <Widget>[
                 ListTile(
-                  leading: const Icon(Icons.pin_outlined, color: Colors.white70),
+                  leading: const Icon(Icons.pin_outlined),
                   title: const Text('Code eingeben', style: TextStyle(color: Colors.white)),
                   onTap: () {
                     soundService.playSound(SoundEffect.buttonClick);
@@ -267,7 +267,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.list_alt_outlined, color: Colors.white70),
+                  leading: const Icon(Icons.list_alt_outlined),
                   title: const Text('Logbuch', style: TextStyle(color: Colors.white)),
                   onTap: () {
                     soundService.playSound(SoundEffect.buttonClick);
@@ -286,7 +286,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                 ),
                 if (hunt.showDashboard)
                   ListTile(
-                    leading: const Icon(Icons.dashboard, color: Colors.white70),
+                    leading: const Icon(Icons.dashboard),
                     title: const Text('Dashboard', style: TextStyle(color: Colors.white)),
                     onTap: () {
                       soundService.playSound(SoundEffect.buttonClick);
@@ -311,7 +311,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                 ],
                 const Divider(color: Colors.white24),
                 ListTile(
-                  leading: const Icon(Icons.admin_panel_settings_outlined, color: Colors.white70),
+                  leading: const Icon(Icons.admin_panel_settings_outlined),
                   title: const Text('Admin', style: TextStyle(color: Colors.white)),
                   onTap: () {
                     soundService.playSound(SoundEffect.buttonClick);
@@ -325,7 +325,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.view_list_outlined, color: Colors.white70),
+                  leading: const Icon(Icons.view_list_outlined),
                   title: const Text('Zurück zur Missionsauswahl', style: TextStyle(color: Colors.white)),
                   onTap: () {
                     soundService.playSound(SoundEffect.buttonClick);

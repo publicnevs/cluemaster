@@ -523,24 +523,34 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           label: const Text('Foto aufnehmen'),
         );
       } else {
-        return Row(
+        return Column( // Changed from Row to Column
           children: [
-            Expanded(child: OutlinedButton(onPressed: _takePhoto, child: const Text('Neu'))),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _saveToGallery,
-                icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Save'),
-              ),
+            Row( // Existing buttons in a Row
+              children: [
+                Expanded(child: OutlinedButton(onPressed: _takePhoto, child: const Text('Neu'))),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _saveToGallery,
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: const Text('Save'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _sharePhoto,
+                    icon: const Icon(Icons.share),
+                    label: const Text('Teilen'),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: _sharePhoto,
-                icon: const Icon(Icons.share),
-                label: const Text('Teilen'),
-              ),
+            const SizedBox(height: 8), // Add some spacing
+            ElevatedButton( // New "Next Station" button
+              style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+              onPressed: _solveRiddle, // Trigger solveRiddle
+              child: const Text('Nächste Station'),
             ),
           ],
         );
