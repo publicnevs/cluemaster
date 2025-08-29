@@ -26,6 +26,7 @@ class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
   StreamSubscription<dynamic>? _sensorSubscription;
   Timer? _scanTimer;
   Timer? _timeoutTimer;
+  Timer? _pauseTimer;
 
   ScanState _scanState = ScanState.idle;
   double _scanProgress = 0.0;
@@ -47,6 +48,7 @@ class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
     _sensorSubscription?.cancel();
     _scanTimer?.cancel();
     _timeoutTimer?.cancel();
+    _pauseTimer?.cancel();
     _videoController.dispose();
     super.dispose();
   }
@@ -91,13 +93,21 @@ class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
       final sensitivity = _getMovementThreshold();
       
       final isCurrentlyMoving = magnitude > sensitivity;
+
       if (isCurrentlyMoving != _isMoving) {
         setState(() {
           _isMoving = isCurrentlyMoving;
-          if (_isMoving && _scanState == ScanState.paused) {
-            _startScan();
-          } else if (!_isMoving && _scanState == ScanState.scanning) {
-            _pauseScan();
+          if (_isMoving) {
+            _pauseTimer?.cancel();
+            if (_scanState == ScanState.paused) {
+              _startScan();
+            }
+          } else {
+            _pauseTimer = Timer(const Duration(seconds: 3), () {
+              if (_scanState == ScanState.scanning) {
+                _pauseScan();
+              }
+            });
           }
         });
       }
@@ -107,17 +117,18 @@ class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
   double _getMovementThreshold() {
     switch (widget.clue.magicalScanner?.movementSensitivity) {
       case 'low':
-        return 12.0;
+        return 15.0;
       case 'high':
-        return 9.9;
+        return 11.0;
       case 'medium':
       default:
-        return 10.5;
+        return 13.0;
     }
   }
 
   void _startScan() {
     if (!mounted || _scanState == ScanState.scanning || _scanState == ScanState.timedOut) return;
+    _videoController.seekTo(Duration.zero);
     setState(() {
       _scanState = ScanState.scanning;
       _videoController.play();
@@ -125,7 +136,7 @@ class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
 
     _scanTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
       if (!_isMoving) {
-        _pauseScan();
+        // The pause is now handled by the _pauseTimer
         return;
       }
       if (!mounted) {
@@ -156,6 +167,7 @@ class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
     _scanTimer?.cancel();
     _sensorSubscription?.cancel();
     _timeoutTimer?.cancel();
+    _pauseTimer?.cancel();
     setState(() {
       _scanState = ScanState.success;
       _videoController.pause();
@@ -345,7 +357,7 @@ class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
       case ScanState.scanning:
         return 'SCANNE...';
       case ScanState.paused:
-        return _isMoving ? 'Tippen zum Scannen' : 'BEWEGE DAS GERÄT, UM ZU SCANNEN';
+        return _isMoving ? 'Tippen zum Scannen' : 'Bitte bewegen, um den Scan fortzusetzen.';
       case ScanState.success:
         return 'ERFOLGREICH!';
       case ScanState.idle:

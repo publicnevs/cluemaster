@@ -1,4 +1,3 @@
-import 'package:clue_master/features/clue/magical_scanner_screen.dart';
 import 'package:clue_master/features/clue/widgets/hint_section_widget.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -25,6 +24,7 @@ import '../home/home_screen.dart';
 import '../shared/media_widgets.dart';
 import 'widgets/access_denied_widget.dart';
 import 'widgets/riddle_display_widget.dart';
+import 'package:clue_master/features/clue/magical_scanner_screen.dart';
 // import 'widgets/reward_widget.dart'; // <- Removed unused import
 
 class ClueDetailScreen extends StatefulWidget {
