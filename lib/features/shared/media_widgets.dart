@@ -1,6 +1,5 @@
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:clue_master/features/shared/widgets/mosaic_widget.dart';
-import 'package:clue_master/features/shared/widgets/reveal_mask_widget.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -36,8 +35,6 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
     // Wenn der Puzzle-Effekt aktiv ist, zeige nur das Puzzle-Widget an.
     if (_currentEffect == ImageEffect.puzzle) {
       return ImagePuzzleWidget(imagePath: widget.clue.content);
-    } else if (_currentEffect == ImageEffect.revealMask) {
-      return RevealMaskWidget(imagePath: widget.clue.content);
     } else if (_currentEffect == ImageEffect.mosaic) {
       return MosaicWidget(imagePath: widget.clue.content);
     }

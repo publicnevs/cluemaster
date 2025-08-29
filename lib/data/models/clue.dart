@@ -77,7 +77,6 @@ enum ImageEffect {
   none,
   invertColors,
   blackAndWhite,
-  revealMask, 
   timeTrigger, 
   mosaic, 
   puzzle,

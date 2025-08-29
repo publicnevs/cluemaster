@@ -483,7 +483,6 @@ class _ClueContentSectionState extends State<ClueContentSection> {
           DropdownMenuItem(value: ImageEffect.none, child: Text('Kein Effekt')),
           DropdownMenuItem(value: ImageEffect.invertColors, child: Text('Farben invertieren')),
           DropdownMenuItem(value: ImageEffect.blackAndWhite, child: Text('Schwarz-Weiß')),
-          DropdownMenuItem(value: ImageEffect.revealMask, child: Text('Nebel/Schleier')),
           DropdownMenuItem(value: ImageEffect.timeTrigger, child: Text('Zeit-Trigger')),
           DropdownMenuItem(value: ImageEffect.mosaic, child: Text('Mosaik / Verpixelt')),
           DropdownMenuItem(value: ImageEffect.puzzle, child: Text('Puzzle (9 Teile)')),
