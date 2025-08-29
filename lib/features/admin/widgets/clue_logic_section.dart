@@ -205,43 +205,90 @@ class ClueLogicSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(context, 'Interaktionen'),
+        _buildSectionHeader(context, 'Neue Interaktionen'),
         Text(
-          'Definiere hier, was passiert, wenn ein Spieler einen Gegenstand während eines Rätsels anwendet.',
+          'Definiere, was passiert, wenn ein Spieler einen Gegenstand an dieser Station benutzt.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 16),
         if (model.clue.itemInteractions.isEmpty)
-          const Center(child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 8.0),
-            child: Text('Noch keine Interaktionen definiert.'),
-          )),
-        ...model.clue.itemInteractions.map((interaction) {
-          final item = allItems.firstWhere((i) => i.id == interaction.itemId, orElse: () => const Item(id: '?', name: 'Unbekannt', thumbnailPath: '', contentType: ItemContentType.text, content: ''));
-          return Card(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            child: ListTile(
-              leading: const Icon(Icons.touch_app_outlined),
-              title: Text('Wenn benutzt: "${item.name}"'),
-              subtitle: Text('Neuer Inhalt: ${interaction.successContent.split('/').last}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.edit_note_outlined),
-                    onPressed: () => onEditItemInteraction(interaction),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    onPressed: () => onRemoveItemInteraction(interaction),
-                  ),
-                ],
-              ),
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 16.0),
+              child: Text('Keine Interaktionen definiert.'),
             ),
-          );
-        }),
+          )
+        else
+          ...model.clue.itemInteractions.map((interaction) {
+            final item = allItems.firstWhere(
+              (i) => i.id == interaction.itemId,
+              orElse: () => const Item(id: '?', name: 'Unbekannt', thumbnailPath: '', contentType: ItemContentType.text, content: ''),
+            );
+            return Card(
+              margin: const EdgeInsets.symmetric(vertical: 8.0),
+              child: Padding(
+                padding: const EdgeInsets.all(12.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'Wenn: "${item.name}" benutzt wird',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            IconButton(
+                              tooltip: 'Bearbeiten',
+                              icon: const Icon(Icons.edit_note_outlined, color: Colors.blueAccent),
+                              onPressed: () => onEditItemInteraction(interaction),
+                            ),
+                            IconButton(
+                              tooltip: 'Löschen',
+                              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                              onPressed: () => onRemoveItemInteraction(interaction),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 20),
+                    _buildInteractionDetailRow(
+                      context,
+                      icon: Icons.arrow_downward,
+                      color: Colors.green,
+                      label: 'Dann:',
+                      content: 'Neuer Inhalt: ${interaction.successContent.split('/').last}',
+                    ),
+                    if (interaction.successDescription != null && interaction.successDescription!.isNotEmpty)
+                      _buildInteractionDetailRow(
+                        context,
+                        icon: Icons.description_outlined,
+                        color: Colors.grey,
+                        label: 'Beschreibung:',
+                        content: '"${interaction.successDescription!}"',
+                      ),
+                    if (interaction.failureMessage != null && interaction.failureMessage!.isNotEmpty)
+                      _buildInteractionDetailRow(
+                        context,
+                        icon: Icons.cancel_outlined,
+                        color: Colors.orange,
+                        label: 'Sonst:',
+                        content: '"${interaction.failureMessage!}"',
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }),
         const SizedBox(height: 16),
-        Center(
+        Align(
+          alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(
             icon: const Icon(Icons.add),
             label: const Text('Interaktion hinzufügen'),
@@ -249,6 +296,29 @@ class ClueLogicSection extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildInteractionDetailRow(BuildContext context, {required IconData icon, required Color color, required String label, required String content}) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4.0, left: 8.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 18),
+          const SizedBox(width: 8),
+          Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: color)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              content,
+              style: Theme.of(context).textTheme.bodySmall,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
