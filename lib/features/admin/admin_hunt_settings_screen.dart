@@ -50,6 +50,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   void initState() {
     super.initState();
     final hunt = Provider.of<HuntProvider>(context, listen: false).hunt;
+    debugPrint('AdminHuntSettingsScreen initState: Hunt Name: ${hunt.name}, HashCode: ${hunt.hashCode}');
     _aiSystemPromptController = TextEditingController(text: hunt.aiSystemPrompt ?? '');
     _selectedModifiersController = TextEditingController(text: hunt.selectedModifiers?.join(', ') ?? '');
     _selectedArchetype = hunt.archetype;
@@ -69,6 +70,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
 
   @override
   void dispose() {
+    debugPrint('AdminHuntSettingsScreen dispose');
     _aiSystemPromptController.dispose();
     _selectedModifiersController.dispose();
     _nameController.dispose();
@@ -138,6 +140,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   Widget build(BuildContext context) {
     final huntProvider = Provider.of<HuntProvider>(context);
     final hunt = huntProvider.hunt;
+    debugPrint('AdminHuntSettingsScreen build: Hunt Name: ${hunt.name}, HashCode: ${hunt.hashCode}');
 
     return Scaffold(
       body: Form(

@@ -58,6 +58,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
 
   @override
   void didPopNext() {
+    _isNavigating = false; // Reset navigation flag
     _loadHunts();
   }
 
