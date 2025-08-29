@@ -549,8 +549,13 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   @override
   void initState() {
     super.initState();
-    final videoFile = File(widget.path.replaceFirst('file://', ''));
-    _controller = VideoPlayerController.file(videoFile);
+    if (widget.path.startsWith('file://')) {
+      final videoFile = File(widget.path.replaceFirst('file://', ''));
+      _controller = VideoPlayerController.file(videoFile);
+    } else {
+      _controller = VideoPlayerController.asset(widget.path);
+    }
+    
     _initializeVideoPlayerFuture = _controller.initialize();
     _controller.setLooping(widget.mediaOptions.loop);
     if (widget.autostart) {

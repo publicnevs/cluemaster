@@ -255,6 +255,9 @@ class MagicalScanner {
   final double videoVolume;
   final bool tapToPause;
   final String? inventoryItem;
+  final String? introText;
+  final int? timeoutS; // NEU
+  final String? rewardText; // NEU
 
   const MagicalScanner({
     this.scanTimeS = 10,
@@ -262,6 +265,9 @@ class MagicalScanner {
     this.videoVolume = 1.0,
     this.tapToPause = true,
     this.inventoryItem,
+    this.introText,
+    this.timeoutS, // NEU
+    this.rewardText, // NEU
   });
 
   factory MagicalScanner.fromJson(Map<String, dynamic> json) {
@@ -271,6 +277,9 @@ class MagicalScanner {
       videoVolume: json['video_volume'] ?? 1.0,
       tapToPause: json['tap_to_pause'] ?? true,
       inventoryItem: json['inventory_item'],
+      introText: json['introText'],
+      timeoutS: json['timeoutS'], // NEU
+      rewardText: json['rewardText'], // NEU
     );
   }
 
@@ -281,6 +290,9 @@ class MagicalScanner {
       'video_volume': videoVolume,
       'tap_to_pause': tapToPause,
       if (inventoryItem != null) 'inventory_item': inventoryItem,
+      if (introText != null) 'introText': introText,
+      if (timeoutS != null) 'timeoutS': timeoutS, // NEU
+      if (rewardText != null) 'rewardText': rewardText, // NEU
     };
   }
 
@@ -290,6 +302,9 @@ class MagicalScanner {
     double? videoVolume,
     bool? tapToPause,
     String? inventoryItem,
+    String? introText,
+    int? timeoutS, // NEU
+    String? rewardText, // NEU
   }) {
     return MagicalScanner(
       scanTimeS: scanTimeS ?? this.scanTimeS,
@@ -297,6 +312,9 @@ class MagicalScanner {
       videoVolume: videoVolume ?? this.videoVolume,
       tapToPause: tapToPause ?? this.tapToPause,
       inventoryItem: inventoryItem ?? this.inventoryItem,
+      introText: introText ?? this.introText,
+      timeoutS: timeoutS ?? this.timeoutS, // NEU
+      rewardText: rewardText ?? this.rewardText, // NEU
     );
   }
 }

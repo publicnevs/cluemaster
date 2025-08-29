@@ -406,16 +406,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                     if (widget.clue.isRiddle) ...[
                       const Divider(height: 24, thickness: 1, color: Colors.white24),
                       if (_isSolved)
-                        buildMediaWidgetForClue(
-                          hunt: widget.hunt,
-                          clue: Clue(
-                            type: _currentContentType,
-                            content: _currentContent,
-                            description: _currentDescription,
-                            imageEffect: ImageEffect.none,
-                            textEffect: widget.clue.textEffect,
-                            code: widget.clue.code,
-                            autostartMedia: widget.clue.autostartMedia,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 24.0),
+                          child: Text(
+                            widget.clue.rewardText ?? 'Rätsel gelöst!',
+                            style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.greenAccent),
+                            textAlign: TextAlign.center,
                           ),
                         )
                       else

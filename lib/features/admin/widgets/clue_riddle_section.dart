@@ -494,6 +494,13 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
           controller: _answerController,
           decoration: const InputDecoration(labelText: 'Korrekte Antwort'),
         ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _rewardTextController,
+          decoration: const InputDecoration(labelText: 'Belohnungstext (optional)'),
+          minLines: 2,
+          maxLines: 5,
+        ),
       ],
     );
   }

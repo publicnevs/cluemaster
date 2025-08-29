@@ -1,16 +1,21 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:video_player/video_player.dart';
-import 'package:clue_master/data/models/clue.dart';
+import '../../../data/models/clue.dart';
 
-enum ScanState { idle, scanning, paused, completed }
+enum ScanState { idle, paused, scanning, success, error, timedOut }
 
 class MagicalScannerScreen extends StatefulWidget {
   final Clue clue;
   final VoidCallback onComplete;
 
-  const MagicalScannerScreen({super.key, required this.clue, required this.onComplete});
+  const MagicalScannerScreen({
+    super.key,
+    required this.clue,
+    required this.onComplete,
+  });
 
   @override
   State<MagicalScannerScreen> createState() => _MagicalScannerScreenState();
@@ -18,197 +23,232 @@ class MagicalScannerScreen extends StatefulWidget {
 
 class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
   late VideoPlayerController _videoController;
-  StreamSubscription? _sensorSubscription;
-  Timer? _stillnessTimer;
-  Timer? _progressTimer;
+  StreamSubscription<dynamic>? _sensorSubscription;
+  Timer? _scanTimer;
+  Timer? _timeoutTimer;
 
   ScanState _scanState = ScanState.idle;
-  double _progress = 0.0;
-  String _statusText = "Bewege dein Gerät, um den Scan zu starten.";
+  double _scanProgress = 0.0;
+  bool _isMoving = false;
+  bool _showIntro = true;
 
   @override
   void initState() {
     super.initState();
-    _initializeScanner();
+    final introText = widget.clue.magicalScanner?.introText;
+    if (introText == null || introText.isEmpty) {
+      _showIntro = false;
+      _initializeScanner();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sensorSubscription?.cancel();
+    _scanTimer?.cancel();
+    _timeoutTimer?.cancel();
+    _videoController.dispose();
+    super.dispose();
   }
 
   void _initializeScanner() {
-    // Das Video-Asset wird hier direkt im Code festgelegt und ist nicht mehr von der Clue-Konfiguration abhängig.
     const fixedVideoAsset = 'assets/images/magical_scanner.mp4';
     
     _videoController = VideoPlayerController.asset(fixedVideoAsset)
       ..initialize().then((_) {
+        if (!mounted) return;
         _videoController.setLooping(true);
         _videoController.setVolume(widget.clue.magicalScanner!.videoVolume);
         setState(() {
           _scanState = ScanState.paused;
         });
+        _startSensorListeners();
+        _startTimeoutTimer();
       });
-    _startSensorListeners();
+  }
+
+  void _startTimeoutTimer() {
+    final timeoutSeconds = widget.clue.magicalScanner?.timeoutS;
+    if (timeoutSeconds != null && timeoutSeconds > 0) {
+      _timeoutTimer = Timer(Duration(seconds: timeoutSeconds), () {
+        if (mounted && _scanState != ScanState.success) {
+          _sensorSubscription?.cancel();
+          _scanTimer?.cancel();
+          _videoController.pause();
+          setState(() {
+            _scanState = ScanState.timedOut;
+          });
+        }
+      });
+    }
   }
 
   void _startSensorListeners() {
-    double sensitivity = 1.5; // Default medium
-    if (widget.clue.magicalScanner!.movementSensitivity == 'low') sensitivity = 0.8;
-    if (widget.clue.magicalScanner!.movementSensitivity == 'high') sensitivity = 2.5;
-
     _sensorSubscription = accelerometerEvents.listen((AccelerometerEvent event) {
-      final magnitude = event.x.abs() + event.y.abs() + event.z.abs();
-      if (magnitude > sensitivity) {
-        _handleMovement();
-      }
-    });
-  }
-
-  void _handleMovement() {
-    _stillnessTimer?.cancel();
-    if (_scanState == ScanState.paused) {
-      _startScanning();
-    }
-    _stillnessTimer = Timer(const Duration(milliseconds: 1500), _pauseScanning);
-  }
-
-  void _startScanning() {
-    if (_scanState == ScanState.completed) return;
-    _videoController.play();
-    setState(() {
-      _scanState = ScanState.scanning;
-      _statusText = "Scannen... halte die Bewegung aufrecht.";
-    });
-    _progressTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (_scanState == ScanState.scanning) {
+      if (!mounted || _scanState == ScanState.timedOut) return;
+      
+      final magnitude = sqrt(pow(event.x, 2) + pow(event.y, 2) + pow(event.z, 2));
+      final sensitivity = _getMovementThreshold();
+      
+      final isCurrentlyMoving = magnitude > sensitivity;
+      if (isCurrentlyMoving != _isMoving) {
         setState(() {
-          _progress += 1 / (widget.clue.magicalScanner!.scanTimeS * 10);
-          if (_progress >= 1.0) {
-            _completeScan();
+          _isMoving = isCurrentlyMoving;
+          if (_isMoving && _scanState == ScanState.paused) {
+            _startScan();
+          } else if (!_isMoving && _scanState == ScanState.scanning) {
+            _pauseScan();
           }
         });
       }
     });
   }
 
-  void _pauseScanning() {
-    if (_scanState == ScanState.completed) return;
-    _videoController.pause();
-    _progressTimer?.cancel();
+  double _getMovementThreshold() {
+    switch (widget.clue.magicalScanner?.movementSensitivity) {
+      case 'low':
+        return 12.0;
+      case 'high':
+        return 9.9;
+      case 'medium':
+      default:
+        return 10.5;
+    }
+  }
+
+  void _startScan() {
+    if (!mounted || _scanState == ScanState.scanning || _scanState == ScanState.timedOut) return;
+    setState(() {
+      _scanState = ScanState.scanning;
+      _videoController.play();
+    });
+
+    _scanTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
+      if (!_isMoving) {
+        _pauseScan();
+        return;
+      }
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        final scanTimeMs = (widget.clue.magicalScanner?.scanTimeS ?? 10) * 1000;
+        _scanProgress += 100 / scanTimeMs;
+        if (_scanProgress >= 1.0) {
+          _scanProgress = 1.0;
+          _completeScan();
+        }
+      });
+    });
+  }
+
+  void _pauseScan() {
+    if (!mounted || _scanState != ScanState.scanning) return;
+    _scanTimer?.cancel();
     setState(() {
       _scanState = ScanState.paused;
-      _statusText = "Scan pausiert – bewege dein Gerät, um fortzufahren.";
+      _videoController.pause();
     });
   }
 
   void _completeScan() {
-    _progress = 1.0;
-    _progressTimer?.cancel();
-    _stillnessTimer?.cancel();
+    _scanTimer?.cancel();
     _sensorSubscription?.cancel();
-    _videoController.pause();
+    _timeoutTimer?.cancel();
     setState(() {
-      _scanState = ScanState.completed;
-      _statusText = "Gut gemacht! Der Scanner hat das Verborgene freigelegt.";
+      _scanState = ScanState.success;
+      _videoController.pause();
     });
+
+    final rewardText = widget.clue.magicalScanner?.rewardText;
+    if (rewardText == null || rewardText.isEmpty) {
+      Future.delayed(const Duration(milliseconds: 500), () {
+        widget.onComplete();
+        if (mounted) {
+          Navigator.of(context).pop();
+        }
+      });
+    }
   }
 
-  void _toggleManualPause() {
-    if (widget.clue.magicalScanner!.tapToPause) {
+  void _handleTap() {
+    if (widget.clue.magicalScanner?.tapToPause ?? true) {
       if (_scanState == ScanState.scanning) {
-        _pauseScanning();
-      } else if (_scanState == ScanState.paused) {
-        _startScanning();
+        _pauseScan();
+      } else if (_scanState == ScanState.paused && _isMoving) {
+        _startScan();
       }
     }
   }
 
   @override
-  void dispose() {
-    _videoController.dispose();
-    _sensorSubscription?.cancel();
-    _stillnessTimer?.cancel();
-    _progressTimer?.cancel();
-    super.dispose();
+  Widget build(BuildContext context) {
+    if (_showIntro) {
+      return _buildIntroView();
+    }
+    if (_scanState == ScanState.success) {
+      final rewardText = widget.clue.magicalScanner?.rewardText;
+      if (rewardText != null && rewardText.isNotEmpty) {
+        return _buildSuccessView(rewardText);
+      }
+    }
+    return _buildScannerView();
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildIntroView() {
     return Scaffold(
-      body: GestureDetector(
-        onTap: _toggleManualPause,
-        child: Stack(
+      appBar: AppBar(title: const Text('Eingehende Nachricht')),
+      body: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (_videoController.value.isInitialized)
-              SizedBox.expand(
-                child: AspectRatio(
-                  aspectRatio: 9 / 16,
-                  child: FittedBox(
-                    fit: BoxFit.cover,
-                    child: SizedBox(
-                      width: _videoController.value.size.width,
-                      height: _videoController.value.size.height,
-                      child: VideoPlayer(_videoController),
-                    ),
-                  ),
-                ),
-              ),
-            if (_scanState == ScanState.completed)
-              _buildRewardOverlay()
-            else
-              _buildScanningUI(),
+            const Icon(Icons.wifi_tethering, size: 80, color: Colors.amber),
+            const SizedBox(height: 24),
+            Text(
+              widget.clue.magicalScanner!.introText!,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 40),
+            ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  _showIntro = false;
+                });
+                _initializeScanner();
+              },
+              child: const Text('Scanner starten'),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildScanningUI() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            _statusText,
-            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold, shadows: [Shadow(blurRadius: 8)]),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 40),
-          SizedBox(
-            width: 150,
-            height: 150,
-            child: CircularProgressIndicator(
-              value: _progress,
-              strokeWidth: 10,
-              backgroundColor: Colors.white.withOpacity(0.3),
-              valueColor: const AlwaysStoppedAnimation<Color>(Colors.amber),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRewardOverlay() {
-    return Container(
-      color: Colors.black.withOpacity(0.7),
-      child: Center(
+  Widget _buildSuccessView(String rewardText) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Scan erfolgreich')),
+      body: Padding(
+        padding: const EdgeInsets.all(24.0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              _statusText,
-              style: const TextStyle(color: Colors.amber, fontSize: 24, fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
-            ),
+            const Icon(Icons.check_circle_outline, size: 80, color: Colors.greenAccent),
             const SizedBox(height: 24),
-            // Hier wird die Belohnung (Bild/Text) angezeigt
             Text(
-              widget.clue.rewardText ?? "Belohnung freigeschaltet!",
-              style: const TextStyle(color: Colors.white, fontSize: 18),
+              rewardText,
               textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 40),
             ElevatedButton(
               onPressed: () {
                 widget.onComplete();
-                Navigator.of(context).pop();
+                if (mounted) {
+                  Navigator.of(context).pop();
+                }
               },
               child: const Text('Weiter'),
             ),
@@ -216,5 +256,102 @@ class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildScannerView() {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: GestureDetector(
+        onTap: _handleTap,
+        child: Stack(
+          children: [
+            if (_scanState != ScanState.idle && _videoController.value.isInitialized)
+              Center(
+                child: AspectRatio(
+                  aspectRatio: _videoController.value.aspectRatio,
+                  child: VideoPlayer(_videoController),
+                ),
+              ),
+            if (_scanState == ScanState.idle)
+              const Center(child: CircularProgressIndicator()),
+            if (_scanState == ScanState.error)
+              const Center(child: Text('Fehler: Video konnte nicht geladen werden.', style: TextStyle(color: Colors.red))),
+            
+            // Overlay UI
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(20.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _getScanStatusText(),
+                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, backgroundColor: Colors.black54),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (_scanState != ScanState.timedOut)
+                      Column(
+                        children: [
+                          LinearProgressIndicator(
+                            value: _scanProgress,
+                            backgroundColor: Colors.grey.withOpacity(0.5),
+                            valueColor: const AlwaysStoppedAnimation<Color>(Colors.amber),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '${(_scanProgress * 100).toStringAsFixed(0)}%',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+             if (_scanState == ScanState.timedOut)
+              Positioned.fill(
+                child: Container(
+                  color: Colors.black.withOpacity(0.7),
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.timer_off_outlined, color: Colors.red, size: 80),
+                        const SizedBox(height: 20),
+                        const Text(
+                          'Zeit abgelaufen',
+                          style: TextStyle(color: Colors.red, fontSize: 24, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 20),
+                        ElevatedButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('Schließen'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _getScanStatusText() {
+    switch (_scanState) {
+      case ScanState.scanning:
+        return 'SCANNE...';
+      case ScanState.paused:
+        return _isMoving ? 'Tippen zum Scannen' : 'BEWEGE DAS GERÄT, UM ZU SCANNEN';
+      case ScanState.success:
+        return 'ERFOLGREICH!';
+      case ScanState.idle:
+        return 'INITIALISIERE...';
+      case ScanState.error:
+        return 'FEHLER';
+      case ScanState.timedOut:
+        return 'ZEIT ABGELAUFEN';
+    }
   }
 }

@@ -42,6 +42,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
   late final TextEditingController _hint1Controller;
   late final TextEditingController _hint2Controller;
   late final TextEditingController _solutionController;
+  late final TextEditingController _scannerIntroController;
   Timer? _debounce;
   VideoPlayerController? _videoController;
 
@@ -54,12 +55,14 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     _hint1Controller = TextEditingController(text: clue.help.hint1 ?? '');
     _hint2Controller = TextEditingController(text: clue.help.hint2 ?? '');
     _solutionController = TextEditingController(text: clue.help.solution ?? '');
+    _scannerIntroController = TextEditingController(text: clue.magicalScanner?.introText ?? '');
 
     _contentController.addListener(_updateModelWithDebounce);
     _descriptionController.addListener(_updateModelWithDebounce);
     _hint1Controller.addListener(_updateHelpWithDebounce);
     _hint2Controller.addListener(_updateHelpWithDebounce);
     _solutionController.addListener(_updateHelpWithDebounce);
+    _scannerIntroController.addListener(_updateScannerIntroWithDebounce);
 
     _initializeVideoController(clue.content);
   }
@@ -91,6 +94,9 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     }
     if ((clue.help.solution ?? '') != _solutionController.text) {
       _updateControllerText(_solutionController, clue.help.solution ?? '');
+    }
+    if ((clue.magicalScanner?.introText ?? '') != _scannerIntroController.text) {
+      _updateControllerText(_scannerIntroController, clue.magicalScanner?.introText ?? '');
     }
   }
 
@@ -136,6 +142,20 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     });
   }
 
+  void _updateScannerIntroWithDebounce() {
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) {
+        final currentScanner = widget.model.clue.magicalScanner ?? const MagicalScanner();
+        widget.model.updateContent(
+          magicalScanner: currentScanner.copyWith(
+            introText: _scannerIntroController.text.isNotEmpty ? _scannerIntroController.text : null,
+          ),
+        );
+      }
+    });
+  }
+
   void _updateHelpWithDebounce() {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
@@ -157,11 +177,13 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     _hint1Controller.removeListener(_updateHelpWithDebounce);
     _hint2Controller.removeListener(_updateHelpWithDebounce);
     _solutionController.removeListener(_updateHelpWithDebounce);
+    _scannerIntroController.removeListener(_updateScannerIntroWithDebounce);
     _contentController.dispose();
     _descriptionController.dispose();
     _hint1Controller.dispose();
     _hint2Controller.dispose();
     _solutionController.dispose();
+    _scannerIntroController.dispose();
     _debounce?.cancel();
     _videoController?.dispose();
     super.dispose();
@@ -248,8 +270,27 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             onPressed: widget.onGenerateAiDescription,
           ),
         ] else if (clue.type == 'magical_scanner') ...[
+          TextFormField(
+            controller: _scannerIntroController,
+            decoration: const InputDecoration(labelText: 'Intro-Text (optional)'),
+            minLines: 3,
+            maxLines: 10,
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.auto_awesome),
+            label: const Text('KI-Intro generieren'),
+            onPressed: () async {
+              // This is a simplified version. A real implementation would
+              // likely involve a service call and state management.
+              // For now, we'll just simulate an AI response.
+              const aiResponse = 'Ein mysteriöses Signal wurde entdeckt. Benutze den Scanner, um die Quelle zu finden.';
+              _scannerIntroController.text = aiResponse;
+            },
+          ),
+          const Divider(height: 32),
           // Anstatt eines veränderbaren Textfeldes, zeige einen statischen Hinweis an
-          Text(
+          const Text(
             'Das Video-Asset ist fest hinterlegt als\nassets/images/magical_scanner.mp4',
             style: TextStyle(fontStyle: FontStyle.italic, color: Colors.white70),
             textAlign: TextAlign.center,
@@ -303,6 +344,25 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             },
             controlAffinity: ListTileControlAffinity.leading,
             contentPadding: EdgeInsets.zero,
+          ),
+          const Divider(height: 32),
+          TextFormField(
+            initialValue: clue.magicalScanner?.timeoutS?.toString(),
+            decoration: const InputDecoration(labelText: 'Timeout (Sekunden, optional)'),
+            keyboardType: TextInputType.number,
+            onChanged: (value) {
+              final currentScanner = clue.magicalScanner ?? const MagicalScanner();
+              widget.model.updateContent(magicalScanner: currentScanner.copyWith(timeoutS: int.tryParse(value)));
+            },
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            initialValue: clue.magicalScanner?.rewardText,
+            decoration: const InputDecoration(labelText: 'Belohnungstext (optional)'),
+            onChanged: (value) {
+              final currentScanner = clue.magicalScanner ?? const MagicalScanner();
+              widget.model.updateContent(magicalScanner: currentScanner.copyWith(rewardText: value));
+            },
           ),
         ] else ...[
           if (hasContent) ...[
