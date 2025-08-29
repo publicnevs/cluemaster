@@ -390,7 +390,20 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                               title: Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                               subtitle: Text('${hunt.clues.length} Stationen'),
                               trailing: const Icon(Icons.chevron_right),
-                              onTap: () => _navigateToDashboard(hunt),
+                              onTap: () {
+                                _safeNavigate(() async {
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => ChangeNotifierProvider.value(
+                                        value: HuntProvider()..loadHunt(hunt),
+                                        child: const AdminHuntSettingsScreen(),
+                                      ),
+                                    ),
+                                  );
+                                  _loadHunts(); // Reload hunts after editing
+                                });
+                              },
                             ),
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
@@ -420,7 +433,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                                       });
                                     },
                                     tooltip: 'Mission bearbeiten',
-                                    icon: const Icon(Icons.edit),
+                                    icon: const Icon(Icons.settings),
                                     iconSize: 20, // Smaller icon size
                                     visualDensity: VisualDensity.compact,
                                   ),
