@@ -71,20 +71,17 @@ enum RiddleType {
   gps,
   decision,
   pathDirection,
-  revealImage, // NEU
 }
 
 enum ImageEffect {
   none,
   invertColors,
   blackAndWhite,
-  blur,
-  blurStrong,
-  revealMask, // NEU
-  fragmentation, // NEU
-  timeTrigger, // NEU
-  mosaic, // NEU
+  revealMask, 
+  timeTrigger, 
+  mosaic, 
   puzzle,
+  polaroid, // NEU
 }
 
 enum TextEffect {

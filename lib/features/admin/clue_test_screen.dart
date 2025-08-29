@@ -101,7 +101,7 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
-            buildMediaWidgetForClue(clue: widget.clue),
+            buildMediaWidgetForClue(hunt: widget.hunt, clue: widget.clue),
             const SizedBox(height: 16),
             if (widget.clue.isRiddle && !_isSolved)
               RiddleDisplayWidget(

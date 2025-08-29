@@ -389,10 +389,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                         },
                         child: const Text('Scanner starten'),
                       )
-                    else if (widget.clue.riddleType == RiddleType.revealImage && !_isSolved)
-                      const SizedBox.shrink() // Das Rätsel-Widget zeigt das Bild
                     else
                       buildMediaWidgetForClue(
+                        hunt: widget.hunt,
                         clue: Clue(
                           type: _currentContentType,
                           content: _currentContent,
@@ -402,13 +401,13 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                           code: widget.clue.code,
                           autostartMedia: widget.clue.autostartMedia, 
                         ),
-                        stationProgress: widget.hunt.clues.values.where((c) => c.hasBeenViewed).length,
                       ),
                     const SizedBox(height: 16),
                     if (widget.clue.isRiddle) ...[
                       const Divider(height: 24, thickness: 1, color: Colors.white24),
                       if (_isSolved)
                         buildMediaWidgetForClue(
+                          hunt: widget.hunt,
                           clue: Clue(
                             type: _currentContentType,
                             content: _currentContent,
@@ -418,7 +417,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                             code: widget.clue.code,
                             autostartMedia: widget.clue.autostartMedia,
                           ),
-                          stationProgress: widget.hunt.clues.values.where((c) => c.hasBeenViewed).length,
                         )
                       else
                         RiddleDisplayWidget(
@@ -466,13 +464,13 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         ),
         const SizedBox(height: 16),
         buildMediaWidgetForClue(
+          hunt: widget.hunt,
           clue: Clue(
             type: stimulus.type,
             content: stimulus.content,
             description: stimulus.description,
             code: 'stimulus',
           ),
-          stationProgress: widget.hunt.clues.values.where((c) => c.hasBeenViewed).length,
         ),
       ],
     );

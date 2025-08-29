@@ -1,9 +1,6 @@
-// lib/features/shared/media_widgets.dart
-
-import 'package:clue_master/features/shared/widgets/fragmentation_widget.dart';
+import 'package:clue_master/data/models/hunt.dart';
 import 'package:clue_master/features/shared/widgets/mosaic_widget.dart';
 import 'package:clue_master/features/shared/widgets/reveal_mask_widget.dart';
-import 'package:clue_master/features/shared/widgets/time_trigger_widget.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -17,9 +14,9 @@ import 'package:video_player/video_player.dart';
 
 // NEU: Ein interaktives Widget für Bilder mit schaltbaren Effekten
 class InteractiveImageWrapper extends StatefulWidget {
+  final Hunt hunt;
   final Clue clue;
-  final int stationProgress;
-  const InteractiveImageWrapper({super.key, required this.clue, required this.stationProgress});
+  const InteractiveImageWrapper({super.key, required this.hunt, required this.clue});
 
   @override
   State<InteractiveImageWrapper> createState() => _InteractiveImageWrapperState();
@@ -41,10 +38,6 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
       return ImagePuzzleWidget(imagePath: widget.clue.content);
     } else if (_currentEffect == ImageEffect.revealMask) {
       return RevealMaskWidget(imagePath: widget.clue.content);
-    } else if (_currentEffect == ImageEffect.fragmentation) {
-      return FragmentationWidget(imagePath: widget.clue.content);
-    } else if (_currentEffect == ImageEffect.timeTrigger) {
-      return TimeTriggerWidget(imagePath: widget.clue.content, stationProgress: widget.stationProgress);
     } else if (_currentEffect == ImageEffect.mosaic) {
       return MosaicWidget(imagePath: widget.clue.content);
     }
@@ -74,15 +67,34 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
         ]),
         child: image,
       );
-    } else if (_currentEffect == ImageEffect.blur) {
-      image = ImageFiltered(
-        imageFilter: ui.ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
-        child: image,
-      );
-    } else if (_currentEffect == ImageEffect.blurStrong) {
-      image = ImageFiltered(
-        imageFilter: ui.ImageFilter.blur(sigmaX: 15.0, sigmaY: 15.0),
-        child: image,
+    } else if (_currentEffect == ImageEffect.polaroid) {
+      final polaroidClue = widget.clue;
+      final polaroidViewTimestamp = polaroidClue.viewedTimestamp;
+      double revealFactor = 0.0;
+
+      if (polaroidViewTimestamp != null) {
+        final stationsVisitedAfter = widget.hunt.clues.values.where((c) {
+          return c.hasBeenViewed &&
+                 c.viewedTimestamp != null &&
+                 c.viewedTimestamp!.isAfter(polaroidViewTimestamp);
+        }).length;
+        
+        const totalStepsForReveal = 5.0; 
+        revealFactor = (stationsVisitedAfter / totalStepsForReveal).clamp(0.0, 1.0);
+      }
+
+      image = Stack(
+        alignment: Alignment.center,
+        children: [
+          image,
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity((1.0 - revealFactor).clamp(0.0, 1.0)),
+              ),
+            ),
+          ),
+        ],
       );
     }
 
@@ -91,7 +103,7 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
 }
 
 
-Widget buildMediaWidgetForClue({required Clue clue, int stationProgress = 1}) {
+Widget buildMediaWidgetForClue({required Hunt hunt, required Clue clue}) {
   Widget mediaWidget;
   switch (clue.type) {
     case 'text':
@@ -114,7 +126,7 @@ Widget buildMediaWidgetForClue({required Clue clue, int stationProgress = 1}) {
 
     case 'image':
       // Das neue interaktive Widget wird hier verwendet
-      mediaWidget = InteractiveImageWrapper(clue: clue, stationProgress: stationProgress);
+      mediaWidget = InteractiveImageWrapper(hunt: hunt, clue: clue);
       break;
     case 'audio':
       mediaWidget = AudioPlayerWidget(
