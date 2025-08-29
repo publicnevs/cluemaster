@@ -48,9 +48,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   }
 
   Future<void> _checkSessionAndBiometrics() async {
-    // Aktive Session? -> Direkt weiter
+    // Aktive Session? -> Direkt weiter, aber nach dem ersten Build!
     if (_authService.isSessionValid()) {
-      await _navigateToAdminArea();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _navigateToAdminArea();
+        }
+      });
       return;
     }
 

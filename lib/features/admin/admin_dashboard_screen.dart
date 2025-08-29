@@ -45,11 +45,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       child: Builder(builder: (context) {
         final huntProvider = Provider.of<HuntProvider>(context);
         
-        // Diese Funktion kapselt die Navigationslogik, um sie wiederzuverwenden.
+        // NEU: Diese Funktion kapselt die Navigationslogik.
         void exitAdminMode() {
-          // Spult den Stack sicher zurück bis zur allerersten Route.
-          // Da die erste Route zum HuntSelectionScreen führt, ist dies der
-          // stabile Weg, um aus dem Admin-Bereich zurückzukehren.
           Navigator.of(context).popUntil((route) => route.isFirst);
         }
 
@@ -84,7 +81,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                 IconButton(
                   icon: const Icon(Icons.exit_to_app),
                   tooltip: 'Zurück zur User-Ansicht',
-                  onPressed: exitAdminMode, // Verwendet die gekapselte Funktion
+                  onPressed: exitAdminMode, // Verwendet die neue gekapselte Funktion
                 ),
               ],
               bottom: TabBar(

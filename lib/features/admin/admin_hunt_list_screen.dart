@@ -72,12 +72,15 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
   // HILFSMETHODE für sichere Navigation
   Future<void> _safeNavigate(Future<void> Function() navAction) async {
     if (_isNavigating) return;
-    if (mounted) {
-      setState(() => _isNavigating = true);
-    }
-    await navAction();
-    if (mounted) {
-      setState(() => _isNavigating = false);
+    if (!mounted) return; // New check at the very beginning
+
+    setState(() => _isNavigating = true);
+    try {
+      await navAction();
+    } finally {
+      if (mounted) { // Ensure setState is only called if mounted
+        setState(() => _isNavigating = false);
+      }
     }
   }
 
