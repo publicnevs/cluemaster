@@ -427,18 +427,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
                               subtitle: Text('${hunt.clues.length} Stationen'),
                               trailing: const Icon(Icons.chevron_right),
                               onTap: () {
-                                _safeNavigate(() async {
-                                  await Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => ChangeNotifierProvider.value(
-                                        value: HuntProvider()..loadHunt(hunt),
-                                        child: const AdminHuntSettingsScreen(),
-                                      ),
-                                    ),
-                                  );
-                                  _loadHunts(); // Reload hunts after editing
-                                });
+                                _navigateToDashboard(hunt);
                               },
                             ),
                             Padding(
