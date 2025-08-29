@@ -211,11 +211,17 @@ class HuntProvider with ChangeNotifier {
     List<String>? newSelectedModifiers, // New parameter
     String? newAiLanguage, // New parameter
     String? newThemeId, // NEW parameter
+    String? newBriefingAudioContentPath,
+    bool? newBriefingAudioLoop,
+    double? newBriefingAudioVolume,
   ) async {
-    _hunt = Hunt(
+        _hunt = Hunt(
       name: newName,
       briefingText: briefingText,
       briefingImageUrl: briefingImagePath,
+      briefingAudioContentPath: newBriefingAudioContentPath ?? _hunt.briefingAudioContentPath,
+      briefingAudioLoop: newBriefingAudioLoop ?? _hunt.briefingAudioLoop,
+      briefingAudioVolume: newBriefingAudioVolume ?? _hunt.briefingAudioVolume,
       clues: _hunt.clues,
       items: _hunt.items,
       startingItemIds: _hunt.startingItemIds,
@@ -250,6 +256,9 @@ class HuntProvider with ChangeNotifier {
       _hunt.selectedModifiers, // Pass existing selectedModifiers
       _hunt.aiLanguage, // Pass existing aiLanguage
       _hunt.themeId, // Pass existing themeId
+      _hunt.briefingAudioContentPath,
+      _hunt.briefingAudioLoop,
+      _hunt.briefingAudioVolume,
     );
   }
 

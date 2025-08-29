@@ -71,6 +71,9 @@ class Hunt {
   final String? briefingText;
   final String? briefingImageUrl;
   final int? targetTimeInMinutes;
+  final String? briefingAudioContentPath;
+  final bool briefingAudioLoop;
+  final double briefingAudioVolume;
   Map<String, Item> items;
   final List<String> startingItemIds;
   final List<GeofenceTrigger> geofenceTriggers;
@@ -93,6 +96,9 @@ class Hunt {
     this.briefingText,
     this.briefingImageUrl,
     this.targetTimeInMinutes,
+    this.briefingAudioContentPath,
+    this.briefingAudioLoop = false,
+    this.briefingAudioVolume = 1.0,
     Map<String, Clue>? clues,
     Map<String, Item>? items,
     List<String>? startingItemIds,
@@ -133,6 +139,9 @@ class Hunt {
       briefingText: json['briefingText'] as String?,
       briefingImageUrl: json['briefingImageUrl'] as String?,
       targetTimeInMinutes: json['targetTimeInMinutes'] as int?,
+      briefingAudioContentPath: json['briefingAudioContentPath'] as String?,
+      briefingAudioLoop: json['briefingAudioLoop'] ?? false,
+      briefingAudioVolume: (json['briefingAudioVolume'] as num?)?.toDouble() ?? 1.0,
       items: itemsMap,
       startingItemIds: json['startingItemIds'] != null
           ? List<String>.from(json['startingItemIds'])
@@ -179,6 +188,9 @@ class Hunt {
       'briefingText': briefingText,
       'briefingImageUrl': briefingImageUrl,
       if (targetTimeInMinutes != null) 'targetTimeInMinutes': targetTimeInMinutes,
+      if (briefingAudioContentPath != null) 'briefingAudioContentPath': briefingAudioContentPath,
+      'briefingAudioLoop': briefingAudioLoop,
+      'briefingAudioVolume': briefingAudioVolume,
       'items': itemsJson,
       'startingItemIds': startingItemIds,
       'geofenceTriggers': geofenceTriggersJson,

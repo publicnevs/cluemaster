@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:just_audio/just_audio.dart'; // For AudioPlayer
+import 'package:clue_master/features/shared/media_widgets.dart'; // For AudioPlayerWidget
 
 import '../../core/services/ai_service.dart';
 import '../../core/services/ai_prompt_library.dart'; // Added this line
@@ -33,6 +35,10 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   late TextEditingController _briefingTextController;
   late TextEditingController _targetTimeController;
   late ValueNotifier<String?> _briefingImagePathNotifier;
+  late ValueNotifier<String?> _briefingAudioPathNotifier;
+  late ValueNotifier<bool> _briefingAudioLoopNotifier;
+  late ValueNotifier<double> _briefingAudioVolumeNotifier;
+  final AudioPlayer _audioPlayer = AudioPlayer(); // For preview playback
 
   late final EditorMediaService _mediaService;
   late final AiService _aiService;
@@ -63,6 +69,9 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _briefingTextController = TextEditingController(text: hunt.briefingText ?? '');
     _targetTimeController = TextEditingController(text: hunt.targetTimeInMinutes?.toString() ?? '');
     _briefingImagePathNotifier = ValueNotifier<String?>(hunt.briefingImageUrl);
+    _briefingAudioPathNotifier = ValueNotifier<String?>(hunt.briefingAudioContentPath);
+    _briefingAudioLoopNotifier = ValueNotifier<bool>(hunt.briefingAudioLoop);
+    _briefingAudioVolumeNotifier = ValueNotifier<double>(hunt.briefingAudioVolume);
 
     _mediaService = EditorMediaService();
     _aiService = AiService();
@@ -77,6 +86,10 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _briefingTextController.dispose();
     _targetTimeController.dispose();
     _briefingImagePathNotifier.dispose();
+    _briefingAudioPathNotifier.dispose();
+    _briefingAudioLoopNotifier.dispose();
+    _briefingAudioVolumeNotifier.dispose();
+    _audioPlayer.dispose();
     super.dispose();
   }
 
@@ -94,7 +107,10 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         _aiSystemPromptController.text,
         _selectedModifiersController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
         _selectedAiLanguage,
-        _selectedThemeId, // Pass selected theme ID
+                _selectedThemeId, // Pass selected theme ID
+        _briefingAudioPathNotifier.value,
+        _briefingAudioLoopNotifier.value,
+        _briefingAudioVolumeNotifier.value,
       );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -348,6 +364,102 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               ],
             ),
             const SizedBox(height: 32),
+            Text('Missions-Audio', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            ValueListenableBuilder<String?>(
+              valueListenable: _briefingAudioPathNotifier,
+              builder: (context, briefingAudioPath, child) {
+                if (briefingAudioPath == null) {
+                  return const Center(child: Text('Kein Briefing-Audio ausgewählt.'));
+                }
+                return AudioPlayerWidget(
+                  path: briefingAudioPath,
+                  autostart: false, // Don't autostart in editor
+                  mediaOptions: MediaOptions(
+                    loop: _briefingAudioLoopNotifier.value,
+                    volume: _briefingAudioVolumeNotifier.value,
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.center,
+              children: [
+                AppButton(
+                  onPressed: () async {
+                    final newPath = await _mediaService.pickMedia(ImageSource.gallery, 'audio');
+                    if (newPath != null) {
+                      _briefingAudioPathNotifier.value = newPath;
+                    }
+                  },
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.audiotrack_outlined),
+                      SizedBox(width: 8),
+                      Text('Audio auswählen'),
+                    ],
+                  ),
+                ),
+                ValueListenableBuilder<String?>(
+                  valueListenable: _briefingAudioPathNotifier,
+                  builder: (context, briefingAudioPath, child) {
+                    if (briefingAudioPath == null) {
+                      return const SizedBox.shrink();
+                    }
+                    return AppButton(
+                      onPressed: () {
+                        _briefingAudioPathNotifier.value = null;
+                      },
+                      variant: AppButtonVariant.tertiary,
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.delete_outline),
+                          SizedBox(width: 8),
+                          Text('Audio entfernen'),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            ValueListenableBuilder<bool>(
+              valueListenable: _briefingAudioLoopNotifier,
+              builder: (context, loop, child) {
+                return SwitchListTile(
+                  title: const Text('Audio loopen'),
+                  value: loop,
+                  onChanged: (value) {
+                    _briefingAudioLoopNotifier.value = value;
+                  },
+                );
+              },
+            ),
+            ValueListenableBuilder<double>(
+              valueListenable: _briefingAudioVolumeNotifier,
+              builder: (context, volume, child) {
+                return ListTile(
+                  title: const Text('Lautstärke'),
+                  subtitle: Slider(
+                    value: volume,
+                    min: 0.0,
+                    max: 1.0,
+                    divisions: 10,
+                    label: (volume * 100).toInt().toString(),
+                    onChanged: (value) {
+                      _briefingAudioVolumeNotifier.value = value;
+                    },
+                  ),
+                  trailing: Text('${(volume * 100).toInt()}%'),
+                );
+              },
+            ),
             const SizedBox(height: 32),
             TextFormField(
               controller: _targetTimeController,
