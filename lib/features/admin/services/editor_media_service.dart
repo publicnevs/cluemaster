@@ -133,6 +133,7 @@ class EditorMediaService {
     final fileName = '${DateTime.now().millisecondsSinceEpoch}_${path.basename(originalName)}';
     final newPath = path.join(dir.path, fileName);
     await File(originalPath).copy(newPath);
-    return 'file://$newPath';
+    // Use Uri.file to correctly create a platform-agnostic file URI
+    return Uri.file(newPath).toString();
   }
 }
