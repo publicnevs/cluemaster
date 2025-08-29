@@ -218,6 +218,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
         );
         newHuntProvider.loadHunt(newHunt);
         if (mounted) {
+          if (!mounted) return;
           await Navigator.push(
             context,
             MaterialPageRoute(
@@ -235,6 +236,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
 
   void _navigateToDashboard(Hunt hunt) {
     _safeNavigate(() async {
+      if (!mounted) return;
       await Navigator.push(
         context,
         MaterialPageRoute(
@@ -247,6 +249,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
 
   void _navigateToMissionControl(Hunt hunt) {
     _safeNavigate(() async {
+      if (!mounted) return;
       await Navigator.push(
         context,
         MaterialPageRoute(
@@ -313,6 +316,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
 
   Future<void> _navigateToAiGenerator() async {
     _safeNavigate(() async {
+      if (!mounted) return;
       final bool? missionCreated = await Navigator.push<bool>(
         context,
         MaterialPageRoute(builder: (_) => const AdminAiGeneratorScreen()),
@@ -372,6 +376,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
           IconButton(
             onPressed: () {
               _safeNavigate(() async {
+                if (!mounted) return;
                 await Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const DashboardScreen()),
@@ -384,6 +389,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
           IconButton(
             onPressed: () {
               _safeNavigate(() async {
+                if (!mounted) return;
                 await Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -446,6 +452,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
                                   IconButton(
                                     onPressed: () {
                                       _safeNavigate(() async {
+                                        if (!mounted) return;
                                         await Navigator.push(
                                           context,
                                           MaterialPageRoute(

@@ -581,7 +581,18 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           if (widget.clue.isFinalClue) {
             _solveRiddle();
           } else {
-            Navigator.of(context).pop(widget.clue.nextClueCode);
+            Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(
+                  settings: const RouteSettings(name: HomeScreen.routeName),
+                  builder: (_) => HomeScreen(
+                      hunt: widget.hunt,
+                      huntProgress: widget.huntProgress,
+                      codeToAnimate: widget.clue.nextClueCode,
+                  ),
+                ),
+                (route) => route.isFirst,
+            );
           }
         },
         child: Text(buttonText),
