@@ -173,6 +173,8 @@ class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
   }
 
   void _handleTap() {
+    if (_scanState == ScanState.timedOut || _scanState == ScanState.success) return;
+
     if (widget.clue.magicalScanner?.tapToPause ?? true) {
       if (_scanState == ScanState.scanning) {
         _pauseScan();
