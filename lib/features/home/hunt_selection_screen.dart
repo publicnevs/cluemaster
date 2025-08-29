@@ -3,8 +3,11 @@
 // ignore_for_file: use_build_context_synchronously
 
 import 'package:auto_size_text/auto_size_text.dart';
+import 'package:clue_master/core/theme/app_theme.dart';
+import 'package:clue_master/core/theme/theme_provider.dart';
 import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/services/import_export_service.dart';
 import '../../data/models/hunt.dart';
@@ -51,6 +54,9 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
   }
 
   void _navigateToGame(Hunt hunt, HuntProgress progress) async {
+    final theme = Themes.fromThemeId(hunt.themeId);
+    Provider.of<ThemeProvider>(context, listen: false).setTheme(theme);
+
     await Navigator.push(
       context,
       MaterialPageRoute(

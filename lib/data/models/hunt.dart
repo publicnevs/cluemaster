@@ -76,6 +76,7 @@ class Hunt {
   final List<String> clueOrder;
   final String? primaryColorHex;
   final String? fontFamily;
+  final String? themeId; // New field
 
   final bool allowRiddleSkips;
   final bool showDashboard;
@@ -97,6 +98,7 @@ class Hunt {
     List<String>? clueOrder,
     this.primaryColorHex,
     this.fontFamily,
+    this.themeId, // New field in constructor
     this.allowRiddleSkips = false,
     this.showDashboard = false,
     this.archetype,
@@ -142,6 +144,7 @@ class Hunt {
           : [],
       primaryColorHex: json['primaryColorHex'],
       fontFamily: json['fontFamily'],
+      themeId: json['themeId'] as String?, // New field fromJson
       allowRiddleSkips: json['allowRiddleSkips'] ?? false,
       showDashboard: json['showDashboard'] ?? false,
       archetype: json['archetype'] as String?,
@@ -179,6 +182,7 @@ class Hunt {
       'clueOrder': clueOrder,
       'primaryColorHex': primaryColorHex,
       'fontFamily': fontFamily,
+      'themeId': themeId, // New field toJson
       'allowRiddleSkips': allowRiddleSkips,
       'showDashboard': showDashboard,
       if (archetype != null) 'archetype': archetype,
