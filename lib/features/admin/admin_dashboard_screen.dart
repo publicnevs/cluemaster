@@ -1,5 +1,6 @@
 // lib/features/admin/admin_dashboard_screen.dart
 
+import 'package:clue_master/features/admin/dev_checklist_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -75,6 +76,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                 ],
               ),
               actions: [
+                IconButton(
+                  icon: const Icon(Icons.checklist),
+                  tooltip: 'Entwickler-Checkliste',
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DevChecklistScreen())),
+                ),
                 IconButton(
                   icon: const Icon(Icons.exit_to_app),
                   tooltip: 'Zurück zur User-Ansicht',

@@ -70,6 +70,7 @@ flutter:
   assets:
     - assets/hunts.json
     - assets/codes.json
+    - assets/dev_checklist.json
     - assets/images/
     - assets/audio/
     - assets/audiobg/

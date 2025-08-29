@@ -1,0 +1,50 @@
+[
+  {
+    "section_title": "Dynamic Audio Management",
+    "tasks": [
+      "Admin: 'Hintergrund-Audio' section is visible in the content tab.",
+      "Admin: Audio source dropdown shows 'Kein Audio' and all asset files.",
+      "Admin: Selecting an audio file reveals volume and loop controls.",
+      "Admin: Volume, loop, and 'disable app sounds' settings are saved correctly.",
+      "Admin: Selecting 'Kein Audio' hides the audio controls.",
+      "Player: Background audio plays automatically on entering the station.",
+      "Player: Audio volume matches the setting from the editor.",
+      "Player: Loop function works correctly when enabled.",
+      "Player: App sounds (e.g., button clicks) are muted when 'disable app sounds' is active.",
+      "Player: Background audio stops immediately upon leaving the station."
+    ]
+  },
+  {
+    "section_title": "Automatic Notebook",
+    "tasks": [
+      "Admin: 'Notizbuch-Eintrag' text field is visible in the logic tab.",
+      "Admin: Notebook entry text is saved correctly.",
+      "Player: After solving a clue, the notebook entry is added.",
+      "Player: Notebook screen displays the new entry correctly formatted.",
+      "Player: Solving the same clue again does not create a duplicate entry.",
+      "Player: Solving a clue without a notebook entry does not add anything to the notebook."
+    ]
+  },
+  {
+    "section_title": "Magical Scanner Enhancements",
+    "tasks": [
+      "Admin: 'Intro-Text', 'Timeout', and 'Belohnungstext' fields are visible for the scanner.",
+      "Admin: All new scanner fields are saved correctly.",
+      "Player: Intro text dialog appears before the scanner starts.",
+      "Player: Scanner progress only advances when the device is in motion.",
+      "Player: Scanner pauses when the device is held still.",
+      "Player: Scanner shows a 'Timed Out' screen if the timeout is reached.",
+      "Player: After a successful scan, the reward text is displayed."
+    ]
+  },
+  {
+    "section_title": "Polaroid Effect & Bugfixes",
+    "tasks": [
+      "Player: Polaroid image is initially white/faded.",
+      "Player: Polaroid image becomes clearer after visiting several other stations.",
+      "Player: Polaroid image is fully revealed after about 5 stations.",
+      "Admin: 'Schritt hinzufügen' in the path direction editor updates the UI instantly.",
+      "Admin: The 'Item Interactions' UI is clear and uses the 'Wenn-Dann-Sonst' format."
+    ]
+  }
+]
