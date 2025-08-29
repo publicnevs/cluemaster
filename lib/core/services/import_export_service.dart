@@ -49,11 +49,9 @@ class ImportExportService {
           }
         }
         
-        final clueJson = clue.toJson();
-        clueJson['content'] = newContent;
-        clueJson['solved'] = false;
-        clueJson['hasBeenViewed'] = false;
-        updatedClues[entry.key] = Clue.fromJson(entry.key, clueJson);
+              clueJson['solved'] = false;
+      clueJson['hasBeenViewed'] = false;
+
       }
       exportHunt.clues = updatedClues;
 
