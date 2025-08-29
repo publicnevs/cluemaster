@@ -34,6 +34,7 @@ dependencies:
   # Audio
   flutter_sound: ^9.2.13
   just_audio: ^0.9.40
+  just_audio_windows: ^0.2.2
   audio_session: ^0.1.20
   
   # Scanner und andere Features

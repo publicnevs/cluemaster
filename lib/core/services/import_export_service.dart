@@ -27,24 +27,41 @@ class ImportExportService {
       // Helper function to process a potential file path
       Future<String?> processPath(String? originalPath) async {
         if (originalPath != null && originalPath.startsWith('file://')) {
+          debugPrint("-> Processing path: $originalPath");
           try {
-            final fileUri = Uri.parse(originalPath);
-            final filePath = fileUri.toFilePath(windows: Platform.isWindows);
+            Uri fileUri = Uri.parse(originalPath);
+            String filePath;
+
+            if (Platform.isWindows) {
+              // On Windows, toFilePath can be unreliable. We manually construct the path.
+              // The path from a file URI will be like /C:/Users/... We need to remove the leading slash.
+              filePath = fileUri.path;
+              if (filePath.startsWith('/') && filePath.length > 2 && filePath[2] == ':') {
+                filePath = filePath.substring(1); // Remove leading '/'
+              }
+              // Decode URL-encoded characters like %20 for spaces.
+              filePath = Uri.decodeFull(filePath);
+            } else {
+              filePath = fileUri.toFilePath();
+            }
+            
+            debugPrint("  - Converted to file system path: $filePath");
             final file = File(filePath);
 
             if (await file.exists()) {
+              debugPrint("  - File exists. Adding to pack.");
               mediaFilesToPack.add(file);
               return 'media/${path.basename(file.path)}';
             } else {
-              debugPrint("⚠️ Datei nicht gefunden, wird ignoriert: $filePath");
-              return null; // Return null if file doesn't exist
+              debugPrint("  - ⚠️ File does NOT exist. Ignoring.");
+              return null;
             }
           } catch (e) {
-            debugPrint("❌ Fehler beim Verarbeiten des Dateipfads '$originalPath': $e");
-            return originalPath; // Return original path on error
+            debugPrint("  - ❌ Error processing path '$originalPath': $e");
+            return originalPath;
           }
         }
-        return originalPath; // Return original if it's not a file path
+        return originalPath;
       }
 
       // 1. Process Hunt's briefingImageUrl
@@ -83,18 +100,20 @@ class ImportExportService {
         clueJson['hasBeenViewed'] = false;
       });
 
+      debugPrint("Found ${mediaFilesToPack.length} unique media files to pack.");
 
-      // Add all unique media files to the archive
+      // Add all unique media files to the archive, uncompressed
       for (var file in mediaFilesToPack) {
         final bytes = await file.readAsBytes();
         archive.addFile(
-            ArchiveFile('media/${path.basename(file.path)}', bytes.length, bytes));
+            ArchiveFile('media/${path.basename(file.path)}', bytes.length, bytes)..compress = false);
       }
 
-      // Add the modified hunt.json to the archive
+      // Add the modified hunt.json to the archive, uncompressed
       final huntJsonString = jsonEncode(huntJson);
+      final huntJsonBytes = utf8.encode(huntJsonString);
       archive.addFile(
-          ArchiveFile('hunt.json', huntJsonString.length, utf8.encode(huntJsonString)));
+          ArchiveFile('hunt.json', huntJsonBytes.length, huntJsonBytes)..compress = false);
 
       // Create the zip file
       final zipEncoder = ZipEncoder();
