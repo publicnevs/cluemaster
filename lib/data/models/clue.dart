@@ -374,6 +374,7 @@ class Clue {
 
   // NEU: Magischer Scanner Feld
   final MagicalScanner? magicalScanner;
+  final String? notebookEntry;
 
 
   Clue({
@@ -422,6 +423,7 @@ class Clue {
     this.taskDescription,
     this.shareOptions,
     this.magicalScanner,
+    this.notebookEntry,
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -520,6 +522,7 @@ class Clue {
       taskDescription: json['taskDescription'],
       shareOptions: json['shareOptions'] != null ? ShareOptions.fromJson(json['shareOptions']) : null,
       magicalScanner: json['magicalScanner'] != null ? MagicalScanner.fromJson(json['magicalScanner']) : null,
+      notebookEntry: json['notebookEntry'],
     );
   }
 
@@ -568,6 +571,7 @@ class Clue {
       if (taskDescription != null) 'taskDescription': taskDescription,
       if (shareOptions != null) 'shareOptions': shareOptions!.toJson(),
       if (magicalScanner != null) 'magicalScanner': magicalScanner!.toJson(),
+      if (notebookEntry != null) 'notebookEntry': notebookEntry,
     };
   }
 }

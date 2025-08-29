@@ -640,6 +640,14 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     Vibration.vibrate(duration: 100);
     _soundService.playSound(SoundEffect.success);
 
+    // Add notebook entry if it exists
+    if (widget.clue.notebookEntry != null && widget.clue.notebookEntry!.isNotEmpty) {
+      final entry = '\n\n--- ${widget.clue.name ?? 'Station ' + widget.clue.code} ---\n${widget.clue.notebookEntry}';
+      if (!widget.huntProgress.notebookContent.contains(entry)) {
+        widget.huntProgress.notebookContent += entry;
+      }
+    }
+
     await _grantRewards(afterRiddleSolved: true);
 
     widget.clue.solved = true;

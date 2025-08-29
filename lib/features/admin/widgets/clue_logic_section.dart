@@ -41,6 +41,20 @@ class ClueLogicSection extends StatelessWidget {
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
+        const Divider(height: 40, thickness: 1),
+        _buildSectionHeader(context, 'Notizbuch-Eintrag'),
+        TextFormField(
+          initialValue: model.clue.notebookEntry,
+          decoration: const InputDecoration(
+            labelText: 'Text für das Notizbuch (optional)',
+            hintText: 'Dieser Text wird dem Notizbuch des Spielers hinzugefügt, nachdem die Station gelöst wurde.',
+          ),
+          minLines: 3,
+          maxLines: 5,
+          onChanged: (value) {
+            model.updateLogicData({'notebookEntry': value});
+          },
+        ),
       ],
     );
   }
