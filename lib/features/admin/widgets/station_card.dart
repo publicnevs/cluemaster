@@ -209,6 +209,10 @@ class _StationCardState extends State<StationCard> {
           icon = Icons.info_outline;
           tooltip = 'Kein Rätsel';
           break;
+        case RiddleType.riddle:
+          icon = Icons.quiz; // Using a generic quiz icon for Rätsel
+          tooltip = 'Rätsel';
+          break;
       }
     } else {
       switch (widget.clue.type) {

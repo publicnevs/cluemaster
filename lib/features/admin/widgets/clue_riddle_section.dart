@@ -291,6 +291,8 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
                 _buildGpsRiddleFields(context, clue)
               else if (clue.riddleType == RiddleType.decision)
                 _buildDecisionRiddleFields(context)
+              else if (clue.riddleType == RiddleType.riddle) // Handle generic riddle type
+                _buildRiddleContentFields(context)
               else
                 _buildTextRiddleFields(context),
               const Divider(height: 40, thickness: 1),
@@ -680,7 +682,38 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
         return 'Entscheidung (Verzweigung)';
       case RiddleType.pathDirection:
         return 'Wegbeschreibung (Schatzkarte)';
+      case RiddleType.riddle:
+        return 'Rätsel';
     }
+  }
+
+  Widget _buildRiddleContentFields(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextFormField(
+          controller: _questionController,
+          decoration: const InputDecoration(
+            labelText: 'Rätseltext',
+            hintText: 'Gib hier den Rätseltext ein.',
+          ),
+          minLines: 3,
+          maxLines: 10,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _answerController,
+          decoration: const InputDecoration(labelText: 'Korrekte Antwort'),
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _rewardTextController,
+          decoration: const InputDecoration(labelText: 'Belohnungstext (optional)'),
+          minLines: 2,
+          maxLines: 5,
+        ),
+      ],
+    );
   }
 
   Future<RiddleType?> _showRiddleTypeSelectionSheet(

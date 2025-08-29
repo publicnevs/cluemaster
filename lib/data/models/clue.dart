@@ -71,6 +71,7 @@ enum RiddleType {
   gps,
   decision,
   pathDirection,
+  riddle, // Added for generic riddle type
 }
 
 enum ImageEffect {

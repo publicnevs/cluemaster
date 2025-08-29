@@ -228,6 +228,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             DropdownMenuItem(value: 'video', child: Text('Video')),
             DropdownMenuItem(value: 'photo_task', child: Text('Foto-Aufgabe')),
             DropdownMenuItem(value: 'magical_scanner', child: Text('Magischer Scanner')),
+            DropdownMenuItem(value: 'riddle', child: Text('Rätsel')), // Added Rätsel option
           ],
           onChanged: (value) {
             if (value != null) {
