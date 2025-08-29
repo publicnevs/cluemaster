@@ -242,8 +242,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
 
-  Future<void> _handlePickMedia(ImageSource source, String type, ClueEditorModel model) async {
-    final newPath = await _mediaService.pickMedia(source, type);
+  Future<void> _handlePickMedia(String type, ClueEditorModel model, {ImageSource? source}) async {
+    final newPath = await _mediaService.pickMedia(source ?? ImageSource.gallery, type);
     if (newPath != null) {
       model.updateContent(content: newPath);
     }
@@ -407,7 +407,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 const Text('Auto', style: TextStyle(fontSize: 12, color: Colors.white70)),
                                 Checkbox(
                                   value: editorModel.clue.autoTriggerNextClue,
-                                  onChanged: (value) => editorModel.updateLogicData({'autoTriggerNextClue': value ?? true}),
+                                  onChanged: (value) => editorModel.updateLogicData({'autoTriggerNextClue': value!}),
                                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 ),
                               ],
@@ -437,7 +437,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                           ClueContentSection(
                             model: editorModel,
                             isRecording: _isRecording,
-                            onPickMedia: (source, type) => _handlePickMedia(source, type, editorModel),
+                            onPickMedia: (type, {source}) => _handlePickMedia(type, editorModel, source: source),
                             onToggleRecording: () => _handleToggleRecording(editorModel),
                             onGenerateAiImage: () => _handleGenerateAiImage(editorModel),
                             onGenerateAiText: () => _handleGenerateAiText(editorModel),
@@ -546,7 +546,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     DropdownButtonFormField<String>(
-                      value: allItems.any((it) => it.id == selectedItemId) ? selectedItemId : null,
+                      initialValue: allItems.any((it) => it.id == selectedItemId) ? selectedItemId : null,
                       items: allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
                       onChanged: (value) => setDialogState(() => selectedItemId = value),
                       decoration: const InputDecoration(labelText: 'Auslöser-Item'),
@@ -554,7 +554,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                     const SizedBox(height: 24),
                     const Text('Ergebnis bei Erfolg', style: TextStyle(fontWeight: FontWeight.bold)),
                     DropdownButtonFormField<String>(
-                      value: successContentType,
+                      initialValue: successContentType,
                       items: const [
                         DropdownMenuItem(value: 'image', child: Text('Neues Bild')),
                         DropdownMenuItem(value: 'text', child: Text('Neuer Text')),

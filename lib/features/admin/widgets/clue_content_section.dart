@@ -1,6 +1,7 @@
 // lib/features/admin/widgets/clue_content_section.dart
 
 import 'package:clue_master/features/admin/state/clue_editor_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
@@ -12,7 +13,7 @@ import 'dart:io';
 class ClueContentSection extends StatefulWidget {
   final ClueEditorModel model;
   final bool isRecording;
-  final Function(ImageSource, String) onPickMedia;
+  final Function(String, {ImageSource? source}) onPickMedia;
   final VoidCallback onToggleRecording;
   final VoidCallback onGenerateAiImage;
   final VoidCallback onGenerateAiText;
@@ -198,6 +199,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
   Widget _buildMediaContentField(BuildContext context) {
     final clue = widget.model.clue;
     final hasContent = clue.content.isNotEmpty;
+    final isDesktop = !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
     return Column(
       children: [
@@ -229,20 +231,6 @@ class _ClueContentSectionState extends State<ClueContentSection> {
           ElevatedButton.icon(
             icon: const Icon(Icons.auto_awesome),
             label: const Text('KI-Beschreibung generieren'),
-            onPressed: widget.onGenerateAiDescription,
-          ),
-        ] else if (clue.type == 'photo_task') ...[
-          TextFormField(
-            controller: _descriptionController,
-            decoration: const InputDecoration(labelText: 'Aufgabenstellung für den Spieler'),
-            minLines: 3,
-            maxLines: 10,
-            validator: (v) => (v == null || v.trim().isEmpty) ? 'Aufgabenstellung erforderlich' : null,
-          ),
-          const SizedBox(height: 8),
-          ElevatedButton.icon(
-            icon: const Icon(Icons.auto_awesome),
-            label: const Text('KI-Aufgabenstellung generieren'),
             onPressed: widget.onGenerateAiDescription,
           ),
         ] else if (clue.type == 'photo_task') ...[
@@ -341,9 +329,15 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             runSpacing: 4.0,
             alignment: WrapAlignment.center,
             children: [
-              if (clue.type == 'image' || clue.type == 'video') ...[
-                ElevatedButton.icon(icon: const Icon(Icons.photo_library), label: const Text('Galerie'), onPressed: () => widget.onPickMedia(ImageSource.gallery, clue.type)),
-                ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: const Text('Kamera'), onPressed: () => widget.onPickMedia(ImageSource.camera, clue.type)),
+              if (isDesktop)
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.attach_file),
+                  label: const Text('Datei auswählen'),
+                  onPressed: () => widget.onPickMedia(clue.type),
+                )
+              else if (clue.type == 'image' || clue.type == 'video') ...[
+                ElevatedButton.icon(icon: const Icon(Icons.photo_library), label: const Text('Galerie'), onPressed: () => widget.onPickMedia(clue.type, source: ImageSource.gallery)),
+                ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: const Text('Kamera'), onPressed: () => widget.onPickMedia(clue.type, source: ImageSource.camera)),
               ],
               if (clue.type == 'image')
                 ElevatedButton.icon(
@@ -351,7 +345,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
                   label: const Text('KI-Bild'),
                   onPressed: widget.onGenerateAiImage,
                 ),
-              if (clue.type == 'audio')
+              if (clue.type == 'audio' && !isDesktop)
                 ElevatedButton.icon(
                   icon: Icon(widget.isRecording ? Icons.stop : Icons.mic),
                   label: Text(widget.isRecording ? 'Stopp' : 'Aufnehmen'),

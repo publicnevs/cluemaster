@@ -1,7 +1,8 @@
 // lib/features/admin/services/editor_media_service.dart
 
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_sound/flutter_sound.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
@@ -24,6 +25,7 @@ class EditorMediaService {
 
   /// Muss in initState() aufgerufen werden, um den Recorder vorzubereiten.
   Future<void> initializeRecorder() async {
+    if (kIsWeb || Platform.isWindows || Platform.isLinux || Platform.isMacOS) return;
     final status = await Permission.microphone.request();
     if (status != PermissionStatus.granted) {
       throw Exception('Mikrofon-Berechtigung wurde verweigert.');
@@ -34,21 +36,45 @@ class EditorMediaService {
 
   /// Muss in dispose() aufgerufen werden, um Ressourcen freizugeben.
   void dispose() {
-    _audioRecorder.closeRecorder();
+    if (_isRecorderInitialized) {
+      _audioRecorder.closeRecorder();
+    }
   }
 
   /// Öffnet die Kamera oder Galerie, um ein Bild oder Video auszuwählen.
   /// Gibt den neuen Dateipfad als String zurück oder null bei Abbruch.
   Future<String?> pickMedia(ImageSource source, String type) async {
-    XFile? mediaFile;
-    if (type == 'image') {
-      mediaFile = await _imagePicker.pickImage(source: source, imageQuality: 80);
-    } else if (type == 'video') {
-      mediaFile = await _imagePicker.pickVideo(source: source);
-    }
+    if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      FileType fileType;
+      switch (type) {
+        case 'image':
+          fileType = FileType.image;
+          break;
+        case 'video':
+          fileType = FileType.video;
+          break;
+        case 'audio':
+          fileType = FileType.audio;
+          break;
+        default:
+          fileType = FileType.any;
+      }
+      final result = await FilePicker.platform.pickFiles(type: fileType);
+      if (result != null && result.files.single.path != null) {
+        return _saveMediaFile(result.files.single.path!, result.files.single.name);
+      }
+    } else {
+      // Mobile logic
+      XFile? mediaFile;
+      if (type == 'image') {
+        mediaFile = await _imagePicker.pickImage(source: source, imageQuality: 80);
+      } else if (type == 'video') {
+        mediaFile = await _imagePicker.pickVideo(source: source);
+      }
 
-    if (mediaFile != null) {
-      return _saveMediaFile(mediaFile.path, mediaFile.name);
+      if (mediaFile != null) {
+        return _saveMediaFile(mediaFile.path, mediaFile.name);
+      }
     }
     return null;
   }
@@ -74,10 +100,19 @@ class EditorMediaService {
   /// Wählt ein Hintergrundbild für GPS-Rätsel aus.
   /// Gibt den neuen Dateipfad als String zurück oder null bei Abbruch.
   Future<String?> pickGpsBackgroundImage() async {
-    final XFile? image =
-        await _imagePicker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-    if (image == null) return null;
-    return _saveMediaFile(image.path, image.name);
+    if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      final result = await FilePicker.platform.pickFiles(type: FileType.image);
+      if (result != null && result.files.single.path != null) {
+        return _saveMediaFile(result.files.single.path!, result.files.single.name);
+      }
+    } else {
+      final XFile? image =
+          await _imagePicker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+      if (image != null) {
+        return _saveMediaFile(image.path, image.name);
+      }
+    }
+    return null;
   }
 
   /// Holt die aktuelle GPS-Position des Geräts.

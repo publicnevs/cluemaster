@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -18,7 +19,6 @@ class ImportExportService {
 
   Future<void> exportHunt(Hunt hunt, BuildContext context) async {
     try {
-      final tempDir = await getTemporaryDirectory();
       final archive = Archive();
       final mediaFilesToPack = <File>{};
 
@@ -35,7 +35,7 @@ class ImportExportService {
             mediaFilesToPack.add(file);
             newContent = 'media/${file.path.split('/').last}';
           } else {
-            debugPrint("⚠️ Datei nicht gefunden, wird ignoriert: ${file.path}");
+            debugPrint("⚠️Datei nicht gefunden, wird ignoriert: ${file.path}");
           }
         }
         
@@ -63,22 +63,40 @@ class ImportExportService {
         throw Exception("Fehler beim Erstellen der ZIP-Datei.");
       }
 
-      final sanitizedHuntName = hunt.name.replaceAll(RegExp(r'[\\/*?:"<>|]'), '_');
-      final exportFile = File('${tempDir.path}/$sanitizedHuntName.cluemaster');
-      await exportFile.writeAsBytes(zipData);
+      final sanitizedHuntName = hunt.name.replaceAll(RegExp(r'[\/*?:"<>|]'), '_');
+      
+      // Platform-specific export logic
+      if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+        // Desktop: Save file dialog
+        final String? outputFile = await FilePicker.platform.saveFile(
+          dialogTitle: 'Bitte wählen Sie einen Speicherort:',
+          fileName: '$sanitizedHuntName.cluemaster',
+        );
 
-      final box = context.findRenderObject() as RenderBox?;
-      if (box != null) {
-        await Share.shareXFiles(
-          [XFile(exportFile.path)],
-          text: 'Hier ist die Mission "${hunt.name}"!',
-          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
-        );
+        if (outputFile != null) {
+          final file = File(outputFile);
+          await file.writeAsBytes(zipData);
+        }
       } else {
-        await Share.shareXFiles(
-          [XFile(exportFile.path)],
-          text: 'Hier ist die Mission "${hunt.name}"!',
-        );
+        // Mobile: Share sheet
+        final tempDir = await getTemporaryDirectory();
+        final exportFile = File('${tempDir.path}/$sanitizedHuntName.cluemaster');
+        await exportFile.writeAsBytes(zipData);
+
+        if (!context.mounted) return;
+        final box = context.findRenderObject() as RenderBox?;
+        if (box != null) {
+          await Share.shareXFiles(
+            [XFile(exportFile.path)],
+            text: 'Hier ist die Mission "${hunt.name}"!',
+            sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+          );
+        } else {
+          await Share.shareXFiles(
+            [XFile(exportFile.path)],
+            text: 'Hier ist die Mission "${hunt.name}"!',
+          );
+        }
       }
     } catch (e) {
       debugPrint("❌ Fehler beim Exportieren der Jagd: $e");
