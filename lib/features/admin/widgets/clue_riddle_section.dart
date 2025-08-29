@@ -650,7 +650,7 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
             onPressed: () {
               final newSteps = List<PathStep>.from(pathSteps)
                 ..add(PathStep(direction: 'Nord', distance: 10));
-              _onRiddleDataChanged({'pathSteps': newSteps});
+              widget.model.updateRiddleData({'pathSteps': newSteps});
             },
           ),
         ),
