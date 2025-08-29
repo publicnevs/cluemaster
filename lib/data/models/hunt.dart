@@ -66,6 +66,7 @@ class GeofenceTrigger {
 
 class Hunt {
   final String name;
+  final String? displayName;
   Map<String, Clue> clues;
   final String? briefingText;
   final String? briefingImageUrl;
@@ -88,6 +89,7 @@ class Hunt {
 
   Hunt({
     required this.name,
+    this.displayName,
     this.briefingText,
     this.briefingImageUrl,
     this.targetTimeInMinutes,
@@ -126,6 +128,7 @@ class Hunt {
 
     return Hunt(
       name: json['name'],
+      displayName: json['displayName'] as String?,
       clues: cluesMap,
       briefingText: json['briefingText'] as String?,
       briefingImageUrl: json['briefingImageUrl'] as String?,
@@ -172,6 +175,7 @@ class Hunt {
 
     return {
       'name': name,
+      if (displayName != null) 'displayName': displayName,
       'briefingText': briefingText,
       'briefingImageUrl': briefingImageUrl,
       if (targetTimeInMinutes != null) 'targetTimeInMinutes': targetTimeInMinutes,

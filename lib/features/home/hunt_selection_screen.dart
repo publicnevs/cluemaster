@@ -264,7 +264,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                         title: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                            Text(hunt.displayName ?? hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                             Text('${hunt.clues.length} Stationen', style: Theme.of(context).textTheme.bodySmall), // Use a smaller text style
                           ],
                         ),
