@@ -156,6 +156,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Zuerst das aktuelle Theme holen
+    final theme = Provider.of<ThemeProvider>(context).theme;
     return Scaffold(
       appBar: AppBar(title: const Text('Admin Login')),
       body: Padding(
@@ -190,8 +192,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               child: const Text('Einloggen'),
             ),
             const SizedBox(height: 24),
-            // Zuerst das aktuelle Theme holen
-            final theme = Provider.of<ThemeProvider>(context).theme;
+            
             if (_isBiometricsAvailable) ...[
               const Row(
                 children: [
