@@ -57,6 +57,9 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
   late TextEditingController _latitudeController;
   late TextEditingController _longitudeController;
   late TextEditingController _radiusController;
+  late TextEditingController _hint1Controller;
+  late TextEditingController _hint2Controller;
+  late TextEditingController _solutionController;
 
   Timer? _debounce;
   final List<_PathStepData> _pathStepDataList = [];
@@ -92,6 +95,9 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
         TextEditingController(text: clue.longitude?.toString() ?? '');
     _radiusController =
         TextEditingController(text: clue.radius?.toString() ?? '20');
+    _hint1Controller = TextEditingController(text: clue.help.hint1 ?? '');
+    _hint2Controller = TextEditingController(text: clue.help.hint2 ?? '');
+    _solutionController = TextEditingController(text: clue.help.solution ?? '');
     _addListeners();
   }
 
@@ -138,6 +144,15 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     if (_radiusController.text != (clue.radius?.toString() ?? '20')) {
       _radiusController.text = clue.radius?.toString() ?? '20';
     }
+    if (_hint1Controller.text != (clue.help.hint1 ?? '')) {
+      _hint1Controller.text = clue.help.hint1 ?? '';
+    }
+    if (_hint2Controller.text != (clue.help.hint2 ?? '')) {
+      _hint2Controller.text = clue.help.hint2 ?? '';
+    }
+    if (_solutionController.text != (clue.help.solution ?? '')) {
+      _solutionController.text = clue.help.solution ?? '';
+    }
   }
 
   void _onRiddleDataChanged(Map<String, dynamic> data) {
@@ -178,6 +193,22 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
         {'longitude': double.tryParse(_longitudeController.text)}));
     _radiusController.addListener(() => _onRiddleDataChanged(
         {'radius': double.tryParse(_radiusController.text)}));
+    _hint1Controller.addListener(() => _onHelpDataChanged());
+    _hint2Controller.addListener(() => _onHelpDataChanged());
+    _solutionController.addListener(() => _onHelpDataChanged());
+  }
+
+  void _onHelpDataChanged() {
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+    _debounce = Timer(const Duration(milliseconds: 500), () {
+      widget.model.updateRiddleData({
+        'help': Help(
+          hint1: _hint1Controller.text.trim().isEmpty ? null : _hint1Controller.text.trim(),
+          hint2: _hint2Controller.text.trim().isEmpty ? null : _hint2Controller.text.trim(),
+          solution: _solutionController.text.trim().isEmpty ? null : _solutionController.text.trim(),
+        )
+      });
+    });
   }
 
   void _onModelChanged() {
@@ -201,6 +232,9 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
     _latitudeController.dispose();
     _longitudeController.dispose();
     _radiusController.dispose();
+    _hint1Controller.dispose();
+    _hint2Controller.dispose();
+    _solutionController.dispose();
     for (var data in _pathStepDataList) {
       data.dispose();
     }
@@ -260,6 +294,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
               else
                 _buildTextRiddleFields(context),
               const Divider(height: 40, thickness: 1),
+              _buildHelpSection(context),
             ],
           ),
         _buildSectionHeader(context, 'Weiteres'),
@@ -672,4 +707,41 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
       padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
       child: Text(title,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)));
+
+  Widget _buildHelpSection(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Gestaffelte Hilfe (optional)', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _hint1Controller,
+          decoration: const InputDecoration(
+            labelText: 'Hinweis 1',
+            hintText: 'Erster kleiner Tipp für den Spieler.',
+          ),
+          maxLines: 2,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _hint2Controller,
+          decoration: const InputDecoration(
+            labelText: 'Hinweis 2',
+            hintText: 'Ein konkreterer Tipp, der mehr verrät.',
+          ),
+          maxLines: 2,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _solutionController,
+          decoration: const InputDecoration(
+            labelText: 'Lösung',
+            hintText: 'Die direkte Lösung des Rätsels.',
+          ),
+          maxLines: 2,
+        ),
+        const Divider(height: 40, thickness: 1),
+      ],
+    );
+  }
 }

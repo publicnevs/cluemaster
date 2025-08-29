@@ -434,13 +434,14 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                         )
                     ],
                     // Unabhängige Hilfe-Sektion
-                    HintSectionWidget(
-                      clue: widget.clue,
-                      hint1Triggered: _hint1Triggered,
-                      hint2Triggered: _hint2Triggered,
-                      solutionTriggered: _solutionTriggered,
-                      onShowHint: _showHintConfirmationDialog,
-                    ),
+                    if (widget.clue.help.hasHints)
+                      HintSectionWidget(
+                        clue: widget.clue,
+                        hint1Triggered: _hint1Triggered,
+                        hint2Triggered: _hint2Triggered,
+                        solutionTriggered: _solutionTriggered,
+                        onShowHint: _showHintConfirmationDialog,
+                      ),
                   ],
                 ),
               ),
