@@ -14,6 +14,7 @@ class AppButton extends StatelessWidget {
   final AppButtonVariant variant;
   final AppButtonSize size;
   final bool isLoading;
+  final String? tooltip;
 
   const AppButton({
     super.key,
@@ -22,6 +23,7 @@ class AppButton extends StatelessWidget {
     this.variant = AppButtonVariant.primary,
     this.size = AppButtonSize.medium,
     this.isLoading = false,
+    this.tooltip,
   });
 
   @override
@@ -29,11 +31,20 @@ class AppButton extends StatelessWidget {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final buttonStyle = AppButtons.style(themeProvider.theme, variant, size);
 
-    return ElevatedButton(
+    final button = ElevatedButton(
       onPressed: isLoading ? null : onPressed,
       style: buttonStyle,
       child: isLoading ? const CircularProgressIndicator() : child,
     );
+
+    if (tooltip != null) {
+      return Tooltip(
+        message: tooltip!,
+        child: button,
+      );
+    }
+
+    return button;
   }
 }
 
@@ -46,9 +57,9 @@ class AppButtons {
     };
 
     final EdgeInsets padding = switch (size) {
-      AppButtonSize.small => const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      AppButtonSize.medium => const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      AppButtonSize.large => const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+      AppButtonSize.small => const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      AppButtonSize.medium => const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+      AppButtonSize.large => const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
     };
 
     final Color backgroundColor = switch (variant) {

@@ -540,7 +540,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               const Text('oder'),
               const SizedBox(height: 8),
               TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: Colors.amber[200]),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.amber[200],
+                  minimumSize: const Size(120, 36), // Adjust width and height
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), // Adjust padding
+                ),
                 onPressed: _isBusy ? null : _scanAndSubmit,
                 icon: const Icon(Icons.qr_code_scanner),
                 label: const Text('QR-Code scannen'),

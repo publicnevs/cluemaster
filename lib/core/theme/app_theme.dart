@@ -69,7 +69,7 @@ class Themes {
     focusRing: Color(0xFF4FA0D9),
   );
 
-  static const AppTheme emberForge = AppTheme(
+    static const AppTheme emberForge = AppTheme(
     primary: Color(0xFF7A2E1C),   // Kupferrot
     onPrimary: Colors.white,
     accent: Color(0xFFE76F51),    // Glutorange
@@ -78,6 +78,40 @@ class Themes {
     success: Color(0xFFE9C46A),
     danger: Color(0xFFB83227),
     focusRing: Color(0xFFF4A261),
+  );
+
+  // NEW THEMES
+  static const AppTheme cyberNeon = AppTheme(
+    primary: Color(0xFF00FFFF),   // Cyan
+    onPrimary: Colors.black,
+    accent: Color(0xFFEE00FF),    // Magenta
+    surface: Color(0xFF1A1A1A),   // Dark Gray
+    onSurface: Colors.white,
+    success: Color(0xFF00FF00),
+    danger: Color(0xFFFF0000),
+    focusRing: Color(0xFF00FFFF),
+  );
+
+  static const AppTheme vintagePaper = AppTheme(
+    primary: Color(0xFF8B4513),   // Saddle Brown
+    onPrimary: Colors.white,
+    accent: Color(0xFFD2B48C),    // Tan
+    surface: Color(0xFFFDF5E6),   // Old Lace
+    onSurface: Color(0xFF36454F), // Charcoal
+    success: Color(0xFF6B8E23),
+    danger: Color(0xFFDC143C),
+    focusRing: Color(0xFFD2B48C),
+  );
+
+  static const AppTheme deepForest = AppTheme(
+    primary: Color(0xFF228B22),   // Forest Green
+    onPrimary: Colors.white,
+    accent: Color(0xFFDAA520),    // Goldenrod
+    surface: Color(0xFF2F4F4F),   // Dark Slate Gray
+    onSurface: Color(0xFFF5F5DC), // Beige
+    success: Color(0xFF3CB371),
+    danger: Color(0xFFB22222),
+    focusRing: Color(0xFFDAA520),
   );
 
   static AppTheme fromThemeId(String? themeId) {
@@ -92,6 +126,12 @@ class Themes {
         return oceanTwilight;
       case 'emberForge':
         return emberForge;
+      case 'cyberNeon':
+        return cyberNeon;
+      case 'vintagePaper':
+        return vintagePaper;
+      case 'deepForest':
+        return deepForest;
       default:
         return mysticParchment; // Default theme
     }
@@ -104,5 +144,8 @@ class Themes {
     'forestGuild',
     'oceanTwilight',
     'emberForge',
+    'cyberNeon',
+    'vintagePaper',
+    'deepForest',
   ];
 }
