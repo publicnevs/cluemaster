@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
 import '../../../data/models/clue.dart';
 import '../../../data/models/item.dart';
@@ -48,6 +49,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
   Timer? _debounce;
   VideoPlayerController? _videoController;
   List<String> _backgroundAudioAssets = [];
+  final _audioPlayer = AudioPlayer();
 
   @override
   void initState() {
@@ -208,6 +210,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     _scannerIntroController.dispose();
     _debounce?.cancel();
     _videoController?.dispose();
+    _audioPlayer.dispose();
     super.dispose();
   }
 
@@ -598,21 +601,47 @@ class _ClueContentSectionState extends State<ClueContentSection> {
       children: [
         Text('Hintergrund-Audio', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
-        DropdownButtonFormField<String> (
-          value: clue.audioContentPath,
-          items: [
-            const DropdownMenuItem(value: null, child: Text('Kein Audio')),
-            ..._backgroundAudioAssets.map((path) => DropdownMenuItem(value: path, child: Text(path.split('/').last))),
-            const DropdownMenuItem(value: 'import', child: Text('Eigene Datei importieren...')),
-          ],
-          onChanged: (value) async {
-            if (value == 'import') {
-              // TODO: Implement file import logic
-            } else {
+        ..._backgroundAudioAssets.map((path) {
+          return ListTile(
+            title: Text(path.split('/').last),
+            leading: Radio<String?>(
+              value: path,
+              groupValue: clue.audioContentPath,
+              onChanged: (String? value) {
+                widget.model.updateContent(audioContentPath: value);
+                setState(() {});
+              },
+            ),
+            trailing: IconButton(
+              icon: Icon(_audioPlayer.playing && _audioPlayer.audioSource?.toString().contains(path) == true
+                  ? Icons.stop
+                  : Icons.play_arrow),
+              onPressed: () async {
+                if (_audioPlayer.playing && _audioPlayer.audioSource?.toString().contains(path) == true) {
+                  await _audioPlayer.stop();
+                } else {
+                  try {
+                    await _audioPlayer.setAsset(path);
+                    _audioPlayer.play();
+                  } catch (e) {
+                    debugPrint("Error playing audio: $e");
+                  }
+                }
+                setState(() {});
+              },
+            ),
+          );
+        }),
+        ListTile(
+          title: const Text('Kein Audio'),
+          leading: Radio<String?>(
+            value: null,
+            groupValue: clue.audioContentPath,
+            onChanged: (String? value) {
               widget.model.updateContent(audioContentPath: value);
-            }
-          },
-          decoration: const InputDecoration(labelText: 'Audioquelle'),
+              setState(() {});
+            },
+          ),
         ),
         if (clue.audioContentPath != null) ...[
           const SizedBox(height: 16),
@@ -620,6 +649,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             value: clue.audioVolume,
             onChanged: (value) {
               widget.model.updateContent(audioVolume: value);
+              setState(() {});
             },
             label: '${(clue.audioVolume * 100).toInt()}%',
             divisions: 10,
@@ -629,6 +659,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             value: clue.audioLoop,
             onChanged: (value) {
               widget.model.updateContent(audioLoop: value ?? false);
+               setState(() {});
             },
             controlAffinity: ListTileControlAffinity.leading,
             contentPadding: EdgeInsets.zero,
@@ -638,6 +669,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             value: clue.disableAppSounds,
             onChanged: (value) {
               widget.model.updateContent(disableAppSounds: value ?? false);
+               setState(() {});
             },
             controlAffinity: ListTileControlAffinity.leading,
             contentPadding: EdgeInsets.zero,
