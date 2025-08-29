@@ -9,6 +9,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:vibration/vibration.dart';
+import 'package:saver_gallery/saver_gallery.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'package:clue_master/features/clue/gps_navigation_screen.dart';
 import 'package:clue_master/features/clue/path_direction_screen.dart';
@@ -523,10 +525,13 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       } else {
         return Row(
           children: [
+            Expanded(child: OutlinedButton(onPressed: _takePhoto, child: const Text('Neu'))),
+            const SizedBox(width: 8),
             Expanded(
-              child: OutlinedButton(
-                onPressed: _takePhoto,
-                child: const Text('Neu'),
+              child: OutlinedButton.icon(
+                onPressed: _saveToGallery,
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text('In Galerie'),
               ),
             ),
             const SizedBox(width: 8),
@@ -614,10 +619,59 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
   Future<void> _sharePhoto() async {
     if (_takenImage == null) return;
-    final shareOptions = widget.clue.shareOptions;
-    if (shareOptions != null) {
-      await Share.shareXFiles([_takenImage!], text: shareOptions.shareText);
+    try {
+      final text = widget.clue.shareOptions?.shareText;
+      await Share.shareXFiles(
+        [_takenImage!],
+        text: (text != null && text.trim().isNotEmpty) ? text : null,
+      );
       _solveRiddle();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Konnte Foto nicht teilen: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _saveToGallery() async {
+    if (_takenImage == null) return;
+    try {
+      // Android 13+: photos; ältere Androids: storage (Fallback).
+      if (Platform.isAndroid) {
+        final photos = await Permission.photos.request();
+        if (!photos.isGranted) {
+          final storage = await Permission.storage.request();
+          if (!storage.isGranted) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Keine Berechtigung zum Speichern.')),
+              );
+            }
+            return;
+          }
+        }
+      }
+
+      final res = await SaverGallery.saveFile(
+        file: _takenImage!.path,
+        name: 'clue_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        androidRelativePath: 'Pictures/MissionControl',
+        androidExistNotSave: false,
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(res.isSuccess ? 'In Galerie gespeichert.' : 'Konnte nicht speichern.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Fehler beim Speichern: $e')),
+        );
+      }
     }
   }
 
