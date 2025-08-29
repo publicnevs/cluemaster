@@ -22,56 +22,88 @@ class ImportExportService {
     try {
       final archive = Archive();
       final mediaFilesToPack = <File>{};
+      final huntJson = hunt.toJson(); // Start with a JSON representation of the hunt
 
-      final exportHunt = Hunt.fromJson(hunt.toJson());
-      final Map<String, Clue> updatedClues = {};
-
-      for (var entry in exportHunt.clues.entries) {
-        final clue = entry.value;
-        String newContent = clue.content;
-
-        if (clue.content.startsWith('file://')) {
+      // Helper function to process a potential file path
+      Future<String?> processPath(String? originalPath) async {
+        if (originalPath != null && originalPath.startsWith('file://')) {
           try {
-            final fileUri = Uri.parse(clue.content);
-            // Uri.toFilePath() handles platform-specific path conversion correctly.
+            final fileUri = Uri.parse(originalPath);
             final filePath = fileUri.toFilePath(windows: Platform.isWindows);
             final file = File(filePath);
 
             if (await file.exists()) {
               mediaFilesToPack.add(file);
-              // Use path.basename to be safe
-              newContent = 'media/${path.basename(file.path)}';
+              return 'media/${path.basename(file.path)}';
             } else {
-              debugPrint("⚠️ Datei nicht gefunden, wird ignoriert: ${file.path}");
+              debugPrint("⚠️ Datei nicht gefunden, wird ignoriert: $filePath");
+              return null; // Return null if file doesn't exist
             }
           } catch (e) {
-            debugPrint("❌ Fehler beim Verarbeiten des Dateipfads '${clue.content}': $e");
+            debugPrint("❌ Fehler beim Verarbeiten des Dateipfads '$originalPath': $e");
+            return originalPath; // Return original path on error
           }
         }
-        
-              clueJson['solved'] = false;
-      clueJson['hasBeenViewed'] = false;
-
+        return originalPath; // Return original if it's not a file path
       }
-      exportHunt.clues = updatedClues;
 
+      // 1. Process Hunt's briefingImageUrl
+      huntJson['briefingImageUrl'] = await processPath(hunt.briefingImageUrl);
+
+      // 2. Process all Clues
+      for (var entry in hunt.clues.entries) {
+        final clue = entry.value;
+        final clueJson = huntJson['clues'][entry.key];
+
+        clueJson['content'] = await processPath(clue.content);
+        clueJson['backgroundImagePath'] = await processPath(clue.backgroundImagePath);
+        
+        // Process ItemInteractions within the clue
+        if (clue.itemInteractions.isNotEmpty) {
+          for (int i = 0; i < clue.itemInteractions.length; i++) {
+            final interaction = clue.itemInteractions[i];
+            if (interaction.successContentType == 'image') {
+              clueJson['itemInteractions'][i]['successContent'] = await processPath(interaction.successContent);
+            }
+          }
+        }
+      }
+      
+      // 3. Process GeofenceTriggers
+      if (hunt.geofenceTriggers.isNotEmpty) {
+        for (int i = 0; i < hunt.geofenceTriggers.length; i++) {
+          final trigger = hunt.geofenceTriggers[i];
+          huntJson['geofenceTriggers'][i]['mediaContentPath'] = await processPath(trigger.mediaContentPath);
+        }
+      }
+
+      // Reset progress for the exported hunt
+      huntJson['clues'].forEach((code, clueJson) {
+        clueJson['solved'] = false;
+        clueJson['hasBeenViewed'] = false;
+      });
+
+
+      // Add all unique media files to the archive
       for (var file in mediaFilesToPack) {
         final bytes = await file.readAsBytes();
         archive.addFile(
-            ArchiveFile('media/${file.path.split('/').last}', bytes.length, bytes));
+            ArchiveFile('media/${path.basename(file.path)}', bytes.length, bytes));
       }
 
-      final huntJsonString = jsonEncode(exportHunt.toJson());
+      // Add the modified hunt.json to the archive
+      final huntJsonString = jsonEncode(huntJson);
       archive.addFile(
           ArchiveFile('hunt.json', huntJsonString.length, utf8.encode(huntJsonString)));
 
+      // Create the zip file
       final zipEncoder = ZipEncoder();
       final zipData = zipEncoder.encode(archive);
       if (zipData == null) {
         throw Exception("Fehler beim Erstellen der ZIP-Datei.");
       }
 
-      final sanitizedHuntName = hunt.name.replaceAll(RegExp(r'[\/*?:"<>|]'), '_');
+      final sanitizedHuntName = hunt.name.replaceAll(RegExp(r'[\/*?:"<<>>|]'), '_');
       
       // Platform-specific export logic
       if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
@@ -136,9 +168,18 @@ class ImportExportService {
       
       final huntJsonString = utf8.decode(huntJsonFile.content as List<int>);
       final importedHuntData = jsonDecode(huntJsonString);
-      Hunt huntToSave = Hunt.fromJson(importedHuntData);
-
+      
       final appDir = await getApplicationDocumentsDirectory();
+
+      // Helper to convert relative media paths back to absolute file paths
+      String? convertToLocalPath(String? mediaPath) {
+        if (mediaPath != null && mediaPath.startsWith('media/')) {
+          return 'file://${appDir.path}/$mediaPath';
+        }
+        return mediaPath;
+      }
+
+      // Extract media files and update paths in the JSON
       for (var file in archive.files) {
         if (file.name.startsWith('media/')) {
           final mediaFile = File('${appDir.path}/${file.name}');
@@ -146,19 +187,29 @@ class ImportExportService {
           await mediaFile.writeAsBytes(file.content as List<int>);
         }
       }
+      
+      importedHuntData['briefingImageUrl'] = convertToLocalPath(importedHuntData['briefingImageUrl']);
 
-      final Map<String, Clue> updatedClues = {};
-      for (var entry in huntToSave.clues.entries) {
-        final clue = entry.value;
-        String newContent = clue.content;
-        if (clue.content.startsWith('media/')) {
-          newContent = 'file://${appDir.path}/${clue.content}';
+      (importedHuntData['clues'] as Map<String, dynamic>).forEach((code, clueJson) {
+        clueJson['content'] = convertToLocalPath(clueJson['content']);
+        clueJson['backgroundImagePath'] = convertToLocalPath(clueJson['backgroundImagePath']);
+        
+        if (clueJson['itemInteractions'] != null) {
+          for (var interactionJson in (clueJson['itemInteractions'] as List)) {
+            if (interactionJson['successContentType'] == 'image') {
+              interactionJson['successContent'] = convertToLocalPath(interactionJson['successContent']);
+            }
+          }
         }
-        final clueJson = clue.toJson();
-        clueJson['content'] = newContent;
-        updatedClues[entry.key] = Clue.fromJson(entry.key, clueJson);
+      });
+
+      if (importedHuntData['geofenceTriggers'] != null) {
+        for (var triggerJson in (importedHuntData['geofenceTriggers'] as List)) {
+          triggerJson['mediaContentPath'] = convertToLocalPath(triggerJson['mediaContentPath']);
+        }
       }
-      huntToSave.clues = updatedClues;
+
+      Hunt huntToSave = Hunt.fromJson(importedHuntData);
 
       final allHunts = await _huntRepository.loadHunts();
       
