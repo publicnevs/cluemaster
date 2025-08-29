@@ -375,6 +375,10 @@ class Clue {
   // NEU: Magischer Scanner Feld
   final MagicalScanner? magicalScanner;
   final String? notebookEntry;
+  final String? audioContentPath;
+  final bool audioLoop;
+  final double audioVolume;
+  final bool disableAppSounds;
 
 
   Clue({
@@ -394,7 +398,7 @@ class Clue {
     this.answer,
     this.patternAnswer,
     this.options,
-    this.help = const Help(), // ERSETZT hint1, hint2
+    this.help = const Help(),
     this.latitude,
     this.longitude,
     this.radius,
@@ -414,7 +418,6 @@ class Clue {
     this.autostartMedia = false,
     this.decisionAutoTriggers,
     this.allowRiddleSkip = false,
-    // NEU: Initialisierer
     this.rewards = const [],
     this.itemsToRemove = const [],
     this.stimulus,
@@ -424,6 +427,10 @@ class Clue {
     this.shareOptions,
     this.magicalScanner,
     this.notebookEntry,
+    this.audioContentPath,
+    this.audioLoop = false,
+    this.audioVolume = 1.0,
+    this.disableAppSounds = false,
   });
 
   bool get isRiddle => question != null && question!.isNotEmpty;
@@ -523,6 +530,10 @@ class Clue {
       shareOptions: json['shareOptions'] != null ? ShareOptions.fromJson(json['shareOptions']) : null,
       magicalScanner: json['magicalScanner'] != null ? MagicalScanner.fromJson(json['magicalScanner']) : null,
       notebookEntry: json['notebookEntry'],
+      audioContentPath: json['audioContentPath'],
+      audioLoop: json['audioLoop'] ?? false,
+      audioVolume: (json['audioVolume'] as num?)?.toDouble() ?? 1.0,
+      disableAppSounds: json['disableAppSounds'] ?? false,
     );
   }
 
@@ -545,7 +556,7 @@ class Clue {
       if (options != null) 'options': options,
       if (decisionNextClueCodes != null) 'decisionNextClueCodes': decisionNextClueCodes,
       if (decisionAutoTriggers != null) 'decisionAutoTriggers': decisionAutoTriggers,
-      if (help.hasHints) 'help': help.toJson(), // ERSETZT hint1, hint2
+      if (help.hasHints) 'help': help.toJson(),
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
       if (radius != null) 'radius': radius,
@@ -562,7 +573,6 @@ class Clue {
       'pathSteps': pathSteps.map((s) => s.toJson()).toList(),
       'autostartMedia': autostartMedia,
       'allowRiddleSkip': allowRiddleSkip,
-      // NEU: Serialisierung
       'rewards': rewards.map((r) => r.toJson()).toList(),
       'itemsToRemove': itemsToRemove,
       if (stimulus != null) 'stimulus': stimulus!.toJson(),
@@ -572,6 +582,10 @@ class Clue {
       if (shareOptions != null) 'shareOptions': shareOptions!.toJson(),
       if (magicalScanner != null) 'magicalScanner': magicalScanner!.toJson(),
       if (notebookEntry != null) 'notebookEntry': notebookEntry,
+      if (audioContentPath != null) 'audioContentPath': audioContentPath,
+      'audioLoop': audioLoop,
+      'audioVolume': audioVolume,
+      'disableAppSounds': disableAppSounds,
     };
   }
 }

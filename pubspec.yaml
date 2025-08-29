@@ -72,6 +72,7 @@ flutter:
     - assets/codes.json
     - assets/images/
     - assets/audio/
+    - assets/audiobg/
     - assets/fonts/
     - .env
 

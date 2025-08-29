@@ -3,12 +3,14 @@
 import 'package:clue_master/features/admin/state/clue_editor_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import '../../../data/models/clue.dart';
 import '../../../data/models/item.dart';
 import 'dart:async';
 import 'dart:io';
+import 'dart:convert';
 
 class ClueContentSection extends StatefulWidget {
   final ClueEditorModel model;
@@ -45,10 +47,12 @@ class _ClueContentSectionState extends State<ClueContentSection> {
   late final TextEditingController _scannerIntroController;
   Timer? _debounce;
   VideoPlayerController? _videoController;
+  List<String> _backgroundAudioAssets = [];
 
   @override
   void initState() {
     super.initState();
+    _loadBackgroundAudioAssets();
     final clue = widget.model.clue;
     _contentController = TextEditingController(text: clue.content);
     _descriptionController = TextEditingController(text: clue.description ?? '');
@@ -97,6 +101,24 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     }
     if ((clue.magicalScanner?.introText ?? '') != _scannerIntroController.text) {
       _updateControllerText(_scannerIntroController, clue.magicalScanner?.introText ?? '');
+    }
+  }
+
+  Future<void> _loadBackgroundAudioAssets() async {
+    try {
+      // We can't use DefaultAssetBundle.of(context) in initState, so we use the rootBundle.
+      final manifestContent = await rootBundle.loadString('AssetManifest.json');
+      final Map<String, dynamic> manifestMap = json.decode(manifestContent);
+      final audioPaths = manifestMap.keys
+          .where((String key) => key.startsWith('assets/audiobg/') && key.endsWith('.mp3'))
+          .toList();
+      if (mounted) {
+        setState(() {
+          _backgroundAudioAssets = audioPaths;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading audio assets: $e');
     }
   }
 
@@ -214,6 +236,8 @@ class _ClueContentSectionState extends State<ClueContentSection> {
         const SizedBox(height: 8),
         _buildMediaContentField(context),
         _buildHintFields(context),
+        const Divider(height: 40, thickness: 1),
+        _buildAudioSettings(context),
       ],
     );
   }
@@ -564,6 +588,62 @@ class _ClueContentSectionState extends State<ClueContentSection> {
         onChanged: (value) => widget.model.updateContent(textEffect: value ?? TextEffect.none),
         decoration: const InputDecoration(labelText: 'Optionaler Text-Effekt'),
       ),
+    );
+  }
+
+  Widget _buildAudioSettings(BuildContext context) {
+    final clue = widget.model.clue;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Hintergrund-Audio', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 16),
+        DropdownButtonFormField<String> (
+          value: clue.audioContentPath,
+          items: [
+            const DropdownMenuItem(value: null, child: Text('Kein Audio')),
+            ..._backgroundAudioAssets.map((path) => DropdownMenuItem(value: path, child: Text(path.split('/').last))),
+            const DropdownMenuItem(value: 'import', child: Text('Eigene Datei importieren...')),
+          ],
+          onChanged: (value) async {
+            if (value == 'import') {
+              // TODO: Implement file import logic
+            } else {
+              widget.model.updateContent(audioContentPath: value);
+            }
+          },
+          decoration: const InputDecoration(labelText: 'Audioquelle'),
+        ),
+        if (clue.audioContentPath != null) ...[
+          const SizedBox(height: 16),
+          Slider(
+            value: clue.audioVolume,
+            onChanged: (value) {
+              widget.model.updateContent(audioVolume: value);
+            },
+            label: '${(clue.audioVolume * 100).toInt()}%',
+            divisions: 10,
+          ),
+          CheckboxListTile(
+            title: const Text('Endlosschleife'),
+            value: clue.audioLoop,
+            onChanged: (value) {
+              widget.model.updateContent(audioLoop: value ?? false);
+            },
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+          ),
+          CheckboxListTile(
+            title: const Text('App-Sounds für diese Station deaktivieren'),
+            value: clue.disableAppSounds,
+            onChanged: (value) {
+              widget.model.updateContent(disableAppSounds: value ?? false);
+            },
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+          ),
+        ],
+      ],
     );
   }
 }

@@ -41,7 +41,7 @@ class ClueEditorModel extends ChangeNotifier {
     notifyListeners();
   }
   
-  void updateContent({String? type, String? content, String? description, ImageEffect? imageEffect, TextEffect? textEffect, bool? autostartMedia, MediaOptions? mediaOptions, String? taskDescription, ShareOptions? shareOptions, MagicalScanner? magicalScanner}) {
+  void updateContent({String? type, String? content, String? description, ImageEffect? imageEffect, TextEffect? textEffect, bool? autostartMedia, MediaOptions? mediaOptions, String? taskDescription, ShareOptions? shareOptions, MagicalScanner? magicalScanner, String? audioContentPath, bool? audioLoop, double? audioVolume, bool? disableAppSounds}) {
     final json = _clue.toJson();
     if (type != null) json['type'] = type;
     if (content != null) json['content'] = content;
@@ -53,6 +53,10 @@ class ClueEditorModel extends ChangeNotifier {
     if (taskDescription != null) json['taskDescription'] = taskDescription;
     if (shareOptions != null) json['shareOptions'] = shareOptions.toJson();
     if (magicalScanner != null) json['magicalScanner'] = magicalScanner.toJson();
+    if (audioContentPath != null) json['audioContentPath'] = audioContentPath;
+    if (audioLoop != null) json['audioLoop'] = audioLoop;
+    if (audioVolume != null) json['audioVolume'] = audioVolume;
+    if (disableAppSounds != null) json['disableAppSounds'] = disableAppSounds;
     _clue = Clue.fromJson(_clue.code, json);
     notifyListeners();
   }

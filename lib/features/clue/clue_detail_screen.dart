@@ -1,5 +1,6 @@
 import 'package:clue_master/features/clue/magical_scanner_screen.dart';
 import 'package:clue_master/features/clue/widgets/hint_section_widget.dart';
+import 'package:just_audio/just_audio.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -49,6 +50,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   final _huntRepository = HuntRepository();
   final _scrollController = ScrollController();
   final _soundService = SoundService();
+  final _backgroundAudioPlayer = AudioPlayer();
 
   Map<String, Item> _allAvailableItems = {};
   bool _isSolved = false;
@@ -78,8 +80,10 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _soundService.soundsDisabled = widget.clue.disableAppSounds;
     _loadAllItems();
     _checkAccess();
+    _playBackgroundAudio();
 
     if (_hasAccess && !widget.clue.hasBeenViewed) {
       _handleStationEntryEvents();
@@ -110,10 +114,27 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _answerController.dispose();
     _scrollController.dispose();
     _soundService.dispose();
+    _backgroundAudioPlayer.dispose();
     _stopwatchTimer?.cancel();
     _hint2Timer?.cancel();
     _positionStream?.cancel();
     super.dispose();
+  }
+
+  Future<void> _playBackgroundAudio() async {
+    if (widget.clue.audioContentPath != null) {
+      try {
+        // TODO: Handle custom files from app documents directory
+        await _backgroundAudioPlayer.setAsset(widget.clue.audioContentPath!);
+        await _backgroundAudioPlayer.setVolume(widget.clue.audioVolume);
+        if (widget.clue.audioLoop) {
+          await _backgroundAudioPlayer.setLoopMode(LoopMode.one);
+        }
+        _backgroundAudioPlayer.play();
+      } catch (e) {
+        debugPrint('Error playing background audio: $e');
+      }
+    }
   }
 
   Future<void> _startGpsMonitoring() async {
