@@ -33,11 +33,13 @@ class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
   }
 
   void _initializeScanner() {
-    final scannerOptions = widget.clue.magicalScanner!;
-    _videoController = VideoPlayerController.asset(scannerOptions.videoAsset)
+    // Das Video-Asset wird hier direkt im Code festgelegt und ist nicht mehr von der Clue-Konfiguration abhängig.
+    const fixedVideoAsset = 'assets/images/magical_scanner.mp4';
+    
+    _videoController = VideoPlayerController.asset(fixedVideoAsset)
       ..initialize().then((_) {
         _videoController.setLooping(true);
-        _videoController.setVolume(scannerOptions.videoVolume);
+        _videoController.setVolume(widget.clue.magicalScanner!.videoVolume);
         setState(() {
           _scanState = ScanState.paused;
         });

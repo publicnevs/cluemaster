@@ -248,12 +248,11 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             onPressed: widget.onGenerateAiDescription,
           ),
         ] else if (clue.type == 'magical_scanner') ...[
-          TextFormField(
-            initialValue: clue.magicalScanner?.videoAsset ?? 'assets/images/magical_scanner.mp4',
-            decoration: const InputDecoration(labelText: 'Video-Asset'),
-            onChanged: (value) {
-              widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: value));
-            },
+          // Anstatt eines veränderbaren Textfeldes, zeige einen statischen Hinweis an
+          Text(
+            'Das Video-Asset ist fest hinterlegt als\nassets/images/magical_scanner.mp4',
+            style: TextStyle(fontStyle: FontStyle.italic, color: Colors.white70),
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -261,7 +260,8 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             decoration: const InputDecoration(labelText: 'Scan-Zeit (Sekunden)'),
             keyboardType: TextInputType.number,
             onChanged: (value) {
-              widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: widget.model.clue.magicalScanner!.videoAsset, scanTimeS: int.tryParse(value) ?? 10));
+              final currentScanner = clue.magicalScanner ?? const MagicalScanner();
+              widget.model.updateContent(magicalScanner: currentScanner.copyWith(scanTimeS: int.tryParse(value)));
             },
           ),
           const SizedBox(height: 16),
@@ -273,7 +273,8 @@ class _ClueContentSectionState extends State<ClueContentSection> {
               DropdownMenuItem(value: 'high', child: Text('Hoch')),
             ],
             onChanged: (value) {
-              widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: widget.model.clue.magicalScanner!.videoAsset, movementSensitivity: value ?? 'medium'));
+              final currentScanner = clue.magicalScanner ?? const MagicalScanner();
+              widget.model.updateContent(magicalScanner: currentScanner.copyWith(movementSensitivity: value));
             },
             decoration: const InputDecoration(labelText: 'Bewegungsempfindlichkeit'),
           ),
@@ -285,16 +286,9 @@ class _ClueContentSectionState extends State<ClueContentSection> {
               ...widget.allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))),
             ],
             onChanged: (value) {
-               final currentScanner = clue.magicalScanner ?? MagicalScanner(videoAsset: 'assets/images/magical_scanner.mp4');
+               final currentScanner = clue.magicalScanner ?? const MagicalScanner();
                widget.model.updateContent(
-                magicalScanner: MagicalScanner(
-                  videoAsset: currentScanner.videoAsset,
-                  scanTimeS: currentScanner.scanTimeS,
-                  movementSensitivity: currentScanner.movementSensitivity,
-                  tapToPause: currentScanner.tapToPause,
-                  videoVolume: currentScanner.videoVolume,
-                  inventoryItem: value,
-                ),
+                magicalScanner: currentScanner.copyWith(inventoryItem: value)
               );
             },
             decoration: const InputDecoration(labelText: 'Belohnungs-Item (optional)'),
@@ -304,7 +298,8 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             title: const Text('Tippen zum Pausieren erlauben'),
             value: clue.magicalScanner?.tapToPause ?? true,
             onChanged: (value) {
-              widget.model.updateContent(magicalScanner: MagicalScanner(videoAsset: widget.model.clue.magicalScanner!.videoAsset, tapToPause: value ?? true));
+              final currentScanner = clue.magicalScanner ?? const MagicalScanner();
+              widget.model.updateContent(magicalScanner: currentScanner.copyWith(tapToPause: value));
             },
             controlAffinity: ListTileControlAffinity.leading,
             contentPadding: EdgeInsets.zero,

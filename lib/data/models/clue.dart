@@ -252,15 +252,13 @@ class ShareOptions {
 class MagicalScanner {
   final int scanTimeS;
   final String movementSensitivity;
-  final String videoAsset;
   final double videoVolume;
   final bool tapToPause;
   final String? inventoryItem;
 
-  MagicalScanner({
+  const MagicalScanner({
     this.scanTimeS = 10,
     this.movementSensitivity = 'medium',
-    required this.videoAsset,
     this.videoVolume = 1.0,
     this.tapToPause = true,
     this.inventoryItem,
@@ -270,7 +268,6 @@ class MagicalScanner {
     return MagicalScanner(
       scanTimeS: json['scan_time_s'] ?? 10,
       movementSensitivity: json['movement_sensitivity'] ?? 'medium',
-      videoAsset: json['video_asset'],
       videoVolume: json['video_volume'] ?? 1.0,
       tapToPause: json['tap_to_pause'] ?? true,
       inventoryItem: json['inventory_item'],
@@ -281,11 +278,26 @@ class MagicalScanner {
     return {
       'scan_time_s': scanTimeS,
       'movement_sensitivity': movementSensitivity,
-      'video_asset': videoAsset,
       'video_volume': videoVolume,
       'tap_to_pause': tapToPause,
       if (inventoryItem != null) 'inventory_item': inventoryItem,
     };
+  }
+
+  MagicalScanner copyWith({
+    int? scanTimeS,
+    String? movementSensitivity,
+    double? videoVolume,
+    bool? tapToPause,
+    String? inventoryItem,
+  }) {
+    return MagicalScanner(
+      scanTimeS: scanTimeS ?? this.scanTimeS,
+      movementSensitivity: movementSensitivity ?? this.movementSensitivity,
+      videoVolume: videoVolume ?? this.videoVolume,
+      tapToPause: tapToPause ?? this.tapToPause,
+      inventoryItem: inventoryItem ?? this.inventoryItem,
+    );
   }
 }
 
