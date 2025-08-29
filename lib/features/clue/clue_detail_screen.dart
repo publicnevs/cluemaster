@@ -531,7 +531,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
               child: OutlinedButton.icon(
                 onPressed: _saveToGallery,
                 icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('In Galerie'),
+                label: const Text('Save'),
               ),
             ),
             const SizedBox(width: 8),
@@ -665,6 +665,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(res.isSuccess ? 'In Galerie gespeichert.' : 'Konnte nicht speichern.')),
         );
+        if (res.isSuccess) {
+          _solveRiddle();
+        }
       }
     } catch (e) {
       if (mounted) {

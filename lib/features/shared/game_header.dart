@@ -176,7 +176,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
 
   Widget _buildNotebookButton(BuildContext context, SoundService soundService) {
     return IconButton(
-      icon: const Icon(Icons.edit_note_outlined),
+      icon: const Icon(Icons.edit_note_outlined, color: Colors.amber),
       tooltip: 'Notizbuch',
       padding: EdgeInsets.zero, // Reduced padding
       constraints: BoxConstraints.tightFor(width: 40, height: 40), // Fixed size
