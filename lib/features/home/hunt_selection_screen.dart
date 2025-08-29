@@ -17,6 +17,7 @@ import '../admin/admin_login_screen.dart';
 import 'briefing_screen.dart';
 import '../clue/statistics_screen.dart';
 import '../shared/about_screen.dart';
+import 'package:clue_master/features/shared/widgets/app_button.dart';
 import '../dashboard/dashboard_screen.dart';
 
 class HuntSelectionScreen extends StatefulWidget {
@@ -89,16 +90,29 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
           content: const Text(
               'Du hast bei dieser Mission bereits Fortschritt erzielt. Möchtest du weiterspielen oder von vorne beginnen?'),
           actions: [
-            TextButton.icon(
-              icon: const Icon(Icons.restart_alt),
+            AppButton(
               onPressed: () => Navigator.pop(context, 'reset'),
-              label: const Text('Neu starten'),
-              style: TextButton.styleFrom(foregroundColor: Colors.white70),
+              variant: AppButtonVariant.tertiary,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.restart_alt),
+                  const SizedBox(width: 8),
+                  const Text('Neu starten'),
+                ],
+              ),
             ),
-            TextButton.icon(
-              icon: const Icon(Icons.flight_takeoff),
+            const SizedBox(width: 8), // Add spacing
+            AppButton(
               onPressed: () => Navigator.pop(context, 'continue'),
-              label: const Text('Fortsetzen'),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.flight_takeoff),
+                  const SizedBox(width: 8),
+                  const Text('Fortsetzen'),
+                ],
+              ),
             ),
           ],
         ),
@@ -247,8 +261,14 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                             ),
                           ),
                         ),
-                        title: Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text('${hunt.clues.length} Stationen'),
+                        title: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                            Text('${hunt.clues.length} Stationen', style: Theme.of(context).textTheme.bodySmall), // Use a smaller text style
+                          ],
+                        ),
+                        subtitle: null, // Remove the default subtitle
                         trailing: const Icon(
                           Icons.chevron_right,
                           color: Colors.white54,
@@ -258,10 +278,16 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                     );
                   },
                 ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: AppButton(
         onPressed: _importHunt,
-        label: const Text('Mission importieren'),
-        icon: const Icon(Icons.file_download),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.file_download),
+            const SizedBox(width: 8),
+            const Text('Mission importieren'),
+          ],
+        ),
       ),
     );
   }

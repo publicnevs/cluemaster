@@ -8,11 +8,13 @@ import '../../data/repositories/hunt_repository.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
 import 'admin_mission_control_screen.dart';
+import 'admin_hunt_settings_screen.dart'; // NEW
 
 import 'package:clue_master/features/dashboard/dashboard_screen.dart';
 
 import '../../core/services/ai_prompt_library.dart'; // Added this line
 import 'admin_ai_generator_screen.dart';
+import 'package:clue_master/features/shared/widgets/app_button.dart';
 import 'state/hunt_provider.dart';
 
 class AdminHuntListScreen extends StatefulWidget {
@@ -147,13 +149,14 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                 ),
               ),
               actions: [
-                TextButton(
+                AppButton(
                   onPressed: () {
                     Navigator.pop(context);
                   },
                   child: const Text('Abbrechen'),
+                  variant: AppButtonVariant.tertiary,
                 ),
-                TextButton(
+                AppButton(
                   onPressed: () {
                     final numberOfStations = int.tryParse(numberOfStationsController.text);
                     if (nameController.text.isNotEmpty &&
@@ -238,12 +241,16 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
               content: Text(
                   'Möchtest du die Mission "${huntToDelete.name}" wirklich endgültig löschen?'),
               actions: [
-                TextButton(
+                AppButton(
                     onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Abbrechen')),
-                TextButton(
+                    child: const Text('Abbrechen'),
+                    variant: AppButtonVariant.tertiary,
+                ),
+                AppButton(
                     onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Löschen')),
+                    child: const Text('Löschen'),
+                    variant: AppButtonVariant.danger,
+                ),
               ],
             ));
 
@@ -330,15 +337,13 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.exit_to_app),
-            tooltip: 'Admin-Bereich verlassen',
             onPressed: () {
               Navigator.of(context).popUntil((route) => route.isFirst);
             },
+            tooltip: 'Admin-Bereich verlassen',
+            icon: const Icon(Icons.exit_to_app),
           ),
           IconButton(
-            icon: const Icon(Icons.dashboard),
-            tooltip: 'Dashboard',
             onPressed: () {
               _safeNavigate(() async {
                 await Navigator.push(
@@ -347,10 +352,10 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                 );
               });
             },
+            tooltip: 'Dashboard',
+            icon: const Icon(Icons.dashboard),
           ),
           IconButton(
-            icon: const Icon(Icons.lock_outline),
-            tooltip: 'Passwort ändern',
             onPressed: () {
               _safeNavigate(() async {
                 await Navigator.push(
@@ -360,6 +365,8 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                 );
               });
             },
+            tooltip: 'Passwort ändern',
+            icon: const Icon(Icons.lock_outline),
           ),
         ],
       ),
@@ -377,55 +384,64 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                       final hunt = _hunts[index];
                       return Card(
                         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        child: InkWell(
-                          onTap: () => _navigateToDashboard(hunt),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  hunt.name,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 18),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    Text(
-                                      '${hunt.clues.length} Stationen',
-                                      style: TextStyle(
-                                          color: Colors.grey[400],
-                                          fontSize: 14),
-                                    ),
-                                    const Spacer(),
-                                    IconButton(
-                                      icon: const Icon(Icons.alt_route_outlined),
-                                      tooltip: 'Kapitelübersicht',
-                                      onPressed: () => _navigateToMissionControl(hunt),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.edit),
-                                      tooltip: 'Mission bearbeiten',
-                                      onPressed: () => _navigateToDashboard(hunt),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.share, color: Colors.blue),
-                                      tooltip: 'Mission teilen/exportieren',
-                                      onPressed: () => _exportHuntWithFeedback(hunt),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete, color: Colors.red),
-                                      tooltip: 'Mission löschen',
-                                      onPressed: () => _deleteHunt(hunt),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                        child: Column(
+                          children: [
+                            ListTile(
+                              title: Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                              subtitle: Text('${hunt.clues.length} Stationen'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => _navigateToDashboard(hunt),
                             ),
-                          ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end, // Align buttons to the right
+                                children: [
+                                  IconButton(
+                                    onPressed: () => _navigateToMissionControl(hunt),
+                                    tooltip: 'Kapitelübersicht',
+                                    icon: const Icon(Icons.alt_route_outlined),
+                                    iconSize: 20, // Smaller icon size
+                                    visualDensity: VisualDensity.compact, // Make it more compact
+                                  ),
+                                  IconButton(
+                                    onPressed: () {
+                                      _safeNavigate(() async {
+                                        await Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => ChangeNotifierProvider.value(
+                                              value: HuntProvider()..loadHunt(hunt),
+                                              child: const AdminHuntSettingsScreen(),
+                                            ),
+                                          ),
+                                        );
+                                        _loadHunts(); // Reload hunts after editing
+                                      });
+                                    },
+                                    tooltip: 'Mission bearbeiten',
+                                    icon: const Icon(Icons.edit),
+                                    iconSize: 20, // Smaller icon size
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  IconButton(
+                                    onPressed: () => _exportHuntWithFeedback(hunt),
+                                    tooltip: 'Mission teilen/exportieren',
+                                    icon: const Icon(Icons.share, color: Colors.blue),
+                                    iconSize: 20, // Smaller icon size
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  IconButton(
+                                    onPressed: () => _deleteHunt(hunt),
+                                    tooltip: 'Mission löschen',
+                                    icon: const Icon(Icons.delete, color: Colors.red),
+                                    iconSize: 20, // Smaller icon size
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       );
                     },
@@ -443,10 +459,16 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
             _safeNavigate(() => _navigateToAiGenerator());
           }
         },
-        child: const FloatingActionButton.extended(
-          onPressed: null,
-          label: Text('Hinzufügen'),
-          icon: Icon(Icons.add),
+        child: AppButton(
+          onPressed: null, // This button is just a placeholder for the PopupMenuButton
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add),
+              SizedBox(width: 8),
+              Text('Hinzufügen'),
+            ],
+          ),
         ),
         itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
           const PopupMenuItem<String>(
