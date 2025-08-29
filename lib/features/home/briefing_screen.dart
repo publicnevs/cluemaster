@@ -19,6 +19,12 @@ class BriefingScreen extends StatefulWidget {
 class _BriefingScreenState extends State<BriefingScreen> {
   final SoundService _soundService = SoundService();
 
+  @override
+  void initState() {
+    super.initState();
+    _soundService.playSound(SoundEffect.appStart);
+  }
+
   void _acceptMission() {
     Vibration.vibrate(duration: 50);
     _soundService.playSound(SoundEffect.buttonClick);
