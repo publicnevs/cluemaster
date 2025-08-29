@@ -1,0 +1,37 @@
+{
+  "test_cases": [
+    {
+      "id": "TC001",
+      "description": "Verify Admin can select and save a theme for a mission.",
+      "steps": [
+        "Navigate to the Admin Hunt Settings screen for an existing mission.",
+        "Locate the 'Theme' dropdown.",
+        "Select a different theme from the dropdown (e.g., 'ruinNoir').",
+        "Save the mission settings.",
+        "Verify that the mission settings are saved successfully (e.g., by re-opening the screen or checking data persistence if accessible)."
+      ],
+      "expected_result": "The selected theme is saved with the mission data without errors."
+    },
+    {
+      "id": "TC002",
+      "description": "Verify the selected theme is applied when the mission is started.",
+      "steps": [
+        "Ensure a mission has a specific theme selected (e.g., 'forestGuild') using the Admin Hunt Settings.",
+        "Start the app as a regular user.",
+        "Select the mission with the assigned theme.",
+        "Observe the app's UI (colors, fonts if applicable) after the mission starts."
+      ],
+      "expected_result": "The app's visual theme (colors, etc.) matches the theme selected for the mission."
+    },
+    {
+      "id": "TC003",
+      "description": "Verify the app start sound plays on the Briefing Screen.",
+      "steps": [
+        "Start the app.",
+        "Navigate to the Briefing Screen for any mission.",
+        "Listen for the 'appStart' sound effect."
+      ],
+      "expected_result": "The 'appStart' sound effect plays when the Briefing Screen loads."
+    }
+  ]
+}

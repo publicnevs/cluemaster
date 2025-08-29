@@ -7,8 +7,10 @@ import 'package:provider/provider.dart';
 
 import '../../core/services/ai_service.dart';
 import '../../core/services/ai_prompt_library.dart'; // Added this line
+import '../../core/theme/app_theme.dart'; // NEW
 import 'state/hunt_provider.dart';
 import 'services/editor_media_service.dart';
+import 'package:clue_master/features/shared/widgets/app_button.dart';
 import 'widgets/ai_image_generator_dialog.dart';
 
 class AdminHuntSettingsScreen extends StatefulWidget {
@@ -24,6 +26,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   String? _selectedArchetype;
   String? _selectedAgeGroup;
   String? _selectedAiLanguage;
+  String? _selectedThemeId;
 
   late GlobalKey<FormState> _formKey;
   late TextEditingController _nameController;
@@ -52,6 +55,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _selectedArchetype = hunt.archetype;
     _selectedAgeGroup = hunt.ageGroup;
     _selectedAiLanguage = hunt.aiLanguage;
+    _selectedThemeId = hunt.themeId;
 
     _formKey = GlobalKey<FormState>();
     _nameController = TextEditingController(text: hunt.name);
@@ -88,6 +92,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         _aiSystemPromptController.text,
         _selectedModifiersController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
         _selectedAiLanguage,
+        _selectedThemeId, // Pass selected theme ID
       );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -181,9 +186,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 // AI Button
                 Builder( // Use Builder to get a new context for ScaffoldMessenger
                   builder: (innerContext) {
-                    return IconButton(
-                      icon: const Icon(Icons.auto_awesome),
-                      tooltip: 'KI-Text generieren',
+                    return AppButton(
                       onPressed: () async {
                         // Show loading indicator
                         ScaffoldMessenger.of(innerContext).showSnackBar(
@@ -232,6 +235,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                               _aiSystemPromptController.text, // Pass existing aiSystemPrompt
                               _selectedModifiersController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(), // Parse and pass new modifiers
                               _selectedAiLanguage, // Pass existing aiLanguage
+                              _selectedThemeId, // Pass selected theme ID
                             );
                           }
                         } catch (e) {
@@ -245,6 +249,9 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                           ScaffoldMessenger.of(innerContext).hideCurrentSnackBar(); // Hide loading indicator
                         }
                       },
+                      variant: AppButtonVariant.tertiary,
+                      tooltip: 'KI-Text generieren',
+                      child: const Icon(Icons.auto_awesome),
                     );
                   },
                 ),
@@ -280,23 +287,38 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               runSpacing: 4,
               alignment: WrapAlignment.center,
               children: [
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 8)), // Reduced padding
+                AppButton(
                   onPressed: () => _handleImageSelection(_pickImageFromCamera),
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('Kamera', style: TextStyle(fontSize: 12)),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.camera_alt_outlined),
+                      SizedBox(width: 8),
+                      Text('Kamera'),
+                    ],
+                  ),
                 ),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 8)), // Reduced padding
+                AppButton(
                   onPressed: () => _handleImageSelection(_pickImageFromGallery),
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: const Text('Galerie', style: TextStyle(fontSize: 12)),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.photo_library_outlined),
+                      SizedBox(width: 8),
+                      Text('Galerie'),
+                    ],
+                  ),
                 ),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 8)), // Reduced padding
+                AppButton(
                   onPressed: () => _handleImageSelection(_generateAiImage),
-                  icon: const Icon(Icons.auto_awesome_outlined),
-                  label: const Text('KI-Bild', style: TextStyle(fontSize: 12)),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.auto_awesome_outlined),
+                      SizedBox(width: 8),
+                      Text('KI-Bild'),
+                    ],
+                  ),
                 ),
                 ValueListenableBuilder<String?>(
                   valueListenable: _briefingImagePathNotifier,
@@ -304,14 +326,19 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                     if (briefingImagePath == null) {
                       return const SizedBox.shrink();
                     }
-                    return TextButton.icon(
+                    return AppButton(
                       onPressed: () {
                         _briefingImagePathNotifier.value = null;
                       },
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('Entfernen'),
-                      style: TextButton.styleFrom(
-                          foregroundColor: Colors.redAccent),
+                      variant: AppButtonVariant.tertiary,
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.delete_outline),
+                          SizedBox(width: 8),
+                          Text('Entfernen'),
+                        ],
+                      ),
                     );
                   },
                 )
@@ -406,6 +433,22 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               },
             ),
             const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              value: _selectedThemeId,
+              decoration: const InputDecoration(labelText: 'Theme'),
+              items: Themes.allThemeIds.map((String value) {
+                return DropdownMenuItem<String>(
+                  value: value,
+                  child: Text(value),
+                );
+              }).toList(),
+              onChanged: (String? newValue) {
+                setState(() {
+                  _selectedThemeId = newValue;
+                });
+              },
+            ),
+            const SizedBox(height: 16),
             SwitchListTile(
               title: const Text('Dashboard in der Übersicht anzeigen'),
               value: hunt.showDashboard,
@@ -414,15 +457,18 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               },
             ),
             const SizedBox(height: 32),
-            ElevatedButton.icon(
+            AppButton(
               onPressed: () async {
                 await _saveHunt(huntProvider); // Call the new class method
               },
-              icon: const Icon(Icons.save),
-              label: const Text('Mission speichern'),
-              style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 50),
-                  textStyle: const TextStyle(fontSize: 16)),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.save),
+                  SizedBox(width: 8),
+                  Text('Mission speichern'),
+                ],
+              ),
             ),
           ],
         ),

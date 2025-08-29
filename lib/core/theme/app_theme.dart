@@ -96,4 +96,13 @@ class Themes {
         return mysticParchment; // Default theme
     }
   }
+
+  // NEW: Getter to provide all theme IDs
+  static List<String> get allThemeIds => [
+    'mysticParchment',
+    'ruinNoir',
+    'forestGuild',
+    'oceanTwilight',
+    'emberForge',
+  ];
 }

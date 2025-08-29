@@ -210,6 +210,7 @@ class HuntProvider with ChangeNotifier {
     String? newAiSystemPrompt, // New parameter
     List<String>? newSelectedModifiers, // New parameter
     String? newAiLanguage, // New parameter
+    String? newThemeId, // NEW parameter
   ) async {
     _hunt = Hunt(
       name: newName,
@@ -230,6 +231,7 @@ class HuntProvider with ChangeNotifier {
       aiSystemPrompt: newAiSystemPrompt ?? _hunt.aiSystemPrompt, // Use new parameter
       selectedModifiers: newSelectedModifiers ?? _hunt.selectedModifiers, // Use new parameter
       aiLanguage: newAiLanguage ?? _hunt.aiLanguage, // Use new parameter
+      themeId: newThemeId ?? _hunt.themeId, // NEW parameter
     );
     await saveChanges();
   }
@@ -247,6 +249,7 @@ class HuntProvider with ChangeNotifier {
       _hunt.aiSystemPrompt, // Pass existing aiSystemPrompt
       _hunt.selectedModifiers, // Pass existing selectedModifiers
       _hunt.aiLanguage, // Pass existing aiLanguage
+      _hunt.themeId, // Pass existing themeId
     );
   }
 

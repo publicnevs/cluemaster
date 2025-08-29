@@ -21,6 +21,7 @@ import 'widgets/clue_content_section.dart';
 import 'widgets/clue_logic_section.dart';
 import 'widgets/clue_riddle_section.dart';
 import 'widgets/map_picker_screen.dart';
+import 'package:clue_master/features/shared/widgets/app_button.dart';
 import 'clue_test_screen.dart';
 
 class AdminEditorScreen extends StatefulWidget {
@@ -297,6 +298,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       huntProvider.hunt.aiSystemPrompt,
       huntProvider.hunt.selectedModifiers,
       huntProvider.hunt.aiLanguage,
+      huntProvider.hunt.themeId, // Pass existing themeId
     );
   }
 
@@ -315,12 +317,18 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           appBar: AppBar(
             title: Text(widget.codeToEdit != null ? 'Stationseditor' : 'Neue Station'),
             actions: [
-              IconButton(
+              AppButton(
                 onPressed: () => _testClue(editorModel.clue),
-                icon: const Icon(Icons.play_arrow),
+                variant: AppButtonVariant.tertiary,
                 tooltip: 'Station testen',
+                child: const Icon(Icons.play_arrow),
               ),
-              IconButton(onPressed: () => _save(editorModel), icon: const Icon(Icons.save)),
+              AppButton(
+                onPressed: () => _save(editorModel),
+                variant: AppButtonVariant.tertiary,
+                tooltip: 'Speichern',
+                child: const Icon(Icons.save),
+              ),
             ],
           ),
           body: Form(
@@ -569,9 +577,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [
-                              IconButton(icon: const Icon(Icons.photo_library), tooltip: 'Galerie', onPressed: () async { final newPath = await _mediaService.pickMedia(ImageSource.gallery, 'image'); if (newPath != null) { setDialogState(() => successContentController.text = newPath); } }),
-                              IconButton(icon: const Icon(Icons.camera_alt), tooltip: 'Kamera', onPressed: () async { final newPath = await _mediaService.pickMedia(ImageSource.camera, 'image'); if (newPath != null) { setDialogState(() => successContentController.text = newPath); } }),
-                              IconButton(icon: const Icon(Icons.auto_awesome), tooltip: 'KI-Bild erstellen', onPressed: () async { final imagePath = await showDialog<String>(context: context, builder: (_) => AiImageGeneratorDialog(aiService: _aiService)); if (imagePath != null) { setDialogState(() => successContentController.text = 'file://$imagePath'); } }),
+                              AppButton(variant: AppButtonVariant.tertiary, tooltip: 'Galerie', child: const Icon(Icons.photo_library), onPressed: () async { final newPath = await _mediaService.pickMedia(ImageSource.gallery, 'image'); if (newPath != null) { setDialogState(() => successContentController.text = newPath); } }),
+                              AppButton(variant: AppButtonVariant.tertiary, tooltip: 'Kamera', child: const Icon(Icons.camera_alt), onPressed: () async { final newPath = await _mediaService.pickMedia(ImageSource.camera, 'image'); if (newPath != null) { setDialogState(() => successContentController.text = newPath); } }),
+                              AppButton(variant: AppButtonVariant.tertiary, tooltip: 'KI-Bild erstellen', child: const Icon(Icons.auto_awesome), onPressed: () async { final imagePath = await showDialog<String>(context: context, builder: (_) => AiImageGeneratorDialog(aiService: _aiService)); if (imagePath != null) { setDialogState(() => successContentController.text = 'file://$imagePath'); } }),
                             ],
                           )
                         ],
@@ -586,8 +594,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                 ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
-                ElevatedButton(
+                AppButton(
+                  variant: AppButtonVariant.tertiary,
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Abbrechen'),
+                ),
+                AppButton(
                   onPressed: () {
                     if (selectedItemId == null || successContentController.text.isEmpty) { return; }
                     final newInteraction = ItemInteraction(
