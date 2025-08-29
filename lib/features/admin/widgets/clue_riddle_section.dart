@@ -274,13 +274,12 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
           },
         ),
         const SizedBox(height: 16),
-        if (clue.riddleType != RiddleType.gps)
-          TextFormField(
-            controller: _questionController,
-            decoration: const InputDecoration(
-                labelText: 'Aufgabenstellung / Frage',
-                hintText: 'Leer lassen für eine normale Station ohne Rätsel'),
-          ),
+        TextFormField(
+          controller: _questionController,
+          decoration: const InputDecoration(
+              labelText: 'Aufgabenstellung / Frage',
+              hintText: 'Leer lassen für eine normale Station ohne Rätsel'),
+        ),
         const SizedBox(height: 16),
         if (clue.riddleType != RiddleType.none)
           Column(

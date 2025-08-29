@@ -1,6 +1,10 @@
-// lib/core/theme/app_theme.dart
+// lib/core/theme/app_theme.dart  (fixed)
+// - adds missing import for SystemUiOverlayStyle
+// - uses CardThemeData with named params (no positional args)
+// - keeps dark headlines/icons via onSurface
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class AppTheme {
   final Color primary;
@@ -24,68 +28,224 @@ class AppTheme {
   });
 }
 
+extension AppThemeToThemeData on AppTheme {
+  ThemeData toThemeData() {
+    final ColorScheme scheme = ColorScheme(
+      brightness: Brightness.light,
+      primary: primary,
+      onPrimary: onPrimary,
+      secondary: accent,
+      onSecondary: _bestOn(accent, fallbackDark: true),
+      surface: surface,
+      onSurface: onSurface,
+      background: surface,
+      onBackground: onSurface,
+      error: danger,
+      onError: Colors.white,
+      tertiary: accent,
+      onTertiary: _bestOn(accent, fallbackDark: true),
+      outline: onSurface.withOpacity(0.35),
+      shadow: Colors.black54,
+      scrim: Colors.black54,
+      inverseSurface: const Color(0xFF111827),
+      onInverseSurface: Colors.white,
+      inversePrimary: primary,
+      surfaceContainerHighest: surface,
+      surfaceContainerHigh: surface,
+      surfaceContainer: surface,
+      surfaceContainerLow: surface,
+      surfaceContainerLowest: surface,
+    );
+
+    final TextTheme textTheme = ThemeData.light().textTheme.apply(
+      bodyColor: onSurface,
+      displayColor: onSurface,
+    ).copyWith(
+      headlineLarge: TextStyle(color: onSurface, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+      headlineMedium: TextStyle(color: onSurface, fontWeight: FontWeight.w700, letterSpacing: -0.1),
+      titleLarge: TextStyle(color: onSurface, fontWeight: FontWeight.w600),
+      labelLarge: const TextStyle(fontWeight: FontWeight.w600),
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: surface,
+      canvasColor: surface,
+      textTheme: textTheme,
+
+      appBarTheme: AppBarTheme(
+        backgroundColor: surface,
+        foregroundColor: onSurface,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: textTheme.titleLarge,
+        iconTheme: IconThemeData(color: onSurface),
+        actionsIconTheme: IconThemeData(color: onSurface),
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+        ),
+      ),
+
+      iconTheme: IconThemeData(color: onSurface),
+
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: onPrimary,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          elevation: 1.5,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: accent,
+          foregroundColor: _bestOn(accent),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: primary,
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ),
+
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: _mix(surface, Colors.white, 0.6),
+        labelStyle: TextStyle(color: onSurface.withOpacity(0.9)),
+        hintStyle: TextStyle(color: onSurface.withOpacity(0.6)),
+        prefixIconColor: onSurface,
+        suffixIconColor: onSurface,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: onSurface.withOpacity(0.35), width: 1),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: primary, width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: danger, width: 1.5),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: danger, width: 2),
+        ),
+      ),
+
+      // FIXED: CardThemeData uses named params only
+      cardTheme: CardThemeData(
+        color: surface,
+        elevation: 0.8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: onSurface.withOpacity(0.12)),
+        ),
+        margin: const EdgeInsets.all(8),
+      ),
+
+      chipTheme: ChipThemeData(
+        backgroundColor: _mix(surface, onSurface, 0.06),
+        labelStyle: TextStyle(color: onSurface),
+        selectedColor: accent,
+        secondarySelectedColor: accent,
+        side: BorderSide(color: onSurface.withOpacity(0.25)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+
+      dividerColor: onSurface.withOpacity(0.2),
+      focusColor: focusRing,
+      highlightColor: focusRing.withOpacity(0.12),
+      splashFactory: InkSparkle.splashFactory,
+    );
+  }
+}
+
+Color _bestOn(Color bg, {bool fallbackDark = false}) {
+  final double l = bg.computeLuminance();
+  if (l > 0.55) return Colors.black87;
+  if (l < 0.24) return Colors.white;
+  return fallbackDark ? Colors.black87 : Colors.white;
+}
+
+Color _mix(Color a, Color b, double t) {
+  return Color.fromARGB(
+    (a.alpha + (b.alpha - a.alpha) * t).round(),
+    (a.red + (b.red - a.red) * t).round(),
+    (a.green + (b.green - a.green) * t).round(),
+    (a.blue + (b.blue - a.blue) * t).round(),
+  );
+}
+
 class Themes {
   static const AppTheme mysticParchment = AppTheme(
-    primary: Color(0xFF6D5E46),   // Bronze
+    primary: Color(0xFF6D5E46),
     onPrimary: Colors.white,
-    accent: Color(0xFFC8AD6A),    // Gold
-    surface: Color(0xFFF5EEE3),   // Pergament
-    onSurface: Color(0xFF1C1A16), // Tinte
+    accent: Color(0xFFC8AD6A),
+    surface: Color(0xFFF5EEE3),
+    onSurface: Color(0xFF1C1A16),
     success: Color(0xFF3BAF7A),
     danger: Color(0xFFD14D43),
     focusRing: Color(0xFFE8DDBF),
   );
 
   static const AppTheme ruinNoir = AppTheme(
-    primary: Color(0xFF2E3A3F),   // Dunkelgrau
+    primary: Color(0xFF2E3A3F),
     onPrimary: Colors.white,
-    accent: Color(0xFF4CC38A),    // Giftgrün
-    surface: Color(0xFF0F1115),   // Tiefschwarz
-    onSurface: Color(0xFFE6E9EE), // Hellgrau
+    accent: Color(0xFF4CC38A),
+    surface: Color(0xFF0F1115),
+    onSurface: Color(0xFFE6E9EE),
     success: Color(0xFF4CC38A),
     danger: Color(0xFFE45757),
     focusRing: Color(0xFF94F9C1),
   );
 
   static const AppTheme forestGuild = AppTheme(
-    primary: Color(0xFF285C4D),   // Waldgrün
+    primary: Color(0xFF285C4D),
     onPrimary: Colors.white,
-    accent: Color(0xFF9BC196),    // Moosgrün
-    surface: Color(0xFFFAFAF7),   // Offwhite
-    onSurface: Color(0xFF1D2523), // Dunkelgrün
+    accent: Color(0xFF9BC196),
+    surface: Color(0xFFFAFAF7),
+    onSurface: Color(0xFF1D2523),
     success: Color(0xFF3BAF7A),
     danger: Color(0xFFD14D43),
     focusRing: Color(0xFF9BC196),
   );
 
   static const AppTheme oceanTwilight = AppTheme(
-    primary: Color(0xFF1B2D4F),   // Tiefblau
+    primary: Color(0xFF1B2D4F),
     onPrimary: Colors.white,
-    accent: Color(0xFF4FA0D9),    // Ozeanblau
-    surface: Color(0xFFEAF4FA),   // Hellblau
-    onSurface: Color(0xFF1D1D25), // Anthrazit
+    accent: Color(0xFF4FA0D9),
+    surface: Color(0xFFEAF4FA),
+    onSurface: Color(0xFF1D1D25),
     success: Color(0xFF5AC8FA),
     danger: Color(0xFFEB4D4B),
     focusRing: Color(0xFF4FA0D9),
   );
 
-    static const AppTheme emberForge = AppTheme(
-    primary: Color(0xFF7A2E1C),   // Kupferrot
+  static const AppTheme emberForge = AppTheme(
+    primary: Color(0xFF7A2E1C),
     onPrimary: Colors.white,
-    accent: Color(0xFFE76F51),    // Glutorange
-    surface: Color(0xFF1E1A17),   // Asche-Schwarz
-    onSurface: Color(0xFFF0EAE2), // Beige
+    accent: Color(0xFFE76F51),
+    surface: Color(0xFF1E1A17),
+    onSurface: Color(0xFFF0EAE2),
     success: Color(0xFFE9C46A),
     danger: Color(0xFFB83227),
     focusRing: Color(0xFFF4A261),
   );
 
-  // NEW THEMES
   static const AppTheme cyberNeon = AppTheme(
-    primary: Color(0xFF00FFFF),   // Cyan
+    primary: Color(0xFF00FFFF),
     onPrimary: Colors.black,
-    accent: Color(0xFFEE00FF),    // Magenta
-    surface: Color(0xFF1A1A1A),   // Dark Gray
+    accent: Color(0xFFEE00FF),
+    surface: Color(0xFF1A1A1A),
     onSurface: Colors.white,
     success: Color(0xFF00FF00),
     danger: Color(0xFFFF0000),
@@ -93,22 +253,22 @@ class Themes {
   );
 
   static const AppTheme vintagePaper = AppTheme(
-    primary: Color(0xFF8B4513),   // Saddle Brown
+    primary: Color(0xFF8B4513),
     onPrimary: Colors.white,
-    accent: Color(0xFFD2B48C),    // Tan
-    surface: Color(0xFFFDF5E6),   // Old Lace
-    onSurface: Color(0xFF36454F), // Charcoal
+    accent: Color(0xFFD2B48C),
+    surface: Color(0xFFFDF5E6),
+    onSurface: Color(0xFF36454F),
     success: Color(0xFF6B8E23),
     danger: Color(0xFFDC143C),
     focusRing: Color(0xFFD2B48C),
   );
 
   static const AppTheme deepForest = AppTheme(
-    primary: Color(0xFF228B22),   // Forest Green
+    primary: Color(0xFF228B22),
     onPrimary: Colors.white,
-    accent: Color(0xFFDAA520),    // Goldenrod
-    surface: Color(0xFF2F4F4F),   // Dark Slate Gray
-    onSurface: Color(0xFFF5F5DC), // Beige
+    accent: Color(0xFFDAA520),
+    surface: Color(0xFF2F4F4F),
+    onSurface: Color(0xFFF5F5DC),
     success: Color(0xFF3CB371),
     danger: Color(0xFFB22222),
     focusRing: Color(0xFFDAA520),
@@ -133,11 +293,10 @@ class Themes {
       case 'deepForest':
         return deepForest;
       default:
-        return mysticParchment; // Default theme
+        return mysticParchment;
     }
   }
 
-  // NEW: Getter to provide all theme IDs
   static List<String> get allThemeIds => [
     'mysticParchment',
     'ruinNoir',
@@ -148,4 +307,6 @@ class Themes {
     'vintagePaper',
     'deepForest',
   ];
+
+  static ThemeData themeDataFromId(String? themeId) => fromThemeId(themeId).toThemeData();
 }
