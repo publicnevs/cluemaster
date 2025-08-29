@@ -204,13 +204,15 @@ class Location {
 // NEU: Klasse für Medienoptionen
 class MediaOptions {
   final bool loop;
+  final double volume; // Added
   final bool hideControls;
 
-  const MediaOptions({this.loop = false, this.hideControls = false});
+  const MediaOptions({this.loop = false, this.volume = 1.0, this.hideControls = false}); // Added volume default
 
   factory MediaOptions.fromJson(Map<String, dynamic> json) {
     return MediaOptions(
       loop: json['loop'] ?? false,
+      volume: (json['volume'] as num?)?.toDouble() ?? 1.0, // Added volume deserialization
       hideControls: json['hideControls'] ?? false,
     );
   }
@@ -218,6 +220,7 @@ class MediaOptions {
   Map<String, dynamic> toJson() {
     return {
       'loop': loop,
+      'volume': volume, // Added volume serialization
       'hideControls': hideControls,
     };
   }
@@ -245,6 +248,18 @@ class ShareOptions {
       'shareText': shareText,
       if (recipient != null) 'recipient': recipient,
     };
+  }
+
+  ShareOptions copyWith({
+    String? method,
+    String? shareText,
+    String? recipient,
+  }) {
+    return ShareOptions(
+      method: method ?? this.method,
+      shareText: shareText ?? this.shareText,
+      recipient: recipient ?? this.recipient,
+    );
   }
 }
 

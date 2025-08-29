@@ -296,6 +296,26 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             label: const Text('KI-Aufgabenstellung generieren'),
             onPressed: widget.onGenerateAiDescription,
           ),
+          const SizedBox(height: 16),
+          TextFormField(
+            initialValue: clue.shareOptions?.shareText,
+            decoration: const InputDecoration(labelText: 'Teilen-Text (optional)'),
+            onChanged: (value) {
+              widget.model.updateContent(
+                shareOptions: clue.shareOptions?.copyWith(shareText: value) ?? ShareOptions(method: 'default', shareText: value),
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            initialValue: clue.shareOptions?.recipient,
+            decoration: const InputDecoration(labelText: 'Empfänger (optional, z.B. WhatsApp-Nummer)'),
+            onChanged: (value) {
+              widget.model.updateContent(
+                shareOptions: clue.shareOptions?.copyWith(recipient: value) ?? ShareOptions(method: 'default', shareText: clue.shareOptions?.shareText ?? ''),
+              );
+            },
+          ),
         ] else if (clue.type == 'magical_scanner') ...[
           TextFormField(
             controller: _scannerIntroController,

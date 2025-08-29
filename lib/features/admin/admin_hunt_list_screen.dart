@@ -442,27 +442,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
                                     iconSize: 20, // Smaller icon size
                                     visualDensity: VisualDensity.compact, // Make it more compact
                                   ),
-                                  IconButton(
-                                    onPressed: () {
-                                      _safeNavigate(() async {
-                                        if (!mounted) return;
-                                        await Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) => ChangeNotifierProvider.value(
-                                              value: HuntProvider()..loadHunt(hunt),
-                                              child: const AdminHuntSettingsScreen(),
-                                            ),
-                                          ),
-                                        );//
-                                        _loadHunts(); // Reload hunts after editing
-                                      });
-                                    },
-                                    tooltip: 'Mission bearbeiten',
-                                    icon: const Icon(Icons.settings),
-                                    iconSize: 20, // Smaller icon size
-                                    visualDensity: VisualDensity.compact,
-                                  ),
+                                  // REMOVED IconButton with Icons.settings
                                   IconButton(
                                     onPressed: () => _exportHuntWithFeedback(hunt),
                                     tooltip: 'Mission teilen/exportieren',

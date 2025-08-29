@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:just_audio/just_audio.dart'; // For AudioPlayer
 import 'package:clue_master/features/shared/media_widgets.dart'; // For AudioPlayerWidget
+import 'package:clue_master/data/models/clue.dart'; // Added for MediaOptions
 
 import '../../core/services/ai_service.dart';
 import '../../core/services/ai_prompt_library.dart'; // Added this line
@@ -109,7 +110,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         _selectedAiLanguage,
                 _selectedThemeId, // Pass selected theme ID
         _briefingAudioPathNotifier.value,
-        _briefingAudioLoopNotifier.value,
+                _briefingAudioLoopNotifier.value,
         _briefingAudioVolumeNotifier.value,
       );
       if (context.mounted) {
@@ -139,6 +140,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   }
 
   Future<String?> _generateAiImage() async {
+    if (!context.mounted) return null; // Add mounted check
     final imagePath = await Navigator.push<String>(
       context,
       MaterialPageRoute(
@@ -207,19 +209,18 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                   builder: (innerContext) {
                     return AppButton(
                       onPressed: () async {
-                        // Show loading indicator
-                        ScaffoldMessenger.of(innerContext).showSnackBar(
-                          const SnackBar(
-                            content: Row(
-                              children: [
-                                CircularProgressIndicator(),
-                                SizedBox(width: 16),
-                                Text('KI generiert Text...'),
-                              ],
-                            ),
-                            duration: Duration(days: 1), // Show indefinitely
+                        // Loading anzeigen
+                        final messenger = ScaffoldMessenger.of(innerContext);
+                        messenger.showSnackBar(const SnackBar(
+                          content: Row(
+                            children: [
+                              CircularProgressIndicator(),
+                              SizedBox(width: 16),
+                              Text('KI generiert Text...'),
+                            ],
                           ),
-                        );
+                          duration: Duration(days: 1),
+                        ));
 
                         try {
                           final currentBriefingText = _briefingTextController.text;
@@ -227,17 +228,19 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                           final effectiveAgeGroup = hunt.ageGroup ?? AiPromptLibrary.defaultAgeGroup;
                           final effectiveModifiers = hunt.selectedModifiers ?? [];
 
-                          final systemPrompt = AiPromptLibrary.generateBriefingSystemPrompt( // Use new method
+                          final systemPrompt = AiPromptLibrary.generateBriefingSystemPrompt(
                             archetype: effectiveArchetype,
                             ageGroup: effectiveAgeGroup,
                             selectedModifiers: effectiveModifiers,
                           );
 
-                                                    final generatedText = await _aiService.generateMissionWithAi(
-                            currentBriefingText.isEmpty ? "Generiere eine kurze Story-Einleitung für eine Mission." : "Generiere eine kurze Story-Einleitung für eine Mission basierend auf: $currentBriefingText", // Refined user prompt
+                          final generatedText = await _aiService.generateMissionWithAi(
+                            currentBriefingText.isEmpty ? "Generiere eine kurze Story-Einleitung für eine Mission." : "Generiere eine kurze Story-Einleitung für eine Mission basierend auf: $currentBriefingText",
                             systemPrompt: systemPrompt,
-                            aiLanguage: _selectedAiLanguage, // Pass AI language
+                            aiLanguage: _selectedAiLanguage,
                           );
+
+                          if (!mounted || !innerContext.mounted) return; // Check before UI updates
 
                           if (generatedText != null && generatedText.isNotEmpty) {
                             _briefingTextController.text = generatedText;
@@ -249,25 +252,31 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                               int.tryParse(_targetTimeController.text) ?? 0,
                               hunt.allowRiddleSkips,
                               hunt.showDashboard,
-                              _selectedArchetype, // Pass existing archetype
-                              _selectedAgeGroup, // Pass existing ageGroup
-                              _aiSystemPromptController.text, // Pass existing aiSystemPrompt
-                              _selectedModifiersController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(), // Parse and pass new modifiers
-                              _selectedAiLanguage, // Pass existing aiLanguage
-                              _selectedThemeId, // Pass selected theme ID
+                              _selectedArchetype,
+                              _selectedAgeGroup,
+                              _aiSystemPromptController.text,
+                              _selectedModifiersController.text
+                                  .split(',')
+                                  .map((e) => e.trim())
+                                  .where((e) => e.isNotEmpty)
+                                  .toList(),
+                              _selectedAiLanguage,
+                              _selectedThemeId,
+                              _briefingAudioPathNotifier.value,
+                              _briefingAudioLoopNotifier.value,
+                              _briefingAudioVolumeNotifier.value,
                             );
                           }
+                          // Erfolgs-UI/State-Updates hier sicher
                         } catch (e) {
-                                                    if (!innerContext.mounted) return;
-                          ScaffoldMessenger.of(innerContext).showSnackBar(
-                            SnackBar(
-                              content: Text('Fehler bei KI-Generierung: ${e.toString()}'),
-                              backgroundColor: Colors.red,
-                            ),
-                          );
+                          if (!mounted || !innerContext.mounted) return;
+                          messenger.showSnackBar(SnackBar(
+                            content: Text('Fehler bei KI-Generierung: ${e.toString()}'),
+                            backgroundColor: Colors.red,
+                          ));
                         } finally {
-                          if (!innerContext.mounted) return;
-                          ScaffoldMessenger.of(innerContext).hideCurrentSnackBar(); // Hide loading indicator
+                          if (!mounted || !innerContext.mounted) return;
+                          messenger.hideCurrentSnackBar();
                         }
                       },
                       variant: AppButtonVariant.tertiary,
@@ -377,7 +386,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 return AudioPlayerWidget(
                   path: briefingAudioPath,
                   autostart: false, // Don't autostart in editor
-                  mediaOptions: const MediaOptions(
+                  mediaOptions: MediaOptions(
                     loop: _briefingAudioLoopNotifier.value,
                     volume: _briefingAudioVolumeNotifier.value,
                   ),

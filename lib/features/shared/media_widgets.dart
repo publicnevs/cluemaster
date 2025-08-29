@@ -3,7 +3,6 @@ import 'package:clue_master/features/shared/widgets/mosaic_widget.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
-import 'dart:ui' as ui;
 import 'package:clue_master/data/models/clue.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -321,8 +320,8 @@ class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
     final originalImage = img.decodeImage(imageBytes);
     if (originalImage == null) return;
 
-    final pieceWidth = originalImage.width ~/ 3;
-    final pieceHeight = originalImage.height ~/ 3;
+    final pieceWidth = max(1, originalImage.width ~/ 3);
+    final pieceHeight = max(1, originalImage.height ~/ 3);
     final pieces = <Uint8List>[];
     for (int y = 0; y < 3; y++) {
       for (int x = 0; x < 3; x++) {
@@ -423,6 +422,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
       } else {
         await _player.setAsset(widget.path);
       }
+      await _player.setVolume(widget.mediaOptions.volume); // Added
       if (widget.mediaOptions.loop) {
         _player.setLoopMode(LoopMode.one);
       }
@@ -558,6 +558,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     
     _initializeVideoPlayerFuture = _controller.initialize();
     _controller.setLooping(widget.mediaOptions.loop);
+    _controller.setVolume(widget.mediaOptions.volume.clamp(0.0, 1.0)); // Added
     if (widget.autostart) {
       _controller.play();
     }
@@ -629,7 +630,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
               Slider(
                 min: 0.0,
                 max: _controller.value.duration.inSeconds.toDouble(),
-                value: _controller.value.position.inSeconds.toDouble(),
+                value: _controller.value.position.inSeconds.toDouble().clamp(0.0, _controller.value.duration.inSeconds.toDouble()),
                 onChanged: (newValue) {
                   _controller.seekTo(Duration(seconds: newValue.toInt()));
                 },
