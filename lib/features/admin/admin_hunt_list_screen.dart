@@ -16,6 +16,7 @@ import '../../core/services/ai_prompt_library.dart'; // Added this line
 import 'admin_ai_generator_screen.dart';
 import 'package:clue_master/features/shared/widgets/app_button.dart';
 import 'state/hunt_provider.dart';
+import '../../main.dart'; // Added
 
 class AdminHuntListScreen extends StatefulWidget {
   const AdminHuntListScreen({super.key});
@@ -24,15 +25,39 @@ class AdminHuntListScreen extends StatefulWidget {
   State<AdminHuntListScreen> createState() => _AdminHuntListScreenState();
 }
 
-class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
+class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAware {
   final _huntRepository = HuntRepository();
   final _importExportService = ImportExportService();
   List<Hunt> _hunts = [];
   bool _isNavigating = false;
+  bool _routeSubscribed = false;
 
   @override
   void initState() {
     super.initState();
+    _loadHunts(); // ok in initState
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (!_routeSubscribed && route is PageRoute) {
+      routeObserver.subscribe(this, route); // sicher hier
+      _routeSubscribed = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_routeSubscribed) {
+      routeObserver.unsubscribe(this);
+    }
+    super.dispose();
+  }
+
+  @override
+  void didPopNext() {
     _loadHunts();
   }
 
@@ -428,7 +453,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                                               child: const AdminHuntSettingsScreen(),
                                             ),
                                           ),
-                                        );
+                                        );//
                                         _loadHunts(); // Reload hunts after editing
                                       });
                                     },
@@ -465,11 +490,11 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
       floatingActionButton: PopupMenuButton<String>(
         onSelected: (value) {
           if (value == 'new') {
-            _safeNavigate(() => _navigateToNewHunt());
+            _navigateToNewHunt();         // <— kein _safeNavigate hier!
           } else if (value == 'import') {
             _importHunt();
           } else if (value == 'ai') {
-            _safeNavigate(() => _navigateToAiGenerator());
+            _navigateToAiGenerator();     // dito
           }
         },
         child: AppButton(
