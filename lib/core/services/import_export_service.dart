@@ -6,6 +6,7 @@ import 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -30,12 +31,21 @@ class ImportExportService {
         String newContent = clue.content;
 
         if (clue.content.startsWith('file://')) {
-          final file = File(clue.content.replaceFirst('file://', ''));
-          if (await file.exists()) {
-            mediaFilesToPack.add(file);
-            newContent = 'media/${file.path.split('/').last}';
-          } else {
-            debugPrint("⚠️Datei nicht gefunden, wird ignoriert: ${file.path}");
+          try {
+            final fileUri = Uri.parse(clue.content);
+            // Uri.toFilePath() handles platform-specific path conversion correctly.
+            final filePath = fileUri.toFilePath(windows: Platform.isWindows);
+            final file = File(filePath);
+
+            if (await file.exists()) {
+              mediaFilesToPack.add(file);
+              // Use path.basename to be safe
+              newContent = 'media/${path.basename(file.path)}';
+            } else {
+              debugPrint("⚠️ Datei nicht gefunden, wird ignoriert: ${file.path}");
+            }
+          } catch (e) {
+            debugPrint("❌ Fehler beim Verarbeiten des Dateipfads '${clue.content}': $e");
           }
         }
         
