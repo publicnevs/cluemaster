@@ -190,6 +190,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               child: const Text('Einloggen'),
             ),
             const SizedBox(height: 24),
+            // Zuerst das aktuelle Theme holen
+            final theme = Provider.of<ThemeProvider>(context).theme;
             if (_isBiometricsAvailable) ...[
               const Row(
                 children: [
@@ -208,12 +210,18 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 label: const Text('Mit Fingerabdruck einloggen'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 50),
-                  foregroundColor: Colors.white70,
-                  side: const BorderSide(color: Colors.white38),
+                  foregroundColor: theme.primary, // THEME-FARBE FÜR TEXT/ICON
+                  side: BorderSide(color: theme.primary.withOpacity(0.5)), // THEME-FARBE FÜR RAND
                 ),
               ),
             ],
             const Spacer(),
+          ],
+        ),
+      ),
+    );
+  }
+}
           ],
         ),
       ),

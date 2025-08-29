@@ -11,6 +11,8 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:pinput/pinput.dart';
 import 'package:vibration/vibration.dart';
+import 'package:provider/provider.dart'; // Added
+import 'package:clue_master/core/theme/theme_provider.dart'; // Added
 
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
@@ -462,24 +464,26 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
+    // Zuerst das aktuelle Theme holen
+    final theme = Provider.of<ThemeProvider>(context).theme;
+
     final defaultPinTheme = PinTheme(
       width: 56,
       height: 56,
-      textStyle: const TextStyle(
+      textStyle: TextStyle(
           fontSize: 20,
-          color: Colors.white,
+          color: theme.onSurface, // THEME-FARBE FÜR TEXT
           fontWeight: FontWeight.w600,
           fontFamily: 'SpecialElite'),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey[800]!),
+        border: Border.all(color: theme.onSurface.withOpacity(0.3)), // THEME-FARBE FÜR RAND
         borderRadius: BorderRadius.circular(8),
-        // KORREKTUR: Veraltetes .withOpacity() ersetzt
-        color: _isBusy ? Colors.amber.withAlpha((255 * 0.1).round()) : Colors.grey[900],
+        color: _isBusy ? theme.accent.withOpacity(0.1) : theme.surface, // THEME-FARBE FÜR HINTERGRUND
       ),
     );
 
     final focusedPinTheme = defaultPinTheme.copyDecorationWith(
-      border: Border.all(color: Colors.amber),
+      border: Border.all(color: theme.accent), // THEME-FARBE FÜR FOKUS
     );
 
     final errorPinTheme = defaultPinTheme.copyDecorationWith(
