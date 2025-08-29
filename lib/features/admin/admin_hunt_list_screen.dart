@@ -97,6 +97,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
           builder: (context, setDialogState) {
             return AlertDialog(
               title: const Text('Neue Mission erstellen'),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

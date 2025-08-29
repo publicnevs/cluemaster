@@ -1,21 +1,22 @@
-// lib/features/admin/admin_login_screen.dart
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:provider/provider.dart';
+
+import 'package:clue_master/core/theme/theme_provider.dart';
 
 import '../../core/services/auth_service.dart';
 import '../../data/repositories/settings_repository.dart';
-import '../../data/repositories/hunt_repository.dart'; // NEU
-import '../../data/models/hunt.dart'; // NEU
+import '../../data/repositories/hunt_repository.dart';
+import '../../data/models/hunt.dart';
 import 'admin_hunt_list_screen.dart';
-import 'admin_dashboard_screen.dart'; // NEU
+import 'admin_dashboard_screen.dart';
 
 class AdminLoginScreen extends StatefulWidget {
   /// Optional: Wenn gesetzt, wird nach erfolgreichem Login direkt
   /// das Dashboard dieser Mission geöffnet (Deep-Link).
-  final String? targetHuntName; // NEU
+  final String? targetHuntName;
 
   const AdminLoginScreen({super.key, this.targetHuntName});
 
@@ -28,12 +29,11 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   final _settingsRepository = SettingsRepository();
   final AuthService _authService = AuthService();
   final LocalAuthentication _localAuth = LocalAuthentication();
-
-  // NEU: Repository um ggf. direkt in ein Hunt-Dashboard zu springen
   final HuntRepository _huntRepository = HuntRepository();
 
   String? _passwordErrorText;
   bool _isBiometricsAvailable = false;
+  bool _isAuthenticating = false;
 
   @override
   void initState() {
@@ -41,19 +41,26 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     _checkSessionAndBiometrics();
   }
 
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
   Future<void> _checkSessionAndBiometrics() async {
+    // Aktive Session? -> Direkt weiter
     if (_authService.isSessionValid()) {
       await _navigateToAdminArea();
       return;
     }
 
     try {
-      final bool canCheckBiometrics = await _localAuth.canCheckBiometrics;
-      if (mounted) {
-        setState(() {
-          _isBiometricsAvailable = canCheckBiometrics;
-        });
-      }
+      final bool supported = await _localAuth.isDeviceSupported();
+      final bool canCheck = await _localAuth.canCheckBiometrics;
+      if (!mounted) return;
+      setState(() {
+        _isBiometricsAvailable = supported && canCheck;
+      });
     } catch (e) {
       debugPrint("Fehler bei Biometrie-Prüfung: $e");
     }
@@ -64,73 +71,77 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   /// wird direkt das Dashboard dieses Hunts geöffnet. Andernfalls die Hunt-Liste.
   Future<void> _navigateToAdminArea() async {
     final String? targetName = widget.targetHuntName?.trim();
-
-    if (targetName != null && targetName.isNotEmpty) {
-      try {
+    try {
+      if (targetName != null && targetName.isNotEmpty) {
         final List<Hunt> hunts = await _huntRepository.loadHunts();
-        Hunt? target;
-        if (hunts.isEmpty) {
-          target = null; // Fallback: Keine Hunts vorhanden → unten zur Liste
-        } else {
-          // Wenn nicht gefunden, nimm den ersten Hunt als Fallback
-          target = hunts.firstWhere(
+        if (hunts.isNotEmpty) {
+          // Suche exakten Match, sonst Fallback auf ersten
+          final Hunt target = hunts.firstWhere(
             (h) => h.name.toLowerCase() == targetName.toLowerCase(),
             orElse: () => hunts.first,
           );
-        }
-
-        if (mounted && target != null) {
+          if (!mounted) return;
           Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => AdminDashboardScreen(hunt: target!)),
+            MaterialPageRoute(builder: (_) => AdminDashboardScreen(hunt: target)),
           );
-          return; // Wichtig: hier beenden, damit nicht weiter unten zur Liste navigiert wird
+          return;
         }
-      } catch (e) {
-        debugPrint('Konnte Ziel-Hunt für "$targetName" nicht laden: $e');
-        // Fallback unten greift automatisch
       }
+    } catch (e) {
+      debugPrint('Konnte Ziel-Hunt für "$targetName" nicht laden: $e');
+      // Fallback unten
     }
 
-    if (mounted) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const AdminHuntListScreen()),
-      );
-    }
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const AdminHuntListScreen()),
+    );
   }
 
   Future<void> _authenticateWithBiometrics() async {
-    bool didAuthenticate = false;
+    if (_isAuthenticating) return;
+    setState(() => _isAuthenticating = true);
+
     try {
-      didAuthenticate = await _localAuth.authenticate(
+      final didAuthenticate = await _localAuth.authenticate(
         localizedReason:
             'Bitte authentifiziere dich, um den Admin-Bereich zu betreten',
         options: const AuthenticationOptions(
           stickyAuth: true,
           biometricOnly: true,
+          useErrorDialogs: true,
+          sensitiveTransaction: true,
         ),
       );
 
-      if (didAuthenticate && mounted) {
+      if (!mounted) return;
+
+      if (didAuthenticate) {
         _authService.login();
         await _navigateToAdminArea();
-      } else if (mounted && !didAuthenticate) {
+      } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Authentifizierung abgebrochen.'),
-            backgroundColor: Colors.orange,
           ),
         );
       }
     } on PlatformException catch (e) {
       debugPrint("Biometrie-Fehler: $e");
       if (mounted) {
+        // Häufige Fälle abfangen (Lockout etc.)
+        final msg = switch (e.code) {
+          'LockedOut' => 'Zu viele Versuche. Bitte später erneut versuchen.',
+          'PermanentlyLockedOut' =>
+            'Biometrie dauerhaft gesperrt. Bitte Geräte-PIN verwenden.',
+          _ => 'Fehler bei der Authentifizierung: ${e.message}',
+        };
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Fehler bei der Authentifizierung: ${e.message}'),
-            backgroundColor: Colors.red,
-          ),
+          SnackBar(content: Text(msg)),
         );
       }
+    } finally {
+      if (mounted) setState(() => _isAuthenticating = false);
     }
   }
 
@@ -138,26 +149,29 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     final enteredPassword = _passwordController.text.trim();
     final storedPassword = await _settingsRepository.loadAdminPassword();
 
+    // Achtung: sehr schwacher Fallback – in Prod deaktivieren!
     final today = DateTime.now();
     final formattedDate = DateFormat('ddMMyyyy').format(today);
     final backupPassword = 'admin$formattedDate';
 
-    if (enteredPassword == storedPassword || enteredPassword == backupPassword) {
+    final ok = (enteredPassword.isNotEmpty) &&
+        (enteredPassword == storedPassword || enteredPassword == backupPassword);
+
+    if (ok) {
       _authService.login();
       await _navigateToAdminArea();
     } else {
-      if (mounted) {
-        setState(() {
-          _passwordErrorText = 'Falsches Passwort';
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _passwordErrorText = 'Falsches Passwort';
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Zuerst das aktuelle Theme holen
     final theme = Provider.of<ThemeProvider>(context).theme;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Admin Login')),
       body: Padding(
@@ -169,6 +183,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             TextField(
               controller: _passwordController,
               obscureText: true,
+              autofocus: true,
+              textInputAction: TextInputAction.done,
               decoration: InputDecoration(
                 labelText: 'Passwort eingeben',
                 errorText: _passwordErrorText,
@@ -176,9 +192,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               ),
               onChanged: (_) {
                 if (_passwordErrorText != null) {
-                  setState(() {
-                    _passwordErrorText = null;
-                  });
+                  setState(() => _passwordErrorText = null);
                 }
               },
               onSubmitted: (_) => _checkPassword(),
@@ -192,7 +206,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               child: const Text('Einloggen'),
             ),
             const SizedBox(height: 24),
-            
+
             if (_isBiometricsAvailable) ...[
               const Row(
                 children: [
@@ -206,23 +220,19 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               ),
               const SizedBox(height: 24),
               OutlinedButton.icon(
-                onPressed: _authenticateWithBiometrics,
+                onPressed: _isAuthenticating ? null : _authenticateWithBiometrics,
                 icon: const Icon(Icons.fingerprint),
-                label: const Text('Mit Fingerabdruck einloggen'),
+                label: Text(_isAuthenticating
+                    ? 'Prüfe Fingerabdruck...'
+                    : 'Mit Fingerabdruck einloggen'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 50),
-                  foregroundColor: theme.primary, // THEME-FARBE FÜR TEXT/ICON
-                  side: BorderSide(color: theme.primary.withOpacity(0.5)), // THEME-FARBE FÜR RAND
+                  foregroundColor: theme.primary,
+                  side: BorderSide(color: theme.primary.withAlpha(128)),
                 ),
               ),
             ],
             const Spacer(),
-          ],
-        ),
-      ),
-    );
-  }
-}
           ],
         ),
       ),
