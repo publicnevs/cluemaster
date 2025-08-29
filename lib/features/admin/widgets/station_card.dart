@@ -120,7 +120,7 @@ class _StationCardState extends State<StationCard> {
                               padding: const EdgeInsets.only(left: 8.0),
                               child: Text(
                                 '- ${widget.clue.name}',
-                                style: const TextStyle(fontSize: 14, color: Colors.white70),
+                                style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
