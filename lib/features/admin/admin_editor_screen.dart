@@ -299,6 +299,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       huntProvider.hunt.selectedModifiers,
       huntProvider.hunt.aiLanguage,
       huntProvider.hunt.themeId, // Pass existing themeId
+      huntProvider.hunt.briefingAudioContentPath,
+      huntProvider.hunt.briefingAudioLoop,
+      huntProvider.hunt.briefingAudioVolume,
     );
   }
 

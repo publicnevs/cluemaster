@@ -258,6 +258,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                             );
                           }
                         } catch (e) {
+                                                    if (!innerContext.mounted) return;
                           ScaffoldMessenger.of(innerContext).showSnackBar(
                             SnackBar(
                               content: Text('Fehler bei KI-Generierung: ${e.toString()}'),
@@ -265,6 +266,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                             ),
                           );
                         } finally {
+                          if (!innerContext.mounted) return;
                           ScaffoldMessenger.of(innerContext).hideCurrentSnackBar(); // Hide loading indicator
                         }
                       },
@@ -375,7 +377,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 return AudioPlayerWidget(
                   path: briefingAudioPath,
                   autostart: false, // Don't autostart in editor
-                  mediaOptions: MediaOptions(
+                  mediaOptions: const MediaOptions(
                     loop: _briefingAudioLoopNotifier.value,
                     volume: _briefingAudioVolumeNotifier.value,
                   ),
@@ -483,7 +485,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             const Divider(),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _selectedArchetype,
+              initialValue: _selectedArchetype,
               decoration: const InputDecoration(labelText: 'Archetyp'),
               items: AiPromptLibrary.archetypePrompts.keys.map((String value) {
                 return DropdownMenuItem<String>(
@@ -499,7 +501,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _selectedAgeGroup,
+              initialValue: _selectedAgeGroup,
               decoration: const InputDecoration(labelText: 'Altersgruppe'),
               items: AiPromptLibrary.ageGroupPrompts.keys.map((String value) {
                 return DropdownMenuItem<String>(
@@ -533,7 +535,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _selectedAiLanguage,
+              initialValue: _selectedAiLanguage,
               decoration: const InputDecoration(labelText: 'KI Sprache'),
               items: _languageOptions.map((String value) {
                 return DropdownMenuItem<String>(
@@ -549,7 +551,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _selectedThemeId,
+              initialValue: _selectedThemeId,
               decoration: const InputDecoration(labelText: 'Theme'),
               items: Themes.allThemeIds.map((String value) {
                 return DropdownMenuItem<String>(
