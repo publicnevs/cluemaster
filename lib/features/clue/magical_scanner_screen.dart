@@ -134,6 +134,10 @@ class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
       _videoController.play();
     });
 
+    final scanTimeS = widget.clue.magicalScanner?.scanTimeS ?? 10;
+    final totalTicks = scanTimeS * 10; // 10 ticks per second, since timer is 100ms
+    final increment = 1.0 / totalTicks;
+
     _scanTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
       if (!_isMoving) {
         // The pause is now handled by the _pauseTimer
@@ -144,8 +148,7 @@ class _MagicalScannerScreenState extends State<MagicalScannerScreen> {
         return;
       }
       setState(() {
-        final scanTimeMs = (widget.clue.magicalScanner?.scanTimeS ?? 10) * 1000;
-        _scanProgress += 100 / scanTimeMs;
+        _scanProgress += increment;
         if (_scanProgress >= 1.0) {
           _scanProgress = 1.0;
           _completeScan();
