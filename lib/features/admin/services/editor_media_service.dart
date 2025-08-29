@@ -134,6 +134,8 @@ class EditorMediaService {
     final newPath = path.join(dir.path, fileName);
     await File(originalPath).copy(newPath);
     // Use Uri.file to correctly create a platform-agnostic file URI
+    await File(originalPath).copy(newPath);
+    // Use Uri.file to correctly create a platform-agnostic file URI
     return Uri.file(newPath).toString();
   }
 }
