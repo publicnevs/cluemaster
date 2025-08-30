@@ -740,9 +740,18 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _soundService.playSound(SoundEffect.success);
 
     if (widget.clue.notebookEntry != null && widget.clue.notebookEntry!.isNotEmpty) {
-      final entry = '\n\n--- ${widget.clue.name ?? 'Station ' + widget.clue.code} ---\n${widget.clue.notebookEntry}';
-      if (!widget.huntProgress.notebookContent.contains(entry)) {
-        widget.huntProgress.notebookContent += entry;
+      // Erstelle einen neuen, strukturierten Log-Eintrag
+      final newLogEntry = {
+        'station': widget.clue.name ?? 'Station ${widget.clue.code}',
+        'entry': widget.clue.notebookEntry!,
+      };
+
+      // Prüfe, ob genau dieser Eintrag schon existiert, um Duplikate zu vermeiden
+      final alreadyExists = widget.huntProgress.automaticLogEntries
+          .any((entry) => entry['station'] == newLogEntry['station'] && entry['entry'] == newLogEntry['entry']);
+
+      if (!alreadyExists) {
+        widget.huntProgress.automaticLogEntries.add(newLogEntry);
       }
     }
 

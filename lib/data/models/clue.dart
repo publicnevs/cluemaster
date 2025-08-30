@@ -448,7 +448,7 @@ class Clue {
     this.disableAppSounds = false,
   }) : decisionTransitions = decisionTransitions ?? List.filled(4, TransitionType.animatedInput); // Standardwert
 
-  bool get isRiddle => question != null && question!.isNotEmpty;
+  bool get isRiddle => riddleType != RiddleType.none;
   bool get isGpsRiddle => isRiddle && riddleType == RiddleType.gps;
   bool get isMultipleChoice => isRiddle && riddleType == RiddleType.multipleChoice;
   bool get isDecisionRiddle => isRiddle && riddleType == RiddleType.decision;

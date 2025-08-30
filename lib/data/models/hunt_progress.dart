@@ -10,7 +10,8 @@ class HuntProgress {
 
   Set<String> collectedItemIds;
   Set<String> triggeredGeofenceIds; // New: Track triggered geofences
-  String notebookContent;
+  String manualNotes;
+  List<Map<String, String>> automaticLogEntries;
 
   // HINZUGEFÜGT: Zählt, wie viele Rätsel übersprungen wurden.
   int skippedRiddlesCount;
@@ -26,7 +27,8 @@ class HuntProgress {
     this.distanceWalkedInMeters = 0.0,
     this.collectedItemIds = const {},
     this.triggeredGeofenceIds = const {}, // New
-    this.notebookContent = '',
+    this.manualNotes = '',
+    this.automaticLogEntries = const [],
     this.skippedRiddlesCount = 0, // HINZUGEFÜGT
     String? progressId,
   }) : progressId = progressId ?? DateTime.now().toIso8601String();
@@ -55,7 +57,11 @@ class HuntProgress {
       triggeredGeofenceIds: json['triggeredGeofenceIds'] != null // New
           ? Set<String>.from(json['triggeredGeofenceIds'])
           : {},
-      notebookContent: json['notebookContent'] ?? '',
+      manualNotes: json['manualNotes'] ?? json['notebookContent'] ?? '', // Rückwärtskompatibel
+      automaticLogEntries: json['automaticLogEntries'] != null
+          ? List<Map<String, String>>.from(
+              (json['automaticLogEntries'] as List).map((item) => Map<String, String>.from(item)))
+          : [],
       // HINZUGEFÜGT: Liest den Wert aus der JSON-Datei
       skippedRiddlesCount: json['skippedRiddlesCount'] ?? 0,
       progressId: json['progressId'],
@@ -72,7 +78,8 @@ class HuntProgress {
       'distanceWalkedInMeters': distanceWalkedInMeters,
       'collectedItemIds': collectedItemIds.toList(),
       'triggeredGeofenceIds': triggeredGeofenceIds.toList(), // New
-      'notebookContent': notebookContent,
+      'manualNotes': manualNotes,
+      'automaticLogEntries': automaticLogEntries,
       // HINZUGEFÜGT: Schreibt den Wert in die JSON-Datei
       'skippedRiddlesCount': skippedRiddlesCount,
       'progressId': progressId,
