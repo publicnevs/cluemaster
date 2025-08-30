@@ -79,9 +79,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     // Find the start clue and apply the mission briefing audio settings
     final startClue = _currentHunt.clues['STARTX'];
     if (startClue != null) {
-      startClue.audioContentPath = _currentHunt.briefingAudioContentPath;
-      startClue.audioLoop = _currentHunt.briefingAudioLoop;
-      startClue.audioVolume = _currentHunt.briefingAudioVolume;
+      _currentHunt.clues['STARTX'] = startClue.copyWith(
+        audioContentPath: _currentHunt.briefingAudioContentPath,
+        audioLoop: _currentHunt.briefingAudioLoop,
+        audioVolume: _currentHunt.briefingAudioVolume,
+      );
     }
 
     _initializeClues();
