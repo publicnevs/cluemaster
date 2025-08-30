@@ -85,17 +85,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                   onPressed: exitAdminMode, // Verwendet die neue gekapselte Funktion
                 ),
                 // Light/Dark Mode Button
-                IconButton(
-                  icon: Icon(
-                    Provider.of<ThemeProvider>(context).currentGlobalThemeMode == GlobalThemeMode.light
-                        ? Icons.dark_mode_outlined
-                        : Icons.light_mode_outlined,
-                  ),
-                  tooltip: 'Helles/Dunkles Design wechseln',
-                  onPressed: () {
-                    Provider.of<ThemeProvider>(context, listen: false).toggleGlobalTheme();
-                  },
-                ),
+                
               ],
               bottom: TabBar(
                 controller: _tabController,
