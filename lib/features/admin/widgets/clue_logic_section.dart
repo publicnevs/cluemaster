@@ -21,7 +21,7 @@ class ClueLogicSection extends StatelessWidget {
     required this.onAddItemInteraction,
     required this.onEditItemInteraction,
     required this.onRemoveItemInteraction,
-    this.children = const [], // Initialize with empty list
+    required this.children, // New parameter
   });
 
   @override
