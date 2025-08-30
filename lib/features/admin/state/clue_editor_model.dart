@@ -71,6 +71,22 @@ class ClueEditorModel extends ChangeNotifier {
       }
     });
     _clue = Clue.fromJson(_clue.code, json);
+
+    // NEUE Logik zum Aufräumen:
+    if (riddleData.containsKey('riddleType') && riddleData['riddleType'] == RiddleType.none) {
+      // Wenn "Kein Rätsel" ausgewählt wird, setze alle Rätsel-Felder zurück.
+      _clue = _clue.copyWith(
+        question: null,
+        answer: null,
+        options: null,
+        help: Help(), // Leeres Hilfe-Objekt
+        // Also clear other riddle-specific fields if any, e.g., pathSteps, decisionNextClueCodes, etc.
+        pathSteps: null,
+        decisionNextClueCodes: null,
+        decisionTransitions: null,
+      );
+    }
+
     debugPrint('HILFE-UPDATE IM MODELL: hint1 ist jetzt "${_clue.help.hint1}"');
     debugPrint('ClueEditorModel: updateRiddleData called. New clue latitude: ${_clue.latitude}, longitude: ${_clue.longitude}');
     notifyListeners();

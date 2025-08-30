@@ -25,6 +25,8 @@ import 'widgets/map_picker_screen.dart';
 import 'package:clue_master/features/shared/widgets/app_button.dart';
 import 'clue_test_screen.dart';
 
+import 'package:clue_master/features/admin/widgets/clue_riddle_section.dart';
+
 class AdminEditorScreen extends StatefulWidget {
   final Hunt hunt;
   final String? codeToEdit;
@@ -52,6 +54,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   late TextEditingController _nameController;
   late TextEditingController _codeController;
   late TextEditingController _nextClueCodeController;
+  late TextEditingController _hint1Controller;
+  late TextEditingController _hint2Controller;
+  late TextEditingController _solutionController;
 
   late TextEditingController _targetTimeController;
   late bool _allowRiddleSkips;
@@ -86,6 +91,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _nameController.dispose();
     _codeController.dispose();
     _nextClueCodeController.dispose();
+    _hint1Controller.dispose();
+    _hint2Controller.dispose();
+    _solutionController.dispose();
     _mediaService.dispose();
     _targetTimeController.dispose();
     super.dispose();
@@ -100,6 +108,15 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
     if (_nextClueCodeController.text != (clue.nextClueCode ?? '')) {
       _nextClueCodeController.text = clue.nextClueCode ?? '';
+    }
+    if (_hint1Controller.text != (clue.help.hint1 ?? '')) {
+      _hint1Controller.text = clue.help.hint1 ?? '';
+    }
+    if (_hint2Controller.text != (clue.help.hint2 ?? '')) {
+      _hint2Controller.text = clue.help.hint2 ?? '';
+    }
+    if (_solutionController.text != (clue.help.solution ?? '')) {
+      _solutionController.text = clue.help.solution ?? '';
     }
   }
 
@@ -477,6 +494,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                       ClueLogicSection(
                         model: editorModel,
                         allItems: combinedAllItems,
+                        children: [ // Add children property to ClueLogicSection
+                          _buildHelpSectionEditor(editorModel),
+                        ],
                         onAddItemInteraction: () async {
                           final newItem = await _showInteractionEditorDialog(model: editorModel, allItems: combinedAllItems);
                           if (newItem != null) {
@@ -523,6 +543,43 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   }
 
 
+  Widget _buildHelpSectionEditor(ClueEditorModel model) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Gestaffelte Hilfe (optional)', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _hint1Controller,
+          decoration: const InputDecoration(
+            labelText: 'Hinweis 1',
+            hintText: 'Erster kleiner Tipp für den Spieler.',
+          ),
+          maxLines: 2,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _hint2Controller,
+          decoration: const InputDecoration(
+            labelText: 'Hinweis 2',
+            hintText: 'Ein konkreterer Tipp, der mehr verrät.',
+          ),
+          maxLines: 2,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _solutionController,
+          decoration: const InputDecoration(
+            labelText: 'Lösung',
+            hintText: 'Die direkte Lösung des Rätsels.',
+          ),
+          maxLines: 2,
+        ),
+        const Divider(height: 40, thickness: 1),
+      ],
+    );
+  }
+
   Widget _buildRequiredItemDropdown(ClueEditorModel model, List<Item> allItems) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -533,7 +590,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
-          value: model.clue.requiredItemId,
+          initialValue: model.clue.requiredItemId,
           items: [
             const DropdownMenuItem(value: null, child: Text('Kein Item benötigt')),
             ...allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))),

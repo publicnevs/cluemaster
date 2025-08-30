@@ -291,7 +291,6 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
               else
                 _buildTextRiddleFields(context),
               const Divider(height: 40, thickness: 1),
-              _buildHelpSection(context),
             ],
           ),
         _buildSectionHeader(context, 'Weiteres'),
@@ -743,41 +742,6 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
       child: Text(title,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)));
 
-  Widget _buildHelpSection(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Gestaffelte Hilfe (optional)', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _hint1Controller,
-          decoration: const InputDecoration(
-            labelText: 'Hinweis 1',
-            hintText: 'Erster kleiner Tipp für den Spieler.',
-          ),
-          maxLines: 2,
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _hint2Controller,
-          decoration: const InputDecoration(
-            labelText: 'Hinweis 2',
-            hintText: 'Ein konkreterer Tipp, der mehr verrät.',
-          ),
-          maxLines: 2,
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _solutionController,
-          decoration: const InputDecoration(
-            labelText: 'Lösung',
-            hintText: 'Die direkte Lösung des Rätsels.',
-          ),
-          maxLines: 2,
-        ),
-        const Divider(height: 40, thickness: 1),
-      ],
-    );
-  }
+  
 }
 

@@ -12,6 +12,7 @@ class ClueLogicSection extends StatelessWidget {
   final VoidCallback onAddItemInteraction;
   final Function(ItemInteraction) onEditItemInteraction;
   final Function(ItemInteraction) onRemoveItemInteraction;
+  final List<Widget> children; // New parameter
 
   const ClueLogicSection({
     super.key,
@@ -20,6 +21,7 @@ class ClueLogicSection extends StatelessWidget {
     required this.onAddItemInteraction,
     required this.onEditItemInteraction,
     required this.onRemoveItemInteraction,
+    this.children = const [], // Initialize with empty list
   });
 
   @override
@@ -27,6 +29,7 @@ class ClueLogicSection extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        ...children, // Add children here
         _buildItemManagementSection(context),
         const Divider(height: 40, thickness: 1),
         _buildItemInteractionsSection(context),
