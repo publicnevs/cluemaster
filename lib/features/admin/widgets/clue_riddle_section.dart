@@ -46,10 +46,10 @@ class ClueRiddleSection extends StatefulWidget {
   });
 
   @override
-  State<ClueRiddleSection> createState() => _ClueRiddleSectionState();
+  State<ClueRiddleSection> createState() => ClueRiddleSectionState();
 }
 
-class _ClueRiddleSectionState extends State<ClueRiddleSection> {
+class ClueRiddleSectionState extends State<ClueRiddleSection> {
   late TextEditingController _questionController;
   late TextEditingController _answerController;
   late TextEditingController _rewardTextController;
@@ -192,21 +192,18 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
         {'longitude': double.tryParse(_longitudeController.text)}));
     _radiusController.addListener(() => _onRiddleDataChanged(
         {'radius': double.tryParse(_radiusController.text)}));
-    _hint1Controller.addListener(() => _onHelpDataChanged());
-    _hint2Controller.addListener(() => _onHelpDataChanged());
-    _solutionController.addListener(() => _onHelpDataChanged());
+    _hint1Controller.addListener(updateHelpDataInModel);
+    _hint2Controller.addListener(updateHelpDataInModel);
+    _solutionController.addListener(updateHelpDataInModel);
   }
 
-  void _onHelpDataChanged() {
-    if (_debounce?.isActive ?? false) _debounce!.cancel();
-    _debounce = Timer(const Duration(milliseconds: 500), () {
-      widget.model.updateRiddleData({
-        'help': Help(
-          hint1: _hint1Controller.text.trim().isEmpty ? null : _hint1Controller.text.trim(),
-          hint2: _hint2Controller.text.trim().isEmpty ? null : _hint2Controller.text.trim(),
-          solution: _solutionController.text.trim().isEmpty ? null : _solutionController.text.trim(),
-        )
-      });
+  void updateHelpDataInModel() { // Neuer Name, kein Timer
+    widget.model.updateRiddleData({
+      'help': Help(
+        hint1: _hint1Controller.text.trim().isEmpty ? null : _hint1Controller.text.trim(),
+        hint2: _hint2Controller.text.trim().isEmpty ? null : _hint2Controller.text.trim(),
+        solution: _solutionController.text.trim().isEmpty ? null : _solutionController.text.trim(),
+      ).toJson()
     });
   }
 

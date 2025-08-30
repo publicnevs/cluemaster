@@ -46,6 +46,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   final _formKey = GlobalKey<FormState>();
   final _aiService = AiService();
   final _mediaService = EditorMediaService();
+  final GlobalKey<ClueRiddleSectionState> _clueRiddleSectionKey = GlobalKey<ClueRiddleSectionState>();
 
   late TabController _tabController;
   late TextEditingController _nameController;
@@ -106,6 +107,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _updateModelFromControllers(model);
     if (_formKey.currentState!.validate()) {
       final updatedMap = {model.clue.code: model.clue};
+      _clueRiddleSectionKey.currentState?.updateHelpDataInModel(); // Call to save help data
       Navigator.pop(context, updatedMap);
     }
   }
@@ -458,6 +460,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                         ],
                       ),
                       ClueRiddleSection(
+                        key: _clueRiddleSectionKey,
                         model: editorModel,
                         availableItems: combinedAllItems,
                         isFetchingLocation: _isFetchingLocation,
