@@ -21,6 +21,8 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   final Duration elapsedTime;
   final VoidCallback? onSkipRiddle;
   final bool isLocationTrackingActive;
+  final bool isHintAvailable; // New parameter
+  final VoidCallback? onShowHint; // New callback for showing hint dialog
 
   const GameHeader({
     super.key,
@@ -29,6 +31,8 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     required this.elapsedTime,
     this.onSkipRiddle,
     required this.isLocationTrackingActive,
+    this.isHintAvailable = false, // Default to false
+    this.onShowHint, // Initialize the callback
   });
 
   @override
@@ -124,6 +128,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      _buildHintButton(context, soundService), // New hint button
                       _buildNotebookButton(context, soundService),
                       _buildInventoryButton(context, itemCount, soundService),
                       _buildMenuButton(context, soundService),
@@ -164,6 +169,24 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildHintButton(BuildContext context, SoundService soundService) {
+    return IconButton(
+      icon: Icon(
+        Icons.radio, // Radio icon for "Funkgerät"
+        color: isHintAvailable ? Colors.amber : Colors.white38, // Active/inactive color
+      ),
+      tooltip: 'Hinweis anfordern',
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+      onPressed: isHintAvailable && onShowHint != null
+          ? () {
+              soundService.playSound(SoundEffect.buttonClick);
+              onShowHint!(); // Call the callback passed from ClueDetailScreen
+            }
+          : null, // Disable button if hint not available or callback not provided
     );
   }
 

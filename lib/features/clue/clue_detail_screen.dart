@@ -62,6 +62,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   bool _hint2Triggered = false;
   bool _solutionTriggered = false;
   Timer? _hint2Timer;
+  Timer? _hintTimer; // For delayed hints
+  bool _isHintAvailable = false;
 
   Timer? _stopwatchTimer;
   Duration _elapsedDuration = Duration.zero;
@@ -108,6 +110,18 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     Timer(const Duration(milliseconds: 100), () {
       if (mounted) setState(() => _contentVisible = true);
     });
+
+    if (widget.hunt.hintsEnabled && widget.clue.isRiddle && !_isSolved) {
+      _hintTimer = Timer(Duration(seconds: widget.hunt.hintDelayInSeconds), () {
+        if (mounted) {
+          setState(() {
+            _isHintAvailable = true;
+          });
+          // Play a subtle sound effect for hint availability
+          _soundService.playSound(SoundEffect.buttonClick); // Or a new specific sound
+        }
+      });
+    }
   }
 
   @override
@@ -118,6 +132,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _backgroundAudioPlayer.dispose();
     _stopwatchTimer?.cancel();
     _hint2Timer?.cancel();
+    _hintTimer?.cancel();
     _positionStream?.cancel();
     super.dispose();
   }
@@ -371,6 +386,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         elapsedTime: _elapsedDuration,
         onSkipRiddle: (widget.clue.isRiddle && !_isSolved && widget.hunt.allowRiddleSkips) ? _skipRiddle : null,
         isLocationTrackingActive: widget.isLocationTrackingActive,
+        isHintAvailable: _isHintAvailable,
+        onShowHint: () => _showHintConfirmationDialog(1),
       ),
       body: _hasAccess 
           ? _buildClueContent() 
@@ -448,7 +465,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                           allGeofenceTriggers: widget.hunt.geofenceTriggers,
                         )
                     ],
-                    if (widget.clue.help.hasHints)
+                    if (widget.clue.help.hasHints && !widget.hunt.hintsEnabled)
                       HintSectionWidget(
                         clue: widget.clue,
                         hint1Triggered: _hint1Triggered,
@@ -953,7 +970,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     final String title = hintLevel == 3 ? 'Lösung anzeigen?' : 'Hinweis anfordern?';
     final String content = hintLevel == 3
         ? 'Bist du sicher? Die Station wird dadurch sofort als gelöst markiert. Dies führt zu erheblichem Punktabzug.'
-        : 'Bist du sicher? Das Anfordern von Hinweisen führt zu Punktabzug in der Endauswertung.';
+        : widget.hunt.hintDeductsPoints
+            ? 'Bist du sicher? Das Anfordern von Hinweisen führt zu Punktabzug in der Endauswertung.'
+            : 'Möchtest du einen Tipp erhalten?';
 
     final confirm = await showDialog<bool>(
       context: context,

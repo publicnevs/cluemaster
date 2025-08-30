@@ -83,6 +83,11 @@ class Hunt {
   final String? fontFamily;
   final String? themeId; // New field
 
+  final bool hintsEnabled;
+  final int hintDelayInSeconds;
+  final bool hintDeductsPoints;
+  final int hintPointDeduction; // z.B. 5 für 5%
+
   final bool allowRiddleSkips;
   final bool showDashboard;
   final String? archetype;
@@ -109,6 +114,10 @@ class Hunt {
     this.primaryColorHex,
     this.fontFamily,
     this.themeId, // New field in constructor
+    this.hintsEnabled = true, // Standardmäßig an
+    this.hintDelayInSeconds = 90, // Standard 90s
+    this.hintDeductsPoints = true, // Standardmäßig an
+    this.hintPointDeduction = 5, // Standard 5%
     this.allowRiddleSkips = false,
     this.showDashboard = false,
     this.archetype,
@@ -160,6 +169,10 @@ class Hunt {
       primaryColorHex: json['primaryColorHex'],
       fontFamily: json['fontFamily'],
       themeId: json['themeId'] as String?, // New field fromJson
+      hintsEnabled: json['hintsEnabled'] ?? true,
+      hintDelayInSeconds: json['hintDelayInSeconds'] ?? 90,
+      hintDeductsPoints: json['hintDeductsPoints'] ?? true,
+      hintPointDeduction: json['hintPointDeduction'] ?? 5,
       allowRiddleSkips: json['allowRiddleSkips'] ?? false,
       showDashboard: json['showDashboard'] ?? false,
       archetype: json['archetype'] as String?,
@@ -203,6 +216,10 @@ class Hunt {
       'primaryColorHex': primaryColorHex,
       'fontFamily': fontFamily,
       'themeId': themeId, // New field toJson
+      'hintsEnabled': hintsEnabled,
+      'hintDelayInSeconds': hintDelayInSeconds,
+      'hintDeductsPoints': hintDeductsPoints,
+      'hintPointDeduction': hintPointDeduction,
       'allowRiddleSkips': allowRiddleSkips,
       'showDashboard': showDashboard,
       if (archetype != null) 'archetype': archetype,

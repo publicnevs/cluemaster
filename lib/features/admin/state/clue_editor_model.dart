@@ -71,6 +71,7 @@ class ClueEditorModel extends ChangeNotifier {
       }
     });
     _clue = Clue.fromJson(_clue.code, json);
+    debugPrint('HILFE-UPDATE IM MODELL: hint1 ist jetzt "${_clue.help.hint1}"');
     debugPrint('ClueEditorModel: updateRiddleData called. New clue latitude: ${_clue.latitude}, longitude: ${_clue.longitude}');
     notifyListeners();
   }

@@ -31,6 +31,11 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   String? _selectedAiLanguage;
   String? _selectedThemeId;
 
+  late ValueNotifier<bool> _hintsEnabledNotifier;
+  late TextEditingController _hintDelayInSecondsController;
+  late ValueNotifier<bool> _hintDeductsPointsNotifier;
+  late TextEditingController _hintPointDeductionController;
+
   late GlobalKey<FormState> _formKey;
   late TextEditingController _nameController;
   late TextEditingController _briefingTextController;
@@ -65,6 +70,11 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _selectedAiLanguage = hunt.aiLanguage;
     _selectedThemeId = hunt.themeId;
 
+    _hintsEnabledNotifier = ValueNotifier<bool>(hunt.hintsEnabled);
+    _hintDelayInSecondsController = TextEditingController(text: hunt.hintDelayInSeconds.toString());
+    _hintDeductsPointsNotifier = ValueNotifier<bool>(hunt.hintDeductsPoints);
+    _hintPointDeductionController = TextEditingController(text: hunt.hintPointDeduction.toString());
+
     _formKey = GlobalKey<FormState>();
     _nameController = TextEditingController(text: hunt.name);
     _briefingTextController = TextEditingController(text: hunt.briefingText ?? '');
@@ -90,13 +100,17 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _briefingAudioPathNotifier.dispose();
     _briefingAudioLoopNotifier.dispose();
     _briefingAudioVolumeNotifier.dispose();
+    _hintsEnabledNotifier.dispose();
+    _hintDelayInSecondsController.dispose();
+    _hintDeductsPointsNotifier.dispose();
+    _hintPointDeductionController.dispose();
     _audioPlayer.dispose();
     super.dispose();
   }
 
   Future<void> _saveHunt(HuntProvider huntProvider) async {
     if (_formKey.currentState!.validate()) {
-      await huntProvider.updateHuntSettings(
+            await huntProvider.updateHuntSettings(
         _nameController.text,
         _briefingTextController.text,
         _briefingImagePathNotifier.value,
@@ -108,9 +122,13 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         _aiSystemPromptController.text,
         _selectedModifiersController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
         _selectedAiLanguage,
-                _selectedThemeId, // Pass selected theme ID
+        _selectedThemeId, // Pass selected theme ID
+        _hintsEnabledNotifier.value,
+        int.tryParse(_hintDelayInSecondsController.text) ?? 90,
+        _hintDeductsPointsNotifier.value,
+        int.tryParse(_hintPointDeductionController.text) ?? 5,
         _briefingAudioPathNotifier.value,
-                _briefingAudioLoopNotifier.value,
+        _briefingAudioLoopNotifier.value,
         _briefingAudioVolumeNotifier.value,
       );
       if (context.mounted) {
@@ -240,7 +258,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                             aiLanguage: _selectedAiLanguage,
                           );
 
-                          if (!mounted || !innerContext.mounted) return; // Check before UI updates
+                          if (!mounted) return; // Check before UI updates
 
                           if (generatedText != null && generatedText.isNotEmpty) {
                             _briefingTextController.text = generatedText;
@@ -262,6 +280,10 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                                   .toList(),
                               _selectedAiLanguage,
                               _selectedThemeId,
+                              _hintsEnabledNotifier.value,
+                              int.tryParse(_hintDelayInSecondsController.text) ?? 90,
+                              _hintDeductsPointsNotifier.value,
+                              int.tryParse(_hintPointDeductionController.text) ?? 5,
                               _briefingAudioPathNotifier.value,
                               _briefingAudioLoopNotifier.value,
                               _briefingAudioVolumeNotifier.value,
@@ -269,14 +291,15 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                           }
                           // Erfolgs-UI/State-Updates hier sicher
                         } catch (e) {
-                          if (!mounted || !innerContext.mounted) return;
+                          if (!mounted) return;
                           messenger.showSnackBar(SnackBar(
                             content: Text('Fehler bei KI-Generierung: ${e.toString()}'),
                             backgroundColor: Colors.red,
                           ));
                         } finally {
-                          if (!mounted || !innerContext.mounted) return;
-                          messenger.hideCurrentSnackBar();
+                          if (mounted) {
+                            messenger.hideCurrentSnackBar();
+                          }
                         }
                       },
                       variant: AppButtonVariant.tertiary,
@@ -574,6 +597,77 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 });
               },
             ),
+            const SizedBox(height: 16),
+            const SizedBox(height: 32),
+            Text('Hinweissystem', style: Theme.of(context).textTheme.titleLarge),
+            const Divider(),
+            const SizedBox(height: 16),
+            ValueListenableBuilder<bool>(
+              valueListenable: _hintsEnabledNotifier,
+              builder: (context, hintsEnabled, child) {
+                return SwitchListTile(
+                  title: const Text('Hinweise aktivieren'),
+                  value: hintsEnabled,
+                  onChanged: (value) {
+                    _hintsEnabledNotifier.value = value;
+                  },
+                );
+              },
+            ),
+            if (_hintsEnabledNotifier.value) ...[
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _hintDelayInSecondsController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Verzögerung für Hinweise (Sekunden)',
+                  hintText: 'z.B. 90',
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Bitte eine Zahl eingeben.';
+                  }
+                  if (int.tryParse(value) == null) {
+                    return 'Bitte eine gültige Zahl eingeben.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              ValueListenableBuilder<bool>(
+                valueListenable: _hintDeductsPointsNotifier,
+                builder: (context, hintDeductsPoints, child) {
+                  return SwitchListTile(
+                    title: const Text('Punktabzug für Hinweise'),
+                    value: hintDeductsPoints,
+                    onChanged: (value) {
+                      _hintDeductsPointsNotifier.value = value;
+                    },
+                  );
+                },
+              ),
+              if (_hintDeductsPointsNotifier.value) ...[
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _hintPointDeductionController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Höhe des Punktabzugs (%)',
+                    hintText: 'z.B. 5',
+                  ),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Bitte eine Zahl eingeben.';
+                    }
+                    final int? parsedValue = int.tryParse(value);
+                    if (parsedValue == null || parsedValue < 0 || parsedValue > 100) {
+                      return 'Bitte eine Zahl zwischen 0 und 100 eingeben.';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ],
             const SizedBox(height: 16),
             SwitchListTile(
               title: const Text('Dashboard in der Übersicht anzeigen'),

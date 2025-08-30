@@ -211,6 +211,10 @@ class HuntProvider with ChangeNotifier {
     List<String>? newSelectedModifiers, // New parameter
     String? newAiLanguage, // New parameter
     String? newThemeId, // NEW parameter
+    bool? newHintsEnabled,
+    int? newHintDelayInSeconds,
+    bool? newHintDeductsPoints,
+    int? newHintPointDeduction,
     String? newBriefingAudioContentPath,
     bool? newBriefingAudioLoop,
     double? newBriefingAudioVolume,
@@ -238,6 +242,10 @@ class HuntProvider with ChangeNotifier {
       selectedModifiers: newSelectedModifiers ?? _hunt.selectedModifiers, // Use new parameter
       aiLanguage: newAiLanguage ?? _hunt.aiLanguage, // Use new parameter
       themeId: newThemeId ?? _hunt.themeId, // NEW parameter
+      hintsEnabled: newHintsEnabled ?? _hunt.hintsEnabled,
+      hintDelayInSeconds: newHintDelayInSeconds ?? _hunt.hintDelayInSeconds,
+      hintDeductsPoints: newHintDeductsPoints ?? _hunt.hintDeductsPoints,
+      hintPointDeduction: newHintPointDeduction ?? _hunt.hintPointDeduction,
     );
     await saveChanges();
   }
@@ -256,6 +264,10 @@ class HuntProvider with ChangeNotifier {
       _hunt.selectedModifiers, // Pass existing selectedModifiers
       _hunt.aiLanguage, // Pass existing aiLanguage
       _hunt.themeId, // Pass existing themeId
+      _hunt.hintsEnabled,
+      _hunt.hintDelayInSeconds,
+      _hunt.hintDeductsPoints,
+      _hunt.hintPointDeduction,
       _hunt.briefingAudioContentPath,
       _hunt.briefingAudioLoop,
       _hunt.briefingAudioVolume,
