@@ -65,15 +65,22 @@ class EditorMediaService {
       }
     } else {
       // Mobile logic
-      XFile? mediaFile;
-      if (type == 'image') {
-        mediaFile = await _imagePicker.pickImage(source: source, imageQuality: 80);
-      } else if (type == 'video') {
-        mediaFile = await _imagePicker.pickVideo(source: source);
-      }
+      if (type == 'audio') {
+        final result = await FilePicker.platform.pickFiles(type: FileType.audio);
+        if (result != null && result.files.single.path != null) {
+          return _saveMediaFile(result.files.single.path!, result.files.single.name);
+        }
+      } else {
+        XFile? mediaFile;
+        if (type == 'image') {
+          mediaFile = await _imagePicker.pickImage(source: source, imageQuality: 80);
+        } else if (type == 'video') {
+          mediaFile = await _imagePicker.pickVideo(source: source);
+        }
 
-      if (mediaFile != null) {
-        return _saveMediaFile(mediaFile.path, mediaFile.name);
+        if (mediaFile != null) {
+          return _saveMediaFile(mediaFile.path, mediaFile.name);
+        }
       }
     }
     return null;
