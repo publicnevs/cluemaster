@@ -20,6 +20,7 @@ import 'admin_ai_generator_screen.dart';
 import 'package:clue_master/features/shared/widgets/app_button.dart';
 import 'state/hunt_provider.dart';
 import '../../main.dart'; // Added
+import '../../core/theme/theme_provider.dart';
 
 class AdminHuntListScreen extends StatefulWidget {
   const AdminHuntListScreen({super.key});
@@ -414,13 +415,18 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
         ),
         actions: [
           IconButton(
+            icon: Icon(
+              Provider.of<ThemeProvider>(context).currentGlobalThemeMode == GlobalThemeMode.light
+                  ? Icons.dark_mode_outlined
+                  : Icons.light_mode_outlined,
+            ),
+            tooltip: 'Helles/Dunkles Design wechseln',
             onPressed: () {
-              Navigator.of(context).popUntil((route) => route.isFirst);
+              Provider.of<ThemeProvider>(context, listen: false).toggleGlobalTheme();
             },
-            tooltip: 'Admin-Bereich verlassen',
-            icon: const Icon(Icons.exit_to_app),
           ),
-          IconButton(
+          
+                    IconButton(
             onPressed: () {
               _safeNavigate(() async {
                 if (!mounted) return;
@@ -447,6 +453,15 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
             tooltip: 'Passwort ändern',
             icon: const Icon(Icons.lock_outline),
           ),
+          IconButton(
+            onPressed: () {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            },
+            tooltip: 'Admin-Bereich verlassen',
+            icon: const Icon(Icons.exit_to_app),
+          ),
+
+           
         ],
       ),
       body: Column(
@@ -486,7 +501,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
                                     visualDensity: VisualDensity.compact, // Make it more compact
                                   ),
                                   IconButton(
-                                    onPressed: () => _navigateToStationEditor(hunt),
+                                    onPressed: () => _navigateToDashboard(hunt),
                                     tooltip: 'Stationen bearbeiten',
                                     icon: const Icon(Icons.settings),
                                     iconSize: 20,
