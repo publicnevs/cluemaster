@@ -39,7 +39,7 @@ class ItemDetailScreen extends StatelessWidget {
               const SizedBox(height: 24),
             ],
             if (item.examineText != null && item.examineText!.isNotEmpty) ...[
-              _buildSectionHeader(context, 'Bei genauerer Betrachtung...'),
+              _buildSectionHeader(context, ''),
               const SizedBox(height: 8),
               Card(
                 color: Colors.amber.withOpacity(0.15),

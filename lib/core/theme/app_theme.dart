@@ -27,11 +27,13 @@ class AppTheme {
     required this.focusRing,
   });
 }
-
 extension AppThemeToThemeData on AppTheme {
   ThemeData toThemeData() {
+    // KORREKTUR 1: Die Helligkeit wird jetzt dynamisch aus der Hintergrundfarbe ermittelt.
+    final Brightness brightness = ThemeData.estimateBrightnessForColor(surface);
+
     final ColorScheme scheme = ColorScheme(
-      brightness: Brightness.light,
+      brightness: brightness, // <-- Jetzt ist es dynamisch!
       primary: primary,
       onPrimary: onPrimary,
       secondary: accent,
@@ -57,7 +59,8 @@ extension AppThemeToThemeData on AppTheme {
       surfaceContainerLowest: surface,
     );
 
-    final TextTheme textTheme = ThemeData.light().textTheme.apply(
+    // KORREKTUR 2: Das Basis-TextTheme (für Schriftgrößen etc.) wird passend zur Helligkeit gewählt.
+    final TextTheme textTheme = (brightness == Brightness.light ? ThemeData.light() : ThemeData.dark()).textTheme.apply(
       bodyColor: onSurface,
       displayColor: onSurface,
     ).copyWith(
@@ -73,7 +76,6 @@ extension AppThemeToThemeData on AppTheme {
       scaffoldBackgroundColor: surface,
       canvasColor: surface,
       textTheme: textTheme,
-
       appBarTheme: AppBarTheme(
         backgroundColor: surface,
         foregroundColor: onSurface,
@@ -82,10 +84,11 @@ extension AppThemeToThemeData on AppTheme {
         titleTextStyle: textTheme.titleLarge,
         iconTheme: IconThemeData(color: onSurface),
         actionsIconTheme: IconThemeData(color: onSurface),
-        systemOverlayStyle: const SystemUiOverlayStyle(
+        // KORREKTUR 3: Die Statusleisten-Icons (Akku etc.) passen sich an.
+        systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
+          statusBarIconBrightness: brightness == Brightness.light ? Brightness.dark : Brightness.light,
+          statusBarBrightness: brightness,
         ),
       ),
 
@@ -117,7 +120,7 @@ extension AppThemeToThemeData on AppTheme {
 
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: _mix(surface, Colors.white, 0.6),
+        fillColor: _mix(surface, onSurface, 0.08), // Angepasst für besseren Kontrast
         labelStyle: TextStyle(color: onSurface.withOpacity(0.9)),
         hintStyle: TextStyle(color: onSurface.withOpacity(0.6)),
         prefixIconColor: onSurface,
@@ -141,9 +144,8 @@ extension AppThemeToThemeData on AppTheme {
         ),
       ),
 
-      // FIXED: CardThemeData uses named params only
       cardTheme: CardThemeData(
-        color: surface,
+        color: _mix(surface, onSurface, 0.03), // Leichte Tönung für Karten
         elevation: 0.8,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
@@ -168,6 +170,7 @@ extension AppThemeToThemeData on AppTheme {
     );
   }
 }
+
 
 Color _bestOn(Color bg, {bool fallbackDark = false}) {
   final double l = bg.computeLuminance();
