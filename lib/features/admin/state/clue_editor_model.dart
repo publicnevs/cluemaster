@@ -80,6 +80,8 @@ class ClueEditorModel extends ChangeNotifier {
     logicData.forEach((key, value) {
       if (key == 'rewards' && value is List<Reward>) {
         json[key] = value.map((r) => r.toJson()).toList();
+      } else if (value is Enum) { // ADDED THIS CONDITION
+        json[key] = value.toString(); // Convert enum to string
       } else {
         json[key] = value;
       }
