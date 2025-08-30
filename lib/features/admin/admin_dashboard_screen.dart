@@ -3,6 +3,7 @@
 import 'package:clue_master/features/admin/dev_checklist_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:clue_master/core/theme/theme_provider.dart';
 
 import '../../data/models/hunt.dart';
 import 'admin_hunt_settings_screen.dart';
@@ -82,6 +83,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                   icon: const Icon(Icons.exit_to_app),
                   tooltip: 'Zurück zur User-Ansicht',
                   onPressed: exitAdminMode, // Verwendet die neue gekapselte Funktion
+                ),
+                // Light/Dark Mode Button
+                IconButton(
+                  icon: Icon(
+                    Provider.of<ThemeProvider>(context).currentGlobalThemeMode == GlobalThemeMode.light
+                        ? Icons.dark_mode_outlined
+                        : Icons.light_mode_outlined,
+                  ),
+                  tooltip: 'Helles/Dunkles Design wechseln',
+                  onPressed: () {
+                    Provider.of<ThemeProvider>(context, listen: false).toggleGlobalTheme();
+                  },
                 ),
               ],
               bottom: TabBar(
