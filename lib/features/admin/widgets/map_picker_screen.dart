@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+
 // Ein einfaches Datenmodell für die Rückgabe der ausgewählten Werte
 class MapPickerResult {
   final LatLng point;
@@ -62,10 +63,10 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
     }
   }
 
-  void _onMapPositionChanged(MapPosition pos, bool hasGesture) {
+  void _onMapPositionChanged(MapCamera pos, bool hasGesture) {
     if (hasGesture) {
       setState(() {
-        _currentCenter = pos.center!;
+        _currentCenter = pos.center;
       });
     }
   }

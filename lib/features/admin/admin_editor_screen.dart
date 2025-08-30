@@ -7,7 +7,8 @@ import 'package:clue_master/data/models/hunt.dart';
 import 'package:clue_master/data/repositories/hunt_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:latlong2/latlong2.dart';
+
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import 'state/hunt_provider.dart';
@@ -303,7 +304,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       huntProvider.hunt.name,
       huntProvider.hunt.briefingText,
       huntProvider.hunt.briefingImageUrl,
-      huntProvider.hunt.flavorBackgroundImagePath,
       int.tryParse(_targetTimeController.text),
       _allowRiddleSkips,
       huntProvider.hunt.showDashboard,
@@ -618,7 +618,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                     );
                     Navigator.pop(context, newInteraction);
                   },
-                  child: const Text('Speichern'),
+                                    child: const Text('Speichern'),
                 ),
               ],
             );

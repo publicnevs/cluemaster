@@ -1,4 +1,3 @@
-
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -17,10 +16,10 @@ class GeofenceMapScreen extends StatelessWidget {
       ),
       body: FlutterMap(
         options: MapOptions(
-          center: geofences.isNotEmpty
+          initialCenter: geofences.isNotEmpty
               ? LatLng(geofences.first.latitude, geofences.first.longitude)
               : LatLng(51.5, -0.09),
-          zoom: 13.0,
+          initialZoom: 13.0,
         ),
         children: [
           TileLayer(

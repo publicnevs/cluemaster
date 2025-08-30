@@ -70,6 +70,7 @@ class Hunt {
   Map<String, Clue> clues;
   final String? briefingText;
   final String? briefingImageUrl;
+  final String? flavorBackgroundImagePath;
   final int? targetTimeInMinutes;
   final String? briefingAudioContentPath;
   final bool briefingAudioLoop;
@@ -95,6 +96,7 @@ class Hunt {
     this.displayName,
     this.briefingText,
     this.briefingImageUrl,
+    this.flavorBackgroundImagePath,
     this.targetTimeInMinutes,
     this.briefingAudioContentPath,
     this.briefingAudioLoop = false,
@@ -138,6 +140,7 @@ class Hunt {
       clues: cluesMap,
       briefingText: json['briefingText'] as String?,
       briefingImageUrl: json['briefingImageUrl'] as String?,
+      flavorBackgroundImagePath: json['flavorBackgroundImagePath'] as String?,
       targetTimeInMinutes: json['targetTimeInMinutes'] as int?,
       briefingAudioContentPath: json['briefingAudioContentPath'] as String?,
       briefingAudioLoop: json['briefingAudioLoop'] ?? false,
@@ -187,6 +190,7 @@ class Hunt {
       if (displayName != null) 'displayName': displayName,
       'briefingText': briefingText,
       'briefingImageUrl': briefingImageUrl,
+      if (flavorBackgroundImagePath != null) 'flavorBackgroundImagePath': flavorBackgroundImagePath,
       if (targetTimeInMinutes != null) 'targetTimeInMinutes': targetTimeInMinutes,
       if (briefingAudioContentPath != null) 'briefingAudioContentPath': briefingAudioContentPath,
       'briefingAudioLoop': briefingAudioLoop,
