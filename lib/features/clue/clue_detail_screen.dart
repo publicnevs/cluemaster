@@ -112,6 +112,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   @override
+  void deactivate() {
+    _backgroundAudioPlayer.stop(); // Stoppt die Wiedergabe zuverlässig.
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
     _answerController.dispose();
     _scrollController.dispose();
