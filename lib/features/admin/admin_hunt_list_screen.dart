@@ -4,12 +4,14 @@ import 'package:provider/provider.dart';
 
 import '../../core/services/import_export_service.dart';
 import '../../data/models/hunt.dart';
+import '../../data/models/clue.dart';
 import '../../data/repositories/hunt_repository.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
 import 'admin_mission_control_screen.dart';
 import 'admin_hunt_settings_screen.dart'; // NEW
 import 'admin_editor_screen.dart'; // NEW: For Station Editor
+import 'state/clue_editor_model.dart';
 
 import 'package:clue_master/features/dashboard/dashboard_screen.dart';
 
@@ -272,15 +274,34 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
   void _navigateToStationEditor(Hunt hunt) {
     _safeNavigate(() async {
       if (!mounted) return;
+
+      Clue clueToEdit;
+      if (hunt.clues.isNotEmpty) {
+        clueToEdit = hunt.clues.values.first; // Take the first clue
+      } else {
+        // Create a new default clue if no clues exist
+        clueToEdit = Clue(
+          code: 'NEW_CLUE_1', // Provide a default unique code
+          type: 'text', // Default type
+          content: 'New Clue Content', // Default content
+        );
+      }
+
+      final clueEditorModel = ClueEditorModel();
+      clueEditorModel.initialize(clueToEdit);
+
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => ChangeNotifierProvider.value(
-            value: HuntProvider()..loadHunt(hunt),
-            // KORREKTUR: Der benötigte Parameter 'existingCodes' wird hier übergeben.
+          builder: (_) => MultiProvider( // Use MultiProvider to provide both HuntProvider and ClueEditorModel
+            providers: [
+              ChangeNotifierProvider.value(value: HuntProvider()..loadHunt(hunt)),
+              ChangeNotifierProvider.value(value: clueEditorModel),
+            ],
             child: AdminEditorScreen(
               hunt: hunt,
               existingCodes: hunt.clues.keys.toList(),
+              codeToEdit: clueToEdit.code, // Pass the code of the clue being edited
             ),
           ),
         ),
