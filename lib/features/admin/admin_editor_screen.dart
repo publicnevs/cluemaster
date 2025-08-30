@@ -74,6 +74,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _nameController = TextEditingController();
     _codeController = TextEditingController();
     _nextClueCodeController = TextEditingController();
+    _hint1Controller = TextEditingController(text: widget.hunt.clues[widget.codeToEdit]?.help.hint1 ?? '');
+    _hint2Controller = TextEditingController(text: widget.hunt.clues[widget.codeToEdit]?.help.hint2 ?? '');
+    _solutionController = TextEditingController(text: widget.hunt.clues[widget.codeToEdit]?.help.solution ?? '');
   }
 
   @override
