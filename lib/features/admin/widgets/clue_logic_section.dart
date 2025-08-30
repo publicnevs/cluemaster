@@ -1,7 +1,7 @@
 // lib/features/admin/widgets/clue_logic_section.dart
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+
 import '../../../data/models/clue.dart';
 import '../../../data/models/item.dart';
 import '../state/clue_editor_model.dart';
@@ -12,7 +12,10 @@ class ClueLogicSection extends StatelessWidget {
   final VoidCallback onAddItemInteraction;
   final Function(ItemInteraction) onEditItemInteraction;
   final Function(ItemInteraction) onRemoveItemInteraction;
-  final List<Widget> children; // New parameter
+  final TextEditingController hint1Controller;
+  final TextEditingController hint2Controller;
+  final TextEditingController solutionController;
+  
 
   const ClueLogicSection({
     super.key,
@@ -21,7 +24,9 @@ class ClueLogicSection extends StatelessWidget {
     required this.onAddItemInteraction,
     required this.onEditItemInteraction,
     required this.onRemoveItemInteraction,
-    required this.children, // New parameter
+    required this.hint1Controller,
+    required this.hint2Controller,
+    required this.solutionController,
   });
 
   @override
@@ -29,7 +34,7 @@ class ClueLogicSection extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        ...children, // Add children here
+        _buildHelpSectionEditor(context, model), // Add help section here
         _buildItemManagementSection(context),
         const Divider(height: 40, thickness: 1),
         _buildItemInteractionsSection(context),
@@ -346,6 +351,43 @@ class ClueLogicSection extends StatelessWidget {
         title,
         style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: size),
       ),
+    );
+  }
+
+  Widget _buildHelpSectionEditor(BuildContext context, ClueEditorModel model) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Gestaffelte Hilfe (optional)', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: hint1Controller,
+          decoration: const InputDecoration(
+            labelText: 'Hinweis 1',
+            hintText: 'Erster kleiner Tipp für den Spieler.',
+          ),
+          maxLines: 2,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: hint2Controller,
+          decoration: const InputDecoration(
+            labelText: 'Hinweis 2',
+            hintText: 'Ein konkreterer Tipp, der mehr verrät.',
+          ),
+          maxLines: 2,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: solutionController,
+          decoration: const InputDecoration(
+            labelText: 'Lösung',
+            hintText: 'Die direkte Lösung des Rätsels.',
+          ),
+          maxLines: 2,
+        ),
+        const Divider(height: 40, thickness: 1),
+      ],
     );
   }
 }
