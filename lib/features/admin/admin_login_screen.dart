@@ -174,7 +174,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Provider.of<ThemeProvider>(context).theme;
+    // KORREKTUR: Theme-Daten werden aus dem Context geholt
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Admin Login')),
@@ -231,8 +232,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     : 'Mit Fingerabdruck einloggen'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 50),
-                  foregroundColor: theme.primary,
-                  side: BorderSide(color: theme.primary.withAlpha(128)),
+                  // KORREKTUR: Zugriff über colorScheme
+                  foregroundColor: theme.colorScheme.primary,
+                  side: BorderSide(color: theme.colorScheme.primary.withAlpha(128)),
                 ),
               ),
             ],

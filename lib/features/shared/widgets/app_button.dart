@@ -29,12 +29,21 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
-    final buttonStyle = AppButtons.style(themeProvider.theme, variant, size);
+    final buttonStyle = AppButtons.style(themeProvider.activeTheme, variant, size);
 
     final button = ElevatedButton(
       onPressed: isLoading ? null : onPressed,
       style: buttonStyle,
-      child: isLoading ? const CircularProgressIndicator() : child,
+      child: isLoading
+          ? SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppButtons.getForegroundColor(themeProvider.activeTheme, variant),
+              ),
+            )
+          : child,
     );
 
     if (tooltip != null) {
@@ -49,6 +58,15 @@ class AppButton extends StatelessWidget {
 }
 
 class AppButtons {
+  static Color getForegroundColor(AppTheme theme, AppButtonVariant variant) {
+    return switch (variant) {
+      AppButtonVariant.primary => theme.onPrimary,
+      AppButtonVariant.secondary => theme.onSurface,
+      AppButtonVariant.tertiary => theme.primary,
+      AppButtonVariant.danger => Colors.white,
+    };
+  }
+
   static ButtonStyle style(AppTheme theme, AppButtonVariant variant, AppButtonSize size) {
     final double radius = switch (size) {
       AppButtonSize.small => 8.0,
@@ -69,12 +87,7 @@ class AppButtons {
       AppButtonVariant.danger => theme.danger,
     };
 
-    final Color foregroundColor = switch (variant) {
-      AppButtonVariant.primary => theme.onPrimary,
-      AppButtonVariant.secondary => theme.onSurface,
-      AppButtonVariant.tertiary => theme.primary,
-      AppButtonVariant.danger => Colors.white,
-    };
+    final Color foregroundColor = getForegroundColor(theme, variant);
 
     final BorderSide borderSide = switch (variant) {
       AppButtonVariant.secondary => BorderSide(color: theme.accent, width: 1.5),
@@ -82,29 +95,30 @@ class AppButtons {
     };
 
     return ButtonStyle(
-      padding: MaterialStateProperty.all(padding),
-      shape: MaterialStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
-      backgroundColor: MaterialStateProperty.resolveWith<Color>((states) {
-        if (states.contains(MaterialState.disabled)) {
+      padding: WidgetStateProperty.all(padding),
+      shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
+      backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
+        if (states.contains(WidgetState.disabled)) {
           return backgroundColor.withOpacity(0.5);
         }
-        if (states.contains(MaterialState.pressed)) {
+        if (states.contains(WidgetState.pressed)) {
           return HSLColor.fromColor(backgroundColor).withLightness((HSLColor.fromColor(backgroundColor).lightness - 0.1).clamp(0.0, 1.0)).toColor();
         }
-        if (states.contains(MaterialState.hovered)) {
+        if (states.contains(WidgetState.hovered)) {
           return HSLColor.fromColor(backgroundColor).withLightness((HSLColor.fromColor(backgroundColor).lightness + 0.1).clamp(0.0, 1.0)).toColor();
         }
         return backgroundColor;
       }),
-      foregroundColor: MaterialStateProperty.resolveWith<Color>((states) {
-        if (states.contains(MaterialState.disabled)) {
+      foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
+        if (states.contains(WidgetState.disabled)) {
           return foregroundColor.withOpacity(0.5);
         }
         return foregroundColor;
       }),
-      side: MaterialStateProperty.all(borderSide),
-      overlayColor: MaterialStateProperty.all(Colors.white10),
+      side: WidgetStateProperty.all(borderSide),
+      overlayColor: WidgetStateProperty.all(Colors.white10),
       animationDuration: const Duration(milliseconds: 120),
     );
   }
 }
+

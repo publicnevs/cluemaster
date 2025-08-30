@@ -11,8 +11,8 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:pinput/pinput.dart';
 import 'package:vibration/vibration.dart';
-import 'package:provider/provider.dart'; // Added
-import 'package:clue_master/core/theme/theme_provider.dart'; // Added
+import 'package:provider/provider.dart';
+import 'package:clue_master/core/theme/theme_provider.dart';
 
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
@@ -299,7 +299,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
             }
           }
 
-          // KORREKTUR: mounted-Check hinzugefügt
           if (mounted) {
             showDialog(
               context: context,
@@ -386,7 +385,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       _stopStopwatch();
       await _saveCurrentState();
       
-      // KORREKTUR: mounted-Check hinzugefügt
       if (!mounted) return;
       
       final resultFromClue = await Navigator.push<dynamic>(
@@ -423,7 +421,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         if (autoTriggerNext) {
           _startCodeAnimation(nextCodeToProcess);
         } else {
-          // KORREKTUR: mounted-Check hinzugefügt
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -464,26 +461,29 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    // Zuerst das aktuelle Theme holen
-    final theme = Provider.of<ThemeProvider>(context).theme;
+    // KORREKTUR: Wir holen das ThemeData direkt aus dem Context.
+    // Der ThemeProvider hat diese Daten bereits für die gesamte App bereitgestellt.
+    final theme = Theme.of(context);
 
     final defaultPinTheme = PinTheme(
       width: 56,
       height: 56,
       textStyle: TextStyle(
           fontSize: 20,
-          color: theme.onSurface, // THEME-FARBE FÜR TEXT
+          // KORREKTUR: Zugriff auf die Farben über das colorScheme des Themes
+          color: theme.colorScheme.onSurface,
           fontWeight: FontWeight.w600,
           fontFamily: 'SpecialElite'),
       decoration: BoxDecoration(
-        border: Border.all(color: theme.onSurface.withOpacity(0.3)), // THEME-FARBE FÜR RAND
+        border: Border.all(color: theme.colorScheme.onSurface.withOpacity(0.3)),
         borderRadius: BorderRadius.circular(8),
-        color: _isBusy ? theme.accent.withOpacity(0.1) : theme.surface, // THEME-FARBE FÜR HINTERGRUND
+        color: _isBusy ? theme.colorScheme.secondary.withOpacity(0.1) : theme.colorScheme.surface,
       ),
     );
 
     final focusedPinTheme = defaultPinTheme.copyDecorationWith(
-      border: Border.all(color: theme.accent), // THEME-FARBE FÜR FOKUS
+      // KORREKTUR: `accent` wurde in `secondary` umbenannt im Farbschema
+      border: Border.all(color: theme.colorScheme.secondary),
     );
 
     final errorPinTheme = defaultPinTheme.copyDecorationWith(
@@ -561,3 +561,4 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     );
   }
 }
+

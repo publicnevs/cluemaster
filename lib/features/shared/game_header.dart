@@ -2,6 +2,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:clue_master/core/services/sound_service.dart';
+import 'package:provider/provider.dart';
+import 'package:clue_master/core/theme/theme_provider.dart';
 
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
@@ -102,9 +104,8 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               ),
               const SizedBox(height: 8),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween, // Sorgt für die Trennung von links & rechts
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // KORREKTUR 1: Linke Seite in eine eigene flexible Row gruppieren
                   Flexible(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -126,8 +127,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                       ],
                     ),
                   ),
-
-                  // Rechte Seite bleibt wie sie ist
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -178,8 +177,8 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     return IconButton(
       icon: const Icon(Icons.edit_note_outlined, color: Colors.white),
       tooltip: 'Notizbuch',
-      padding: EdgeInsets.zero, // Reduced padding
-      constraints: BoxConstraints.tightFor(width: 40, height: 40), // Fixed size
+      padding: EdgeInsets.zero,
+      constraints: BoxConstraints.tightFor(width: 40, height: 40),
       onPressed: () {
         soundService.playSound(SoundEffect.buttonClick);
         Navigator.push(
@@ -206,8 +205,8 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       child: IconButton(
         icon: const Icon(Icons.backpack_outlined),
         tooltip: 'Inventar',
-        padding: EdgeInsets.zero, // Reduced padding
-        constraints: BoxConstraints.tightFor(width: 40, height: 40), // Fixed size
+        padding: EdgeInsets.zero,
+        constraints: BoxConstraints.tightFor(width: 40, height: 40),
         onPressed: () {
           soundService.playSound(SoundEffect.buttonClick);
           Navigator.push(
@@ -252,7 +251,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   title: const Text('Code eingeben', style: TextStyle(color: Colors.white)),
                   onTap: () {
                     soundService.playSound(SoundEffect.buttonClick);
-                    Navigator.of(dialogContext).pop(); // Close dialog
+                    Navigator.of(dialogContext).pop();
                     Navigator.pushAndRemoveUntil(
                       context,
                       MaterialPageRoute(
@@ -271,7 +270,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   title: const Text('Logbuch', style: TextStyle(color: Colors.white)),
                   onTap: () {
                     soundService.playSound(SoundEffect.buttonClick);
-                    Navigator.of(dialogContext).pop(); // Close dialog
+                    Navigator.of(dialogContext).pop();
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -290,10 +289,10 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                     title: const Text('Dashboard', style: TextStyle(color: Colors.white)),
                     onTap: () {
                       soundService.playSound(SoundEffect.buttonClick);
-                      Navigator.of(dialogContext).pop(); // Close dialog
+                      Navigator.of(dialogContext).pop();
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => DashboardScreen()),
+                        MaterialPageRoute(builder: (_) => const DashboardScreen()),
                       );
                     },
                   ),
@@ -304,7 +303,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                     title: const Text('Rätsel überspringen', style: TextStyle(color: Colors.white)),
                     onTap: () {
                       soundService.playSound(SoundEffect.buttonClick);
-                      Navigator.of(dialogContext).pop(); // Close dialog
+                      Navigator.of(dialogContext).pop();
                       onSkipRiddle?.call();
                     },
                   ),
@@ -315,7 +314,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   title: const Text('Admin', style: TextStyle(color: Colors.white)),
                   onTap: () {
                     soundService.playSound(SoundEffect.buttonClick);
-                    Navigator.of(dialogContext).pop(); // Close dialog
+                    Navigator.of(dialogContext).pop();
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -329,7 +328,11 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   title: const Text('Zurück zur Missionsauswahl', style: TextStyle(color: Colors.white)),
                   onTap: () {
                     soundService.playSound(SoundEffect.buttonClick);
-                    Navigator.of(dialogContext).pop(); // Close dialog
+                    Navigator.of(dialogContext).pop();
+
+                    // NEU: Mission-Theme zurücksetzen, bevor die Seite verlassen wird
+                    Provider.of<ThemeProvider>(context, listen: false).clearMissionTheme();
+
                     Navigator.pushAndRemoveUntil(
                       context,
                       MaterialPageRoute(

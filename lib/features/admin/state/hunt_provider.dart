@@ -284,13 +284,14 @@ class HuntProvider with ChangeNotifier {
     await saveChanges();
   }
   
-  Future<Hunt> createNewHunt(
+    Future<Hunt> createNewHunt(
     String name, {
     required String archetype,
     required String ageGroup,
     required int numberOfStations,
     List<String>? selectedModifiers, // New parameter
     String? aiLanguage, // New parameter
+    List<String>? existingCodes, // NEW: Pass existing codes for unique code generation
   }) async {
     final aiSystemPrompt = AiPromptLibrary.generateSystemPrompt(
       archetype: archetype,
@@ -313,7 +314,7 @@ class HuntProvider with ChangeNotifier {
 
     // Add intermediate stations
     for (int i = 1; i <= numberOfStations; i++) {
-      final code = 'STN${i.toString().padLeft(3, '0')}';
+      final code = CodeGeneratorService.generateUniqueCode(existingCodes ?? []); // Use existingCodes
       final nextClueCode = i < numberOfStations ? 'STN${(i + 1).toString().padLeft(3, '0')}' : 'FINALE';
       clues[code] = Clue(
         code: code,

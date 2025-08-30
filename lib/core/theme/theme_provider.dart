@@ -1,62 +1,68 @@
-// lib/core/theme/theme_provider.dart
-
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
 
+// Enum für den globalen Hell-/Dunkel-Modus
+enum GlobalThemeMode { light, dark }
+
 class ThemeProvider extends ChangeNotifier {
-  AppTheme _theme = Themes.mysticParchment;
+  // --- ZUSTAND ---
 
-  AppTheme get theme => _theme;
+  // 1. Zustand für den globalen Modus (Hell/Dunkel)
+  GlobalThemeMode _globalThemeMode = GlobalThemeMode.dark;
 
-  ThemeData get materialTheme {
-    final Brightness brightness = _theme.surface.computeLuminance() > 0.5 ? Brightness.light : Brightness.dark;
+  // 2. Zustand für das temporär aktive Mission-Theme
+  AppTheme? _missionTheme;
 
-    return ThemeData(
-      brightness: brightness,
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: _theme.primary,
-        brightness: brightness,
-        onSurface: _theme.onSurface,
-        onBackground: _theme.onSurface, // Assuming onBackground should match onSurface for text contrast
-        onPrimary: _theme.onPrimary,
-      ),
-      scaffoldBackgroundColor: _theme.surface,
+  // --- GLOBALE THEMES (für Admin, Auswahl etc.) ---
 
-      iconTheme: const IconThemeData(color: Colors.white70),
+  // Wir definieren zwei Standard-Themes für den globalen Modus.
+  // 'forestGuild' hat einen hellen Hintergrund, 'ruinNoir' einen dunklen.
+  final AppTheme _globalLightTheme = Themes.forestGuild;
+  final AppTheme _globalDarkTheme = Themes.ruinNoir;
 
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: Colors.white,                // wirkt auf Titel & Icons
-        iconTheme: IconThemeData(color: Colors.white),// Hamburger/Back
-        actionsIconTheme: IconThemeData(color: Colors.white),
-        titleTextStyle: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-      ),
+  // --- GETTERS ---
 
-      popupMenuTheme: const PopupMenuThemeData(
-        color: Color(0xFF1B1D22),
-        textStyle: TextStyle(color: Colors.white),
-      ),
-      drawerTheme: const DrawerThemeData(
-        backgroundColor: Color(0xFF14161A),
-        surfaceTintColor: Colors.transparent,
-      ),
-      listTileTheme: const ListTileThemeData(
-        iconColor: Colors.white70,
-      ),
-      textTheme: const TextTheme(
-        headlineSmall: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-        headlineMedium: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-        headlineLarge: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
-        bodyMedium: TextStyle(color: Colors.white70),
-        bodyLarge: TextStyle(color: Colors.white),
-      ),
-    );
+  /// Gibt das aktuell aktive AppTheme-Objekt zurück.
+  /// Dies ist entweder das spezifische Mission-Theme oder das globale Theme.
+  AppTheme get activeTheme {
+    return _missionTheme ??
+        (_globalThemeMode == GlobalThemeMode.light
+            ? _globalLightTheme
+            : _globalDarkTheme);
   }
 
-  void setTheme(AppTheme theme) {
-    _theme = theme;
+  /// Der Haupt-Getter, der das finale ThemeData für die App liefert.
+  ThemeData get materialTheme {
+    return activeTheme.toThemeData();
+  }
+
+  /// Ein Getter, um den aktuellen globalen Modus abzufragen (nützlich für den Toggle-Button).
+  GlobalThemeMode get currentGlobalThemeMode => _globalThemeMode;
+
+  // --- METHODEN (ACTIONS) ---
+
+  /// Schaltet den globalen Modus um und benachrichtigt die UI.
+  void toggleGlobalTheme() {
+    _globalThemeMode = _globalThemeMode == GlobalThemeMode.light
+        ? GlobalThemeMode.dark
+        : GlobalThemeMode.light;
     notifyListeners();
   }
+
+  /// Setzt ein spezifisches Mission-Theme. Dies überschreibt temporär das globale Theme.
+  void setMissionTheme(AppTheme theme) {
+    if (_missionTheme != theme) {
+      _missionTheme = theme;
+      notifyListeners();
+    }
+  }
+
+  /// Entfernt das Mission-Theme und kehrt zum globalen Theme zurück.
+  void clearMissionTheme() {
+    if (_missionTheme != null) {
+      _missionTheme = null;
+      notifyListeners();
+    }
+  }
 }
+

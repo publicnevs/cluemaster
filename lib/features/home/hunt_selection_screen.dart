@@ -55,8 +55,10 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
   }
 
   void _navigateToGame(Hunt hunt, HuntProgress progress) async {
+    // NEU: Holt das Theme basierend auf der hunt.themeId
     final theme = Themes.fromThemeId(hunt.themeId);
-    Provider.of<ThemeProvider>(context, listen: false).setTheme(theme);
+    // NEU: Setzt das Mission-Theme im Provider
+    Provider.of<ThemeProvider>(context, listen: false).setMissionTheme(theme);
 
     await Navigator.push(
       context,
@@ -76,6 +78,8 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         },
       ),
     );
+    // WICHTIG: Nach Rückkehr aus dem Spiel das Mission-Theme löschen
+    Provider.of<ThemeProvider>(context, listen: false).clearMissionTheme();
     _loadData();
   }
 
@@ -187,6 +191,18 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
           style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 2),
         ),
         actions: [
+          // NEUER BUTTON ZUM UMSCHALTEN DES GLOBALEN THEMES
+          IconButton(
+            icon: Icon(
+              Provider.of<ThemeProvider>(context).currentGlobalThemeMode == GlobalThemeMode.light
+                  ? Icons.dark_mode_outlined
+                  : Icons.light_mode_outlined,
+            ),
+            tooltip: 'Helles/Dunkles Design wechseln',
+            onPressed: () {
+              Provider.of<ThemeProvider>(context, listen: false).toggleGlobalTheme();
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Liste neu laden',
@@ -225,7 +241,6 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
             tooltip: 'Admin-Bereich',
             onPressed: _navigateToAdmin,
           ),
-          
         ],
       ),
       body: _isLoading
@@ -246,7 +261,6 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                   itemCount: _hunts.length,
                   itemBuilder: (context, index) {
                     final hunt = _hunts[index];
-                    
                     return Card(
                       clipBehavior: Clip.antiAlias,
                       margin: const EdgeInsets.symmetric(vertical: 6.0),
@@ -265,13 +279,13 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(hunt.displayName ?? hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                            Text('${hunt.clues.length} Stationen', style: Theme.of(context).textTheme.bodySmall), // Use a smaller text style
+                            Text('${hunt.clues.length} Stationen', style: Theme.of(context).textTheme.bodySmall),
                           ],
                         ),
-                        subtitle: null, // Remove the default subtitle
-                        trailing: const Icon(
+                        subtitle: null,
+                        trailing: Icon(
                           Icons.chevron_right,
-                          color: Colors.white54,
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                         ),
                         onTap: () => _selectHunt(hunt),
                       ),
