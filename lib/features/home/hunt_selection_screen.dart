@@ -55,9 +55,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
   }
 
   void _navigateToGame(Hunt hunt, HuntProgress progress) async {
-    // NEU: Holt das Theme basierend auf der hunt.themeId
     final theme = Themes.fromThemeId(hunt.themeId);
-    // NEU: Setzt das Mission-Theme im Provider
     Provider.of<ThemeProvider>(context, listen: false).setMissionTheme(theme);
 
     await Navigator.push(
@@ -78,7 +76,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         },
       ),
     );
-    // WICHTIG: Nach Rückkehr aus dem Spiel das Mission-Theme löschen
+    // WICHTIG: NACH RÜCKKEHR DAS MISSION-THEME LÖSCHEN
     Provider.of<ThemeProvider>(context, listen: false).clearMissionTheme();
     _loadData();
   }
@@ -97,24 +95,24 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
             AppButton(
               onPressed: () => Navigator.pop(context, 'reset'),
               variant: AppButtonVariant.tertiary,
-              child: Row(
+              child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.restart_alt),
-                  const SizedBox(width: 8),
-                  const Text('Neu starten'),
+                  Icon(Icons.restart_alt),
+                  SizedBox(width: 8),
+                  Text('Neu starten'),
                 ],
               ),
             ),
             const SizedBox(width: 8), // Add spacing
             AppButton(
               onPressed: () => Navigator.pop(context, 'continue'),
-              child: Row(
+              child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.flight_takeoff),
-                  const SizedBox(width: 8),
-                  const Text('Fortsetzen'),
+                  Icon(Icons.flight_takeoff),
+                  SizedBox(width: 8),
+                  Text('Fortsetzen'),
                 ],
               ),
             ),
@@ -191,7 +189,6 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
           style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 2),
         ),
         actions: [
-          // NEUER BUTTON ZUM UMSCHALTEN DES GLOBALEN THEMES
           IconButton(
             icon: Icon(
               Provider.of<ThemeProvider>(context).currentGlobalThemeMode == GlobalThemeMode.light
@@ -241,6 +238,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
             tooltip: 'Admin-Bereich',
             onPressed: _navigateToAdmin,
           ),
+          
         ],
       ),
       body: _isLoading
@@ -261,6 +259,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                   itemCount: _hunts.length,
                   itemBuilder: (context, index) {
                     final hunt = _hunts[index];
+                    
                     return Card(
                       clipBehavior: Clip.antiAlias,
                       margin: const EdgeInsets.symmetric(vertical: 6.0),
@@ -279,13 +278,21 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(hunt.displayName ?? hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                            Text('${hunt.clues.length} Stationen', style: Theme.of(context).textTheme.bodySmall),
+                            // KORREKTUR: Wir verwenden eine explizite Farbe mit leichter Transparenz
+                            // statt der Standard-Textfarbe für 'bodySmall', um die Lesbarkeit
+                            // in hellen und dunklen Themes zu gewährleisten.
+                            Text(
+                              '${hunt.clues.length} Stationen',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                              ),
+                            ),
                           ],
                         ),
-                        subtitle: null,
-                        trailing: Icon(
+                        subtitle: null, // Remove the default subtitle
+                        trailing: const Icon(
                           Icons.chevron_right,
-                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                          color: Colors.white54,
                         ),
                         onTap: () => _selectHunt(hunt),
                       ),
@@ -294,15 +301,16 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                 ),
       floatingActionButton: AppButton(
         onPressed: _importHunt,
-        child: Row(
+        child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.file_download),
-            const SizedBox(width: 8),
-            const Text('Mission importieren'),
+            Icon(Icons.file_download),
+            SizedBox(width: 8),
+            Text('Mission importieren'),
           ],
         ),
       ),
     );
   }
 }
+
