@@ -20,7 +20,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   final HuntProgress huntProgress;
   final Duration elapsedTime;
   final VoidCallback? onSkipRiddle;
-  
   final bool isLocationTrackingActive;
 
   const GameHeader({
@@ -39,7 +38,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     final viewedClues = hunt.clues.values.where((c) => c.hasBeenViewed).length;
     final int itemCount = huntProgress.collectedItemIds.length;
     String displayTime;
-    Color timeColor = Colors.white;
+    Color timeColor = Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white;
 
     if (hunt.targetTimeInMinutes != null) {
       final targetDuration = Duration(minutes: hunt.targetTimeInMinutes!);
@@ -50,18 +49,16 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
         timeColor = Colors.redAccent;
       } else {
         displayTime = '${remainingDuration.inHours.toString().padLeft(2, '0')}:${(remainingDuration.inMinutes % 60).toString().padLeft(2, '0')}:${(remainingDuration.inSeconds % 60).toString().padLeft(2, '0')}';
-        timeColor = Colors.white;
       }
     } else {
       displayTime = '${elapsedTime.inHours.toString().padLeft(2, '0')}:${(elapsedTime.inMinutes % 60).toString().padLeft(2, '0')}:${(elapsedTime.inSeconds % 60).toString().padLeft(2, '0')}';
-      timeColor = Colors.white;
     }
 
     final double progressValue = totalClues > 0 ? viewedClues / totalClues : 0.0;
 
     return AppBar(
       automaticallyImplyLeading: false,
-      backgroundColor: Colors.black.withOpacity(0.8),
+      backgroundColor: Colors.transparent,
       elevation: 0,
       flexibleSpace: SafeArea(
         child: Padding(
@@ -72,14 +69,12 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               Stack(
                 alignment: Alignment.center,
                 children: [
-                  // Centered Title
                   Container(
                     width: double.infinity,
                     alignment: Alignment.center,
                     child: Text(
                       hunt.name,
                       style: const TextStyle(
-                        color: Colors.white,
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                         fontFamily: 'SpecialElite',
@@ -87,7 +82,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  // GPS Indicator aligned to the left
                   if (isLocationTrackingActive)
                     Positioned(
                       left: 0,
@@ -98,7 +92,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               const SizedBox(height: 8),
               LinearProgressIndicator(
                 value: progressValue,
-                backgroundColor: Colors.grey[800],
+                backgroundColor: Theme.of(context).colorScheme.surface.withOpacity(0.3),
                 valueColor: const AlwaysStoppedAnimation<Color>(Colors.amber),
                 minHeight: 2,
               ),
@@ -155,7 +149,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  Widget _buildStatusElement({required IconData icon, required String text, Color textColor = Colors.white}) {
+  Widget _buildStatusElement({required IconData icon, required String text, Color? textColor}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -175,10 +169,11 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
 
   Widget _buildNotebookButton(BuildContext context, SoundService soundService) {
     return IconButton(
-      icon: const Icon(Icons.edit_note_outlined, color: Colors.white),
+      icon: const Icon(Icons.edit_note_outlined),
       tooltip: 'Notizbuch',
       padding: EdgeInsets.zero,
-      constraints: BoxConstraints.tightFor(width: 40, height: 40),
+      // KORREKTUR: Die Größe wird über 'constraints' statt 'width'/'height' gesetzt.
+      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
       onPressed: () {
         soundService.playSound(SoundEffect.buttonClick);
         Navigator.push(
@@ -206,7 +201,8 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
         icon: const Icon(Icons.backpack_outlined),
         tooltip: 'Inventar',
         padding: EdgeInsets.zero,
-        constraints: BoxConstraints.tightFor(width: 40, height: 40),
+        // KORREKTUR: Die Größe wird über 'constraints' statt 'width'/'height' gesetzt.
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
         onPressed: () {
           soundService.playSound(SoundEffect.buttonClick);
           Navigator.push(
@@ -226,9 +222,10 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   Widget _buildMenuButton(BuildContext context, SoundService soundService) {
     return IconButton(
       icon: const Icon(Icons.menu, size: 20),
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
       tooltip: 'Menü öffnen',
+      padding: EdgeInsets.zero,
+      // KORREKTUR: Die Größe wird über 'constraints' statt 'width'/'height' gesetzt.
+      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
       onPressed: () {
         soundService.playSound(SoundEffect.buttonClick);
         _showMenuDialog(context, soundService);
@@ -241,14 +238,13 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
-          backgroundColor: Colors.grey[900],
-          title: const Text('Menü', style: TextStyle(color: Colors.white, fontFamily: 'SpecialElite')),
+          title: const Text('Menü', style: TextStyle(fontFamily: 'SpecialElite')),
           content: SingleChildScrollView(
             child: ListBody(
               children: <Widget>[
                 ListTile(
                   leading: const Icon(Icons.pin_outlined),
-                  title: const Text('Code eingeben', style: TextStyle(color: Colors.white)),
+                  title: const Text('Code eingeben'),
                   onTap: () {
                     soundService.playSound(SoundEffect.buttonClick);
                     Navigator.of(dialogContext).pop();
@@ -267,7 +263,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                 ),
                 ListTile(
                   leading: const Icon(Icons.list_alt_outlined),
-                  title: const Text('Logbuch', style: TextStyle(color: Colors.white)),
+                  title: const Text('Logbuch'),
                   onTap: () {
                     soundService.playSound(SoundEffect.buttonClick);
                     Navigator.of(dialogContext).pop();
@@ -286,7 +282,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                 if (hunt.showDashboard)
                   ListTile(
                     leading: const Icon(Icons.dashboard),
-                    title: const Text('Dashboard', style: TextStyle(color: Colors.white)),
+                    title: const Text('Dashboard'),
                     onTap: () {
                       soundService.playSound(SoundEffect.buttonClick);
                       Navigator.of(dialogContext).pop();
@@ -297,10 +293,10 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                     },
                   ),
                 if (hunt.allowRiddleSkips && onSkipRiddle != null) ...[
-                  const Divider(color: Colors.white24),
+                  const Divider(),
                   ListTile(
                     leading: const Icon(Icons.next_plan_outlined, color: Colors.orangeAccent),
-                    title: const Text('Rätsel überspringen', style: TextStyle(color: Colors.white)),
+                    title: const Text('Rätsel überspringen'),
                     onTap: () {
                       soundService.playSound(SoundEffect.buttonClick);
                       Navigator.of(dialogContext).pop();
@@ -308,10 +304,10 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                     },
                   ),
                 ],
-                const Divider(color: Colors.white24),
+                const Divider(),
                 ListTile(
                   leading: const Icon(Icons.admin_panel_settings_outlined),
-                  title: const Text('Admin', style: TextStyle(color: Colors.white)),
+                  title: const Text('Admin'),
                   onTap: () {
                     soundService.playSound(SoundEffect.buttonClick);
                     Navigator.of(dialogContext).pop();
@@ -325,20 +321,17 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                 ),
                 ListTile(
                   leading: const Icon(Icons.view_list_outlined),
-                  title: const Text('Zurück zur Missionsauswahl', style: TextStyle(color: Colors.white)),
+                  title: const Text('Zurück zur Missionsauswahl'),
                   onTap: () {
                     soundService.playSound(SoundEffect.buttonClick);
                     Navigator.of(dialogContext).pop();
-
-                    // NEU: Mission-Theme zurücksetzen, bevor die Seite verlassen wird
                     Provider.of<ThemeProvider>(context, listen: false).clearMissionTheme();
-
                     Navigator.pushAndRemoveUntil(
                       context,
                       MaterialPageRoute(
                         builder: (_) => const HuntSelectionScreen(),
                       ),
-                      (route) => false, // Remove all previous routes
+                      (route) => false,
                     );
                   },
                 ),
@@ -347,7 +340,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
           ),
           actions: <Widget>[
             TextButton(
-              child: const Text('Schließen', style: TextStyle(color: Colors.white)),
+              child: const Text('Schließen'),
               onPressed: () {
                 Navigator.of(dialogContext).pop();
               },
