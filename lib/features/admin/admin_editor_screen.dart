@@ -20,6 +20,8 @@ import 'widgets/ai_image_generator_dialog.dart';
 import 'widgets/ai_text_generator_dialog.dart';
 import 'widgets/clue_content_section.dart';
 import 'widgets/clue_logic_section.dart';
+import 'package:clue_master/features/admin/widgets/clue_logic_section.dart';
+
 import 'widgets/clue_riddle_section.dart';
 import 'widgets/map_picker_screen.dart';
 import 'package:clue_master/features/shared/widgets/app_button.dart';
