@@ -6,6 +6,7 @@ import 'package:vibration/vibration.dart';
 import '../../core/services/sound_service.dart';
 import '../../data/models/hunt.dart';
 import 'home_screen.dart';
+import 'package:just_audio/just_audio.dart';
 
 class BriefingScreen extends StatefulWidget {
   final Hunt hunt;
