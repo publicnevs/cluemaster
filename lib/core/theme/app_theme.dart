@@ -188,7 +188,7 @@ Color _mix(Color a, Color b, double t) {
 class Themes {
   static const AppTheme mysticParchment = AppTheme(
     primary: Color(0xFF6D5E46),
-    onPrimary: Colors.white,
+    onPrimary: Color.fromARGB(255, 213, 210, 210),
     accent: Color(0xFFC8AD6A),
     surface: Color(0xFFF5EEE3),
     onSurface: Color(0xFF1C1A16),
@@ -221,10 +221,10 @@ class Themes {
 
   static const AppTheme oceanTwilight = AppTheme(
     primary: Color(0xFF1B2D4F),
-    onPrimary: Colors.white,
+    onPrimary: Color.fromARGB(255, 201, 201, 205),
     accent: Color(0xFF4FA0D9),
     surface: Color(0xFFEAF4FA),
-    onSurface: Color(0xFF1D1D25),
+    onSurface: Color.fromARGB(255, 117, 117, 123),
     success: Color(0xFF5AC8FA),
     danger: Color(0xFFEB4D4B),
     focusRing: Color(0xFF4FA0D9),
