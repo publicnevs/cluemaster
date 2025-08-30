@@ -61,20 +61,22 @@ class RiddleDisplayWidget extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        ElevatedButton.icon(
-          icon: const Icon(Icons.explore_outlined),
-          label: const Text('Schatzkarte ansehen'),
-          style: ElevatedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            textStyle: const TextStyle(fontSize: 16),
+        // KORREKTUR: Neuer, ansprechenderer Button
+        GestureDetector(
+          onTap: onStartPathDirectionNavigation,
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.amber.withOpacity(0.2),
+              border: Border.all(color: Colors.amber, width: 2),
+            ),
+            child: const Icon(Icons.explore_outlined, color: Colors.amber, size: 60),
           ),
-          onPressed: onStartPathDirectionNavigation,
         ),
       ],
     );
   }
-
-  
 
   Widget _buildDecisionRiddleWidget(BuildContext context) {
     return Column(
@@ -87,14 +89,11 @@ class RiddleDisplayWidget extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        // KORREKTUR: Wir bauen die Liste jetzt dynamisch und prüfen auf leere Texte
         ...List.generate(clue.options?.length ?? 0, (index) {
           final optionText = clue.options![index];
-          // Wenn der Text der Option leer ist, erstellen wir einfach eine leere Box.
           if (optionText.trim().isEmpty) {
             return const SizedBox.shrink();
           }
-          // Nur wenn Text vorhanden ist, wird der Button angezeigt.
           return Container(
             width: double.infinity,
             margin: const EdgeInsets.symmetric(vertical: 4.0),
@@ -119,14 +118,18 @@ class RiddleDisplayWidget extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        ElevatedButton.icon(
-          icon: const Icon(Icons.explore_outlined),
-          label: const Text('Navigation zum Zielort starten'),
-          style: ElevatedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            textStyle: const TextStyle(fontSize: 16),
+        // KORREKTUR: Neuer, ansprechenderer Button
+        GestureDetector(
+          onTap: onStartGpsNavigation,
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.amber.withOpacity(0.2),
+              border: Border.all(color: Colors.amber, width: 2),
+            ),
+            child: const Icon(Icons.gps_fixed, color: Colors.amber, size: 60),
           ),
-          onPressed: onStartGpsNavigation,
         ),
       ],
     );
@@ -151,7 +154,7 @@ class RiddleDisplayWidget extends StatelessWidget {
             padding: const EdgeInsets.only(top: 16.0),
             child: Text(errorMessage!, style: const TextStyle(color: Colors.redAccent, fontSize: 16)),
           ),
-        _buildGeofenceHints(), // New: Display triggered geofences
+        _buildGeofenceHints(),
       ],
     );
   }
@@ -246,4 +249,3 @@ class RiddleDisplayWidget extends StatelessWidget {
     );
   }
 }
-

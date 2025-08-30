@@ -25,7 +25,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
   StreamSubscription<Position>? _positionStream;
   StreamSubscription<CompassEvent>? _compassStream;
 
-  // Timer und Flags für automatisches Freischalten
   Timer? _arrivalTimer;
   bool _isCompleting = false;
 
@@ -40,7 +39,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
   @override
   void initState() {
     super.initState();
-    
     _initializeAndStartListeners();
   }
 
@@ -63,8 +61,7 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
     if (!serviceEnabled) {
       setState(() {
         _isLoading = false;
-        _errorMessage =
-            'Bitte aktiviere die Standortdienste (GPS) auf deinem Gerät.';
+        _errorMessage = 'Bitte aktiviere die Standortdienste (GPS) auf deinem Gerät.';
       });
       return;
     }
@@ -75,8 +72,7 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
       if (permission == LocationPermission.denied) {
         setState(() {
           _isLoading = false;
-          _errorMessage =
-              'Die App benötigt eine Standort-Berechtigung, um dieses Rätsel zu lösen.';
+          _errorMessage = 'Die App benötigt eine Standort-Berechtigung, um dieses Rätsel zu lösen.';
         });
         return;
       }
@@ -85,8 +81,7 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
     if (permission == LocationPermission.deniedForever) {
       setState(() {
         _isLoading = false;
-        _errorMessage =
-            'Standort-Berechtigung wurde dauerhaft verweigert. Bitte in den App-Einstellungen ändern.';
+        _errorMessage = 'Standort-Berechtigung wurde dauerhaft verweigert. Bitte in den App-Einstellungen ändern.';
       });
       return;
     }
@@ -111,11 +106,10 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
   void _startLocationListener() {
     const LocationSettings locationSettings = LocationSettings(
       accuracy: LocationAccuracy.high,
-      distanceFilter: 0,
+      distanceFilter: 1, // KORREKTUR: Reduziert für schnellere Updates
     );
 
-    _positionStream = Geolocator.getPositionStream(
-            locationSettings: locationSettings)
+    _positionStream = Geolocator.getPositionStream(locationSettings: locationSettings)
         .listen((Position? position) {
       if (position != null &&
           widget.clue.latitude != null &&
@@ -135,14 +129,11 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
           widget.clue.longitude!,
         );
 
-        
-
         setState(() {
           _distanceInMeters = newDistance;
           _bearing = newBearing;
           _isNearby = newDistance <= (widget.clue.radius ?? 15);
 
-          // Logik für automatisches Freischalten
           if (_isNearby && !_isCompleting) {
             _startArrivalTimer();
           } else if (!_isNearby) {
@@ -153,24 +144,22 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
     }, onError: (error) {
       if (mounted) {
         setState(() {
-          _errorMessage =
-              'GPS-Signal verloren. Versuche, dich im Freien neu zu positionieren.';
+          _errorMessage = 'GPS-Signal verloren. Versuche, dich im Freien neu zu positionieren.';
         });
       }
     });
   }
 
   void _startArrivalTimer() {
-    if (_arrivalTimer?.isActive ?? false) return; // Verhindert mehrere Timer
+    if (_arrivalTimer?.isActive ?? false) return;
 
     setState(() => _isCompleting = true);
     _arrivalTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted && _isNearby) { // Erneute Prüfung, ob immer noch im Ziel
+      if (mounted && _isNearby) {
         _soundService.playSound(SoundEffect.success);
         Vibration.vibrate(duration: 300);
         Navigator.pop(context, true);
       } else {
-        // Wenn der Spieler den Bereich verlassen hat, Timer abbrechen
         _cancelArrivalTimer();
       }
     });
@@ -183,7 +172,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
     }
   }
 
-
   Color _getDistanceColor() {
     if (_isNearby) return Colors.greenAccent;
     if (_distanceInMeters < (widget.clue.radius ?? 15) * 3) return Colors.yellow;
@@ -192,14 +180,15 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // KORREKTUR: Hintergrundbild wird sofort und unabhängig vom GPS-Status definiert.
     final hasCustomBackground = widget.clue.backgroundImagePath != null &&
         widget.clue.backgroundImagePath!.isNotEmpty;
     final ImageProvider backgroundImage;
+
     if (hasCustomBackground) {
-      backgroundImage = FileImage(File(widget.clue.backgroundImagePath!));
+      backgroundImage = FileImage(File(Uri.parse(widget.clue.backgroundImagePath!).toFilePath()));
     } else {
-      backgroundImage =
-          const AssetImage('assets/images/default_gps_background.jpg');
+      backgroundImage = const AssetImage('assets/images/default_gps_background.jpg');
     }
 
     return Scaffold(
@@ -209,13 +198,13 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
         elevation: 0,
       ),
       extendBodyBehindAppBar: true,
+      // KORREKTUR: Der Container mit dem Hintergrundbild ist jetzt die Basis des Bodys.
       body: Container(
         decoration: BoxDecoration(
           image: DecorationImage(
             image: backgroundImage,
             fit: BoxFit.cover,
-            colorFilter:
-                ColorFilter.mode(Colors.black.withOpacity(0.5), BlendMode.darken),
+            colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.5), BlendMode.darken),
           ),
         ),
         child: _buildBody(),
@@ -235,8 +224,7 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline,
-                  color: Colors.redAccent, size: 60),
+              const Icon(Icons.error_outline, color: Colors.redAccent, size: 60),
               const SizedBox(height: 16),
               Text(
                 _errorMessage!,
@@ -256,7 +244,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
 
     return Stack(
       children: <Widget>[
-        // Oberer Bereich für Distanzanzeige
         Align(
           alignment: Alignment.topCenter,
           child: Padding(
@@ -267,9 +254,7 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
                   'Distanz zum Ziel',
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                         color: Colors.white,
-                        shadows: [
-                          const Shadow(blurRadius: 8, color: Colors.black87)
-                        ],
+                        shadows: [const Shadow(blurRadius: 8, color: Colors.black87)],
                       ),
                 ),
                 const SizedBox(height: 8),
@@ -278,18 +263,12 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
                         children: [
                           Text(
                             'Suche GPS-Signal...',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(
-                                  color: Colors.white70,
-                                ),
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white70),
                           ),
                           const SizedBox(height: 4),
                           const Text(
                             'Für besseren Empfang unter freien Himmel begeben.',
-                            style:
-                                TextStyle(fontSize: 12, color: Colors.white54),
+                            style: TextStyle(fontSize: 12, color: Colors.white54),
                           ),
                         ],
                       )
@@ -298,17 +277,13 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
                         style: Theme.of(context).textTheme.displayMedium?.copyWith(
                               color: _getDistanceColor(),
                               fontWeight: FontWeight.w900,
-                              shadows: [
-                                const Shadow(blurRadius: 10, color: Colors.black)
-                              ],
+                              shadows: [const Shadow(blurRadius: 10, color: Colors.black)],
                             ),
                       ),
               ],
             ),
           ),
         ),
-
-        // Zentraler Bereich für den Kompass
         Center(
           child: Stack(
             alignment: Alignment.center,
@@ -321,22 +296,20 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
                   height: 300,
                 ),
               ),
-              Transform.rotate(
-                angle: (((_bearing ?? 0) - (_heading ?? 0)) * (pi / 180)),
-                child: Icon(
-                  Icons.navigation_rounded,
-                  size: 100,
-                  color: Colors.amber,
-                  shadows: [
-                    const Shadow(blurRadius: 6, color: Colors.black87)
-                  ],
+              // KORREKTUR: Der Navigationspfeil wird nur angezeigt, wenn ein Peilwinkel vorhanden ist.
+              if (_bearing != null)
+                Transform.rotate(
+                  angle: (((_bearing ?? 0) - (_heading ?? 0)) * (pi / 180)),
+                  child: Icon(
+                    Icons.navigation_rounded,
+                    size: 100,
+                    color: Colors.amber,
+                    shadows: [const Shadow(blurRadius: 6, color: Colors.black87)],
+                  ),
                 ),
-              ),
             ],
           ),
         ),
-        
-        // Unterer Bereich für Ankunfts-Bestätigung
         if (_isCompleting)
           Align(
             alignment: Alignment.bottomCenter,
