@@ -1,0 +1,5 @@
+fix(player): Play selected mission audio during briefing
+
+The mission briefing audio, selected in the hunt settings, was not being played at the start of a mission.
+
+This commit fixes the issue by copying the briefing audio settings (path, loop, volume) from the main `Hunt` object to the special "STARTX" `Clue` object when the `HomeScreen` is initialized. This ensures the `ClueDetailScreen` plays the correct audio when displaying the mission briefing.
