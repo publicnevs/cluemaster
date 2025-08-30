@@ -631,6 +631,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
               style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
               onPressed: () {
                 widget.model.updateContent(audioContentPath: null);
+                setState(() {});
               },
             ),
           ),
@@ -642,6 +643,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
               groupValue: clue.audioContentPath,
               onChanged: (String? value) {
                 widget.model.updateContent(audioContentPath: value);
+                setState(() {});
               },
             ),
             trailing: IconButton(
@@ -671,6 +673,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             groupValue: clue.audioContentPath,
             onChanged: (String? value) {
               widget.model.updateContent(audioContentPath: value);
+              setState(() {});
             },
           ),
         ),
@@ -680,6 +683,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             value: clue.audioVolume,
             onChanged: (value) {
               widget.model.updateContent(audioVolume: value);
+              setState(() {});
             },
             label: '${(clue.audioVolume * 100).toInt()}%',
             divisions: 10,
@@ -689,6 +693,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             value: clue.audioLoop,
             onChanged: (value) {
               widget.model.updateContent(audioLoop: value ?? false);
+              setState(() {});
             },
             controlAffinity: ListTileControlAffinity.leading,
             contentPadding: EdgeInsets.zero,
@@ -698,6 +703,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             value: clue.disableAppSounds,
             onChanged: (value) {
               widget.model.updateContent(disableAppSounds: value ?? false);
+              setState(() {});
             },
             controlAffinity: ListTileControlAffinity.leading,
             contentPadding: EdgeInsets.zero,
