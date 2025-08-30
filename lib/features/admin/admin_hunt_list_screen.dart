@@ -266,6 +266,13 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> {
                                         mainAxisAlignment: MainAxisAlignment.end,
                                         children: [
                                           IconButton(onPressed: () => _navigateToMissionControl(hunt), tooltip: 'Kapitelübersicht', icon: const Icon(Icons.alt_route_outlined), iconSize: 20, visualDensity: VisualDensity.compact),
+                                          IconButton(
+                                            onPressed: () => _navigateToDashboard(hunt),
+                                            tooltip: 'Stationen bearbeiten',
+                                            icon: const Icon(Icons.settings),
+                                            iconSize: 20,
+                                            visualDensity: VisualDensity.compact,
+                                          ),
                                           IconButton(onPressed: () => _exportHuntWithFeedback(hunt), tooltip: 'Mission teilen/exportieren', icon: const Icon(Icons.share, color: Colors.blue), iconSize: 20, visualDensity: VisualDensity.compact),
                                           IconButton(onPressed: () => _deleteHunt(hunt), tooltip: 'Mission löschen', icon: const Icon(Icons.delete, color: Colors.red), iconSize: 20, visualDensity: VisualDensity.compact),
                                         ],
