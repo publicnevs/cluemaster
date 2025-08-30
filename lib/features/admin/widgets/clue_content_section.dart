@@ -241,6 +241,8 @@ class _ClueContentSectionState extends State<ClueContentSection> {
         _buildMediaContentField(context),
         _buildHintFields(context),
         const Divider(height: 40, thickness: 1),
+        _buildRequiredItemDropdown(widget.model, widget.allItems),
+        const Divider(height: 40, thickness: 1),
         _buildAudioSettings(context),
       ],
     );
@@ -703,6 +705,33 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             contentPadding: EdgeInsets.zero,
           ),
         ],
+      ],
+    );
+  }
+
+  Widget _buildRequiredItemDropdown(ClueEditorModel model, List<Item> allItems) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Benötigtes Item:',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: model.clue.requiredItemId,
+          items: [
+            const DropdownMenuItem(value: null, child: Text('Kein Item benötigt')),
+            ...allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))),
+          ],
+          onChanged: (value) {
+            model.updateLogicData({'requiredItemId': value});
+          },
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
+        ),
       ],
     );
   }
