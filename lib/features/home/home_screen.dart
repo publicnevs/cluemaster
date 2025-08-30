@@ -11,8 +11,6 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:pinput/pinput.dart';
 import 'package:vibration/vibration.dart';
-import 'package:provider/provider.dart';
-import 'package:clue_master/core/theme/theme_provider.dart';
 
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
@@ -38,12 +36,14 @@ class HomeScreen extends StatefulWidget {
   final Hunt hunt;
   final HuntProgress huntProgress;
   final String? codeToAnimate;
+  final Clue? directJumpClue; // NEU: Für den direkten Sprung
 
   const HomeScreen({
     super.key,
     required this.hunt,
     required this.huntProgress,
     this.codeToAnimate,
+    this.directJumpClue, // NEU
   });
 
   @override
@@ -82,24 +82,26 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       _startStopwatch();
       _startDistanceAndGeofenceTracking();
     }
-
-    if (widget.codeToAnimate != null && widget.codeToAnimate!.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+    
+    // Logik für die verschiedenen Start-Szenarien
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.directJumpClue != null) {
+        // HÖCHSTE PRIORITÄT: Direkter Sprung zu einer bestimmten Station
+        _navigateToClueDetail(widget.directJumpClue!);
+      } else if (widget.codeToAnimate != null && widget.codeToAnimate!.isNotEmpty) {
+        // ZWEITE PRIORITÄT: Animierte Code-Eingabe
         _startCodeAnimation(widget.codeToAnimate!);
-      });
-    } else if (_huntProgress.startTime == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        // Add any starting items the player doesn't already have.
-        // This ensures that resuming a game after an admin adds new starting
-        // items will grant the new items without duplicating existing ones.
+      } else if (_huntProgress.startTime == null) {
+        // DRITTE PRIORITÄT: Allererster Start der Mission
         for (var itemId in widget.hunt.startingItemIds) {
           _huntProgress.collectedItemIds.add(itemId);
         }
         _processCode("STARTX");
-      });
-    } else {
-      _codeFocusNode.requestFocus();
-    }
+      } else {
+        // STANDARD: Spieler ist im Spiel und kann manuell eingeben
+        _codeFocusNode.requestFocus();
+      }
+    });
   }
 
   @override
@@ -306,7 +308,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                 title: const Text('Nachricht entdeckt!'),
                 content: SingleChildScrollView(
                   child: MarkdownBody(
-                    data: trigger.message + (rewardMessage != null ? '\n\n$rewardMessage' : ''),
+                    data: '${trigger.message}${rewardMessage != null ? '\n\n$rewardMessage' : ''}',
                   ),
                 ),
                 actions: [ TextButton( onPressed: () => Navigator.of(context).pop(), child: const Text('OK'),), ],
@@ -387,53 +389,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       
       if (!mounted) return;
       
-      final resultFromClue = await Navigator.push<dynamic>(
-        context,
-        MaterialPageRoute(
-            builder: (_) => ClueDetailScreen(
-                  hunt: _currentHunt,
-                  clue: clue,
-                  huntProgress: _huntProgress,
-                  isLocationTrackingActive: _isLocationTrackingActive,
-                )),
-      );
+      await _navigateToClueDetail(clue);
 
-      await _refreshHuntData();
-
-      setState(() {
-        _showError = false;
-        _codeController.clear();
-      });
-
-      String? nextCodeToProcess;
-      bool autoTriggerNext = clue.autoTriggerNextClue;
-
-      if (resultFromClue is Map) {
-        nextCodeToProcess = resultFromClue['code'];
-        autoTriggerNext = resultFromClue['autoTrigger'] ?? true;
-      } else if (resultFromClue is String) {
-        nextCodeToProcess = resultFromClue;
-      }
-      
-      nextCodeToProcess ??= clue.nextClueCode;
-      
-      if (nextCodeToProcess != null && nextCodeToProcess.isNotEmpty) {
-        if (autoTriggerNext) {
-          _startCodeAnimation(nextCodeToProcess);
-        } else {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                  content: Text('Nächster Code freigeschaltet: $nextCodeToProcess')),
-            );
-          }
-          _codeFocusNode.requestFocus();
-          setState(() => _isBusy = false);
-        }
-      } else {
-        _codeFocusNode.requestFocus();
-        setState(() => _isBusy = false);
-      }
     } else {
       _huntProgress.failedAttempts++;
       await _saveCurrentState();
@@ -448,6 +405,64 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     }
   }
 
+  Future<void> _navigateToClueDetail(Clue clue) async {
+     await Navigator.push<dynamic>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => ClueDetailScreen(
+                  hunt: _currentHunt,
+                  clue: clue,
+                  huntProgress: _huntProgress,
+                  isLocationTrackingActive: _isLocationTrackingActive,
+                )),
+      );
+
+    await _refreshHuntData();
+    final latestClueState = _currentHunt.clues[clue.code]!;
+
+    setState(() {
+      _showError = false;
+      _codeController.clear();
+    });
+
+    final nextCodeToProcess = latestClueState.nextClueCode;
+
+    if (nextCodeToProcess != null && nextCodeToProcess.isNotEmpty && !latestClueState.isFinalClue) {
+      switch (latestClueState.transitionType) {
+        case TransitionType.animatedInput:
+          _startCodeAnimation(nextCodeToProcess);
+          break;
+        case TransitionType.directJump:
+          final nextClue = _currentHunt.clues[nextCodeToProcess];
+          if (nextClue != null) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                settings: const RouteSettings(name: HomeScreen.routeName),
+                builder: (_) => HomeScreen(
+                  hunt: _currentHunt,
+                  huntProgress: _huntProgress,
+                  directJumpClue: nextClue,
+                ),
+              ),
+            );
+          } else {
+            _codeFocusNode.requestFocus();
+            setState(() => _isBusy = false);
+          }
+          break;
+        case TransitionType.manual:
+          _codeFocusNode.requestFocus();
+          setState(() => _isBusy = false);
+          break;
+      }
+    } else {
+      _codeFocusNode.requestFocus();
+      setState(() => _isBusy = false);
+    }
+  }
+
+
   Future<void> _scanAndSubmit() async {
     if (_isBusy) return;
     final code = await Navigator.push<String>(
@@ -461,29 +476,25 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    // KORREKTUR: Wir holen das ThemeData direkt aus dem Context.
-    // Der ThemeProvider hat diese Daten bereits für die gesamte App bereitgestellt.
-    final theme = Theme.of(context);
+    final theme = Theme.of(context).colorScheme;
 
     final defaultPinTheme = PinTheme(
       width: 56,
       height: 56,
       textStyle: TextStyle(
           fontSize: 20,
-          // KORREKTUR: Zugriff auf die Farben über das colorScheme des Themes
-          color: theme.colorScheme.onSurface,
+          color: theme.onSurface,
           fontWeight: FontWeight.w600,
           fontFamily: 'SpecialElite'),
       decoration: BoxDecoration(
-        border: Border.all(color: theme.colorScheme.onSurface.withOpacity(0.3)),
+        border: Border.all(color: theme.onSurface.withOpacity(0.3)),
         borderRadius: BorderRadius.circular(8),
-        color: _isBusy ? theme.colorScheme.secondary.withOpacity(0.1) : theme.colorScheme.surface,
+        color: _isBusy ? theme.secondary.withOpacity(0.1) : theme.surface,
       ),
     );
 
     final focusedPinTheme = defaultPinTheme.copyDecorationWith(
-      // KORREKTUR: `accent` wurde in `secondary` umbenannt im Farbschema
-      border: Border.all(color: theme.colorScheme.secondary),
+      border: Border.all(color: theme.secondary),
     );
 
     final errorPinTheme = defaultPinTheme.copyDecorationWith(
@@ -546,8 +557,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               TextButton.icon(
                 style: TextButton.styleFrom(
                   foregroundColor: Colors.amber[200],
-                  minimumSize: const Size(120, 36), // Adjust width and height
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), // Adjust padding
+                  minimumSize: const Size(120, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
                 onPressed: _isBusy ? null : _scanAndSubmit,
                 icon: const Icon(Icons.qr_code_scanner),

@@ -27,7 +27,6 @@ import '../shared/media_widgets.dart';
 import 'widgets/access_denied_widget.dart';
 import 'widgets/riddle_display_widget.dart';
 import 'package:clue_master/features/clue/magical_scanner_screen.dart';
-// import 'widgets/reward_widget.dart'; // <- Removed unused import
 
 class ClueDetailScreen extends StatefulWidget {
   final Hunt hunt;
@@ -126,7 +125,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Future<void> _playBackgroundAudio() async {
     if (widget.clue.audioContentPath != null) {
       try {
-        // TODO: Handle custom files from app documents directory
         await _backgroundAudioPlayer.setAsset(widget.clue.audioContentPath!);
         await _backgroundAudioPlayer.setVolume(widget.clue.audioVolume);
         if (widget.clue.audioLoop) {
@@ -140,7 +138,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Future<void> _startGpsMonitoring() async {
-    final locationSettings = const LocationSettings(
+    const locationSettings = LocationSettings(
       accuracy: LocationAccuracy.high,
       distanceFilter: 10,
     );
@@ -450,7 +448,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                           allGeofenceTriggers: widget.hunt.geofenceTriggers,
                         )
                     ],
-                    // Unabhängige Hilfe-Sektion
                     if (widget.clue.help.hasHints)
                       HintSectionWidget(
                         clue: widget.clue,
@@ -523,9 +520,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           label: const Text('Foto aufnehmen'),
         );
       } else {
-        return Column( // Changed from Row to Column
+        return Column(
           children: [
-            Row( // Existing buttons in a Row
+            Row(
               children: [
                 Expanded(child: OutlinedButton(onPressed: _takePhoto, child: const Text('Neu'))),
                 const SizedBox(width: 8),
@@ -546,10 +543,10 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 8), // Add some spacing
-            ElevatedButton( // New "Next Station" button
+            const SizedBox(height: 8),
+            ElevatedButton(
               style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
-              onPressed: _solveRiddle, // Trigger solveRiddle
+              onPressed: _solveRiddle,
               child: const Text('Nächste Station'),
             ),
           ],
@@ -596,6 +593,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           if (widget.clue.isFinalClue) {
             _solveRiddle();
           } else {
+            // KORRIGIERTE LOGIK: Übergibt die notwendigen Infos an den HomeScreen
+            final nextClue = widget.hunt.clues[widget.clue.nextClueCode];
             Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(
@@ -603,7 +602,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                   builder: (_) => HomeScreen(
                       hunt: widget.hunt,
                       huntProgress: widget.huntProgress,
-                      codeToAnimate: widget.clue.nextClueCode,
+                      // Logik basierend auf dem TransitionType
+                      codeToAnimate: widget.clue.transitionType == TransitionType.animatedInput ? widget.clue.nextClueCode : null,
+                      directJumpClue: widget.clue.transitionType == TransitionType.directJump ? nextClue : null,
                   ),
                 ),
                 (route) => route.isFirst,
@@ -648,7 +649,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   Future<void> _saveToGallery() async {
     if (_takenImage == null) return;
     try {
-      // Android 13+: photos; ältere Androids: storage (Fallback).
       if (Platform.isAndroid) {
         final photos = await Permission.photos.request();
         if (!photos.isGranted) {
@@ -739,7 +739,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     Vibration.vibrate(duration: 100);
     _soundService.playSound(SoundEffect.success);
 
-    // Add notebook entry if it exists
     if (widget.clue.notebookEntry != null && widget.clue.notebookEntry!.isNotEmpty) {
       final entry = '\n\n--- ${widget.clue.name ?? 'Station ' + widget.clue.code} ---\n${widget.clue.notebookEntry}';
       if (!widget.huntProgress.notebookContent.contains(entry)) {
@@ -785,7 +784,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
   
-  // KORRIGIERTE METHODE
   Future<void> _makeDecision(int choiceIndex) async {
     if (!mounted) return;
 
@@ -799,23 +797,26 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       nextCode = widget.clue.decisionNextClueCodes![choiceIndex];
     }
 
-    bool shouldAutoTrigger = true;
-    if (widget.clue.decisionAutoTriggers != null && widget.clue.decisionAutoTriggers!.length > choiceIndex) {
-      shouldAutoTrigger = widget.clue.decisionAutoTriggers![choiceIndex];
+    TransitionType transition = TransitionType.animatedInput;
+    if (widget.clue.decisionTransitions.length > choiceIndex) {
+      transition = widget.clue.decisionTransitions[choiceIndex];
     }
     
     if (mounted) {
-      // Diese Navigation ersetzt den gesamten Stack bis zum ersten Screen (HuntSelectionScreen)
-      // und pusht dann einen neuen HomeScreen. Das stellt sicher, dass wir immer im Hauptspielfluss landen.
+      Clue? nextClue;
+      if (nextCode != null) {
+        nextClue = widget.hunt.clues[nextCode];
+      }
+
       Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
             settings: const RouteSettings(name: HomeScreen.routeName),
             builder: (_) => HomeScreen(
                 hunt: widget.hunt,
-                huntProgress: widget.huntProgress, // Übergibt den aktuellen Fortschritt
-                // Übergibt den nächsten Code, damit der HomeScreen ihn automatisch verarbeiten kann
-                codeToAnimate: (shouldAutoTrigger && nextCode != null) ? nextCode : null,
+                huntProgress: widget.huntProgress,
+                codeToAnimate: (transition == TransitionType.animatedInput && nextCode != null) ? nextCode : null,
+                directJumpClue: (transition == TransitionType.directJump && nextClue != null) ? nextClue : null,
             ),
           ),
           (route) => route.isFirst, 
@@ -828,7 +829,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
     List<Item> newItems = [];
     for (final reward in widget.clue.rewards) {
-      // Belohnungen nur vergeben, wenn der Typ passt
       if ((afterRiddleSolved && reward.rewardType == RewardType.all) ||
           (!afterRiddleSolved && reward.rewardType == RewardType.auto)) {
         if (widget.huntProgress.collectedItemIds.add(reward.itemId)) {
@@ -852,7 +852,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     final confettiController = ConfettiController(duration: const Duration(seconds: 2));
     confettiController.play();
 
-    // Eine kleine Hilfsfunktion, um das Item-Icon oder Bild anzuzeigen
     Widget buildItemThumbnail(Item item, Color accentColor) {
       if (item.thumbnailPath.startsWith('ICON:')) {
         final iconName = item.thumbnailPath.replaceFirst('ICON:', '');
@@ -956,9 +955,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           widget.huntProgress.hintsUsed++;
           _hint2Triggered = true;
         } else if (hintLevel == 3) {
-          widget.huntProgress.skippedRiddlesCount++; // Zählt als Skip
+          widget.huntProgress.skippedRiddlesCount++;
           _solutionTriggered = true;
-          // Verzögert das automatische Lösen, damit der User die Lösung lesen kann
           Future.delayed(const Duration(seconds: 3), () {
             if (mounted && !_isSolved) {
               _solveRiddle();
@@ -969,3 +967,4 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 }
+

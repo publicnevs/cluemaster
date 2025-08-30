@@ -81,7 +81,7 @@ enum ImageEffect {
   timeTrigger, 
   mosaic, 
   puzzle,
-  polaroid, // NEU
+  polaroid,
 }
 
 enum TextEffect {
@@ -92,13 +92,21 @@ enum TextEffect {
   mirrorWords,
 }
 
-// NEU: Definiert, wie Belohnungen vergeben werden.
 enum RewardType {
   auto, // Automatisch beim Betreten
   all, // Alle Belohnungen auf einmal nach dem Rätsel
 }
 
-// NEU: Definiert eine Item-Belohnung
+// NEU: Definiert die Art des Übergangs zur nächsten Station.
+enum TransitionType {
+  /// Der Spieler muss den nächsten Code manuell eingeben.
+  manual,
+  /// Der nächste Code wird automatisch animiert eingetippt.
+  animatedInput,
+  /// Die nächste Station wird direkt geladen, ohne das Codeschloss zu zeigen.
+  directJump,
+}
+
 class Reward {
   final String itemId;
   final int quantity;
@@ -125,7 +133,6 @@ class Reward {
   }
 }
 
-// NEU: Klasse für gestaffelte Hilfe
 class Help {
   final String? hint1;
   final String? hint2;
@@ -152,7 +159,6 @@ class Help {
   bool get hasHints => hint1 != null || hint2 != null || solution != null;
 }
 
-// NEU: Klasse für den Stimulus einer GPS-Station
 class Stimulus {
   final String type;
   final String content;
@@ -177,7 +183,6 @@ class Stimulus {
   }
 }
 
-// NEU: Klasse für die Location einer GPS-Station
 class Location {
   final double latitude;
   final double longitude;
@@ -202,18 +207,17 @@ class Location {
   }
 }
 
-// NEU: Klasse für Medienoptionen
 class MediaOptions {
   final bool loop;
-  final double volume; // Added
+  final double volume;
   final bool hideControls;
 
-  const MediaOptions({this.loop = false, this.volume = 1.0, this.hideControls = false}); // Added volume default
+  const MediaOptions({this.loop = false, this.volume = 1.0, this.hideControls = false});
 
   factory MediaOptions.fromJson(Map<String, dynamic> json) {
     return MediaOptions(
       loop: json['loop'] ?? false,
-      volume: (json['volume'] as num?)?.toDouble() ?? 1.0, // Added volume deserialization
+      volume: (json['volume'] as num?)?.toDouble() ?? 1.0,
       hideControls: json['hideControls'] ?? false,
     );
   }
@@ -221,13 +225,12 @@ class MediaOptions {
   Map<String, dynamic> toJson() {
     return {
       'loop': loop,
-      'volume': volume, // Added volume serialization
+      'volume': volume,
       'hideControls': hideControls,
     };
   }
 }
 
-// NEU: Klasse für Share-Optionen
 class ShareOptions {
   final String method;
   final String shareText;
@@ -264,7 +267,6 @@ class ShareOptions {
   }
 }
 
-// NEU: Klasse für den Magischen Scanner
 class MagicalScanner {
   final int scanTimeS;
   final String movementSensitivity;
@@ -272,8 +274,8 @@ class MagicalScanner {
   final bool tapToPause;
   final String? inventoryItem;
   final String? introText;
-  final int? timeoutS; // NEU
-  final String? rewardText; // NEU
+  final int? timeoutS;
+  final String? rewardText;
 
   const MagicalScanner({
     this.scanTimeS = 10,
@@ -282,8 +284,8 @@ class MagicalScanner {
     this.tapToPause = true,
     this.inventoryItem,
     this.introText,
-    this.timeoutS, // NEU
-    this.rewardText, // NEU
+    this.timeoutS,
+    this.rewardText,
   });
 
   factory MagicalScanner.fromJson(Map<String, dynamic> json) {
@@ -294,8 +296,8 @@ class MagicalScanner {
       tapToPause: json['tap_to_pause'] ?? true,
       inventoryItem: json['inventory_item'],
       introText: json['introText'],
-      timeoutS: json['timeoutS'], // NEU
-      rewardText: json['rewardText'], // NEU
+      timeoutS: json['timeoutS'],
+      rewardText: json['rewardText'],
     );
   }
 
@@ -307,8 +309,8 @@ class MagicalScanner {
       'tap_to_pause': tapToPause,
       if (inventoryItem != null) 'inventory_item': inventoryItem,
       if (introText != null) 'introText': introText,
-      if (timeoutS != null) 'timeoutS': timeoutS, // NEU
-      if (rewardText != null) 'rewardText': rewardText, // NEU
+      if (timeoutS != null) 'timeoutS': timeoutS,
+      if (rewardText != null) 'rewardText': rewardText,
     };
   }
 
@@ -319,8 +321,8 @@ class MagicalScanner {
     bool? tapToPause,
     String? inventoryItem,
     String? introText,
-    int? timeoutS, // NEU
-    String? rewardText, // NEU
+    int? timeoutS,
+    String? rewardText,
   }) {
     return MagicalScanner(
       scanTimeS: scanTimeS ?? this.scanTimeS,
@@ -329,8 +331,8 @@ class MagicalScanner {
       tapToPause: tapToPause ?? this.tapToPause,
       inventoryItem: inventoryItem ?? this.inventoryItem,
       introText: introText ?? this.introText,
-      timeoutS: timeoutS ?? this.timeoutS, // NEU
-      rewardText: rewardText ?? this.rewardText, // NEU
+      timeoutS: timeoutS ?? this.timeoutS,
+      rewardText: rewardText ?? this.rewardText,
     );
   }
 }
@@ -353,16 +355,17 @@ class Clue {
   final String? answer;
   final String? patternAnswer;
   final List<String>? options;
-  final Help help; // ERSETZT hint1, hint2
-  final double? latitude; // VERALTET, wird durch 'location' ersetzt
-  final double? longitude; // VERALTET, wird durch 'location' ersetzt
-  final double? radius; // VERALTET, wird durch 'location' ersetzt
+  final Help help;
+  final double? latitude;
+  final double? longitude;
+  final double? radius;
   final String? rewardText;
   final String? nextClueCode;
   final bool isFinalClue;
-  final bool autoTriggerNextClue;
+  
+  // ERSETZT: autoTriggerNextClue durch transitionType
+  final TransitionType transitionType;
   final List<String>? decisionNextClueCodes;
-  final String? rewardItemId; // VERALTET, wird durch 'rewards' ersetzt
   final String? requiredItemId;
   final int? timedTriggerAfterSeconds;
   final String? timedTriggerMessage;
@@ -372,23 +375,20 @@ class Clue {
   final List<PathStep> pathSteps;
   final bool autostartMedia;
 
-  final List<bool>? decisionAutoTriggers;
+  // ERSETZT: decisionAutoTriggers durch decisionTransitions
+  final List<TransitionType> decisionTransitions;
   final bool allowRiddleSkip;
 
-  // NEU: Item-Management
   final List<Reward> rewards;
   final List<String> itemsToRemove;
 
-  // NEU: GPS-Station Felder
   final Stimulus? stimulus;
   final Location? location;
   final MediaOptions mediaOptions;
 
-  // NEU: Foto-Aufgabe Felder
   final String? taskDescription;
   final ShareOptions? shareOptions;
 
-  // NEU: Magischer Scanner Feld
   final MagicalScanner? magicalScanner;
   final String? notebookEntry;
   final String? audioContentPath;
@@ -421,8 +421,7 @@ class Clue {
     this.rewardText,
     this.nextClueCode,
     this.isFinalClue = false,
-    this.autoTriggerNextClue = true,
-    this.rewardItemId,
+    this.transitionType = TransitionType.animatedInput, // ERSETZT
     this.requiredItemId,
     this.timedTriggerAfterSeconds,
     this.timedTriggerMessage,
@@ -432,7 +431,7 @@ class Clue {
     this.itemInteractions = const [],
     this.pathSteps = const [],
     this.autostartMedia = false,
-    this.decisionAutoTriggers,
+    List<TransitionType>? decisionTransitions, // ERSETZT
     this.allowRiddleSkip = false,
     this.rewards = const [],
     this.itemsToRemove = const [],
@@ -447,7 +446,7 @@ class Clue {
     this.audioLoop = false,
     this.audioVolume = 1.0,
     this.disableAppSounds = false,
-  });
+  }) : decisionTransitions = decisionTransitions ?? List.filled(4, TransitionType.animatedInput); // Standardwert
 
   bool get isRiddle => question != null && question!.isNotEmpty;
   bool get isGpsRiddle => isRiddle && riddleType == RiddleType.gps;
@@ -457,18 +456,47 @@ class Clue {
   bool get isPathDirectionRiddle => isRiddle && riddleType == RiddleType.pathDirection;
 
   factory Clue.fromJson(String code, Map<String, dynamic> json) {
-    // Migrationslogik für das alte 'rewardItemId'
+    // Migrationslogik für TransitionType
+    TransitionType transitionType;
+    if (json['transitionType'] != null) {
+      transitionType = TransitionType.values.firstWhere(
+        (e) => e.toString() == json['transitionType'],
+        orElse: () => TransitionType.animatedInput,
+      );
+    } else if (json['autoTriggerNextClue'] != null) {
+      // Rückwärtskompatibilität für das alte 'autoTriggerNextClue'
+      transitionType = json['autoTriggerNextClue'] ? TransitionType.animatedInput : TransitionType.manual;
+    } else {
+      transitionType = TransitionType.animatedInput; // Standardwert
+    }
+
+    // Migrationslogik für decisionTransitions
+    List<TransitionType> decisionTransitions;
+    if (json['decisionTransitions'] != null) {
+      decisionTransitions = (json['decisionTransitions'] as List)
+          .map((t) => TransitionType.values.firstWhere(
+                (e) => e.toString() == t,
+                orElse: () => TransitionType.animatedInput,
+              ))
+          .toList();
+    } else if (json['decisionAutoTriggers'] != null) {
+      // Rückwärtskompatibilität für 'decisionAutoTriggers'
+      decisionTransitions = (json['decisionAutoTriggers'] as List<bool>)
+          .map((b) => b ? TransitionType.animatedInput : TransitionType.manual)
+          .toList();
+    } else {
+      decisionTransitions = List.filled(4, TransitionType.animatedInput); // Standardwert
+    }
+    
     List<Reward> rewards = [];
     if (json['rewards'] != null) {
       rewards = (json['rewards'] as List)
           .map((rewardJson) => Reward.fromJson(rewardJson))
           .toList();
     } else if (json['rewardItemId'] != null) {
-      // Wenn nur das alte Feld existiert, erstelle eine Belohnung daraus
       rewards.add(Reward(itemId: json['rewardItemId']));
     }
 
-    // Migrationslogik für gestaffelte Hilfe
     Help help;
     if (json['help'] != null) {
       help = Help.fromJson(json['help']);
@@ -476,7 +504,7 @@ class Clue {
       help = Help(
         hint1: json['hint1'],
         hint2: json['hint2'],
-        solution: json['solution'], // 'solution' könnte auch auf oberster Ebene existieren
+        solution: json['solution'],
       );
     }
 
@@ -510,15 +538,14 @@ class Clue {
       patternAnswer: json['patternAnswer'],
       options: json['options'] != null ? List<String>.from(json['options']) : null,
       decisionNextClueCodes: json['decisionNextClueCodes'] != null ? List<String>.from(json['decisionNextClueCodes']) : null,
-      decisionAutoTriggers: json['decisionAutoTriggers'] != null ? List<bool>.from(json['decisionAutoTriggers']) : null,
-      help: help, // ERSETZT hint1, hint2
+      help: help,
       latitude: json['latitude'],
       longitude: json['longitude'],
       radius: json['radius'],
       rewardText: json['rewardText'],
       nextClueCode: json['nextClueCode'],
       isFinalClue: json['isFinalClue'] ?? false,
-      autoTriggerNextClue: json['autoTriggerNextClue'] ?? true,
+      transitionType: transitionType, // ERSETZT
       requiredItemId: json['requiredItemId'],
       timedTriggerAfterSeconds: json['timedTriggerAfterSeconds'],
       timedTriggerMessage: json['timedTriggerMessage'],
@@ -535,8 +562,8 @@ class Clue {
               .toList()
           : [],
       autostartMedia: json['autostartMedia'] ?? false,
+      decisionTransitions: decisionTransitions, // ERSETZT
       allowRiddleSkip: json['allowRiddleSkip'] ?? false,
-      // NEU: Deserialisierung
       rewards: rewards,
       itemsToRemove: json['itemsToRemove'] != null ? List<String>.from(json['itemsToRemove']) : [],
       stimulus: json['stimulus'] != null ? Stimulus.fromJson(json['stimulus']) : null,
@@ -571,7 +598,7 @@ class Clue {
       if (patternAnswer != null) 'patternAnswer': patternAnswer,
       if (options != null) 'options': options,
       if (decisionNextClueCodes != null) 'decisionNextClueCodes': decisionNextClueCodes,
-      if (decisionAutoTriggers != null) 'decisionAutoTriggers': decisionAutoTriggers,
+      'decisionTransitions': decisionTransitions.map((t) => t.toString()).toList(), // ERSETZT
       if (help.hasHints) 'help': help.toJson(),
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
@@ -579,7 +606,7 @@ class Clue {
       if (rewardText != null) 'rewardText': rewardText,
       if (nextClueCode != null) 'nextClueCode': nextClueCode,
       'isFinalClue': isFinalClue,
-      'autoTriggerNextClue': autoTriggerNextClue,
+      'transitionType': transitionType.toString(), // ERSETZT
       if (requiredItemId != null) 'requiredItemId': requiredItemId,
       if (timedTriggerAfterSeconds != null) 'timedTriggerAfterSeconds': timedTriggerAfterSeconds,
       if (timedTriggerMessage != null) 'timedTriggerMessage': timedTriggerMessage,

@@ -20,7 +20,6 @@ class AdminItemManagerScreen extends StatefulWidget {
 }
 
 class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
-  // Removed final _huntRepository = HuntRepository();
   late Map<String, Item> _huntItems;
   
   late Set<String> _selectedStartingItemIds;
@@ -44,10 +43,6 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
     super.didChangeDependencies();
     _huntProvider = Provider.of<HuntProvider>(context, listen: false); // Initialize HuntProvider
   }
-
-  
-
-  
 
   Future<void> _openItemEditor({Item? existingItem}) async {
     await Navigator.push(
@@ -134,9 +129,12 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
               child: Center(child: Text('Noch keine Items in dieser Mission.')),
             ),
           ...sortedHuntItems.map((item) {
-            // Determine status tags
+            // KORREKTUR: Logik, um zu prüfen, ob ein Item als Belohnung verwendet wird.
+            final bool isUsedAsReward = widget.hunt.clues.values.any((clue) =>
+                clue.rewards.any((reward) => reward.itemId == item.id));
+
             final List<String> statusTags = [];
-            if (widget.hunt.clues.values.any((clue) => clue.rewardItemId != null && clue.rewardItemId == item.id)) {
+            if (isUsedAsReward) {
               statusTags.add('BELOHNUNG');
             }
             // Add more status tags as needed (e.g., UNBENUTZT)
@@ -223,7 +221,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                         builder: (BuildContext context) {
                           return AlertDialog(
                             title: const Text('Item löschen?'),
-                                                        content: Text('Möchtest du das Item "${item.name}" wirklich löschen?'),
+                            content: Text('Möchtest du das Item "${item.name}" wirklich löschen?'),
                             actions: <Widget>[
                               TextButton(
                                 onPressed: () => Navigator.of(context).pop(false),
@@ -272,7 +270,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                       context: context,
                       builder: (BuildContext context) {
                         return ImportItemDialog(
-                          currentHuntId: widget.hunt.name!,
+                          currentHuntId: widget.hunt.name,
                           onItemsImported: (items) {
                             Navigator.of(context).pop(items);
                           },

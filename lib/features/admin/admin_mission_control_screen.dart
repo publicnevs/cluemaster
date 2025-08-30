@@ -88,7 +88,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
           ),
         ),
       ),
-    );//
+    );
   }
 
   Rect _getContentBounds(Map<String, Offset> positions) {
@@ -133,26 +133,6 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Missionflow'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.center_focus_strong),
-            tooltip: 'Zentrieren',
-            onPressed: () {
-              final view = context.size;
-              if (view != null) {
-                _fitToContent(view);
-              }
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Aktualisieren',
-            onPressed: _calculateLayout,
-          ),
-        ],
-      ),
       body: Column(
         children: [
           Container(
@@ -175,6 +155,16 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
           ),
           Expanded(child: _buildOptimizedFlowChart()),
         ],
+      ),
+       floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          final view = context.size;
+          if (view != null) {
+            _fitToContent(view);
+          }
+        },
+        tooltip: 'Ansicht zentrieren',
+        child: const Icon(Icons.center_focus_strong),
       ),
     );
   }
@@ -222,7 +212,6 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
                   hunt: _currentHunt!,
                   nodePositions: _nodePositions,
                   contentBounds: contentBounds,
-                  geofenceTriggers: _currentHunt!.geofenceTriggers, // New
                 ),
               ),
               ..._nodePositions.entries.map((entry) {
@@ -294,7 +283,6 @@ class _OptimizedLayoutCalculator {
     final inDegree = <String, int>{for (final node in allNodes) node: 0};
     final outDegree = <String, int>{};
 
-    // Berechne In- und Out-Degree
     for (final entry in graph.entries) {
       outDegree[entry.key] = entry.value.length;
       for (final target in entry.value) {
@@ -310,7 +298,6 @@ class _OptimizedLayoutCalculator {
     final unreachable = <String>[];
     final reachable = <String>{};
     
-    // Einfache Erreichbarkeitsanalyse
     if (startNodes.isNotEmpty) {
       _dfsReachable(startNodes.first, graph, reachable);
       unreachable.addAll(allNodes.difference(reachable));
@@ -332,7 +319,6 @@ class _OptimizedLayoutCalculator {
     }
   }
 
-  // VEREINFACHTES GRID-LAYOUT anstelle der komplexen Hierarchie
   Map<String, Offset> _calculateSimpleGridLayout(
     Map<String, List<String>> graph, 
     _GraphAnalysis analysis
@@ -340,10 +326,8 @@ class _OptimizedLayoutCalculator {
     final positions = <String, Offset>{};
     final sortedNodes = <String>[];
     
-    // 1. Start-Knoten zuerst
     sortedNodes.addAll(analysis.startNodes);
     
-    // 2. Verbundene Knoten in BFS-Reihenfolge
     final visited = Set<String>.from(analysis.startNodes);
     final queue = List<String>.from(analysis.startNodes);
     
@@ -360,14 +344,12 @@ class _OptimizedLayoutCalculator {
       }
     }
     
-    // 3. Unverbundene Knoten am Ende
     for (final node in analysis.allNodes) {
       if (!visited.contains(node)) {
         sortedNodes.add(node);
       }
     }
 
-    // 4. Arrange in optimal grid
     const nodesPerRow = 4;
     for (int i = 0; i < sortedNodes.length; i++) {
       final row = i ~/ nodesPerRow;
@@ -450,33 +432,43 @@ class _OptimizedConnectionPainter extends CustomPainter {
   final Map<String, Offset> nodePositions;
   final Map<String, String> _normalizedNames;
   final Rect contentBounds;
-  final List<GeofenceTrigger> geofenceTriggers; // New
 
   _OptimizedConnectionPainter({
     required this.hunt, 
     required this.nodePositions,
     required this.contentBounds,
-    required this.geofenceTriggers, // New
   }) : _normalizedNames = {for (var key in hunt.clues.keys) key.toLowerCase(): key};
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
+    final defaultPaint = Paint()
       ..color = Colors.grey.shade500
       ..strokeWidth = 2.0
       ..style = PaintingStyle.stroke;
     
-    final arrowPaint = Paint()
+    final decisionPaint = Paint()
+      ..color = Colors.purple.shade300
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke;
+
+    final defaultArrowPaint = Paint()
       ..color = Colors.grey.shade500
       ..style = PaintingStyle.fill;
+    
+    final decisionArrowPaint = Paint()
+      ..color = Colors.purple.shade300
+      ..style = PaintingStyle.fill;
 
-    // Draw connections between clues
     for (final entry in hunt.clues.entries) {
       final clue = entry.value;
       final startPos = nodePositions[clue.code];
       if (startPos == null) continue;
 
-      final rawTargets = clue.isDecisionRiddle 
+      final isDecision = clue.isDecisionRiddle;
+      final paint = isDecision ? decisionPaint : defaultPaint;
+      final arrowPaint = isDecision ? decisionArrowPaint : defaultArrowPaint;
+
+      final rawTargets = isDecision 
           ? clue.decisionNextClueCodes ?? [] 
           : (clue.nextClueCode != null ? [clue.nextClueCode!] : []);
       
@@ -489,7 +481,6 @@ class _OptimizedConnectionPainter extends CustomPainter {
         final endPos = nodePositions[target];
         if (endPos == null) continue;
 
-        // Berechne Verbindungslinien von Zentrum zu Zentrum
         final startCenter = Offset(
           startPos.dx - contentBounds.left + _kNodeWidth / 2,
           startPos.dy - contentBounds.top + _kNodeHeight / 2,
@@ -500,71 +491,30 @@ class _OptimizedConnectionPainter extends CustomPainter {
           endPos.dy - contentBounds.top + _kNodeHeight / 2,
         );
         
-        // Zeichne Linie
         canvas.drawLine(startCenter, endCenter, paint);
-        
-        // Zeichne Pfeilspitze
         _drawArrowHead(canvas, startCenter, endCenter, arrowPaint);
       }
-    }
-
-    // Draw Geofences
-    final geofencePaint = Paint()
-      ..color = Colors.blue.withOpacity(0.3)
-      ..style = PaintingStyle.fill;
-    final geofenceBorderPaint = Paint()
-      ..color = Colors.blue.shade700
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-
-    for (final geofence in geofenceTriggers) {
-      // For simplicity, we'll place geofences relative to the top-left of the content bounds
-      // In a real-world scenario, you'd map LatLng to screen coordinates.
-      // For now, let's just place them in a grid or relative to existing nodes.
-      // For visualization, we'll use a dummy position for now.
-      // A more sophisticated layout would be needed for accurate placement.
-      final geofenceCenter = Offset(
-        contentBounds.width / 2 + (geofence.latitude * 100) - contentBounds.left, // Dummy calculation
-        contentBounds.height / 2 + (geofence.longitude * 100) - contentBounds.top, // Dummy calculation
-      );
-
-      canvas.drawCircle(geofenceCenter, geofence.radius, geofencePaint);
-      canvas.drawCircle(geofenceCenter, geofence.radius, geofenceBorderPaint);
-
-      // Draw geofence ID
-      final textSpan = TextSpan(
-        text: geofence.id,
-        style: const TextStyle(color: Colors.white, fontSize: 10),
-      );
-      final textPainter = TextPainter(
-        text: textSpan,
-        textDirection: TextDirection.ltr,
-      );
-      textPainter.layout();
-      textPainter.paint(
-        canvas,
-        geofenceCenter - Offset(textPainter.width / 2, textPainter.height / 2),
-      );
     }
   }
   
   void _drawArrowHead(Canvas canvas, Offset start, Offset end, Paint paint) {
     final direction = (end - start).direction;
     const arrowSize = 8.0;
+    const arrowAngle = pi / 6;
     
     final arrowP1 = Offset(
-      end.dx - arrowSize * cos(direction - pi / 6),
-      end.dy - arrowSize * sin(direction - pi / 6),
+      end.dx - arrowSize * cos(direction - arrowAngle),
+      end.dy - arrowSize * sin(direction - arrowAngle),
     );
     
     final arrowP2 = Offset(
-      end.dx - arrowSize * cos(direction + pi / 6),
-      end.dy - arrowSize * sin(direction + pi / 6),
+      end.dx - arrowSize * cos(direction + arrowAngle),
+      end.dy - arrowSize * sin(direction + arrowAngle),
     );
     
     final path = Path()
-      ..moveTo(arrowP1.dx, arrowP1.dy)
-      ..lineTo(end.dx, end.dy)
+      ..moveTo(end.dx, end.dy)
+      ..lineTo(arrowP1.dx, arrowP1.dy)
       ..lineTo(arrowP2.dx, arrowP2.dy)
       ..close();
       
@@ -576,7 +526,7 @@ class _OptimizedConnectionPainter extends CustomPainter {
 }
 
 // =======================================================================
-// DATENKLASSEN (vereinfacht)
+// DATENKLASSEN
 // =======================================================================
 
 class _GraphAnalysis {

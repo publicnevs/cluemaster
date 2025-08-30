@@ -7,7 +7,7 @@ import 'package:clue_master/data/models/hunt.dart';
 import 'package:clue_master/data/repositories/hunt_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:latlong2/latlong2.dart';
 import 'package:provider/provider.dart';
 
 import 'state/hunt_provider.dart';
@@ -48,6 +48,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   late TabController _tabController;
   late TextEditingController _nameController;
+  late TextEditingController _codeController;
+  late TextEditingController _nextClueCodeController;
 
   late TextEditingController _targetTimeController;
   late bool _allowRiddleSkips;
@@ -61,15 +63,15 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _tabController = TabController(length: 3, vsync: this);
     _mediaService.initializeRecorder();
     _nameController = TextEditingController();
+    _codeController = TextEditingController();
+    _nextClueCodeController = TextEditingController();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final editorModel = Provider.of<ClueEditorModel>(context, listen: false);
-    if (_nameController.text != (editorModel.clue.name ?? '')) {
-      _nameController.text = editorModel.clue.name ?? '';
-    }
+    _updateControllersFromModel(editorModel.clue);
 
     _targetTimeController = TextEditingController(
         text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
@@ -80,26 +82,37 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   void dispose() {
     _tabController.dispose();
     _nameController.dispose();
+    _codeController.dispose();
+    _nextClueCodeController.dispose();
     _mediaService.dispose();
     _targetTimeController.dispose();
     super.dispose();
   }
 
-  @override
-  void didUpdateWidget(AdminEditorScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final editorModel = Provider.of<ClueEditorModel>(context, listen: false);
-    if (editorModel.clue.name != _nameController.text) {
-      _nameController.text = editorModel.clue.name ?? '';
+  void _updateControllersFromModel(Clue clue) {
+    if (_nameController.text != (clue.name ?? '')) {
+      _nameController.text = clue.name ?? '';
+    }
+    if (_codeController.text != clue.code) {
+      _codeController.text = clue.code;
+    }
+    if (_nextClueCodeController.text != (clue.nextClueCode ?? '')) {
+      _nextClueCodeController.text = clue.nextClueCode ?? '';
     }
   }
 
   void _save(ClueEditorModel model) {
-    model.updateName(_nameController.text);
+    _updateModelFromControllers(model);
     if (_formKey.currentState!.validate()) {
       final updatedMap = {model.clue.code: model.clue};
       Navigator.pop(context, updatedMap);
     }
+  }
+
+  void _updateModelFromControllers(ClueEditorModel model) {
+    model.updateName(_nameController.text);
+    model.updateCode(_codeController.text);
+    model.updateLogicData({'nextClueCode': _nextClueCodeController.text});
   }
 
   void _testClue(Clue clue) {
@@ -155,7 +168,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       builder: (_) => AiTextGeneratorDialog(
         aiService: _aiService,
         systemPrompt: systemPrompt,
-        initialText: model.clue.content ?? '',
+        initialText: model.clue.content,
         aiLanguage: widget.hunt.aiLanguage,
         dialogTitle: 'KI-Inhalt generieren',
         generationPrompt: 'Generiere einen atmosphärischen, beschreibenden Text für eine Station basierend auf:',
@@ -290,6 +303,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       huntProvider.hunt.name,
       huntProvider.hunt.briefingText,
       huntProvider.hunt.briefingImageUrl,
+      huntProvider.hunt.flavorBackgroundImagePath,
       int.tryParse(_targetTimeController.text),
       _allowRiddleSkips,
       huntProvider.hunt.showDashboard,
@@ -298,7 +312,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       huntProvider.hunt.aiSystemPrompt,
       huntProvider.hunt.selectedModifiers,
       huntProvider.hunt.aiLanguage,
-      huntProvider.hunt.themeId, // Pass existing themeId
+      huntProvider.hunt.themeId,
       huntProvider.hunt.briefingAudioContentPath,
       huntProvider.hunt.briefingAudioLoop,
       huntProvider.hunt.briefingAudioVolume,
@@ -315,13 +329,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           ...huntProvider.hunt.items.values
         ];
         final combinedAllItems = {for (var item in allItems) item.id: item}.values.toList();
+        final clue = editorModel.clue;
 
         return Scaffold(
           appBar: AppBar(
             title: Text(widget.codeToEdit != null ? 'Stationseditor' : 'Neue Station'),
             actions: [
               AppButton(
-                onPressed: () => _testClue(editorModel.clue),
+                onPressed: () => _testClue(clue),
                 variant: AppButtonVariant.tertiary,
                 tooltip: 'Station testen',
                 child: const Icon(Icons.play_arrow),
@@ -355,73 +370,50 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                         children: [
                           Expanded(
                             flex: 2,
-                            child: Autocomplete<String>(
-                              initialValue: TextEditingValue(text: editorModel.clue.code),
-                              optionsBuilder: (TextEditingValue textEditingValue) {
-                                if (textEditingValue.text.isEmpty) {
-                                  return const Iterable<String>.empty();
-                                }
-                                return widget.existingCodes.where((String option) {
-                                  return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
-                                });
-                              },
-                              onSelected: editorModel.updateCode,
-                              fieldViewBuilder: (context, controller, focusNode, onSubmitted) {
-                                return TextFormField(
-                                  controller: controller,
-                                  focusNode: focusNode,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Code',
-                                    isDense: true,
-                                  ),
-                                  validator: (value) {
-                                    final code = value?.trim() ?? '';
-                                    if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
-                                    if (widget.codeToEdit == null && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
-                                    if (widget.codeToEdit != null && code != widget.codeToEdit && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
-                                    return null;
-                                  },
-                                  onChanged: editorModel.updateCode,
-                                );
-                              },
-                            ),
+                             child: TextFormField(
+                                controller: _codeController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Code',
+                                  isDense: true,
+                                ),
+                                validator: (value) {
+                                  final code = value?.trim() ?? '';
+                                  if (code.isEmpty) return 'Der Code ist ein Pflichtfeld.';
+                                  if (widget.codeToEdit == null && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                                  if (widget.codeToEdit != null && code != widget.codeToEdit && widget.existingCodes.contains(code)) return 'Dieser Code existiert bereits.';
+                                  return null;
+                                },
+                              ),
                           ),
                           const SizedBox(width: 8),
+                          if (!clue.isFinalClue && !clue.isDecisionRiddle)
                           Expanded(
                             flex: 2,
-                            child: Autocomplete<String>(
-                              initialValue: TextEditingValue(text: editorModel.clue.nextClueCode ?? ''),
-                              optionsBuilder: (TextEditingValue textEditingValue) {
-                                return widget.existingCodes.where((String option) {
-                                  return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
-                                });
-                              },
-                              onSelected: (selection) => editorModel.updateLogicData({'nextClueCode': selection}),
-                              fieldViewBuilder: (context, controller, focusNode, onSubmitted) {
-                                return TextFormField(
-                                  controller: controller,
-                                  focusNode: focusNode,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Nächster Code',
-                                    hintText: 'z.B. ADLER3',
-                                    isDense: true,
-                                  ),
-                                  onChanged: (value) => editorModel.updateLogicData({'nextClueCode': value}),
-                                );
-                              },
-                            ),
+                            child: TextFormField(
+                                controller: _nextClueCodeController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Nächster Code',
+                                  hintText: 'z.B. ADLER3',
+                                  isDense: true,
+                                ),
+                              ),
                           ),
+                          if (!clue.isFinalClue && !clue.isDecisionRiddle)
                           Padding(
                             padding: const EdgeInsets.only(left: 8.0),
-                            child: Column(
-                              children: [
-                                const Text('Auto', style: TextStyle(fontSize: 12, color: Colors.white70)),
-                                Checkbox(
-                                  value: editorModel.clue.autoTriggerNextClue,
-                                  onChanged: (value) => editorModel.updateLogicData({'autoTriggerNextClue': value!}),
-                                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                ),
-                              ],
+                            child: DropdownButton<TransitionType>(
+                              value: clue.transitionType,
+                              onChanged: (TransitionType? newValue) {
+                                if (newValue != null) {
+                                  editorModel.updateLogicData({'transitionType': newValue});
+                                }
+                              },
+                              items: TransitionType.values.map((TransitionType type) {
+                                return DropdownMenuItem<TransitionType>(
+                                  value: type,
+                                  child: Text(_getTransitionTypeName(type), style: const TextStyle(fontSize: 12)),
+                                );
+                              }).toList(),
                             ),
                           ),
                         ],
@@ -509,6 +501,18 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       },
     );
   }
+  
+  String _getTransitionTypeName(TransitionType type) {
+    switch (type) {
+      case TransitionType.manual:
+        return 'Manuell';
+      case TransitionType.animatedInput:
+        return 'Animiert';
+      case TransitionType.directJump:
+        return 'Direkt';
+    }
+  }
+
 
   Widget _buildRequiredItemDropdown(ClueEditorModel model, List<Item> allItems) {
     return Column(
@@ -557,7 +561,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     DropdownButtonFormField<String>(
-                      initialValue: allItems.any((it) => it.id == selectedItemId) ? selectedItemId : null,
+                      value: allItems.any((it) => it.id == selectedItemId) ? selectedItemId : null,
                       items: allItems.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name))).toList(),
                       onChanged: (value) => setDialogState(() => selectedItemId = value),
                       decoration: const InputDecoration(labelText: 'Auslöser-Item'),
@@ -565,7 +569,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                     const SizedBox(height: 24),
                     const Text('Ergebnis bei Erfolg', style: TextStyle(fontWeight: FontWeight.bold)),
                     DropdownButtonFormField<String>(
-                      initialValue: successContentType,
+                      value: successContentType,
                       items: const [
                         DropdownMenuItem(value: 'image', child: Text('Neues Bild')),
                         DropdownMenuItem(value: 'text', child: Text('Neuer Text')),
@@ -624,3 +628,4 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 }
+

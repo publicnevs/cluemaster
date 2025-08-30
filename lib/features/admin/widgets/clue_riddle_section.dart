@@ -8,7 +8,6 @@ import '../../../data/models/clue.dart';
 import '../../../data/models/item.dart';
 import '../state/clue_editor_model.dart';
 
-// New local class for managing fixed path step data
 class _PathStepData {
   bool isActive;
   String direction;
@@ -290,7 +289,7 @@ class _ClueRiddleSectionState extends State<ClueRiddleSection> {
                 _buildGpsRiddleFields(context, clue)
               else if (clue.riddleType == RiddleType.decision)
                 _buildDecisionRiddleFields(context)
-              else if (clue.riddleType == RiddleType.riddle) // Handle generic riddle type
+              else if (clue.riddleType == RiddleType.riddle)
                 _buildRiddleContentFields(context)
               else
                 _buildTextRiddleFields(context),
@@ -389,15 +388,32 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
     );
   }
 
+  Widget _buildTransitionDropdown({
+    required TransitionType value,
+    required void Function(TransitionType?)? onChanged,
+    required List<DropdownMenuItem<TransitionType>> items,
+  }) {
+    return DropdownButtonFormField<TransitionType>(
+      value: value,
+      items: items,
+      onChanged: onChanged,
+      decoration: const InputDecoration(
+        isDense: true,
+        border: OutlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      ),
+    );
+  }
+
   Widget _buildDecisionOptionRow(int index) {
     final clue = widget.model.clue;
     final text = (clue.options?.length ?? 0) > index ? clue.options![index] : '';
     final code = (clue.decisionNextClueCodes?.length ?? 0) > index
         ? clue.decisionNextClueCodes![index]
         : '';
-    final autoTrigger = (clue.decisionAutoTriggers?.length ?? 0) > index
-        ? clue.decisionAutoTriggers![index]
-        : true;
+    final transition = (clue.decisionTransitions.length > index)
+        ? clue.decisionTransitions[index]
+        : TransitionType.animatedInput;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -417,7 +433,7 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
               },
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 8),
           Expanded(
             flex: 3,
             child: TextFormField(
@@ -431,16 +447,26 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
               },
             ),
           ),
-          Tooltip(
-            message: 'Nächste Station automatisch starten',
-            child: Checkbox(
-              value: autoTrigger,
-              onChanged: (value) {
-                final triggers = List<bool>.from(
-                    clue.decisionAutoTriggers ?? List.filled(4, true));
-                triggers[index] = value ?? true;
-                _onRiddleDataChanged({'decisionAutoTriggers': triggers});
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 2,
+            child: _buildTransitionDropdown(
+              value: transition,
+              onChanged: (type) {
+                 if (type != null) {
+                    final transitions = List<TransitionType>.from(clue.decisionTransitions);
+                    while (transitions.length <= index) {
+                      transitions.add(TransitionType.animatedInput);
+                    }
+                    transitions[index] = type;
+                    _onRiddleDataChanged({'decisionTransitions': transitions});
+                 }
               },
+              items: const [
+                 DropdownMenuItem(value: TransitionType.directJump, child: Text("Direkt")),
+                 DropdownMenuItem(value: TransitionType.manual, child: Text("Manuell")),
+                 DropdownMenuItem(value: TransitionType.animatedInput, child: Text("Animiert")),
+              ],
             ),
           ),
         ],
@@ -505,6 +531,83 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
       ],
     );
   }
+  
+  // NEUE, implementierte Methode
+  Widget _buildPathDirectionRiddleFields(BuildContext context) {
+    const directions = [
+      'Nord', 'Nordost', 'Ost', 'Südost',
+      'Süd', 'Südwest', 'West', 'Nordwest'
+    ];
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Schritte der Wegbeschreibung',
+            style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: _pathStepDataList.length,
+          itemBuilder: (context, index) {
+            final stepData = _pathStepDataList[index];
+            return Card(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: stepData.isActive,
+                      onChanged: (value) {
+                        setState(() {
+                          stepData.isActive = value ?? false;
+                          _updatePathStepsInModel();
+                        });
+                      },
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: DropdownButtonFormField<String>(
+                        value: stepData.direction,
+                        items: directions
+                            .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                            .toList(),
+                        onChanged: !stepData.isActive ? null : (value) {
+                          if (value != null) {
+                            setState(() {
+                              stepData.direction = value;
+                              _updatePathStepsInModel();
+                            });
+                          }
+                        },
+                        decoration: const InputDecoration(labelText: 'Richtung'),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      flex: 2,
+                      child: TextFormField(
+                        controller: stepData.distanceController,
+                        enabled: stepData.isActive,
+                        decoration: const InputDecoration(labelText: 'Distanz (m)'),
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        _buildGpsBackgroundSection(context),
+      ],
+    );
+  }
+
 
   Widget _buildGpsBackgroundSection(BuildContext context) {
     final hasImage = widget.model.clue.backgroundImagePath != null &&
@@ -562,108 +665,6 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
             ),
         ],
       ),
-    );
-  }
-
-  Widget _buildPathDirectionRiddleFields(BuildContext context) {
-    const directions = [
-      'Nord', 'Nordost', 'Ost', 'Südost',
-      'Süd', 'Südwest', 'West', 'Nordwest'
-    ];
-    final pathSteps = widget.model.clue.pathSteps;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Schritte der Wegbeschreibung',
-            style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        if (pathSteps.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16.0),
-            child: Center(child: Text('Füge den ersten Schritt hinzu.')),
-          ),
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: pathSteps.length,
-          itemBuilder: (context, index) {
-            return Card(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: DropdownButtonFormField<String>(
-                        value: pathSteps[index].direction,
-                        items: directions
-                            .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-                            .toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            final newSteps = List<PathStep>.from(pathSteps);
-                            newSteps[index] = PathStep(
-                                direction: value,
-                                distance: newSteps[index].distance);
-                            _onRiddleDataChanged({'pathSteps': newSteps});
-                          }
-                        },
-                        decoration:
-                            const InputDecoration(labelText: 'Richtung'),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      flex: 2,
-                      child: TextFormField(
-                        initialValue: pathSteps[index].distance.toString(),
-                        onChanged: (value) {
-                          final distance = int.tryParse(value) ?? 0;
-                          final newSteps = List<PathStep>.from(pathSteps);
-                          newSteps[index] = PathStep(
-                              direction: newSteps[index].direction,
-                              distance: distance);
-                          _onRiddleDataChanged({'pathSteps': newSteps});
-                        },
-                        decoration:
-                            const InputDecoration(labelText: 'Distanz (m)'),
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline,
-                          color: Colors.redAccent),
-                      onPressed: () {
-                        final newSteps = List<PathStep>.from(pathSteps)
-                          ..removeAt(index);
-                        _onRiddleDataChanged({'pathSteps': newSteps});
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 16),
-        Center(
-          child: ElevatedButton.icon(
-            icon: const Icon(Icons.add),
-            label: const Text('Schritt hinzufügen'),
-            onPressed: () {
-              final newSteps = List<PathStep>.from(pathSteps)
-                ..add(PathStep(direction: 'Nord', distance: 10));
-              widget.model.updateRiddleData({'pathSteps': newSteps});
-            },
-          ),
-        ),
-        _buildGpsBackgroundSection(context),
-      ],
     );
   }
 
@@ -782,3 +783,4 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
     );
   }
 }
+
