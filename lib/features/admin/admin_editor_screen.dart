@@ -339,12 +339,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                 onPressed: () => _testClue(clue),
                 variant: AppButtonVariant.tertiary,
                 tooltip: 'Station testen',
+                size: AppButtonSize.small,
                 child: const Icon(Icons.play_arrow),
               ),
               AppButton(
                 onPressed: () => _save(editorModel),
                 variant: AppButtonVariant.tertiary,
                 tooltip: 'Speichern',
+                size: AppButtonSize.small,
                 child: const Icon(Icons.save),
               ),
             ],
@@ -403,7 +405,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                             padding: const EdgeInsets.only(left: 8.0),
                             child: DropdownButton<TransitionType>(
                               value: clue.transitionType,
-                              onChanged: (TransitionType? newValue) {
+                                                            onChanged: (TransitionType? newValue) {
                                 if (newValue != null) {
                                   editorModel.updateLogicData({'transitionType': newValue});
                                 }

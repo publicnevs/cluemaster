@@ -76,18 +76,23 @@ class ClueEditorModel extends ChangeNotifier {
   }
 
   void updateLogicData(Map<String, dynamic> logicData) {
-    final json = _clue.toJson();
+    // Directly update properties using copyWith
+    Clue updatedClue = _clue;
+
     logicData.forEach((key, value) {
-      if (key == 'rewards' && value is List<Reward>) {
-        json[key] = value.map((r) => r.toJson()).toList();
-      } else if (value is Enum) { // ADDED THIS CONDITION
-        json[key] = value.toString(); // Convert enum to string
-      } else {
-        json[key] = value;
+      if (key == 'transitionType' && value is TransitionType) {
+        updatedClue = updatedClue.copyWith(transitionType: value);
       }
+      // Add more conditions here for other properties that might be updated via logicData
+      // For example:
+      // else if (key == 'requiredItemId' && value is String?) {
+      //   updatedClue = updatedClue.copyWith(requiredItemId: value);
+      // }
+      // ... and so on for other properties in Clue that can be updated via logicData
     });
-    _clue = Clue.fromJson(_clue.code, json);
-    debugPrint('ClueEditorModel: updateLogicData called. New rewards: ${_clue.rewards.map((r) => r.itemId).join(', ')}');
+
+    _clue = updatedClue; // Assign the updated Clue object
+    debugPrint('ClueEditorModel: updateLogicData called. Updated clue transitionType: ${_clue.transitionType}');
     notifyListeners();
   }
   
