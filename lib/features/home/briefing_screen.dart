@@ -18,11 +18,24 @@ class BriefingScreen extends StatefulWidget {
 
 class _BriefingScreenState extends State<BriefingScreen> {
   final SoundService _soundService = SoundService();
+  final AudioPlayer _briefingAudioPlayer = AudioPlayer(); // NEW
 
   @override
   void initState() {
     super.initState();
-    _soundService.playSound(SoundEffect.appStart);
+
+    // NEW: Play briefing audio if available
+    if (widget.hunt.briefingAudioContentPath != null) {
+      _briefingAudioPlayer.setAsset(widget.hunt.briefingAudioContentPath!).then((_) {
+        _briefingAudioPlayer.setVolume(widget.hunt.briefingAudioVolume);
+        if (widget.hunt.briefingAudioLoop) {
+          _briefingAudioPlayer.setLoopMode(LoopMode.one);
+        }
+        _briefingAudioPlayer.play();
+      }).catchError((e) {
+        debugPrint('Error playing briefing audio: $e');
+      });
+    }
   }
 
   void _acceptMission() {
@@ -65,6 +78,7 @@ class _BriefingScreenState extends State<BriefingScreen> {
   @override
   void dispose() {
     _soundService.dispose();
+    _briefingAudioPlayer.dispose(); // NEW
     super.dispose();
   }
 
