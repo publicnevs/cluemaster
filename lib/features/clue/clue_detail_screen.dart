@@ -752,6 +752,22 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
       if (!alreadyExists) {
         widget.huntProgress.automaticLogEntries.add(newLogEntry);
+        
+        // HIER DIE NEUE BENACHRICHTIGUNG EINFÜGEN:
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Row(
+                children: [
+                  Icon(Icons.edit_note, color: Colors.white),
+                  SizedBox(width: 8),
+                  Text('Neuer Eintrag im Logbuch!'),
+                ],
+              ),
+              duration: Duration(seconds: 3),
+            ),
+          );
+        }
       }
     }
 
