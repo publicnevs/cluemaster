@@ -12,9 +12,10 @@ class GeofenceTrigger {
   final String? rewardItemId;
   final String? rewardClueCode;
   bool hasBeenTriggered;
-  final String? mediaType; // New: 'image', 'video', 'audio'
-  final String? mediaContentPath; // New: path to media file
-  final bool autoPlayMedia; // New: automatically play media
+  final String? mediaType;
+  final String? mediaContentPath;
+  final bool autoPlayMedia;
+  final String? notebookEntry; // NEU
 
   GeofenceTrigger({
     required this.id,
@@ -28,6 +29,7 @@ class GeofenceTrigger {
     this.mediaType,
     this.mediaContentPath,
     this.autoPlayMedia = false,
+    this.notebookEntry, // NEU
   });
 
   factory GeofenceTrigger.fromJson(Map<String, dynamic> json) {
@@ -43,6 +45,7 @@ class GeofenceTrigger {
       mediaType: json['mediaType'],
       mediaContentPath: json['mediaContentPath'],
       autoPlayMedia: json['autoPlayMedia'] ?? false,
+      notebookEntry: json['notebookEntry'], // NEU
     );
   }
 
@@ -59,6 +62,7 @@ class GeofenceTrigger {
       if (mediaType != null) 'mediaType': mediaType,
       if (mediaContentPath != null) 'mediaContentPath': mediaContentPath,
       'autoPlayMedia': autoPlayMedia,
+      if (notebookEntry != null) 'notebookEntry': notebookEntry, // NEU
     };
   }
 }

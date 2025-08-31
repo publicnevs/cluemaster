@@ -29,31 +29,17 @@ class ClueLogicSection extends StatelessWidget {
         const Divider(height: 40, thickness: 1),
         _buildItemInteractionsSection(context),
         const Divider(height: 40, thickness: 1),
+        _buildNotebookSection(context), // NEU
+        const Divider(height: 40, thickness: 1),
         _buildSectionHeader(context, 'Finale Station'),
         CheckboxListTile(
           title: const Text('Dies ist die finale Station der Mission'),
           value: model.clue.isFinalClue,
           onChanged: (value) {
-            // TODO: This should probably call a more specific method in the model
-            // model.updateIsFinalClue(value ?? false);
+            model.updateLogicData({'isFinalClue': value ?? false});
           },
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
-        ),
-        const Divider(height: 40, thickness: 1),
-        _buildSectionHeader(context, 'Notizbuch-Eintrag'),
-        TextFormField(
-          initialValue: model.clue.notebookEntry,
-          decoration: const InputDecoration(
-            labelText: 'Text für das Notizbuch (optional)',
-            hintText: 'Dieser Text wird dem Notizbuch des Spielers hinzugefügt, nachdem die Station gelöst wurde.',
-          ),
-          minLines: 3,
-          maxLines: 5,
-          onChanged: (value) {
-            // TODO: This should probably call a more specific method in the model
-            // model.updateNotebookEntry(value);
-          },
         ),
       ],
     );
@@ -107,7 +93,7 @@ class ClueLogicSection extends StatelessWidget {
                             quantity: reward.quantity,
                             rewardType: value,
                           );
-                          // model.updateRewards(updatedRewards);
+                          model.updateLogicData({'rewards': updatedRewards.map((r) => r.toJson()).toList()});
                         }
                       },
                       decoration: const InputDecoration(
@@ -123,7 +109,7 @@ class ClueLogicSection extends StatelessWidget {
                 icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
                 onPressed: () {
                   final updatedRewards = List<Reward>.from(model.clue.rewards)..removeAt(index);
-                  // model.updateRewards(updatedRewards);
+                  model.updateLogicData({'rewards': updatedRewards.map((r) => r.toJson()).toList()});
                 },
               ),
             ),
@@ -137,7 +123,7 @@ class ClueLogicSection extends StatelessWidget {
             final selectedItemId = await _showItemPicker(context);
             if (selectedItemId != null) {
               final updatedRewards = List<Reward>.from(model.clue.rewards)..add(Reward(itemId: selectedItemId));
-              // model.updateRewards(updatedRewards);
+              model.updateLogicData({'rewards': updatedRewards.map((r) => r.toJson()).toList()});
             }
           },
         ),
@@ -159,7 +145,7 @@ class ClueLogicSection extends StatelessWidget {
                 icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
                 onPressed: () {
                   final updatedItems = List<String>.from(model.clue.itemsToRemove)..remove(itemId);
-                  // model.updateItemsToRemove(updatedItems);
+                  model.updateLogicData({'itemsToRemove': updatedItems});
                 },
               ),
             ),
@@ -173,7 +159,7 @@ class ClueLogicSection extends StatelessWidget {
             final selectedItemId = await _showItemPicker(context);
             if (selectedItemId != null && !model.clue.itemsToRemove.contains(selectedItemId)) {
               final updatedItems = List<String>.from(model.clue.itemsToRemove)..add(selectedItemId);
-              // model.updateItemsToRemove(updatedItems);
+              model.updateLogicData({'itemsToRemove': updatedItems});
             }
           },
         ),
@@ -209,6 +195,51 @@ class ClueLogicSection extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildNotebookSection(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(context, 'Notizbuch-Eintrag'),
+        TextFormField(
+          initialValue: model.clue.notebookEntry,
+          decoration: const InputDecoration(
+            labelText: 'Text für das Logbuch (optional)',
+            hintText: 'Dieser Text wird dem Logbuch des Spielers hinzugefügt.',
+          ),
+          minLines: 3,
+          maxLines: 5,
+          onChanged: (value) {
+            model.updateLogicData({'notebookEntry': value});
+          },
+        ),
+        const SizedBox(height: 16),
+        Text('Auslöser', style: Theme.of(context).textTheme.titleMedium),
+        RadioListTile<NotebookTrigger>(
+          title: const Text('Nach Abschluss der Station'),
+          subtitle: const Text('Standard: Wenn das Rätsel gelöst oder die Station verlassen wird.'),
+          value: NotebookTrigger.onSolve,
+          groupValue: model.clue.notebookTrigger,
+          onChanged: (value) {
+            if (value != null) {
+              model.updateLogicData({'notebookTrigger': value});
+            }
+          },
+        ),
+        RadioListTile<NotebookTrigger>(
+          title: const Text('Sofort bei Betreten der Station'),
+          subtitle: const Text('Ideal für Story-Einleitungen oder Missionsziele.'),
+          value: NotebookTrigger.onEntry,
+          groupValue: model.clue.notebookTrigger,
+          onChanged: (value) {
+            if (value != null) {
+              model.updateLogicData({'notebookTrigger': value});
+            }
+          },
+        ),
+      ],
     );
   }
 
@@ -343,3 +374,4 @@ class ClueLogicSection extends StatelessWidget {
     );
   }
 }
+

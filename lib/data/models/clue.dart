@@ -97,6 +97,12 @@ enum RewardType {
   all, // Alle Belohnungen auf einmal nach dem Rätsel
 }
 
+// NEU: Enum zur Steuerung, wann der Notizbuch-Eintrag ausgelöst wird.
+enum NotebookTrigger {
+  onEntry, // Beim Betreten der Station
+  onSolve, // Nach dem Lösen/Abschließen der Station (Standard)
+}
+
 // NEU: Definiert die Art des Übergangs zur nächsten Station.
 enum TransitionType {
   /// Der Spieler muss den nächsten Code manuell eingeben.
@@ -403,6 +409,7 @@ class Clue {
 
   final MagicalScanner? magicalScanner;
   final String? notebookEntry;
+  final NotebookTrigger notebookTrigger; // NEU
   final String? audioContentPath;
   final bool audioLoop;
   final double audioVolume;
@@ -454,6 +461,7 @@ class Clue {
     this.shareOptions,
     this.magicalScanner,
     this.notebookEntry,
+    this.notebookTrigger = NotebookTrigger.onSolve, // NEU
     this.audioContentPath,
     this.audioLoop = false,
     this.audioVolume = 1.0,
@@ -585,6 +593,9 @@ class Clue {
       shareOptions: json['shareOptions'] != null ? ShareOptions.fromJson(json['shareOptions']) : null,
       magicalScanner: json['magicalScanner'] != null ? MagicalScanner.fromJson(json['magicalScanner']) : null,
       notebookEntry: json['notebookEntry'],
+      notebookTrigger: NotebookTrigger.values.firstWhere( // NEU
+          (e) => e.toString() == json['notebookTrigger'],
+          orElse: () => NotebookTrigger.onSolve),
       audioContentPath: json['audioContentPath'],
       audioLoop: json['audioLoop'] ?? false,
       audioVolume: (json['audioVolume'] as num?)?.toDouble() ?? 1.0,
@@ -637,6 +648,7 @@ class Clue {
     ShareOptions? shareOptions,
     MagicalScanner? magicalScanner,
     String? notebookEntry,
+    NotebookTrigger? notebookTrigger, // NEU
     String? audioContentPath,
     bool? audioLoop,
     double? audioVolume,
@@ -687,6 +699,7 @@ class Clue {
       shareOptions: shareOptions ?? this.shareOptions,
       magicalScanner: magicalScanner ?? this.magicalScanner,
       notebookEntry: notebookEntry ?? this.notebookEntry,
+      notebookTrigger: notebookTrigger ?? this.notebookTrigger, // NEU
       audioContentPath: audioContentPath ?? this.audioContentPath,
       audioLoop: audioLoop ?? this.audioLoop,
       audioVolume: audioVolume ?? this.audioVolume,
@@ -739,6 +752,7 @@ class Clue {
       if (shareOptions != null) 'shareOptions': shareOptions!.toJson(),
       if (magicalScanner != null) 'magicalScanner': magicalScanner!.toJson(),
       if (notebookEntry != null) 'notebookEntry': notebookEntry,
+      'notebookTrigger': notebookTrigger.toString(), // NEU
       if (audioContentPath != null) 'audioContentPath': audioContentPath,
       'audioLoop': audioLoop,
       'audioVolume': audioVolume,
@@ -746,3 +760,4 @@ class Clue {
     };
   }
 }
+
