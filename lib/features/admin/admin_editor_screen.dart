@@ -94,13 +94,17 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   
   void _onModelChanged() {
     final clue = Provider.of<ClueEditorModel>(context, listen: false).clue;
-     _updateControllersFromModel(clue);
+    // HINWEIS: updateControllers wird immer noch aufgerufen, aber die Logik darin ist jetzt intelligenter.
+    _updateControllersFromModel(clue);
   }
 
+  // ERSETZE DIESE METHODE
   void _updateControllersFromModel(Clue clue) {
+    // Aktualisiert den Namen nur, wenn er sich wirklich geändert hat
     if (_nameController.text != (clue.name ?? '')) {
       _nameController.text = clue.name ?? '';
     }
+    // WICHTIG: Aktualisiert den Code nur, wenn er sich vom Controller-Text unterscheidet
     if (_codeController.text != clue.code) {
       _codeController.text = clue.code;
     }
@@ -322,7 +326,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
   
-  @override
+   @override
   Widget build(BuildContext context) {
     return Consumer<ClueEditorModel>(
       builder: (context, editorModel, child) {
@@ -383,15 +387,20 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 labelText: 'Code',
                                 isDense: true,
                               ),
+                              // ERSETZE DEN VALIDATOR
                               validator: (value) {
                                 final code = value?.trim() ?? '';
                                 if (code.isEmpty) {
                                   return 'Der Code ist ein Pflichtfeld.';
                                 }
+                                // Wenn wir einen neuen Hinweis erstellen (codeToEdit ist null)
+                                // UND der Code bereits existiert, dann Fehler.
                                 if (widget.codeToEdit == null &&
                                     widget.existingCodes.contains(code)) {
                                   return 'Dieser Code existiert bereits.';
                                 }
+                                // Wenn wir einen Hinweis bearbeiten (codeToEdit ist nicht null),
+                                // der Code geändert wurde UND der neue Code bereits existiert, dann Fehler.
                                 if (widget.codeToEdit != null &&
                                     code != widget.codeToEdit &&
                                     widget.existingCodes.contains(code)) {

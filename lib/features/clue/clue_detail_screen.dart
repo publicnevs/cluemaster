@@ -1,3 +1,5 @@
+// lib/features/clue/clue_detail_screen.dart
+
 import 'package:clue_master/features/clue/widgets/hint_section_widget.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -57,7 +59,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   bool _isSolved = false;
   String? _errorMessage;
   bool _contentVisible = false;
-  
+
   bool _hint1Triggered = false;
   bool _hint2Triggered = false;
   bool _solutionTriggered = false;
@@ -78,7 +80,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   XFile? _takenImage;
   ImageEffect? _imageEffectOverride;
 
-  bool get _isInteractionPending => _itemInteractions.any((i) => !i.hasBeenUsed);
+  bool get _isInteractionPending =>
+      _itemInteractions.any((i) => !i.hasBeenUsed);
 
   @override
   void initState() {
@@ -98,11 +101,13 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       widget.clue.viewedTimestamp = DateTime.now();
       _saveHuntProgressInHuntFile(widget.clue);
     }
-    
+
     _currentContent = widget.clue.content;
     _currentContentType = widget.clue.type;
     _currentDescription = widget.clue.description;
-    _itemInteractions = widget.clue.itemInteractions.map((i) => ItemInteraction.fromJson(i.toJson())).toList();
+    _itemInteractions = widget.clue.itemInteractions
+        .map((i) => ItemInteraction.fromJson(i.toJson()))
+        .toList();
     _isSolved = widget.clue.solved && !widget.clue.isDecisionRiddle;
 
     if (widget.clue.type == 'gps_location' && !_isSolved) {
@@ -159,7 +164,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       accuracy: LocationAccuracy.high,
       distanceFilter: 10,
     );
-    _positionStream = Geolocator.getPositionStream(locationSettings: locationSettings).listen((Position position) {
+    _positionStream = Geolocator.getPositionStream(
+            locationSettings: locationSettings)
+        .listen((Position position) {
       if (widget.clue.location != null) {
         final distance = Geolocator.distanceBetween(
           position.latitude,
@@ -189,7 +196,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       if (removedItemNames.isNotEmpty && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Item${removedItemNames.length > 1 ? 's' : ''} entfernt: ${removedItemNames.join(', ')}'),
+            content: Text(
+                'Item${removedItemNames.length > 1 ? 's' : ''} entfernt: ${removedItemNames.join(', ')}'),
             backgroundColor: Colors.orange[800],
           ),
         );
@@ -221,7 +229,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   void _startStopwatch() {
-    if (widget.huntProgress.startTime == null || _stopwatchTimer?.isActive == true) return;
+    if (widget.huntProgress.startTime == null ||
+        _stopwatchTimer?.isActive == true) return;
     _elapsedDuration = widget.huntProgress.duration;
     _stopwatchTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       final duration = widget.huntProgress.duration;
@@ -248,11 +257,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Future<void> _useItem(String itemId) async {
-    final interactionIndex = _itemInteractions.indexWhere((i) => i.itemId == itemId);
+    final interactionIndex =
+        _itemInteractions.indexWhere((i) => i.itemId == itemId);
 
     if (interactionIndex == -1) {
       _soundService.playSound(SoundEffect.failure);
-      if(mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Das hat keine Wirkung.')),
         );
@@ -263,9 +273,10 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     final interaction = _itemInteractions[interactionIndex];
 
     if (interaction.hasBeenUsed) {
-      if(mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Das hast du bereits erfolgreich benutzt.')),
+          const SnackBar(
+              content: Text('Das hast du bereits erfolgreich benutzt.')),
         );
       }
       return;
@@ -278,25 +289,26 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       setState(() {
         _currentContent = interaction.successContent;
         _currentContentType = interaction.successContentType;
-        _currentDescription = interaction.successDescription ?? _currentDescription;
-        interaction.hasBeenUsed = true; 
+        _currentDescription =
+            interaction.successDescription ?? _currentDescription;
+        interaction.hasBeenUsed = true;
         _isSolved = true;
         if (_currentContentType == 'image') {
           _imageEffectOverride = ImageEffect.none;
         }
       });
-      
+
       await _saveHuntProgressInHuntFile(widget.clue);
-    } 
-    else {
+    } else {
       _soundService.playSound(SoundEffect.failure);
       Vibration.vibrate(pattern: [0, 150, 80, 150]);
-      
+
       final message = interaction.failureMessage ?? 'Das hat keine Wirkung.';
-      
-      if(mounted) {
+
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message), backgroundColor: Colors.orange[800]),
+          SnackBar(
+              content: Text(message), backgroundColor: Colors.orange[800]),
         );
       }
     }
@@ -329,15 +341,24 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             final item = collectedItems[index];
             return InkWell(
               onTap: () {
-                Navigator.pop(context); 
-                _useItem(item.id);      
+                Navigator.pop(context);
+                _useItem(item.id);
               },
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(item.itemCategory == ItemCategory.REGULAR ? Icons.inventory_2_outlined : Icons.construction, size: 40, color: Colors.white70),
+                  Icon(
+                      item.itemCategory == ItemCategory.REGULAR
+                          ? Icons.inventory_2_outlined
+                          : Icons.construction,
+                      size: 40,
+                      color: Colors.white70),
                   const SizedBox(height: 8),
-                  Text(item.name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                  Text(item.name,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12)),
                 ],
               ),
             );
@@ -383,17 +404,21 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         hunt: widget.hunt,
         huntProgress: widget.huntProgress,
         elapsedTime: _elapsedDuration,
-        onSkipRiddle: (widget.clue.isRiddle && !_isSolved && widget.hunt.allowRiddleSkips) ? _skipRiddle : null,
+        onSkipRiddle:
+            (widget.clue.isRiddle && !_isSolved && widget.hunt.allowRiddleSkips)
+                ? _skipRiddle
+                : null,
         isLocationTrackingActive: widget.isLocationTrackingActive,
         isHintAvailable: _isHintAvailable,
         onShowHint: _showHintSelectionDialog,
       ),
-      body: _hasAccess 
-          ? _buildClueContent() 
-          : AccessDeniedWidget(requiredItem: _allAvailableItems[widget.clue.requiredItemId]),
+      body: _hasAccess
+          ? _buildClueContent()
+          : AccessDeniedWidget(
+              requiredItem: _allAvailableItems[widget.clue.requiredItemId]),
     );
   }
-  
+
   Widget _buildClueContent() {
     return SafeArea(
       child: Column(
@@ -407,7 +432,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                 duration: const Duration(milliseconds: 500),
                 child: Column(
                   children: [
-                    if (widget.clue.type == 'gps_location' && widget.clue.stimulus != null)
+                    if (widget.clue.type == 'gps_location' &&
+                        widget.clue.stimulus != null)
                       _buildStimulusWidget(widget.clue.stimulus!)
                     else if (widget.clue.type == 'photo_task')
                       _buildPhotoTaskWidget()
@@ -433,21 +459,26 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                           type: _currentContentType,
                           content: _currentContent,
                           description: _currentDescription,
-                          imageEffect: _imageEffectOverride ?? widget.clue.imageEffect,
+                          imageEffect:
+                              _imageEffectOverride ?? widget.clue.imageEffect,
                           textEffect: widget.clue.textEffect,
                           code: widget.clue.code,
-                          autostartMedia: widget.clue.autostartMedia, 
+                          autostartMedia: widget.clue.autostartMedia,
                         ),
                       ),
                     const SizedBox(height: 16),
                     if (widget.clue.isRiddle) ...[
-                      const Divider(height: 24, thickness: 1, color: Colors.white24),
+                      const Divider(
+                          height: 24, thickness: 1, color: Colors.white24),
                       if (_isSolved)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 24.0),
                           child: Text(
                             widget.clue.rewardText ?? 'Rätsel gelöst!',
-                            style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.greenAccent),
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineSmall
+                                ?.copyWith(color: Colors.greenAccent),
                             textAlign: TextAlign.center,
                           ),
                         )
@@ -458,9 +489,11 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                           errorMessage: _errorMessage,
                           onCheckAnswer: _checkAnswer,
                           onStartGpsNavigation: _startGpsNavigation,
-                          onStartPathDirectionNavigation: _startPathDirectionNavigation,
+                          onStartPathDirectionNavigation:
+                              _startPathDirectionNavigation,
                           onMakeDecision: _makeDecision,
-                          triggeredGeofenceIds: widget.huntProgress.triggeredGeofenceIds,
+                          triggeredGeofenceIds:
+                              widget.huntProgress.triggeredGeofenceIds,
                           allGeofenceTriggers: widget.hunt.geofenceTriggers,
                         )
                     ],
@@ -530,7 +563,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     if (widget.clue.type == 'photo_task') {
       if (_takenImage == null) {
         return ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+          style: ElevatedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 50)),
           onPressed: _takePhoto,
           icon: const Icon(Icons.camera_alt),
           label: const Text('Foto aufnehmen'),
@@ -540,7 +574,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           children: [
             Row(
               children: [
-                Expanded(child: OutlinedButton(onPressed: _takePhoto, child: const Text('Neu'))),
+                Expanded(
+                    child: OutlinedButton(
+                        onPressed: _takePhoto, child: const Text('Neu'))),
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
@@ -561,8 +597,11 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             ),
             const SizedBox(height: 8),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
-              onPressed: _completeStation,
+              style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 50)),
+              onPressed: () async {
+                await _completeStation();
+              },
               child: const Text('Nächste Station'),
             ),
           ],
@@ -574,13 +613,17 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       return const SizedBox.shrink();
     }
 
-    if (widget.clue.isFinalClue && !widget.clue.isRiddle && !_isInteractionPending && !_isSolved) {
+    if (widget.clue.isFinalClue &&
+        !widget.clue.isRiddle &&
+        !_isInteractionPending &&
+        !_isSolved) {
       return ElevatedButton(
-        style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
-        onPressed: () {
+        style: ElevatedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 50)),
+        onPressed: () async {
           Vibration.vibrate(duration: 50);
           _soundService.playSound(SoundEffect.buttonClick);
-          _completeStation();
+          await _completeStation();
         },
         child: const Text('Mission beenden'),
       );
@@ -588,7 +631,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
     if (_isInteractionPending && !_isSolved) {
       return ElevatedButton.icon(
-        style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+        style: ElevatedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 50)),
         onPressed: _showItemSelectionDialog,
         icon: const Icon(Icons.backpack_outlined),
         label: const Text('Gegenstand benutzen'),
@@ -599,81 +643,82 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       if (widget.clue.isDecisionRiddle) {
         return const SizedBox.shrink();
       }
-      final bool hasNextCode = _isSolved && (widget.clue.nextClueCode?.isNotEmpty ?? false);
-      final String buttonText = hasNextCode ? 'Zur nächsten Station' : 'Nächsten Code eingeben';
+      final bool hasNextCode =
+          _isSolved && (widget.clue.nextClueCode?.isNotEmpty ?? false);
+      final String buttonText =
+          hasNextCode ? 'Zur nächsten Station' : 'Nächsten Code eingeben';
       return ElevatedButton(
-        style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
-        onPressed: () {
+        style: ElevatedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 50)),
+        onPressed: () async {
           Vibration.vibrate(duration: 50);
           _soundService.playSound(SoundEffect.buttonClick);
-          _completeStation();
+          await _completeStation();
         },
         child: Text(buttonText),
       );
     }
-    
+
     return const SizedBox.shrink();
   }
-  
-          void _completeStation() {
-      if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
-        _addNotebookEntry(widget.clue);
-      }
-    
-      if (widget.clue.isFinalClue) {
-        _solveRiddle();
-      } else {
-        final nextClueCode = widget.clue.nextClueCode;
-        if (nextClueCode != null && nextClueCode.isNotEmpty) {
-          final nextClue = _currentHunt.clues[nextClueCode];
-          if (nextClue != null) {
-            if (widget.clue.transitionType == TransitionType.directJump) {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ClueDetailScreen(
-                    hunt: _currentHunt,
-                    clue: nextClue,
-                    huntProgress: widget.huntProgress,
-                    isLocationTrackingActive: widget.isLocationTrackingActive,
-                  ),
+
+  Future<void> _completeStation() async {
+    if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
+      await _addNotebookEntry(widget.clue);
+    }
+
+    if (widget.clue.isFinalClue) {
+      _solveRiddle();
+    } else {
+      final nextClueCode = widget.clue.nextClueCode;
+      if (nextClueCode != null && nextClueCode.isNotEmpty) {
+        final nextClue = _currentHunt.clues[nextClueCode];
+        if (nextClue != null) {
+          if (widget.clue.transitionType == TransitionType.directJump) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ClueDetailScreen(
+                  hunt: _currentHunt,
+                  clue: nextClue,
+                  huntProgress: widget.huntProgress,
+                  isLocationTrackingActive: widget.isLocationTrackingActive,
                 ),
-              );
-            } else {
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(
-                  settings: const RouteSettings(name: HomeScreen.routeName),
-                  builder: (_) => HomeScreen(
-                    hunt: _currentHunt,
-                    huntProgress: widget.huntProgress,
-                    codeToAnimate: widget.clue.transitionType ==
-                            TransitionType.animatedInput
-                        ? nextClueCode
-                        : null,
-                  ),
-                ),
-                (route) => route.isFirst,
-              );
-            }
-          }
-        } else {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(
-              settings: const RouteSettings(name: HomeScreen.routeName),
-              builder: (_) => HomeScreen(
-                hunt: _currentHunt,
-                huntProgress: widget.huntProgress,
               ),
-            ),
-            (route) => route.isFirst,
-          );
+            );
+          } else {
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(
+                settings: const RouteSettings(name: HomeScreen.routeName),
+                builder: (_) => HomeScreen(
+                  hunt: _currentHunt,
+                  huntProgress: widget.huntProgress,
+                  codeToAnimate:
+                      widget.clue.transitionType == TransitionType.animatedInput
+                          ? nextClueCode
+                          : null,
+                ),
+              ),
+              (route) => route.isFirst,
+            );
+          }
         }
+      } else {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            settings: const RouteSettings(name: HomeScreen.routeName),
+            builder: (_) => HomeScreen(
+              hunt: _currentHunt,
+              huntProgress: widget.huntProgress,
+            ),
+          ),
+          (route) => route.isFirst,
+        );
       }
     }
-    
-
+  }
 
   Future<void> _takePhoto() async {
     final ImagePicker picker = ImagePicker();
@@ -713,7 +758,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           if (!storage.isGranted) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Keine Berechtigung zum Speichern.')),
+                const SnackBar(
+                    content: Text('Keine Berechtigung zum Speichern.')),
               );
             }
             return;
@@ -730,7 +776,10 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res.isSuccess ? 'In Galerie gespeichert.' : 'Konnte nicht speichern.')),
+          SnackBar(
+              content: Text(res.isSuccess
+                  ? 'In Galerie gespeichert.'
+                  : 'Konnte nicht speichern.')),
         );
         if (res.isSuccess) {
           _solveRiddle();
@@ -751,7 +800,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       isCorrect = isPatternCorrect;
     } else {
       final correctAnswer = widget.clue.answer?.trim().toLowerCase();
-      final providedAnswer = (userAnswer ?? _answerController.text).trim().toLowerCase();
+      final providedAnswer =
+          (userAnswer ?? _answerController.text).trim().toLowerCase();
       isCorrect = (correctAnswer == providedAnswer);
     }
 
@@ -777,7 +827,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   void _startPathDirectionNavigation() async {
     final result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => PathDirectionScreen(clue: widget.clue)),
+      MaterialPageRoute(
+          builder: (_) => PathDirectionScreen(clue: widget.clue)),
     );
     if (result == true) await _solveRiddle();
   }
@@ -790,7 +841,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     if (result == true) await _solveRiddle();
   }
 
-  void _addNotebookEntry(Clue clue) {
+  Future<void> _addNotebookEntry(Clue clue) async {
     if (clue.notebookEntry != null && clue.notebookEntry!.isNotEmpty) {
       final newLogEntry = {
         'station': clue.name ?? 'Station ${clue.code}',
@@ -805,7 +856,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       if (!alreadyExists) {
         widget.huntProgress.automaticLogEntries.add(newLogEntry);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          final controller = ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Row(
                 children: [
@@ -814,9 +865,10 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                   Text('Neuer Eintrag im Logbuch!'),
                 ],
               ),
-              duration: Duration(seconds: 3),
+              duration: Duration(seconds: 2),
             ),
           );
+          await controller.closed;
         }
       }
     }
@@ -829,7 +881,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _soundService.playSound(SoundEffect.success);
 
     if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
-       _addNotebookEntry(widget.clue);
+      await _addNotebookEntry(widget.clue);
     }
 
     await _grantRewards(afterRiddleSolved: true);
@@ -850,7 +902,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       });
     }
 
-    debugPrint('ClueDetailScreen: _solveRiddle - isFinalClue: ${widget.clue.isFinalClue}');
+    debugPrint(
+        'ClueDetailScreen: _solveRiddle - isFinalClue: ${widget.clue.isFinalClue}');
     if (widget.clue.isFinalClue) {
       widget.huntProgress.endTime = DateTime.now();
       _stopwatchTimer?.cancel();
@@ -861,7 +914,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(
-                builder: (_) => MissionEvaluationScreen(hunt: widget.hunt, progress: widget.huntProgress),
+                builder: (_) => MissionEvaluationScreen(
+                    hunt: widget.hunt, progress: widget.huntProgress),
               ),
             );
           }
@@ -869,65 +923,67 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       }
     }
   }
-  
-      Future<void> _makeDecision(int choiceIndex) async {
-      if (!mounted) return;
-    
-      Vibration.vibrate(duration: 50);
-      _soundService.playSound(SoundEffect.buttonClick);
-      
-      if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
-        _addNotebookEntry(widget.clue);
+
+  Future<void> _makeDecision(int choiceIndex) async {
+    if (!mounted) return;
+
+    Vibration.vibrate(duration: 50);
+    _soundService.playSound(SoundEffect.buttonClick);
+
+    if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
+      await _addNotebookEntry(widget.clue);
+    }
+
+    await _grantRewards(afterRiddleSolved: true);
+
+    String? nextCode;
+    if (widget.clue.decisionNextClueCodes != null &&
+        widget.clue.decisionNextClueCodes!.length > choiceIndex) {
+      nextCode = widget.clue.decisionNextClueCodes![choiceIndex];
+    }
+
+    TransitionType transition = TransitionType.animatedInput;
+    if (widget.clue.decisionTransitions.length > choiceIndex) {
+      transition = widget.clue.decisionTransitions[choiceIndex];
+    }
+
+    if (mounted) {
+      Clue? nextClue;
+      if (nextCode != null) {
+        nextClue = _currentHunt.clues[nextCode];
       }
-      
-      await _grantRewards(afterRiddleSolved: true);
-    
-      String? nextCode;
-      if (widget.clue.decisionNextClueCodes != null && widget.clue.decisionNextClueCodes!.length > choiceIndex) {
-        nextCode = widget.clue.decisionNextClueCodes![choiceIndex];
-      }
-    
-      TransitionType transition = TransitionType.animatedInput;
-      if (widget.clue.decisionTransitions.length > choiceIndex) {
-        transition = widget.clue.decisionTransitions[choiceIndex];
-      }
-      
-      if (mounted) {
-        Clue? nextClue;
-        if (nextCode != null) {
-          nextClue = _currentHunt.clues[nextCode];
-        }
-        
-        if (transition == TransitionType.directJump && nextClue != null) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ClueDetailScreen(
-                hunt: _currentHunt,
-                clue: nextClue!,
-                huntProgress: widget.huntProgress,
-                isLocationTrackingActive: widget.isLocationTrackingActive,
-              ),
+
+      if (transition == TransitionType.directJump && nextClue != null) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ClueDetailScreen(
+              hunt: _currentHunt,
+              clue: nextClue!,
+              huntProgress: widget.huntProgress,
+              isLocationTrackingActive: widget.isLocationTrackingActive,
             ),
-          );
-        } else {
-          Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(
-                settings: const RouteSettings(name: HomeScreen.routeName),
-                builder: (_) => HomeScreen(
-                    hunt: _currentHunt,
-                    huntProgress: widget.huntProgress,
-                    codeToAnimate: (transition == TransitionType.animatedInput && nextCode != null) ? nextCode : null,
-                ),
-              ),
-              (route) => route.isFirst, 
-          );
-        }
+          ),
+        );
+      } else {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            settings: const RouteSettings(name: HomeScreen.routeName),
+            builder: (_) => HomeScreen(
+              hunt: _currentHunt,
+              huntProgress: widget.huntProgress,
+              codeToAnimate:
+                  (transition == TransitionType.animatedInput && nextCode != null)
+                      ? nextCode
+                      : null,
+            ),
+          ),
+          (route) => route.isFirst,
+        );
       }
     }
-    
-
+  }
 
   Future<void> _grantRewards({bool afterRiddleSolved = false}) async {
     if (widget.clue.rewards.isEmpty) return;
@@ -954,7 +1010,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Future<void> _showItemRewardDialog(Item item) async {
-    final confettiController = ConfettiController(duration: const Duration(seconds: 2));
+    final confettiController =
+        ConfettiController(duration: const Duration(seconds: 2));
     confettiController.play();
 
     Widget buildItemThumbnail(Item item, Color accentColor) {
@@ -962,16 +1019,25 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         final iconName = item.thumbnailPath.replaceFirst('ICON:', '');
         IconData iconData;
         switch (iconName) {
-          case 'highlight': iconData = Icons.highlight; break;
-          case 'password': iconData = Icons.password; break;
-          default: iconData = Icons.construction;
+          case 'highlight':
+            iconData = Icons.highlight;
+            break;
+          case 'password':
+            iconData = Icons.password;
+            break;
+          default:
+            iconData = Icons.construction;
         }
         return Icon(iconData, size: 80, color: accentColor);
       } else if (item.thumbnailPath.isNotEmpty) {
         if (item.thumbnailPath.startsWith('file://')) {
-          return Image.file(File(item.thumbnailPath.replaceFirst('file://', '')), height: 80, fit: BoxFit.contain);
+          return Image.file(
+              File(item.thumbnailPath.replaceFirst('file://', '')),
+              height: 80,
+              fit: BoxFit.contain);
         } else {
-          return Image.asset(item.thumbnailPath, height: 80, fit: BoxFit.contain);
+          return Image.asset(item.thumbnailPath,
+              height: 80, fit: BoxFit.contain);
         }
       }
       return Icon(Icons.category_outlined, size: 80, color: Colors.white38);
@@ -991,12 +1057,14 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                   children: <Widget>[
                     buildItemThumbnail(item, Colors.amber),
                     const SizedBox(height: 20),
-                    Text(
-                      item.name, 
-                      textAlign: TextAlign.center, 
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.amber)
-                    ),
-                    if (item.description != null && item.description!.isNotEmpty) ...[
+                    Text(item.name,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineSmall
+                            ?.copyWith(color: Colors.amber)),
+                    if (item.description != null &&
+                        item.description!.isNotEmpty) ...[
                       const SizedBox(height: 10),
                       Text(item.description!, textAlign: TextAlign.center),
                     ]
@@ -1020,7 +1088,13 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                 confettiController: confettiController,
                 blastDirectionality: BlastDirectionality.explosive,
                 shouldLoop: false,
-                colors: const [Colors.green, Colors.blue, Colors.pink, Colors.orange, Colors.purple],
+                colors: const [
+                  Colors.green,
+                  Colors.blue,
+                  Colors.pink,
+                  Colors.orange,
+                  Colors.purple
+                ],
               ),
             ),
           ],
@@ -1039,20 +1113,24 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Funkgerät', style: Theme.of(context).textTheme.headlineSmall),
+                Text('Funkgerät',
+                    style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 8),
                 const Text('Welche Hilfe möchtest du anfordern?'),
                 const Divider(height: 24),
                 if (widget.clue.help.hint1 != null && !_hint1Triggered)
                   ListTile(
-                    leading: const Icon(Icons.lightbulb_outline, color: Colors.amber),
+                    leading: const Icon(Icons.lightbulb_outline,
+                        color: Colors.amber),
                     title: const Text('Hinweis 1 anfordern'),
                     onTap: () {
                       Navigator.pop(context);
                       _showHintConfirmationDialog(1);
                     },
                   ),
-                if (widget.clue.help.hint2 != null && _hint1Triggered && !_hint2Triggered)
+                if (widget.clue.help.hint2 != null &&
+                    _hint1Triggered &&
+                    !_hint2Triggered)
                   ListTile(
                     leading: const Icon(Icons.lightbulb, color: Colors.orange),
                     title: const Text('Hinweis 2 anfordern'),
@@ -1061,9 +1139,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                       _showHintConfirmationDialog(2);
                     },
                   ),
-                if (widget.clue.help.solution != null && (_hint1Triggered || _hint2Triggered) && !_solutionTriggered)
+                if (widget.clue.help.solution != null &&
+                    (_hint1Triggered || _hint2Triggered) &&
+                    !_solutionTriggered)
                   ListTile(
-                    leading: const Icon(Icons.vpn_key_outlined, color: Colors.redAccent),
+                    leading: const Icon(Icons.vpn_key_outlined,
+                        color: Colors.redAccent),
                     title: const Text('Lösung anzeigen'),
                     onTap: () {
                       Navigator.pop(context);
@@ -1071,7 +1152,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                     },
                   ),
                 const Divider(),
-                 ListTile(
+                ListTile(
                   leading: const Icon(Icons.cancel_outlined),
                   title: const Text('Abbrechen'),
                   onTap: () => Navigator.pop(context),
@@ -1085,7 +1166,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Future<void> _showHintConfirmationDialog(int hintLevel) async {
-    final String title = hintLevel == 3 ? 'Lösung anzeigen?' : 'Hinweis anfordern?';
+    final String title =
+        hintLevel == 3 ? 'Lösung anzeigen?' : 'Hinweis anfordern?';
     final String content = hintLevel == 3
         ? 'Bist du sicher? Die Station wird dadurch sofort als gelöst markiert. Dies führt zu erheblichem Punktabzug.'
         : widget.hunt.hintDeductsPoints
@@ -1098,11 +1180,16 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         title: Text(title),
         content: Text(content),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Abbrechen')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Abbrechen')),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(hintLevel == 3 ? 'Ja, Lösung anzeigen' : 'Ja, Hinweis anzeigen'),
-            style: TextButton.styleFrom(foregroundColor: hintLevel == 3 ? Colors.redAccent : Colors.orangeAccent),
+            child: Text(
+                hintLevel == 3 ? 'Ja, Lösung anzeigen' : 'Ja, Hinweis anzeigen'),
+            style: TextButton.styleFrom(
+                foregroundColor:
+                    hintLevel == 3 ? Colors.redAccent : Colors.orangeAccent),
           ),
         ],
       ),
@@ -1129,4 +1216,3 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 }
-
