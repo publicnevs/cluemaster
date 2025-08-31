@@ -21,8 +21,8 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   final Duration elapsedTime;
   final VoidCallback? onSkipRiddle;
   final bool isLocationTrackingActive;
-  final bool isHintAvailable; // New parameter
-  final VoidCallback? onShowHint; // New callback for showing hint dialog
+  final bool isHintAvailable;
+  final VoidCallback? onShowHint;
 
   const GameHeader({
     super.key,
@@ -31,8 +31,8 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     required this.elapsedTime,
     this.onSkipRiddle,
     required this.isLocationTrackingActive,
-    this.isHintAvailable = false, // Default to false
-    this.onShowHint, // Initialize the callback
+    this.isHintAvailable = false,
+    this.onShowHint,
   });
 
   @override
@@ -128,7 +128,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildHintButton(context, soundService), // New hint button
+                      _buildHintButton(context, soundService),
                       _buildNotebookButton(context, soundService),
                       _buildInventoryButton(context, itemCount, soundService),
                       _buildMenuButton(context, soundService),
@@ -173,20 +173,22 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _buildHintButton(BuildContext context, SoundService soundService) {
+    final bool canShowHint = isHintAvailable && onShowHint != null;
+
     return IconButton(
       icon: Icon(
-        Icons.radio, // Radio icon for "Funkgerät"
-        color: isHintAvailable ? Colors.amber : Colors.white38, // Active/inactive color
+        Icons.radio,
+        color: canShowHint ? Colors.amber : Colors.white38,
       ),
-      tooltip: 'Hinweis anfordern',
+      tooltip: canShowHint ? 'Funkgerät: Hilfe verfügbar' : 'Funkgerät: Kein Signal',
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-      onPressed: isHintAvailable && onShowHint != null
+      onPressed: canShowHint
           ? () {
               soundService.playSound(SoundEffect.buttonClick);
-              onShowHint!(); // Call the callback passed from ClueDetailScreen
+              onShowHint!();
             }
-          : null, // Disable button if hint not available or callback not provided
+          : null,
     );
   }
 
@@ -195,7 +197,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       icon: const Icon(Icons.edit_note_outlined),
       tooltip: 'Notizbuch',
       padding: EdgeInsets.zero,
-      // KORREKTUR: Die Größe wird über 'constraints' statt 'width'/'height' gesetzt.
       constraints: const BoxConstraints.tightFor(width: 40, height: 40),
       onPressed: () {
         soundService.playSound(SoundEffect.buttonClick);
@@ -224,7 +225,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
         icon: const Icon(Icons.backpack_outlined),
         tooltip: 'Inventar',
         padding: EdgeInsets.zero,
-        // KORREKTUR: Die Größe wird über 'constraints' statt 'width'/'height' gesetzt.
         constraints: const BoxConstraints.tightFor(width: 40, height: 40),
         onPressed: () {
           soundService.playSound(SoundEffect.buttonClick);
@@ -247,7 +247,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       icon: const Icon(Icons.menu, size: 20),
       tooltip: 'Menü öffnen',
       padding: EdgeInsets.zero,
-      // KORREKTUR: Die Größe wird über 'constraints' statt 'width'/'height' gesetzt.
       constraints: const BoxConstraints.tightFor(width: 40, height: 40),
       onPressed: () {
         soundService.playSound(SoundEffect.buttonClick);
@@ -377,3 +376,4 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(100.0);
 }
+
