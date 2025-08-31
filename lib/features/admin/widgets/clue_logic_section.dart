@@ -10,6 +10,7 @@ class ClueLogicSection extends StatelessWidget {
   final VoidCallback onAddItemInteraction;
   final Function(ItemInteraction) onEditItemInteraction;
   final Function(ItemInteraction) onRemoveItemInteraction;
+  final bool isFetchingLocation;
 
   const ClueLogicSection({
     super.key,
@@ -18,6 +19,7 @@ class ClueLogicSection extends StatelessWidget {
     required this.onAddItemInteraction,
     required this.onEditItemInteraction,
     required this.onRemoveItemInteraction,
+    required this.isFetchingLocation,
   });
 
   @override

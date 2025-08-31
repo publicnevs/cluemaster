@@ -240,8 +240,6 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
   }
 
   Widget _buildGpsRiddleFields(BuildContext context, Clue clue) {
-    // Diese UI wird jetzt nur noch für die Hintergrundbild-Option angezeigt.
-    // Die Standortauswahl befindet sich im neuen "Standort"-Tab.
     return Column(
       children: [
          Text(
@@ -622,3 +620,4 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
       child: Text(title,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)));
 }
+

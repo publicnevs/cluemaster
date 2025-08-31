@@ -1,3 +1,4 @@
+//lib/features/admin/admin_editor_screen.dart
 import 'dart:async';
 import 'package:clue_master/core/services/ai_service.dart';
 import 'package:clue_master/core/services/ai_prompt_library.dart';
@@ -44,16 +45,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   final _formKey = GlobalKey<FormState>();
   final _aiService = AiService();
   final _mediaService = EditorMediaService();
-  final GlobalKey<ClueRiddleSectionState> _clueRiddleSectionKey =
-      GlobalKey<ClueRiddleSectionState>();
 
   late TabController _tabController;
   late TextEditingController _nameController;
   late TextEditingController _codeController;
   late TextEditingController _nextClueCodeController;
+  late TextEditingController _latitudeController;
+  late TextEditingController _longitudeController;
 
-  late TextEditingController _targetTimeController;
-  late bool _allowRiddleSkips;
 
   bool _isRecording = false;
   bool _isFetchingLocation = false;
@@ -61,11 +60,16 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _mediaService.initializeRecorder();
     _nameController = TextEditingController();
     _codeController = TextEditingController();
     _nextClueCodeController = TextEditingController();
+    _latitudeController = TextEditingController();
+    _longitudeController = TextEditingController();
+
+    final editorModel = Provider.of<ClueEditorModel>(context, listen: false);
+    editorModel.addListener(_onModelChanged);
   }
 
   @override
@@ -73,21 +77,24 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     super.didChangeDependencies();
     final editorModel = Provider.of<ClueEditorModel>(context, listen: false);
     _updateControllersFromModel(editorModel.clue);
-
-    _targetTimeController = TextEditingController(
-        text: widget.hunt.targetTimeInMinutes?.toString() ?? '');
-    _allowRiddleSkips = widget.hunt.allowRiddleSkips;
   }
 
   @override
   void dispose() {
+    Provider.of<ClueEditorModel>(context, listen: false).removeListener(_onModelChanged);
     _tabController.dispose();
     _nameController.dispose();
     _codeController.dispose();
     _nextClueCodeController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
     _mediaService.dispose();
-    _targetTimeController.dispose();
     super.dispose();
+  }
+  
+  void _onModelChanged() {
+    final clue = Provider.of<ClueEditorModel>(context, listen: false).clue;
+     _updateControllersFromModel(clue);
   }
 
   void _updateControllersFromModel(Clue clue) {
@@ -100,13 +107,17 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     if (_nextClueCodeController.text != (clue.nextClueCode ?? '')) {
       _nextClueCodeController.text = clue.nextClueCode ?? '';
     }
+    if (_latitudeController.text != (clue.latitude?.toString() ?? '')) {
+      _latitudeController.text = clue.latitude?.toString() ?? '';
+    }
+    if (_longitudeController.text != (clue.longitude?.toString() ?? '')) {
+      _longitudeController.text = clue.longitude?.toString() ?? '';
+    }
   }
 
   void _save(ClueEditorModel model) {
     _updateModelFromControllers(model);
     if (_formKey.currentState!.validate()) {
-      // This is the single point of truth for saving help texts.
-      
       final updatedMap = {model.clue.code: model.clue};
       Navigator.pop(context, updatedMap);
     }
@@ -115,7 +126,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   void _updateModelFromControllers(ClueEditorModel model) {
     model.updateName(_nameController.text);
     model.updateCode(_codeController.text);
-    // The logic section now handles its own state, no need to pass nextClueCode here.
+    model.updateNextClueCode(_nextClueCodeController.text);
   }
 
   void _testClue(Clue clue) {
@@ -238,16 +249,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           initialPoint: (clue.latitude != null && clue.longitude != null)
               ? LatLng(clue.latitude!, clue.longitude!)
               : null,
-          initialRadius: clue.radius ?? 50.0,
         ),
       ),
     );
     if (result != null && mounted) {
-      model.updateRiddleData({
-        'latitude': result.point.latitude,
-        'longitude': result.point.longitude,
-        'radius': result.radius,
-      });
+      model.updateLocation(
+        latitude: result.point.latitude,
+        longitude: result.point.longitude,
+      );
     }
   }
 
@@ -255,10 +264,10 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     setState(() => _isFetchingLocation = true);
     try {
       final position = await _mediaService.getCurrentLocation();
-      model.updateRiddleData({
-        'latitude': position.latitude,
-        'longitude': position.longitude,
-      });
+      model.updateLocation(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -312,31 +321,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
       model.updateRiddleData({'backgroundImagePath': newPath});
     }
   }
-
-  void _updateHuntSettings(HuntProvider huntProvider) {
-    huntProvider.updateHuntSettings(
-      huntProvider.hunt.name,
-      huntProvider.hunt.briefingText,
-      huntProvider.hunt.briefingImageUrl,
-      int.tryParse(_targetTimeController.text),
-      _allowRiddleSkips,
-      huntProvider.hunt.showDashboard,
-      huntProvider.hunt.archetype,
-      huntProvider.hunt.ageGroup,
-      huntProvider.hunt.aiSystemPrompt,
-      huntProvider.hunt.selectedModifiers,
-      huntProvider.hunt.aiLanguage,
-      huntProvider.hunt.themeId,
-      huntProvider.hunt.hintsEnabled,
-      huntProvider.hunt.hintDelayInSeconds,
-      huntProvider.hunt.hintDeductsPoints,
-      huntProvider.hunt.hintPointDeduction,
-      huntProvider.hunt.briefingAudioContentPath,
-      huntProvider.hunt.briefingAudioLoop,
-      huntProvider.hunt.briefingAudioVolume,
-    );
-  }
-
+  
   @override
   Widget build(BuildContext context) {
     return Consumer<ClueEditorModel>(
@@ -400,15 +385,18 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                               ),
                               validator: (value) {
                                 final code = value?.trim() ?? '';
-                                if (code.isEmpty)
+                                if (code.isEmpty) {
                                   return 'Der Code ist ein Pflichtfeld.';
+                                }
                                 if (widget.codeToEdit == null &&
-                                    widget.existingCodes.contains(code))
+                                    widget.existingCodes.contains(code)) {
                                   return 'Dieser Code existiert bereits.';
+                                }
                                 if (widget.codeToEdit != null &&
                                     code != widget.codeToEdit &&
-                                    widget.existingCodes.contains(code))
+                                    widget.existingCodes.contains(code)) {
                                   return 'Dieser Code existiert bereits.';
+                                }
                                 return null;
                               },
                             ),
@@ -426,26 +414,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 ),
                               ),
                             ),
-                          if (!clue.isFinalClue && !clue.isDecisionRiddle)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 8.0),
-                              child: DropdownButton<TransitionType>(
-                                value: clue.transitionType,
-                                onChanged: (TransitionType? newValue) {
-                                  if (newValue != null) {
-                                    // TODO: Use specific model method
-                                  }
-                                },
-                                items: TransitionType.values
-                                    .map((TransitionType type) {
-                                  return DropdownMenuItem<TransitionType>(
-                                    value: type,
-                                    child: Text(_getTransitionTypeName(type),
-                                        style: const TextStyle(fontSize: 12)),
-                                  );
-                                }).toList(),
-                              ),
-                            ),
                         ],
                       ),
                     ],
@@ -461,6 +429,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                     Tab(
                         icon: Icon(Icons.extension_outlined, size: 20),
                         text: 'Rätsel'),
+                    Tab(
+                        icon: Icon(Icons.map_outlined, size: 20),
+                        text: 'Standort'),
                     Tab(
                         icon: Icon(Icons.alt_route_outlined, size: 20),
                         text: 'Logik'),
@@ -487,29 +458,23 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                             onGenerateAiDescription: () =>
                                 _handleGenerateAiDescription(editorModel),
                             allItems: combinedAllItems,
+                            isFetchingLocation: _isFetchingLocation,
                           ),
-                          const SizedBox(height: 16),
-                          _buildRequiredItemDropdown(editorModel, combinedAllItems),
                         ],
                       ),
                       ClueRiddleSection(
-                        key: _clueRiddleSectionKey,
                         model: editorModel,
                         availableItems: combinedAllItems,
-                        isFetchingLocation: _isFetchingLocation,
-                        onPickLocationOnMap: () => _pickLocationOnMap(editorModel),
-                        onGetCurrentLocation: () =>
-                            _handleGetCurrentLocation(editorModel),
                         onPickGpsBackgroundImage: () =>
                             _handlePickGpsBackgroundImage(editorModel),
                         onGenerateAiImage: () =>
                             _handleGenerateAiBackground(editorModel),
-                        allowRiddleSkips: _allowRiddleSkips,
+                        allowRiddleSkips: huntProvider.hunt.allowRiddleSkips,
                         onAllowRiddleSkipsChanged: (value) {
-                          setState(() => _allowRiddleSkips = value ?? false);
-                          _updateHuntSettings(huntProvider);
+                           huntProvider.updateAllowRiddleSkips(value ?? false);
                         },
                       ),
+                      _buildLocationTab(editorModel),
                       ClueLogicSection(
                         model: editorModel,
                         allItems: combinedAllItems,
@@ -548,6 +513,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                               .toList();
                           editorModel.updateItemInteractions(updatedInteractions);
                         },
+                        isFetchingLocation: _isFetchingLocation,
                       ),
                     ],
                   ),
@@ -560,42 +526,83 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 
-  String _getTransitionTypeName(TransitionType type) {
-    switch (type) {
-      case TransitionType.manual:
-        return 'Manuell';
-      case TransitionType.animatedInput:
-        return 'Animiert';
-      case TransitionType.directJump:
-        return 'Direkt';
-    }
-  }
-
-  Widget _buildRequiredItemDropdown(ClueEditorModel model, List<Item> allItems) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildLocationTab(ClueEditorModel model) {
+    return ListView(
+      padding: const EdgeInsets.all(16.0),
       children: [
-        const Text(
-          'Benötigtes Item:',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        Text(
+          'Standort (Optional)',
+          style: Theme.of(context).textTheme.titleLarge
         ),
         const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          initialValue: model.clue.requiredItemId,
-          items: [
-            const DropdownMenuItem(
-                value: null, child: Text('Kein Item benötigt')),
-            ...allItems.map((item) =>
-                DropdownMenuItem(value: item.id, child: Text(item.name))),
-          ],
-          onChanged: (value) {
-            // model.updateRequiredItemId(value);
-          },
-          decoration: const InputDecoration(
-            border: OutlineInputBorder(),
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        const Text(
+          'Weise dieser Station einen optionalen Ort auf der Karte zu. Dies ist für die visuelle Missionsplanung nützlich. Für GPS-Rätsel ist dies erforderlich.',
+          style: TextStyle(color: Colors.white70),
+        ),
+        const SizedBox(height: 24),
+        Center(
+          child: AppButton(
+            variant: AppButtonVariant.secondary,
+            onPressed: () => _pickLocationOnMap(model),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.map_outlined),
+                SizedBox(width: 8),
+                Text('Ort auf Karte auswählen'),
+              ],
+            ),
           ),
         ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _latitudeController,
+          readOnly: true,
+          decoration: const InputDecoration(labelText: 'Breitengrad (Latitude)'),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _longitudeController,
+          readOnly: true,
+          decoration: const InputDecoration(labelText: 'Längengrad (Longitude)'),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: _isFetchingLocation
+              ? const CircularProgressIndicator()
+              : AppButton(
+                  variant: AppButtonVariant.tertiary,
+                  onPressed: () => _handleGetCurrentLocation(model),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.my_location),
+                      SizedBox(width: 8),
+                      Text('Aktuellen Standort eintragen'),
+                    ],
+                  ),
+                ),
+        ),
+         if(model.clue.latitude != null || model.clue.longitude != null) ...[
+            const SizedBox(height: 16),
+            Center(
+              child: AppButton(
+                variant: AppButtonVariant.danger,
+                size: AppButtonSize.small,
+                onPressed: () {
+                  model.updateLocation(latitude: null, longitude: null);
+                },
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.delete_forever_outlined),
+                    SizedBox(width: 8),
+                    Text('Standort löschen'),
+                  ],
+                ),
+              ),
+            ),
+         ]
       ],
     );
   }
@@ -627,7 +634,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     DropdownButtonFormField<String>(
-                      initialValue: allItems.any((it) => it.id == selectedItemId)
+                      value: allItems.any((it) => it.id == selectedItemId)
                           ? selectedItemId
                           : null,
                       items: allItems
@@ -643,7 +650,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                     const Text('Ergebnis bei Erfolg',
                         style: TextStyle(fontWeight: FontWeight.bold)),
                     DropdownButtonFormField<String>(
-                      initialValue: successContentType,
+                      value: successContentType,
                       items: const [
                         DropdownMenuItem(
                             value: 'image', child: Text('Neues Bild')),

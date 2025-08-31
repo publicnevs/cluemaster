@@ -22,6 +22,7 @@ class ClueContentSection extends StatefulWidget {
   final VoidCallback onGenerateAiText;
   final VoidCallback onGenerateAiDescription;
   final List<Item> allItems;
+  final bool isFetchingLocation;
 
   const ClueContentSection({
     super.key,
@@ -33,6 +34,7 @@ class ClueContentSection extends StatefulWidget {
     required this.onGenerateAiText,
     required this.onGenerateAiDescription,
     required this.allItems,
+    required this.isFetchingLocation,
   });
 
   @override
