@@ -5,59 +5,64 @@ import '../../../data/models/clue.dart';
 import '../../../data/models/item.dart';
 
 class ClueEditorModel extends ChangeNotifier {
-  // Das ist unser zentrales Datenobjekt. Es ist privat.
   late Clue _clue;
-
-  // Ein öffentlicher Getter, damit die UI die Daten lesen kann.
   Clue get clue => _clue;
 
-  // Initialisiert das Modell mit den Startdaten.
   void initialize(Clue initialClue) {
-    // Erstellt eine tiefe Kopie, um das Original nicht zu verändern
     _clue = Clue.fromJson(initialClue.code, initialClue.toJson());
   }
 
-  // --- Methoden zum Aktualisieren der Daten ---
-  // Jede Methode ändert eine Eigenschaft und ruft dann notifyListeners() auf,
-  // um die UI über die Änderung zu informieren.
+  // --- Spezifische Update-Methoden ---
 
   void updateName(String name) {
-    final json = _clue.toJson();
-    json['name'] = name;
-    _clue = Clue.fromJson(_clue.code, json);
+    _clue = _clue.copyWith(name: name);
     notifyListeners();
   }
 
   void updateCode(String code) {
+    // Behält alle alten Daten bei, ändert nur den Code
     final oldJson = _clue.toJson();
     _clue = Clue.fromJson(code, oldJson);
     notifyListeners();
   }
 
   void updateRequiredItemId(String? itemId) {
-    final json = _clue.toJson();
-    json['requiredItemId'] = itemId;
-    _clue = Clue.fromJson(_clue.code, json);
+    _clue = _clue.copyWith(requiredItemId: itemId);
     notifyListeners();
   }
   
-  void updateContent({String? type, String? content, String? description, ImageEffect? imageEffect, TextEffect? textEffect, bool? autostartMedia, MediaOptions? mediaOptions, String? taskDescription, ShareOptions? shareOptions, MagicalScanner? magicalScanner, String? audioContentPath, bool? audioLoop, double? audioVolume, bool? disableAppSounds}) {
-    final json = _clue.toJson();
-    if (type != null) json['type'] = type;
-    if (content != null) json['content'] = content;
-    if (description != null) json['description'] = description;
-    if (imageEffect != null) json['imageEffect'] = imageEffect.toString();
-    if (textEffect != null) json['textEffect'] = textEffect.toString();
-    if (autostartMedia != null) json['autostartMedia'] = autostartMedia;
-    if (mediaOptions != null) json['mediaOptions'] = mediaOptions.toJson();
-    if (taskDescription != null) json['taskDescription'] = taskDescription;
-    if (shareOptions != null) json['shareOptions'] = shareOptions.toJson();
-    if (magicalScanner != null) json['magicalScanner'] = magicalScanner.toJson();
-    if (audioContentPath != null) json['audioContentPath'] = audioContentPath;
-    if (audioLoop != null) json['audioLoop'] = audioLoop;
-    if (audioVolume != null) json['audioVolume'] = audioVolume;
-    if (disableAppSounds != null) json['disableAppSounds'] = disableAppSounds;
-    _clue = Clue.fromJson(_clue.code, json);
+  void updateContent({
+    String? type,
+    String? content,
+    String? description,
+    ImageEffect? imageEffect,
+    TextEffect? textEffect,
+    bool? autostartMedia,
+    MediaOptions? mediaOptions,
+    String? taskDescription,
+    ShareOptions? shareOptions,
+    MagicalScanner? magicalScanner,
+    String? audioContentPath,
+    bool? audioLoop,
+    double? audioVolume,
+    bool? disableAppSounds
+  }) {
+    _clue = _clue.copyWith(
+      type: type,
+      content: content,
+      description: description,
+      imageEffect: imageEffect,
+      textEffect: textEffect,
+      autostartMedia: autostartMedia,
+      mediaOptions: mediaOptions,
+      taskDescription: taskDescription,
+      shareOptions: shareOptions,
+      magicalScanner: magicalScanner,
+      audioContentPath: audioContentPath,
+      audioLoop: audioLoop,
+      audioVolume: audioVolume,
+      disableAppSounds: disableAppSounds,
+    );
     notifyListeners();
   }
   
@@ -70,46 +75,45 @@ class ClueEditorModel extends ChangeNotifier {
         json[key] = value;
       }
     });
+
     _clue = Clue.fromJson(_clue.code, json);
 
-    // NEUE Logik zum Aufräumen:
     if (riddleData.containsKey('riddleType') && riddleData['riddleType'] == RiddleType.none) {
-      // Wenn "Kein Rätsel" ausgewählt wird, setze alle Rätsel-Felder zurück.
       _clue = _clue.copyWith(
         question: null,
         answer: null,
         options: null,
-        help: Help(), // Leeres Hilfe-Objekt
-        // Also clear other riddle-specific fields if any, e.g., pathSteps, decisionNextClueCodes, etc.
-        pathSteps: null,
-        decisionNextClueCodes: null,
-        decisionTransitions: null,
+        help: const Help(),
+        pathSteps: [],
+        decisionNextClueCodes: [],
+        decisionTransitions: List.filled(4, TransitionType.animatedInput),
       );
     }
-
-    debugPrint('HILFE-UPDATE IM MODELL: hint1 ist jetzt "${_clue.help.hint1}"');
-    debugPrint('ClueEditorModel: updateRiddleData called. New clue latitude: ${_clue.latitude}, longitude: ${_clue.longitude}');
     notifyListeners();
   }
 
-  void updateLogicData(Map<String, dynamic> logicData) {
-    // Directly update properties using copyWith
-    Clue updatedClue = _clue;
+  void updateIsFinalClue(bool isFinal) {
+    _clue = _clue.copyWith(isFinalClue: isFinal);
+    notifyListeners();
+  }
 
-    logicData.forEach((key, value) {
-      if (key == 'transitionType' && value is TransitionType) {
-        updatedClue = updatedClue.copyWith(transitionType: value);
-      }
-      // Add more conditions here for other properties that might be updated via logicData
-      // For example:
-      // else if (key == 'requiredItemId' && value is String?) {
-      //   updatedClue = updatedClue.copyWith(requiredItemId: value);
-      // }
-      // ... and so on for other properties in Clue that can be updated via logicData
-    });
+  void updateRewards(List<Reward> rewards) {
+    _clue = _clue.copyWith(rewards: rewards);
+    notifyListeners();
+  }
 
-    _clue = updatedClue; // Assign the updated Clue object
-    debugPrint('ClueEditorModel: updateLogicData called. Updated clue transitionType: ${_clue.transitionType}');
+  void updateItemsToRemove(List<String> itemsToRemove) {
+    _clue = _clue.copyWith(itemsToRemove: itemsToRemove);
+    notifyListeners();
+  }
+  
+  void updateNotebookEntry(String? entry) {
+    _clue = _clue.copyWith(notebookEntry: entry);
+    notifyListeners();
+  }
+
+  void updateNotebookTrigger(NotebookTrigger trigger) {
+    _clue = _clue.copyWith(notebookTrigger: trigger);
     notifyListeners();
   }
 
@@ -125,9 +129,7 @@ class ClueEditorModel extends ChangeNotifier {
   }
   
   void updateItemInteractions(List<ItemInteraction> interactions) {
-    final json = _clue.toJson();
-    json['itemInteractions'] = interactions.map((i) => i.toJson()).toList();
-    _clue = Clue.fromJson(_clue.code, json);
+    _clue = _clue.copyWith(itemInteractions: interactions);
     notifyListeners();
   }
 }
