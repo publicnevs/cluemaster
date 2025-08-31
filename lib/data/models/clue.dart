@@ -156,6 +156,18 @@ class Help {
     };
   }
 
+  Help copyWith({
+    String? hint1,
+    String? hint2,
+    String? solution,
+  }) {
+    return Help(
+      hint1: hint1 ?? this.hint1,
+      hint2: hint2 ?? this.hint2,
+      solution: solution ?? this.solution,
+    );
+  }
+
   bool get hasHints => hint1 != null || hint2 != null || solution != null;
 }
 

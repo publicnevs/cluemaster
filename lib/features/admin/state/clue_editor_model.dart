@@ -112,6 +112,18 @@ class ClueEditorModel extends ChangeNotifier {
     debugPrint('ClueEditorModel: updateLogicData called. Updated clue transitionType: ${_clue.transitionType}');
     notifyListeners();
   }
+
+  void updateHelpData(Map<String, dynamic> helpData) {
+    _clue = _clue.copyWith(
+      help: _clue.help.copyWith(
+        hint1: helpData['hint1'],
+        hint2: helpData['hint2'],
+        solution: helpData['solution'],
+      ),
+    );
+    debugPrint('ClueEditorModel: updateHelpData called. New hint1: ${_clue.help.hint1}');
+    notifyListeners();
+  }
   
   void updateItemInteractions(List<ItemInteraction> interactions) {
     final json = _clue.toJson();

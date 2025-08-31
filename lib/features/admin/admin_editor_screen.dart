@@ -126,6 +126,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   }
 
   void _save(ClueEditorModel model) {
+    print('Hint1: ${_hint1Controller.text}');
+    print('Hint2: ${_hint2Controller.text}');
+    print('Solution: ${_solutionController.text}');
     _updateModelFromControllers(model);
     if (_formKey.currentState!.validate()) {
       final updatedMap = {model.clue.code: model.clue};
@@ -138,6 +141,13 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     model.updateName(_nameController.text);
     model.updateCode(_codeController.text);
     model.updateLogicData({'nextClueCode': _nextClueCodeController.text});
+    
+    // Hilfe-Daten hinzufügen
+    model.updateHelpData({
+      'hint1': _hint1Controller.text,
+      'hint2': _hint2Controller.text,
+      'solution': _solutionController.text,
+    });
   }
 
   void _testClue(Clue clue) {
