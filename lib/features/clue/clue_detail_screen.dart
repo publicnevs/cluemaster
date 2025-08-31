@@ -111,7 +111,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       if (mounted) setState(() => _contentVisible = true);
     });
 
-    if (widget.hunt.hintsEnabled && widget.clue.isRiddle && !_isSolved) {
+    if (widget.hunt.hintsEnabled && widget.clue.help.hasHints && !_isSolved) {
       _hintTimer = Timer(Duration(seconds: widget.hunt.hintDelayInSeconds), () {
         if (mounted) {
           setState(() {
@@ -465,7 +465,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                           allGeofenceTriggers: widget.hunt.geofenceTriggers,
                         )
                     ],
-                    if (widget.clue.help.hasHints && !widget.hunt.hintsEnabled)
+                    if (widget.clue.help.hasHints && widget.hunt.hintsEnabled)
                       HintSectionWidget(
                         clue: widget.clue,
                         hint1Triggered: _hint1Triggered,

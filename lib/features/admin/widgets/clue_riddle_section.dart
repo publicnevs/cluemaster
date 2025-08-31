@@ -285,8 +285,6 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
                 _buildRiddleContentFields(context)
               else
                 _buildTextRiddleFields(context),
-              const SizedBox(height: 24),
-              _buildHelpFields(context),
               const Divider(height: 40, thickness: 1),
             ],
           ),
@@ -300,6 +298,8 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
+        const Divider(height: 40),
+        _buildHelpFields(context),
       ],
     );
   }

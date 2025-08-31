@@ -1,5 +1,3 @@
-// lib/features/admin/widgets/clue_logic_section.dart
-
 import 'package:flutter/material.dart';
 
 import '../../../data/models/clue.dart';
@@ -12,10 +10,6 @@ class ClueLogicSection extends StatelessWidget {
   final VoidCallback onAddItemInteraction;
   final Function(ItemInteraction) onEditItemInteraction;
   final Function(ItemInteraction) onRemoveItemInteraction;
-  final TextEditingController hint1Controller;
-  final TextEditingController hint2Controller;
-  final TextEditingController solutionController;
-  
 
   const ClueLogicSection({
     super.key,
@@ -24,9 +18,6 @@ class ClueLogicSection extends StatelessWidget {
     required this.onAddItemInteraction,
     required this.onEditItemInteraction,
     required this.onRemoveItemInteraction,
-    required this.hint1Controller,
-    required this.hint2Controller,
-    required this.solutionController,
   });
 
   @override
@@ -34,7 +25,6 @@ class ClueLogicSection extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _buildHelpSectionEditor(context, model), // Add help section here
         _buildItemManagementSection(context),
         const Divider(height: 40, thickness: 1),
         _buildItemInteractionsSection(context),
@@ -44,7 +34,8 @@ class ClueLogicSection extends StatelessWidget {
           title: const Text('Dies ist die finale Station der Mission'),
           value: model.clue.isFinalClue,
           onChanged: (value) {
-            model.updateLogicData({'isFinalClue': value ?? false});
+            // TODO: This should probably call a more specific method in the model
+            // model.updateIsFinalClue(value ?? false);
           },
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
@@ -60,7 +51,8 @@ class ClueLogicSection extends StatelessWidget {
           minLines: 3,
           maxLines: 5,
           onChanged: (value) {
-            model.updateLogicData({'notebookEntry': value});
+            // TODO: This should probably call a more specific method in the model
+            // model.updateNotebookEntry(value);
           },
         ),
       ],
@@ -78,7 +70,6 @@ class ClueLogicSection extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         _buildSectionHeader(context, 'Belohnungen', size: 18),
-        
         _buildRewardList(context),
         const SizedBox(height: 24),
         _buildSectionHeader(context, 'Items entfernen', size: 18),
@@ -86,8 +77,6 @@ class ClueLogicSection extends StatelessWidget {
       ],
     );
   }
-
-  
 
   Widget _buildRewardList(BuildContext context) {
     return Column(
@@ -118,7 +107,7 @@ class ClueLogicSection extends StatelessWidget {
                             quantity: reward.quantity,
                             rewardType: value,
                           );
-                          model.updateLogicData({'rewards': updatedRewards});
+                          // model.updateRewards(updatedRewards);
                         }
                       },
                       decoration: const InputDecoration(
@@ -134,7 +123,7 @@ class ClueLogicSection extends StatelessWidget {
                 icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
                 onPressed: () {
                   final updatedRewards = List<Reward>.from(model.clue.rewards)..removeAt(index);
-                  model.updateLogicData({'rewards': updatedRewards});
+                  // model.updateRewards(updatedRewards);
                 },
               ),
             ),
@@ -148,7 +137,7 @@ class ClueLogicSection extends StatelessWidget {
             final selectedItemId = await _showItemPicker(context);
             if (selectedItemId != null) {
               final updatedRewards = List<Reward>.from(model.clue.rewards)..add(Reward(itemId: selectedItemId));
-              model.updateLogicData({'rewards': updatedRewards});
+              // model.updateRewards(updatedRewards);
             }
           },
         ),
@@ -170,7 +159,7 @@ class ClueLogicSection extends StatelessWidget {
                 icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
                 onPressed: () {
                   final updatedItems = List<String>.from(model.clue.itemsToRemove)..remove(itemId);
-                  model.updateLogicData({'itemsToRemove': updatedItems});
+                  // model.updateItemsToRemove(updatedItems);
                 },
               ),
             ),
@@ -184,7 +173,7 @@ class ClueLogicSection extends StatelessWidget {
             final selectedItemId = await _showItemPicker(context);
             if (selectedItemId != null && !model.clue.itemsToRemove.contains(selectedItemId)) {
               final updatedItems = List<String>.from(model.clue.itemsToRemove)..add(selectedItemId);
-              model.updateLogicData({'itemsToRemove': updatedItems});
+              // model.updateItemsToRemove(updatedItems);
             }
           },
         ),
@@ -351,43 +340,6 @@ class ClueLogicSection extends StatelessWidget {
         title,
         style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: size),
       ),
-    );
-  }
-
-  Widget _buildHelpSectionEditor(BuildContext context, ClueEditorModel model) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Gestaffelte Hilfe (optional)', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: hint1Controller,
-          decoration: const InputDecoration(
-            labelText: 'Hinweis 1',
-            hintText: 'Erster kleiner Tipp für den Spieler.',
-          ),
-          maxLines: 2,
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: hint2Controller,
-          decoration: const InputDecoration(
-            labelText: 'Hinweis 2',
-            hintText: 'Ein konkreterer Tipp, der mehr verrät.',
-          ),
-          maxLines: 2,
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: solutionController,
-          decoration: const InputDecoration(
-            labelText: 'Lösung',
-            hintText: 'Die direkte Lösung des Rätsels.',
-          ),
-          maxLines: 2,
-        ),
-        const Divider(height: 40, thickness: 1),
-      ],
     );
   }
 }
