@@ -184,12 +184,12 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
       if (mounted) {
-        final newHelp = Help(
-          hint1: _hint1Controller.text.isNotEmpty ? _hint1Controller.text : null,
-          hint2: _hint2Controller.text.isNotEmpty ? _hint2Controller.text : null,
-          solution: _solutionController.text.isNotEmpty ? _solutionController.text : null,
+        // KORREKTUR: Ruft die spezifische Methode im ClueEditorModel auf.
+        widget.model.updateHelpTexts(
+          hint1: _hint1Controller.text.trim().isEmpty ? null : _hint1Controller.text.trim(),
+          hint2: _hint2Controller.text.trim().isEmpty ? null : _hint2Controller.text.trim(),
+          solution: _solutionController.text.trim().isEmpty ? null : _solutionController.text.trim(),
         );
-        widget.model.updateRiddleData({'help': newHelp});
       }
     });
   }
