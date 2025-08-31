@@ -10,7 +10,7 @@ import '../../data/models/hunt_progress.dart';
 import '../home/home_screen.dart';
 import '../clue/clue_list_screen.dart';
 import '../inventory/inventory_screen.dart';
-import 'notebook_screen.dart';
+import '../notebook/notebook_screen.dart';
 import '../admin/admin_login_screen.dart';
 import '../home/hunt_selection_screen.dart';
 import '../dashboard/dashboard_screen.dart';

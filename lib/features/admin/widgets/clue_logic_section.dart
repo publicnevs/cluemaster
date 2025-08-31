@@ -29,14 +29,14 @@ class ClueLogicSection extends StatelessWidget {
         const Divider(height: 40, thickness: 1),
         _buildItemInteractionsSection(context),
         const Divider(height: 40, thickness: 1),
-        _buildNotebookSection(context), // NEU
+        _buildNotebookSection(context),
         const Divider(height: 40, thickness: 1),
         _buildSectionHeader(context, 'Finale Station'),
         CheckboxListTile(
           title: const Text('Dies ist die finale Station der Mission'),
           value: model.clue.isFinalClue,
           onChanged: (value) {
-            model.updateLogicData({'isFinalClue': value ?? false});
+            model.updateIsFinalClue(value ?? false);
           },
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
@@ -93,7 +93,7 @@ class ClueLogicSection extends StatelessWidget {
                             quantity: reward.quantity,
                             rewardType: value,
                           );
-                          model.updateLogicData({'rewards': updatedRewards.map((r) => r.toJson()).toList()});
+                          model.updateRewards(updatedRewards);
                         }
                       },
                       decoration: const InputDecoration(
@@ -109,7 +109,7 @@ class ClueLogicSection extends StatelessWidget {
                 icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
                 onPressed: () {
                   final updatedRewards = List<Reward>.from(model.clue.rewards)..removeAt(index);
-                  model.updateLogicData({'rewards': updatedRewards.map((r) => r.toJson()).toList()});
+                  model.updateRewards(updatedRewards);
                 },
               ),
             ),
@@ -123,7 +123,7 @@ class ClueLogicSection extends StatelessWidget {
             final selectedItemId = await _showItemPicker(context);
             if (selectedItemId != null) {
               final updatedRewards = List<Reward>.from(model.clue.rewards)..add(Reward(itemId: selectedItemId));
-              model.updateLogicData({'rewards': updatedRewards.map((r) => r.toJson()).toList()});
+              model.updateRewards(updatedRewards);
             }
           },
         ),
@@ -145,7 +145,7 @@ class ClueLogicSection extends StatelessWidget {
                 icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
                 onPressed: () {
                   final updatedItems = List<String>.from(model.clue.itemsToRemove)..remove(itemId);
-                  model.updateLogicData({'itemsToRemove': updatedItems});
+                  model.updateItemsToRemove(updatedItems);
                 },
               ),
             ),
@@ -159,7 +159,7 @@ class ClueLogicSection extends StatelessWidget {
             final selectedItemId = await _showItemPicker(context);
             if (selectedItemId != null && !model.clue.itemsToRemove.contains(selectedItemId)) {
               final updatedItems = List<String>.from(model.clue.itemsToRemove)..add(selectedItemId);
-              model.updateLogicData({'itemsToRemove': updatedItems});
+              model.updateItemsToRemove(updatedItems);
             }
           },
         ),
@@ -212,7 +212,7 @@ class ClueLogicSection extends StatelessWidget {
           minLines: 3,
           maxLines: 5,
           onChanged: (value) {
-            model.updateLogicData({'notebookEntry': value});
+            model.updateNotebookEntry(value);
           },
         ),
         const SizedBox(height: 16),
@@ -224,7 +224,7 @@ class ClueLogicSection extends StatelessWidget {
           groupValue: model.clue.notebookTrigger,
           onChanged: (value) {
             if (value != null) {
-              model.updateLogicData({'notebookTrigger': value});
+              model.updateNotebookTrigger(value);
             }
           },
         ),
@@ -235,7 +235,7 @@ class ClueLogicSection extends StatelessWidget {
           groupValue: model.clue.notebookTrigger,
           onChanged: (value) {
             if (value != null) {
-              model.updateLogicData({'notebookTrigger': value});
+              model.updateNotebookTrigger(value);
             }
           },
         ),
@@ -247,7 +247,7 @@ class ClueLogicSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader(context, 'Neue Interaktionen'),
+        _buildSectionHeader(context, 'Item-Interaktionen'),
         Text(
           'Definiere, was passiert, wenn ein Spieler einen Gegenstand an dieser Station benutzt.',
           style: Theme.of(context).textTheme.bodySmall,

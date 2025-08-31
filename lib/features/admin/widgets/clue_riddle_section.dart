@@ -24,9 +24,6 @@ class _PathStepData {
 class ClueRiddleSection extends StatefulWidget {
   final ClueEditorModel model;
   final List<Item> availableItems;
-  final bool isFetchingLocation;
-  final VoidCallback onPickLocationOnMap;
-  final VoidCallback onGetCurrentLocation;
   final VoidCallback onPickGpsBackgroundImage;
   final VoidCallback onGenerateAiImage;
   final bool allowRiddleSkips;
@@ -36,9 +33,6 @@ class ClueRiddleSection extends StatefulWidget {
     super.key,
     required this.model,
     required this.availableItems,
-    required this.isFetchingLocation,
-    required this.onPickLocationOnMap,
-    required this.onGetCurrentLocation,
     required this.onPickGpsBackgroundImage,
     required this.onGenerateAiImage,
     required this.allowRiddleSkips,
@@ -53,10 +47,6 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
   late TextEditingController _questionController;
   late TextEditingController _answerController;
   late TextEditingController _rewardTextController;
-  late TextEditingController _latitudeController;
-  late TextEditingController _longitudeController;
-  late TextEditingController _radiusController;
-  // HINT CONTROLLERS REMOVED FROM HERE
 
   Timer? _debounce;
   final List<_PathStepData> _pathStepDataList = [];
@@ -86,13 +76,6 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
     _questionController = TextEditingController(text: clue.question ?? '');
     _answerController = TextEditingController(text: clue.answer ?? '');
     _rewardTextController = TextEditingController(text: clue.rewardText ?? '');
-    _latitudeController =
-        TextEditingController(text: clue.latitude?.toString() ?? '');
-    _longitudeController =
-        TextEditingController(text: clue.longitude?.toString() ?? '');
-    _radiusController =
-        TextEditingController(text: clue.radius?.toString() ?? '20');
-    // HINT CONTROLLER INITIALIZATION REMOVED
     _addListeners();
   }
 
@@ -130,16 +113,6 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
     if (_rewardTextController.text != (clue.rewardText ?? '')) {
       _rewardTextController.text = clue.rewardText ?? '';
     }
-    if (_latitudeController.text != (clue.latitude?.toString() ?? '')) {
-      _latitudeController.text = clue.latitude?.toString() ?? '';
-    }
-    if (_longitudeController.text != (clue.longitude?.toString() ?? '')) {
-      _longitudeController.text = clue.longitude?.toString() ?? '';
-    }
-    if (_radiusController.text != (clue.radius?.toString() ?? '20')) {
-      _radiusController.text = clue.radius?.toString() ?? '20';
-    }
-    // HINT CONTROLLER UPDATES REMOVED
   }
 
   void _onRiddleDataChanged(Map<String, dynamic> data) {
@@ -164,7 +137,7 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
               distance: int.tryParse(data.distanceController.text) ?? 0,
             ))
         .toList();
-    _onRiddleDataChanged({'pathSteps': newPathSteps});
+    _onRiddleDataChanged({'pathSteps': newPathSteps.map((s) => s.toJson()).toList()});
   }
 
   void _addListeners() {
@@ -174,25 +147,13 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
         () => _onRiddleDataChanged({'answer': _answerController.text}));
     _rewardTextController.addListener(() =>
         _onRiddleDataChanged({'rewardText': _rewardTextController.text}));
-    _latitudeController.addListener(() => _onRiddleDataChanged(
-        {'latitude': double.tryParse(_latitudeController.text)}));
-    _longitudeController.addListener(() => _onRiddleDataChanged(
-        {'longitude': double.tryParse(_longitudeController.text)}));
-    _radiusController.addListener(() => _onRiddleDataChanged(
-        {'radius': double.tryParse(_radiusController.text)}));
   }
-
-  // Public save method for hints is now REMOVED
   
   void _onModelChanged() {
-    if (_latitudeController.text != (widget.model.clue.latitude?.toString() ?? '')) {
-      _latitudeController.text = widget.model.clue.latitude?.toString() ?? '';
-    }
-    if (_longitudeController.text != (widget.model.clue.longitude?.toString() ?? '')) {
-      _longitudeController.text = widget.model.clue.longitude?.toString() ?? '';
-    }
-     if (_radiusController.text != (widget.model.clue.radius?.toString() ?? '20')) {
-      _radiusController.text = widget.model.clue.radius?.toString() ?? '20';
+    if (mounted) {
+      setState(() {
+        _updateControllers(widget.model.clue);
+      });
     }
   }
 
@@ -202,10 +163,6 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
     _questionController.dispose();
     _answerController.dispose();
     _rewardTextController.dispose();
-    _latitudeController.dispose();
-    _longitudeController.dispose();
-    _radiusController.dispose();
-    // HINT CONTROLLER DISPOSE REMOVED
     for (var data in _pathStepDataList) {
       data.dispose();
     }
@@ -278,70 +235,18 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
-        // HINT SECTION WIDGET REMOVED FROM HERE
       ],
     );
   }
 
   Widget _buildGpsRiddleFields(BuildContext context, Clue clue) {
+    // Diese UI wird jetzt nur noch für die Hintergrundbild-Option angezeigt.
+    // Die Standortauswahl befindet sich im neuen "Standort"-Tab.
     return Column(
       children: [
-        Center(
-          child: ElevatedButton.icon(
-            icon: const Icon(Icons.map_outlined),
-            label: const Text('Ort auf Karte auswählen'),
-            onPressed: widget.onPickLocationOnMap,
-          ),
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _latitudeController,
-          decoration: const InputDecoration(
-            labelText: 'Latitude',
-          ),
-        ),
-        const SizedBox(height: 16.0),
-        TextFormField(
-          controller: _longitudeController,
-          decoration: const InputDecoration(
-            labelText: 'Längengrad (Longitude)',
-          ),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _radiusController,
-          decoration: const InputDecoration(labelText: 'Radius in Metern'),
-          keyboardType: TextInputType.number,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly
-          ],
-        ),
-        const SizedBox(height: 16),
-        Center(
-          child: widget.isFetchingLocation
-              ? const CircularProgressIndicator()
-              : OutlinedButton.icon(
-                  icon: const Icon(Icons.my_location),
-                  label: const Text('Aktuellen Standort eintragen'),
-                  onPressed: widget.onGetCurrentLocation,
-                ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 16.0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  '''Lat: ${widget.model.clue.latitude?.toStringAsFixed(6) ?? 'N/A'}
-Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
+         Text(
+          'Der Standort für dieses GPS-Rätsel wird im "Standort"-Tab festgelegt.',
+          style: TextStyle(fontStyle: FontStyle.italic, color: Colors.amber[200]),
         ),
         _buildGpsBackgroundSection(context),
       ],

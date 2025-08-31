@@ -22,7 +22,6 @@ class HintSectionWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // KORREKTUR: Zeigt nichts an, wenn keine Hinweise ausgelöst wurden.
     if (!clue.help.hasHints || (!hint1Triggered && !hint2Triggered && !solutionTriggered)) {
       return const SizedBox.shrink();
     }

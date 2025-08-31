@@ -61,8 +61,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   bool _hint1Triggered = false;
   bool _hint2Triggered = false;
   bool _solutionTriggered = false;
-  Timer? _hint2Timer;
-  Timer? _hintTimer; // For delayed hints
+  Timer? _hintTimer;
   bool _isHintAvailable = false;
 
   Timer? _stopwatchTimer;
@@ -72,6 +71,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   late String _currentContent;
   late String _currentContentType;
   String? _currentDescription;
+  late Hunt _currentHunt;
   late List<ItemInteraction> _itemInteractions;
 
   StreamSubscription<Position>? _positionStream;
@@ -83,12 +83,16 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _currentHunt = widget.hunt;
     _soundService.soundsDisabled = widget.clue.disableAppSounds;
     _loadAllItems();
     _checkAccess();
     _playBackgroundAudio();
 
     if (_hasAccess && !widget.clue.hasBeenViewed) {
+      if (widget.clue.notebookTrigger == NotebookTrigger.onEntry) {
+        _addNotebookEntry(widget.clue);
+      }
       _handleStationEntryEvents();
       widget.clue.hasBeenViewed = true;
       widget.clue.viewedTimestamp = DateTime.now();
@@ -117,8 +121,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           setState(() {
             _isHintAvailable = true;
           });
-          // Play a subtle sound effect for hint availability
-          _soundService.playSound(SoundEffect.buttonClick); // Or a new specific sound
+          _soundService.playSound(SoundEffect.buttonClick);
         }
       });
     }
@@ -131,7 +134,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _soundService.dispose();
     _backgroundAudioPlayer.dispose();
     _stopwatchTimer?.cancel();
-    _hint2Timer?.cancel();
     _hintTimer?.cancel();
     _positionStream?.cancel();
     super.dispose();
@@ -174,7 +176,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
 
   Future<void> _handleStationEntryEvents() async {
-    // 1. Items entfernen
     if (widget.clue.itemsToRemove.isNotEmpty) {
       List<String> removedItemNames = [];
       for (String itemId in widget.clue.itemsToRemove) {
@@ -194,8 +195,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         );
       }
     }
-
-    // 2. Auto-Belohnungen vergeben
     await _grantRewards(afterRiddleSolved: false);
   }
 
@@ -387,7 +386,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         onSkipRiddle: (widget.clue.isRiddle && !_isSolved && widget.hunt.allowRiddleSkips) ? _skipRiddle : null,
         isLocationTrackingActive: widget.isLocationTrackingActive,
         isHintAvailable: _isHintAvailable,
-        onShowHint: () => _showHintConfirmationDialog(1),
+        onShowHint: _showHintSelectionDialog,
       ),
       body: _hasAccess 
           ? _buildClueContent() 
@@ -563,7 +562,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
             const SizedBox(height: 8),
             ElevatedButton(
               style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
-              onPressed: _solveRiddle,
+              onPressed: _completeStation,
               child: const Text('Nächste Station'),
             ),
           ],
@@ -581,7 +580,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         onPressed: () {
           Vibration.vibrate(duration: 50);
           _soundService.playSound(SoundEffect.buttonClick);
-          _solveRiddle();
+          _completeStation();
         },
         child: const Text('Mission beenden'),
       );
@@ -607,26 +606,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         onPressed: () {
           Vibration.vibrate(duration: 50);
           _soundService.playSound(SoundEffect.buttonClick);
-          if (widget.clue.isFinalClue) {
-            _solveRiddle();
-          } else {
-            // KORRIGIERTE LOGIK: Übergibt die notwendigen Infos an den HomeScreen
-            final nextClue = widget.hunt.clues[widget.clue.nextClueCode];
-            Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(
-                  settings: const RouteSettings(name: HomeScreen.routeName),
-                  builder: (_) => HomeScreen(
-                      hunt: widget.hunt,
-                      huntProgress: widget.huntProgress,
-                      // Logik basierend auf dem TransitionType
-                      codeToAnimate: widget.clue.transitionType == TransitionType.animatedInput ? widget.clue.nextClueCode : null,
-                      directJumpClue: widget.clue.transitionType == TransitionType.directJump ? nextClue : null,
-                  ),
-                ),
-                (route) => route.isFirst,
-            );
-          }
+          _completeStation();
         },
         child: Text(buttonText),
       );
@@ -635,6 +615,64 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     return const SizedBox.shrink();
   }
   
+      void _completeStation() {
+        if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
+          _addNotebookEntry(widget.clue);
+        }
+    
+        if (widget.clue.isFinalClue) {
+          _solveRiddle();
+        } else {
+          final nextClueCode = widget.clue.nextClueCode;
+          if (nextClueCode != null && nextClueCode.isNotEmpty) {
+            final nextClue = _currentHunt.clues[nextClueCode];
+            if (nextClue != null) {
+              if (widget.clue.transitionType == TransitionType.directJump) {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ClueDetailScreen(
+                      hunt: _currentHunt,
+                      clue: nextClue,
+                      huntProgress: widget.huntProgress,
+                      isLocationTrackingActive: widget.isLocationTrackingActive,
+                    ),
+                  ),
+                );
+              } else {
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(
+                    settings: const RouteSettings(name: HomeScreen.routeName),
+                    builder: (_) => HomeScreen(
+                      hunt: _currentHunt,
+                      huntProgress: widget.huntProgress,
+                      codeToAnimate: widget.clue.transitionType ==
+                              TransitionType.animatedInput
+                          ? nextClueCode
+                          : null,
+                    ),
+                  ),
+                  (route) => route.isFirst,
+                );
+              }
+            }
+          } else {
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(
+                settings: const RouteSettings(name: HomeScreen.routeName),
+                builder: (_) => HomeScreen(
+                  hunt: _currentHunt,
+                  huntProgress: widget.huntProgress,
+                ),
+              ),
+              (route) => route.isFirst,
+            );
+          }
+        }
+      }
+
   Future<void> _takePhoto() async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: ImageSource.camera);
@@ -750,27 +788,20 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     if (result == true) await _solveRiddle();
   }
 
-  Future<void> _solveRiddle() async {
-    if (!mounted || _isSolved) return;
-
-    Vibration.vibrate(duration: 100);
-    _soundService.playSound(SoundEffect.success);
-
-    if (widget.clue.notebookEntry != null && widget.clue.notebookEntry!.isNotEmpty) {
-      // Erstelle einen neuen, strukturierten Log-Eintrag
+  void _addNotebookEntry(Clue clue) {
+    if (clue.notebookEntry != null && clue.notebookEntry!.isNotEmpty) {
       final newLogEntry = {
-        'station': widget.clue.name ?? 'Station ${widget.clue.code}',
-        'entry': widget.clue.notebookEntry!,
+        'station': clue.name ?? 'Station ${clue.code}',
+        'entry': clue.notebookEntry!,
       };
 
-      // Prüfe, ob genau dieser Eintrag schon existiert, um Duplikate zu vermeiden
-      final alreadyExists = widget.huntProgress.automaticLogEntries
-          .any((entry) => entry['station'] == newLogEntry['station'] && entry['entry'] == newLogEntry['entry']);
+      final alreadyExists = widget.huntProgress.automaticLogEntries.any(
+          (entry) =>
+              entry['station'] == newLogEntry['station'] &&
+              entry['entry'] == newLogEntry['entry']);
 
       if (!alreadyExists) {
         widget.huntProgress.automaticLogEntries.add(newLogEntry);
-        
-        // HIER DIE NEUE BENACHRICHTIGUNG EINFÜGEN:
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -786,6 +817,17 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           );
         }
       }
+    }
+  }
+
+  Future<void> _solveRiddle() async {
+    if (!mounted || _isSolved) return;
+
+    Vibration.vibrate(duration: 100);
+    _soundService.playSound(SoundEffect.success);
+
+    if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
+       _addNotebookEntry(widget.clue);
     }
 
     await _grantRewards(afterRiddleSolved: true);
@@ -826,45 +868,64 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
   
-  Future<void> _makeDecision(int choiceIndex) async {
-    if (!mounted) return;
-
-    Vibration.vibrate(duration: 50);
-    _soundService.playSound(SoundEffect.buttonClick);
+      Future<void> _makeDecision(int choiceIndex) async {
+        if (!mounted) return;
     
-    await _grantRewards(afterRiddleSolved: true);
-
-    String? nextCode;
-    if (widget.clue.decisionNextClueCodes != null && widget.clue.decisionNextClueCodes!.length > choiceIndex) {
-      nextCode = widget.clue.decisionNextClueCodes![choiceIndex];
-    }
-
-    TransitionType transition = TransitionType.animatedInput;
-    if (widget.clue.decisionTransitions.length > choiceIndex) {
-      transition = widget.clue.decisionTransitions[choiceIndex];
-    }
+        Vibration.vibrate(duration: 50);
+        _soundService.playSound(SoundEffect.buttonClick);
+        
+        if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
+          _addNotebookEntry(widget.clue);
+        }
+        
+        await _grantRewards(afterRiddleSolved: true);
     
-    if (mounted) {
-      Clue? nextClue;
-      if (nextCode != null) {
-        nextClue = widget.hunt.clues[nextCode];
+        String? nextCode;
+        if (widget.clue.decisionNextClueCodes != null && widget.clue.decisionNextClueCodes!.length > choiceIndex) {
+          nextCode = widget.clue.decisionNextClueCodes![choiceIndex];
+        }
+    
+        TransitionType transition = TransitionType.animatedInput;
+        if (widget.clue.decisionTransitions.length > choiceIndex) {
+          transition = widget.clue.decisionTransitions[choiceIndex];
+        }
+        
+        if (mounted) {
+          Clue? nextClue;
+          if (nextCode != null) {
+            nextClue = _currentHunt.clues[nextCode];
+          }
+          
+          if (transition == TransitionType.directJump && nextClue != null) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ClueDetailScreen(
+                  hunt: _currentHunt,
+                  clue: nextClue,
+                  huntProgress: widget.huntProgress,
+                  isLocationTrackingActive: widget.isLocationTrackingActive,
+                ),
+              ),
+            );
+          } else {
+            Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(
+                  settings: const RouteSettings(name: HomeScreen.routeName),
+                  builder: (_) => HomeScreen(
+                      hunt: _currentHunt,
+                      huntProgress: widget.huntProgress,
+                      codeToAnimate: (transition == TransitionType.animatedInput && nextCode != null) ? nextCode : null,
+                  ),
+                ),
+                (route) => route.isFirst, 
+            );
+          }
+        }
       }
+    
 
-      Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            settings: const RouteSettings(name: HomeScreen.routeName),
-            builder: (_) => HomeScreen(
-                hunt: widget.hunt,
-                huntProgress: widget.huntProgress,
-                codeToAnimate: (transition == TransitionType.animatedInput && nextCode != null) ? nextCode : null,
-                directJumpClue: (transition == TransitionType.directJump && nextClue != null) ? nextClue : null,
-            ),
-          ),
-          (route) => route.isFirst, 
-      );
-    }
-  }
 
   Future<void> _grantRewards({bool afterRiddleSolved = false}) async {
     if (widget.clue.rewards.isEmpty) return;
@@ -961,6 +1022,61 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
               ),
             ),
           ],
+        );
+      },
+    );
+  }
+
+  Future<void> _showHintSelectionDialog() async {
+    await showModalBottomSheet(
+      context: context,
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Funkgerät', style: Theme.of(context).textTheme.headlineSmall),
+                const SizedBox(height: 8),
+                const Text('Welche Hilfe möchtest du anfordern?'),
+                const Divider(height: 24),
+                if (widget.clue.help.hint1 != null && !_hint1Triggered)
+                  ListTile(
+                    leading: const Icon(Icons.lightbulb_outline, color: Colors.amber),
+                    title: const Text('Hinweis 1 anfordern'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showHintConfirmationDialog(1);
+                    },
+                  ),
+                if (widget.clue.help.hint2 != null && _hint1Triggered && !_hint2Triggered)
+                  ListTile(
+                    leading: const Icon(Icons.lightbulb, color: Colors.orange),
+                    title: const Text('Hinweis 2 anfordern'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showHintConfirmationDialog(2);
+                    },
+                  ),
+                if (widget.clue.help.solution != null && (_hint1Triggered || _hint2Triggered) && !_solutionTriggered)
+                  ListTile(
+                    leading: const Icon(Icons.vpn_key_outlined, color: Colors.redAccent),
+                    title: const Text('Lösung anzeigen'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showHintConfirmationDialog(3);
+                    },
+                  ),
+                const Divider(),
+                 ListTile(
+                  leading: const Icon(Icons.cancel_outlined),
+                  title: const Text('Abbrechen'),
+                  onTap: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+          ),
         );
       },
     );

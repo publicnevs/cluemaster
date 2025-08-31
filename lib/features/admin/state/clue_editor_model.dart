@@ -26,11 +26,51 @@ class ClueEditorModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateNextClueCode(String? nextClueCode) {
+    _clue = _clue.copyWith(nextClueCode: nextClueCode);
+    notifyListeners();
+  }
+  
+  void updateLocation({double? latitude, double? longitude}) {
+    _clue = _clue.copyWith(latitude: latitude, longitude: longitude);
+    notifyListeners();
+  }
+
   void updateRequiredItemId(String? itemId) {
     _clue = _clue.copyWith(requiredItemId: itemId);
     notifyListeners();
   }
+
+  void updateItemInteractions(List<ItemInteraction> interactions) {
+    _clue = _clue.copyWith(itemInteractions: interactions);
+    notifyListeners();
+  }
   
+  void updateRewards(List<Reward> rewards) {
+    _clue = _clue.copyWith(rewards: rewards);
+    notifyListeners();
+  }
+
+  void updateItemsToRemove(List<String> itemsToRemove) {
+    _clue = _clue.copyWith(itemsToRemove: itemsToRemove);
+    notifyListeners();
+  }
+  
+  void updateNotebookEntry(String? entry) {
+    _clue = _clue.copyWith(notebookEntry: entry);
+    notifyListeners();
+  }
+  
+  void updateNotebookTrigger(NotebookTrigger trigger) {
+    _clue = _clue.copyWith(notebookTrigger: trigger);
+    notifyListeners();
+  }
+
+  void updateIsFinalClue(bool isFinal) {
+    _clue = _clue.copyWith(isFinalClue: isFinal);
+    notifyListeners();
+  }
+
   void updateContent({
     String? type,
     String? content,
@@ -75,7 +115,6 @@ class ClueEditorModel extends ChangeNotifier {
         json[key] = value;
       }
     });
-
     _clue = Clue.fromJson(_clue.code, json);
 
     if (riddleData.containsKey('riddleType') && riddleData['riddleType'] == RiddleType.none) {
@@ -92,31 +131,6 @@ class ClueEditorModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateIsFinalClue(bool isFinal) {
-    _clue = _clue.copyWith(isFinalClue: isFinal);
-    notifyListeners();
-  }
-
-  void updateRewards(List<Reward> rewards) {
-    _clue = _clue.copyWith(rewards: rewards);
-    notifyListeners();
-  }
-
-  void updateItemsToRemove(List<String> itemsToRemove) {
-    _clue = _clue.copyWith(itemsToRemove: itemsToRemove);
-    notifyListeners();
-  }
-  
-  void updateNotebookEntry(String? entry) {
-    _clue = _clue.copyWith(notebookEntry: entry);
-    notifyListeners();
-  }
-
-  void updateNotebookTrigger(NotebookTrigger trigger) {
-    _clue = _clue.copyWith(notebookTrigger: trigger);
-    notifyListeners();
-  }
-
   void updateHelpTexts({String? hint1, String? hint2, String? solution}) {
     _clue = _clue.copyWith(
       help: _clue.help.copyWith(
@@ -125,11 +139,6 @@ class ClueEditorModel extends ChangeNotifier {
         solution: solution,
       ),
     );
-    notifyListeners();
-  }
-  
-  void updateItemInteractions(List<ItemInteraction> interactions) {
-    _clue = _clue.copyWith(itemInteractions: interactions);
     notifyListeners();
   }
 }
