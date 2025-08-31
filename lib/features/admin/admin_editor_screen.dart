@@ -94,17 +94,16 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   
   void _onModelChanged() {
     final clue = Provider.of<ClueEditorModel>(context, listen: false).clue;
-    // HINWEIS: updateControllers wird immer noch aufgerufen, aber die Logik darin ist jetzt intelligenter.
-    _updateControllersFromModel(clue);
+     _updateControllersFromModel(clue);
   }
 
-  // ERSETZE DIESE METHODE
+  // KORRIGIERT: Intelligente Aktualisierung der Controller-Werte
   void _updateControllersFromModel(Clue clue) {
-    // Aktualisiert den Namen nur, wenn er sich wirklich geändert hat
     if (_nameController.text != (clue.name ?? '')) {
       _nameController.text = clue.name ?? '';
     }
-    // WICHTIG: Aktualisiert den Code nur, wenn er sich vom Controller-Text unterscheidet
+    // Wichtig: Setzt den Code im Textfeld nur, wenn er sich vom aktuellen Text unterscheidet.
+    // Das verhindert die Endlosschleife, die deine Eingabe überschreibt.
     if (_codeController.text != clue.code) {
       _codeController.text = clue.code;
     }
@@ -120,8 +119,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   }
 
   void _save(ClueEditorModel model) {
-    _updateModelFromControllers(model);
     if (_formKey.currentState!.validate()) {
+      _updateModelFromControllers(model); // Erst validieren, dann Model updaten
       final updatedMap = {model.clue.code: model.clue};
       Navigator.pop(context, updatedMap);
     }
@@ -326,7 +325,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     }
   }
   
-   @override
+  @override
   Widget build(BuildContext context) {
     return Consumer<ClueEditorModel>(
       builder: (context, editorModel, child) {
@@ -387,7 +386,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 labelText: 'Code',
                                 isDense: true,
                               ),
-                              // ERSETZE DEN VALIDATOR
+                              // KORRIGIERT: Validator, der den Edit-Mode berücksichtigt
                               validator: (value) {
                                 final code = value?.trim() ?? '';
                                 if (code.isEmpty) {
@@ -546,7 +545,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
         const SizedBox(height: 8),
         const Text(
           'Weise dieser Station einen optionalen Ort auf der Karte zu. Dies ist für die visuelle Missionsplanung nützlich. Für GPS-Rätsel ist dies erforderlich.',
-          style: TextStyle(color: Colors.white70),
         ),
         const SizedBox(height: 24),
         Center(

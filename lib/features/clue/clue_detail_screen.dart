@@ -1,5 +1,3 @@
-// lib/features/clue/clue_detail_screen.dart
-
 import 'package:clue_master/features/clue/widgets/hint_section_widget.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -254,6 +252,12 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         await _huntRepository.saveHunts(allHunts);
       }
     }
+  }
+
+  Future<void> _saveProgress() async {
+    final allProgress = await _huntRepository.loadOngoingProgress();
+    allProgress[widget.huntProgress.huntName] = widget.huntProgress;
+    await _huntRepository.saveOngoingProgress(allProgress);
   }
 
   Future<void> _useItem(String itemId) async {
@@ -855,6 +859,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
       if (!alreadyExists) {
         widget.huntProgress.automaticLogEntries.add(newLogEntry);
+        await _saveProgress(); // Fortschritt speichern
         if (mounted) {
           final controller = ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -888,6 +893,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
 
     widget.clue.solved = true;
     await _saveHuntProgressInHuntFile(widget.clue);
+    await _saveProgress(); // Fortschritt auch hier speichern
 
     if (mounted) {
       setState(() => _isSolved = true);
