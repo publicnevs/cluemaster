@@ -132,7 +132,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _updateModelFromControllers(model);
     if (_formKey.currentState!.validate()) {
       final updatedMap = {model.clue.code: model.clue};
-      _clueRiddleSectionKey.currentState?.updateHelpDataInModel(); // Call to save help data
+      _clueRiddleSectionKey.currentState?.saveHelpTextsToModel(); // Call to save help data
       Navigator.pop(context, updatedMap);
     }
   }

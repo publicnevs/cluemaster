@@ -192,17 +192,14 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
         {'longitude': double.tryParse(_longitudeController.text)}));
     _radiusController.addListener(() => _onRiddleDataChanged(
         {'radius': double.tryParse(_radiusController.text)}));
-    _hint1Controller.addListener(updateHelpDataInModel);
-    _hint2Controller.addListener(updateHelpDataInModel);
-    _solutionController.addListener(updateHelpDataInModel);
   }
 
-  void updateHelpDataInModel() { // Neuer Name, kein Timer
-    widget.model.updateHelpData(Help(
+  void saveHelpTextsToModel() {
+    widget.model.updateHelpTexts(
       hint1: _hint1Controller.text.trim().isEmpty ? null : _hint1Controller.text.trim(),
       hint2: _hint2Controller.text.trim().isEmpty ? null : _hint2Controller.text.trim(),
       solution: _solutionController.text.trim().isEmpty ? null : _solutionController.text.trim(),
-    ).toJson());
+    );
   }
 
   void _onModelChanged() {
@@ -288,6 +285,8 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
                 _buildRiddleContentFields(context)
               else
                 _buildTextRiddleFields(context),
+              const SizedBox(height: 24),
+              _buildHelpFields(context),
               const Divider(height: 40, thickness: 1),
             ],
           ),
@@ -739,6 +738,42 @@ Lon: ${widget.model.clue.longitude?.toStringAsFixed(6) ?? 'N/A'}''',
       padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
       child: Text(title,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)));
+
+  Widget _buildHelpFields(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Hilfestellungen (optional)', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _hint1Controller,
+          decoration: const InputDecoration(
+            labelText: 'Hinweis 1',
+            hintText: 'Erster Tipp für den Spieler',
+          ),
+          maxLines: 2,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _hint2Controller,
+          decoration: const InputDecoration(
+            labelText: 'Hinweis 2',
+            hintText: 'Zweiter, deutlicherer Tipp',
+          ),
+          maxLines: 2,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _solutionController,
+          decoration: const InputDecoration(
+            labelText: 'Lösung',
+            hintText: 'Die direkte Lösung, falls der Spieler aufgibt',
+          ),
+          maxLines: 2,
+        ),
+      ],
+    );
+  }
 
   
 }

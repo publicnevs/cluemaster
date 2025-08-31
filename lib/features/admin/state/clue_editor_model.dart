@@ -113,15 +113,14 @@ class ClueEditorModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateHelpData(Map<String, dynamic> helpData) {
+  void updateHelpTexts({String? hint1, String? hint2, String? solution}) {
     _clue = _clue.copyWith(
       help: _clue.help.copyWith(
-        hint1: helpData['hint1'],
-        hint2: helpData['hint2'],
-        solution: helpData['solution'],
+        hint1: hint1,
+        hint2: hint2,
+        solution: solution,
       ),
     );
-    debugPrint('ClueEditorModel: updateHelpData called. New hint1: ${_clue.help.hint1}');
     notifyListeners();
   }
   
