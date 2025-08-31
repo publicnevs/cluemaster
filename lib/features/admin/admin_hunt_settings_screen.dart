@@ -1,5 +1,3 @@
-// lib/features/admin/admin_hunt_settings_screen.dart
-
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -10,7 +8,7 @@ import 'package:clue_master/data/models/clue.dart'; // Added for MediaOptions
 
 import '../../core/services/ai_service.dart';
 import '../../core/services/ai_prompt_library.dart'; // Added this line
-import '../../core/theme/app_theme.dart'; // NEW
+import '../../core/theme/app_theme.dart';
 import 'state/hunt_provider.dart';
 import 'services/editor_media_service.dart';
 import 'package:clue_master/features/shared/widgets/app_button.dart';
@@ -122,7 +120,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
         _aiSystemPromptController.text,
         _selectedModifiersController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
         _selectedAiLanguage,
-        _selectedThemeId, // Pass selected theme ID
+        _selectedThemeId,
         _hintsEnabledNotifier.value,
         int.tryParse(_hintDelayInSecondsController.text) ?? 90,
         _hintDeductsPointsNotifier.value,
@@ -158,7 +156,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   }
 
   Future<String?> _generateAiImage() async {
-    if (!context.mounted) return null; // Add mounted check
+    if (!context.mounted) return null;
     final imagePath = await Navigator.push<String>(
       context,
       MaterialPageRoute(
@@ -170,6 +168,58 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
       return 'file://$imagePath';
     }
     return null;
+  }
+
+  Widget _buildThemePreviewCard() {
+    final previewTheme = Themes.fromThemeId(_selectedThemeId);
+    final themeData = previewTheme.toThemeData();
+
+    return Theme(
+      data: themeData,
+      child: Builder(
+        builder: (context) {
+          final cardColor = Theme.of(context).cardColor;
+          final onSurfaceColor = Theme.of(context).colorScheme.onSurface;
+          
+          return Card(
+            margin: const EdgeInsets.only(top: 16.0),
+            color: cardColor,
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Theme-Vorschau',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: onSurfaceColor),
+                  ),
+                  const Divider(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      Column(
+                        children: [
+                          Icon(Icons.flag, color: onSurfaceColor),
+                          const SizedBox(height: 4),
+                          Text('Text', style: TextStyle(color: onSurfaceColor)),
+                        ],
+                      ),
+                      ElevatedButton(
+                        onPressed: () {},
+                        child: const Text('Button'),
+                      ),
+                      const CircleAvatar(
+                        child: Icon(Icons.person),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -198,7 +248,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 if (name.isEmpty) {
                   return 'Der Name darf nicht leer sein.';
                 }
-                // This validation needs to be updated to get existing hunt names from a different source
                 return null;
               },
             ),
@@ -206,7 +255,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             Text('Missions-Briefing',
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
-            Row( // Wrap in Row to add AI button
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
@@ -222,12 +271,10 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                // AI Button
-                Builder( // Use Builder to get a new context for ScaffoldMessenger
+                Builder(
                   builder: (innerContext) {
                     return AppButton(
                       onPressed: () async {
-                        // Loading anzeigen
                         final messenger = ScaffoldMessenger.of(innerContext);
                         messenger.showSnackBar(const SnackBar(
                           content: Row(
@@ -258,11 +305,10 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                             aiLanguage: _selectedAiLanguage,
                           );
 
-                          if (!mounted) return; // Check before UI updates
+                          if (!mounted) return;
 
                           if (generatedText != null && generatedText.isNotEmpty) {
                             _briefingTextController.text = generatedText;
-                            // Save changes after AI generation
                             await huntProvider.updateHuntSettings(
                               _nameController.text,
                               _briefingTextController.text,
@@ -289,7 +335,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                               _briefingAudioVolumeNotifier.value,
                             );
                           }
-                          // Erfolgs-UI/State-Updates hier sicher
                         } catch (e) {
                           if (!mounted) return;
                           messenger.showSnackBar(SnackBar(
@@ -408,7 +453,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 }
                 return AudioPlayerWidget(
                   path: briefingAudioPath,
-                  autostart: false, // Don't autostart in editor
+                  autostart: false,
                   mediaOptions: MediaOptions(
                     loop: _briefingAudioLoopNotifier.value,
                     volume: _briefingAudioVolumeNotifier.value,
@@ -504,7 +549,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {
-                  return null; // Not mandatory, so no error if empty
+                  return null;
                 }
                 if (int.tryParse(value) == null) {
                   return 'Bitte eine gültige Zahl eingeben.';
@@ -517,7 +562,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             const Divider(),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              initialValue: _selectedArchetype,
+              value: _selectedArchetype,
               decoration: const InputDecoration(labelText: 'Archetyp'),
               items: AiPromptLibrary.archetypePrompts.keys.map((String value) {
                 return DropdownMenuItem<String>(
@@ -533,7 +578,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              initialValue: _selectedAgeGroup,
+              value: _selectedAgeGroup,
               decoration: const InputDecoration(labelText: 'Altersgruppe'),
               items: AiPromptLibrary.ageGroupPrompts.keys.map((String value) {
                 return DropdownMenuItem<String>(
@@ -567,7 +612,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              initialValue: _selectedAiLanguage,
+              value: _selectedAiLanguage,
               decoration: const InputDecoration(labelText: 'KI Sprache'),
               items: _languageOptions.map((String value) {
                 return DropdownMenuItem<String>(
@@ -583,7 +628,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              initialValue: _selectedThemeId,
+              value: _selectedThemeId,
               decoration: const InputDecoration(labelText: 'Theme'),
               items: Themes.allThemeIds.map((String value) {
                 return DropdownMenuItem<String>(
@@ -597,7 +642,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 });
               },
             ),
-            const SizedBox(height: 16),
+            if (_selectedThemeId != null) _buildThemePreviewCard(),
             const SizedBox(height: 32),
             Text('Hinweissystem', style: Theme.of(context).textTheme.titleLarge),
             const Divider(),
@@ -688,7 +733,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             const SizedBox(height: 32),
             AppButton(
               onPressed: () async {
-                await _saveHunt(huntProvider); // Call the new class method
+                await _saveHunt(huntProvider);
               },
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
@@ -705,3 +750,4 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     );
   }
 }
+
