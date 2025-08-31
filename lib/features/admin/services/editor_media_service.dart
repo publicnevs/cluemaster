@@ -44,38 +44,37 @@ class EditorMediaService {
   /// Öffnet die Kamera oder Galerie, um ein Bild oder Video auszuwählen.
   /// Gibt den neuen Dateipfad als String zurück oder null bei Abbruch.
   Future<String?> pickMedia(ImageSource source, String type) async {
-    if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-      FileType fileType;
-      switch (type) {
-        case 'image':
-          fileType = FileType.image;
-          break;
-        case 'video':
-          fileType = FileType.video;
-          break;
-        case 'audio':
-          fileType = FileType.audio;
-          break;
-        default:
-          fileType = FileType.any;
+    // Audio is handled by file_picker on all platforms
+    if (type == 'audio') {
+      final result = await FilePicker.platform.pickFiles(type: FileType.audio);
+      if (result != null && result.files.single.path != null) {
+        return _saveMediaFile(result.files.single.path!, result.files.single.name);
       }
+      return null;
+    }
+
+    // Image/Video on Desktop
+    if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      FileType fileType = type == 'image' ? FileType.image : FileType.video;
       final result = await FilePicker.platform.pickFiles(type: fileType);
       if (result != null && result.files.single.path != null) {
         return _saveMediaFile(result.files.single.path!, result.files.single.name);
       }
-    } else {
-      // Mobile logic
-      XFile? mediaFile;
-      if (type == 'image') {
-        mediaFile = await _imagePicker.pickImage(source: source, imageQuality: 80);
-      } else if (type == 'video') {
-        mediaFile = await _imagePicker.pickVideo(source: source);
-      }
-
-      if (mediaFile != null) {
-        return _saveMediaFile(mediaFile.path, mediaFile.name);
-      }
+      return null;
     }
+
+    // Image/Video on Mobile
+    XFile? mediaFile;
+    if (type == 'image') {
+      mediaFile = await _imagePicker.pickImage(source: source, imageQuality: 80);
+    } else if (type == 'video') {
+      mediaFile = await _imagePicker.pickVideo(source: source);
+    }
+
+    if (mediaFile != null) {
+      return _saveMediaFile(mediaFile.path, mediaFile.name);
+    }
+
     return null;
   }
 
@@ -132,8 +131,6 @@ class EditorMediaService {
     final dir = await getApplicationDocumentsDirectory();
     final fileName = '${DateTime.now().millisecondsSinceEpoch}_${path.basename(originalName)}';
     final newPath = path.join(dir.path, fileName);
-    await File(originalPath).copy(newPath);
-    // Use Uri.file to correctly create a platform-agnostic file URI
     await File(originalPath).copy(newPath);
     // Use Uri.file to correctly create a platform-agnostic file URI
     return Uri.file(newPath).toString();
