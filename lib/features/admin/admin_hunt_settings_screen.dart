@@ -676,6 +676,15 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 huntProvider.updateShowDashboard(value);
               },
             ),
+            const SizedBox(height: 16),
+            SwitchListTile(
+              title: const Text('Rätsel überspringen erlauben'),
+              subtitle: const Text('Spieler können Rätsel gegen Punktabzug überspringen'),
+              value: hunt.allowRiddleSkips,
+              onChanged: (bool value) {
+                huntProvider.updateAllowRiddleSkips(value);
+              },
+            ),
             const SizedBox(height: 32),
             AppButton(
               onPressed: () async {

@@ -274,6 +274,30 @@ class HuntProvider with ChangeNotifier {
     );
   }
 
+  Future<void> updateAllowRiddleSkips(bool allowSkips) async {
+    await updateHuntSettings(
+      _hunt.name,
+      _hunt.briefingText,
+      _hunt.briefingImageUrl,
+      _hunt.targetTimeInMinutes,
+      allowSkips, // The new value
+      _hunt.showDashboard,
+      _hunt.archetype,
+      _hunt.ageGroup,
+      _hunt.aiSystemPrompt,
+      _hunt.selectedModifiers,
+      _hunt.aiLanguage,
+      _hunt.themeId,
+      _hunt.hintsEnabled,
+      _hunt.hintDelayInSeconds,
+      _hunt.hintDeductsPoints,
+      _hunt.hintPointDeduction,
+      _hunt.briefingAudioContentPath,
+      _hunt.briefingAudioLoop,
+      _hunt.briefingAudioVolume,
+    );
+  }
+
   // --- NEU: Methode zum Aktualisieren der Geofences ---
   /// Aktualisiert die Geofence-Trigger der aktuellen Mission und speichert die Änderungen.
   Future<void> updateGeofences(List<GeofenceTrigger> newTriggers) async {
