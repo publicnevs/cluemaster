@@ -53,6 +53,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   late TextEditingController _longitudeController;
   late TextEditingController _radiusController;
   late TextEditingController _mediaContentPathController;
+  late TextEditingController _notebookEntryController;
   String? _selectedRewardItemId;
   GeofenceMediaType _selectedMediaType = GeofenceMediaType.none;
   bool _autoPlayMedia = false;
@@ -77,6 +78,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     _mediaContentPathController = TextEditingController(text: trigger?.mediaContentPath ?? '');
     _selectedMediaType = _getMediaTypeFromString(trigger?.mediaType); 
     _autoPlayMedia = trigger?.autoPlayMedia ?? false;
+    _notebookEntryController = TextEditingController(text: trigger?.notebookEntry ?? '');
   }
 
   Future<void> _initializeRecorder() async {
@@ -94,6 +96,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     _longitudeController.dispose();
     _radiusController.dispose();
     _mediaContentPathController.dispose();
+    _notebookEntryController.dispose();
     _audioRecorder.closeRecorder();
     super.dispose();
   }
@@ -116,11 +119,11 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   }
 
   Future<void> _handleGenerateAiImage() async {
-    final imagePath = await Navigator.push<String>( // Changed showDialog to Navigator.push
+    final imagePath = await Navigator.push<String>( 
       context,
       MaterialPageRoute(
         builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
-        fullscreenDialog: true, // Added fullscreenDialog
+        fullscreenDialog: true, 
       ),
     );
     if (imagePath != null && mounted) {
@@ -143,7 +146,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
             Text('KI generiert Nachricht...'),
           ],
         ),
-        duration: Duration(days: 1), // Show indefinitely
+        duration: Duration(days: 1), 
       ),
     );
 
@@ -182,7 +185,6 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
           }
         } catch (e) {
           debugPrint('Warning: Could not parse AI generated message as JSON. Using raw text. Error: $e');
-          // Fallback to raw text if JSON parsing fails
         }
         setState(() {
           _messageController.text = finalMessage;
@@ -227,7 +229,6 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     }
   }
 
-  // NEUE METHODE: Öffnet den Map Picker
   Future<void> _openMapPicker() async {
     final initialLat = double.tryParse(_latitudeController.text);
     final initialLon = double.tryParse(_longitudeController.text);
@@ -304,6 +305,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
         mediaType: _selectedMediaType == GeofenceMediaType.none ? null : _selectedMediaType.toString().split('.').last,
         mediaContentPath: _mediaContentPathController.text.trim().isEmpty ? null : _mediaContentPathController.text.trim(),
         autoPlayMedia: _autoPlayMedia,
+        notebookEntry: _notebookEntryController.text.trim().isEmpty ? null : _notebookEntryController.text.trim(),
       );
       widget.onSave(trigger);
     }
@@ -462,6 +464,20 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
                 contentPadding: EdgeInsets.zero,
               ),
             ],
+            const SizedBox(height: 24),
+            Text('Notizbuch (optional)',
+                style: Theme.of(context).textTheme.titleLarge),
+            const Divider(),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _notebookEntryController,
+              decoration: const InputDecoration(
+                labelText: 'Eintrag für das Logbuch',
+                hintText: 'Dieser Text wird beim Auslösen dem Logbuch hinzugefügt.',
+                alignLabelWithHint: true,
+              ),
+              maxLines: 4,
+            ),
           ],
         ),
       ),
