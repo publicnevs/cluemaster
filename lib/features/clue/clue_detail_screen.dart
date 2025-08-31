@@ -615,63 +615,65 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     return const SizedBox.shrink();
   }
   
-      void _completeStation() {
-        if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
-          _addNotebookEntry(widget.clue);
-        }
+          void _completeStation() {
+      if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
+        _addNotebookEntry(widget.clue);
+      }
     
-        if (widget.clue.isFinalClue) {
-          _solveRiddle();
-        } else {
-          final nextClueCode = widget.clue.nextClueCode;
-          if (nextClueCode != null && nextClueCode.isNotEmpty) {
-            final nextClue = _currentHunt.clues[nextClueCode];
-            if (nextClue != null) {
-              if (widget.clue.transitionType == TransitionType.directJump) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ClueDetailScreen(
-                      hunt: _currentHunt,
-                      clue: nextClue,
-                      huntProgress: widget.huntProgress,
-                      isLocationTrackingActive: widget.isLocationTrackingActive,
-                    ),
+      if (widget.clue.isFinalClue) {
+        _solveRiddle();
+      } else {
+        final nextClueCode = widget.clue.nextClueCode;
+        if (nextClueCode != null && nextClueCode.isNotEmpty) {
+          final nextClue = _currentHunt.clues[nextClueCode];
+          if (nextClue != null) {
+            if (widget.clue.transitionType == TransitionType.directJump) {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ClueDetailScreen(
+                    hunt: _currentHunt,
+                    clue: nextClue,
+                    huntProgress: widget.huntProgress,
+                    isLocationTrackingActive: widget.isLocationTrackingActive,
                   ),
-                );
-              } else {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(
-                    settings: const RouteSettings(name: HomeScreen.routeName),
-                    builder: (_) => HomeScreen(
-                      hunt: _currentHunt,
-                      huntProgress: widget.huntProgress,
-                      codeToAnimate: widget.clue.transitionType ==
-                              TransitionType.animatedInput
-                          ? nextClueCode
-                          : null,
-                    ),
-                  ),
-                  (route) => route.isFirst,
-                );
-              }
-            }
-          } else {
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(
-                settings: const RouteSettings(name: HomeScreen.routeName),
-                builder: (_) => HomeScreen(
-                  hunt: _currentHunt,
-                  huntProgress: widget.huntProgress,
                 ),
-              ),
-              (route) => route.isFirst,
-            );
+              );
+            } else {
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(
+                  settings: const RouteSettings(name: HomeScreen.routeName),
+                  builder: (_) => HomeScreen(
+                    hunt: _currentHunt,
+                    huntProgress: widget.huntProgress,
+                    codeToAnimate: widget.clue.transitionType ==
+                            TransitionType.animatedInput
+                        ? nextClueCode
+                        : null,
+                  ),
+                ),
+                (route) => route.isFirst,
+              );
+            }
           }
+        } else {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(
+              settings: const RouteSettings(name: HomeScreen.routeName),
+              builder: (_) => HomeScreen(
+                hunt: _currentHunt,
+                huntProgress: widget.huntProgress,
+              ),
+            ),
+            (route) => route.isFirst,
+          );
         }
       }
+    }
+    
+
 
   Future<void> _takePhoto() async {
     final ImagePicker picker = ImagePicker();
@@ -869,61 +871,61 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   }
   
       Future<void> _makeDecision(int choiceIndex) async {
-        if (!mounted) return;
+      if (!mounted) return;
     
-        Vibration.vibrate(duration: 50);
-        _soundService.playSound(SoundEffect.buttonClick);
-        
-        if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
-          _addNotebookEntry(widget.clue);
+      Vibration.vibrate(duration: 50);
+      _soundService.playSound(SoundEffect.buttonClick);
+      
+      if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
+        _addNotebookEntry(widget.clue);
+      }
+      
+      await _grantRewards(afterRiddleSolved: true);
+    
+      String? nextCode;
+      if (widget.clue.decisionNextClueCodes != null && widget.clue.decisionNextClueCodes!.length > choiceIndex) {
+        nextCode = widget.clue.decisionNextClueCodes![choiceIndex];
+      }
+    
+      TransitionType transition = TransitionType.animatedInput;
+      if (widget.clue.decisionTransitions.length > choiceIndex) {
+        transition = widget.clue.decisionTransitions[choiceIndex];
+      }
+      
+      if (mounted) {
+        Clue? nextClue;
+        if (nextCode != null) {
+          nextClue = _currentHunt.clues[nextCode];
         }
         
-        await _grantRewards(afterRiddleSolved: true);
-    
-        String? nextCode;
-        if (widget.clue.decisionNextClueCodes != null && widget.clue.decisionNextClueCodes!.length > choiceIndex) {
-          nextCode = widget.clue.decisionNextClueCodes![choiceIndex];
-        }
-    
-        TransitionType transition = TransitionType.animatedInput;
-        if (widget.clue.decisionTransitions.length > choiceIndex) {
-          transition = widget.clue.decisionTransitions[choiceIndex];
-        }
-        
-        if (mounted) {
-          Clue? nextClue;
-          if (nextCode != null) {
-            nextClue = _currentHunt.clues[nextCode];
-          }
-          
-          if (transition == TransitionType.directJump && nextClue != null) {
-            Navigator.pushReplacement(
+        if (transition == TransitionType.directJump && nextClue != null) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ClueDetailScreen(
+                hunt: _currentHunt,
+                clue: nextClue!,
+                huntProgress: widget.huntProgress,
+                isLocationTrackingActive: widget.isLocationTrackingActive,
+              ),
+            ),
+          );
+        } else {
+          Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(
-                builder: (_) => ClueDetailScreen(
-                  hunt: _currentHunt,
-                  clue: nextClue,
-                  huntProgress: widget.huntProgress,
-                  isLocationTrackingActive: widget.isLocationTrackingActive,
+                settings: const RouteSettings(name: HomeScreen.routeName),
+                builder: (_) => HomeScreen(
+                    hunt: _currentHunt,
+                    huntProgress: widget.huntProgress,
+                    codeToAnimate: (transition == TransitionType.animatedInput && nextCode != null) ? nextCode : null,
                 ),
               ),
-            );
-          } else {
-            Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(
-                  settings: const RouteSettings(name: HomeScreen.routeName),
-                  builder: (_) => HomeScreen(
-                      hunt: _currentHunt,
-                      huntProgress: widget.huntProgress,
-                      codeToAnimate: (transition == TransitionType.animatedInput && nextCode != null) ? nextCode : null,
-                  ),
-                ),
-                (route) => route.isFirst, 
-            );
-          }
+              (route) => route.isFirst, 
+          );
         }
       }
+    }
     
 
 

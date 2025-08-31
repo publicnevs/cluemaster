@@ -20,7 +20,6 @@ class ClueEditorModel extends ChangeNotifier {
   }
 
   void updateCode(String code) {
-    // Behält alle alten Daten bei, ändert nur den Code
     final oldJson = _clue.toJson();
     _clue = Clue.fromJson(code, oldJson);
     notifyListeners();
@@ -65,7 +64,7 @@ class ClueEditorModel extends ChangeNotifier {
     _clue = _clue.copyWith(notebookTrigger: trigger);
     notifyListeners();
   }
-
+  
   void updateIsFinalClue(bool isFinal) {
     _clue = _clue.copyWith(isFinalClue: isFinal);
     notifyListeners();
@@ -142,3 +141,4 @@ class ClueEditorModel extends ChangeNotifier {
     notifyListeners();
   }
 }
+
