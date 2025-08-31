@@ -36,14 +36,14 @@ class HomeScreen extends StatefulWidget {
   final Hunt hunt;
   final HuntProgress huntProgress;
   final String? codeToAnimate;
-  final Clue? directJumpClue; // NEU: Für den direkten Sprung
+  final Clue? directJumpClue;
 
   const HomeScreen({
     super.key,
     required this.hunt,
     required this.huntProgress,
     this.codeToAnimate,
-    this.directJumpClue, // NEU
+    this.directJumpClue,
   });
 
   @override
@@ -83,22 +83,17 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       _startDistanceAndGeofenceTracking();
     }
     
-    // Logik für die verschiedenen Start-Szenarien
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.directJumpClue != null) {
-        // HÖCHSTE PRIORITÄT: Direkter Sprung zu einer bestimmten Station
         _navigateToClueDetail(widget.directJumpClue!);
       } else if (widget.codeToAnimate != null && widget.codeToAnimate!.isNotEmpty) {
-        // ZWEITE PRIORITÄT: Animierte Code-Eingabe
         _startCodeAnimation(widget.codeToAnimate!);
       } else if (_huntProgress.startTime == null) {
-        // DRITTE PRIORITÄT: Allererster Start der Mission
         for (var itemId in widget.hunt.startingItemIds) {
           _huntProgress.collectedItemIds.add(itemId);
         }
         _processCode("STARTX");
       } else {
-        // STANDARD: Spieler ist im Spiel und kann manuell eingeben
         _codeFocusNode.requestFocus();
       }
     });
@@ -280,17 +275,30 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
           _soundService.playSound(SoundEffect.clueUnlocked);
           Vibration.vibrate(duration: 300);
-
-          final triggerClue = Clue(
-            code: trigger.id,
-            type: 'text',
-            content: trigger.message,
-            description: 'Automatischer Hinweis (Geofence)',
-            hasBeenViewed: true,
-            solved: true,
-            viewedTimestamp: DateTime.now(),
-          );
-          _currentHunt.clues[trigger.id] = triggerClue;
+          
+          if (trigger.notebookEntry != null && trigger.notebookEntry!.isNotEmpty) {
+            final newLogEntry = {
+              'station': 'Ort: ${trigger.id}',
+              'entry': trigger.notebookEntry!,
+            };
+            if (!_huntProgress.automaticLogEntries.any((e) => e['station'] == newLogEntry['station'] && e['entry'] == newLogEntry['entry'])) {
+              _huntProgress.automaticLogEntries.add(newLogEntry);
+               if(mounted) {
+                 ScaffoldMessenger.of(context).showSnackBar(
+                   const SnackBar(
+                     content: Row(
+                       children: [
+                         Icon(Icons.edit_note, color: Colors.white),
+                         SizedBox(width: 8),
+                         Text('Neuer Eintrag im Logbuch!'),
+                       ],
+                     ),
+                     duration: Duration(seconds: 3),
+                   ),
+                 );
+               }
+            }
+          }
 
           String? rewardMessage;
           if (trigger.rewardItemId != null) {
@@ -572,4 +580,3 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     );
   }
 }
-
