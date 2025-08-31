@@ -198,13 +198,11 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
   }
 
   void updateHelpDataInModel() { // Neuer Name, kein Timer
-    widget.model.updateRiddleData({
-      'help': Help(
-        hint1: _hint1Controller.text.trim().isEmpty ? null : _hint1Controller.text.trim(),
-        hint2: _hint2Controller.text.trim().isEmpty ? null : _hint2Controller.text.trim(),
-        solution: _solutionController.text.trim().isEmpty ? null : _solutionController.text.trim(),
-      ).toJson()
-    });
+    widget.model.updateHelpData(Help(
+      hint1: _hint1Controller.text.trim().isEmpty ? null : _hint1Controller.text.trim(),
+      hint2: _hint2Controller.text.trim().isEmpty ? null : _hint2Controller.text.trim(),
+      solution: _solutionController.text.trim().isEmpty ? null : _solutionController.text.trim(),
+    ).toJson());
   }
 
   void _onModelChanged() {
