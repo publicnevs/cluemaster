@@ -106,7 +106,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     _updateModelFromControllers(model);
     if (_formKey.currentState!.validate()) {
       // This is the single point of truth for saving help texts.
-      _clueRiddleSectionKey.currentState?.saveHelpTextsToModel();
+      
       final updatedMap = {model.clue.code: model.clue};
       Navigator.pop(context, updatedMap);
     }
