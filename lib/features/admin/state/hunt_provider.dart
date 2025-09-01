@@ -1,7 +1,7 @@
 // lib/features/admin/state/hunt_provider.dart
 
 import 'package:flutter/foundation.dart';
-import '../../../core/services/ai_prompt_library.dart'; // Added this line
+import '../../../core/services/ai_prompt_library.dart';
 import '../../../core/services/code_generator_service.dart';
 import '../../../data/models/clue.dart';
 import '../../../data/models/hunt.dart';
@@ -122,14 +122,32 @@ class HuntProvider with ChangeNotifier {
     saveChanges();
     notifyListeners();
   }
-
-  /// Deletes a station from the hunt.
+  
+  // AKTUALISIERT: Diese Methode verknüpft jetzt automatisch den Pfad neu.
+  /// Deletes a station from the hunt and re-links the path.
   void deleteStation(String code) {
+    final clueToDelete = _hunt.clues[code];
+    if (clueToDelete == null) return;
+  
+    // Finde die Station, die auf die zu löschende Station zeigt
+    final predecessor = _hunt.clues.values.firstWhere(
+      (c) => c.nextClueCode == code,
+      orElse: () => Clue(code: '', type: 'text', content: ''), // leeres Clue als Fallback
+    );
+
+    // Wenn ein Vorgänger existiert, aktualisiere seinen nextClueCode
+    if (predecessor.code.isNotEmpty) {
+      _hunt.clues[predecessor.code] = predecessor.copyWith(nextClueCode: clueToDelete.nextClueCode);
+    }
+  
+    // Entferne die Station
     _hunt.clues.remove(code);
     _hunt.clueOrder.remove(code);
+  
     saveChanges();
     notifyListeners();
   }
+
 
   /// Duplicates a station.
   void duplicateStation(Clue clueToDuplicate) {
@@ -197,6 +215,65 @@ class HuntProvider with ChangeNotifier {
     _hunt.clues[newCode] = updatedClue;
     saveChanges();
   }
+
+  // NEU: Weist einer Station GPS-Koordinaten zu.
+  /// Assigns real-world GPS coordinates to a station.
+  void assignGpsToStation(String code, double latitude, double longitude) {
+    final clue = _hunt.clues[code];
+    if (clue == null) return;
+  
+    _hunt.clues[code] = clue.copyWith(latitude: latitude, longitude: longitude);
+    saveChanges();
+    notifyListeners();
+  }
+
+  // NEU: Fügt eine Station nach einer Ziel-Station ein.
+  /// Inserts a new station after a target station in the order.
+  void insertStationAfter(String targetCode, String newStationCode) {
+    final targetClue = _hunt.clues[targetCode];
+    final newClue = _hunt.clues[newStationCode];
+    if (targetClue == null || newClue == null) return;
+
+    final successorCode = targetClue.nextClueCode;
+
+    // 1. Verknüpfe Ziel-Station mit neuer Station
+    _hunt.clues[targetCode] = targetClue.copyWith(nextClueCode: newStationCode);
+    // 2. Verknüpfe neue Station mit dem ursprünglichen Nachfolger
+    _hunt.clues[newStationCode] = newClue.copyWith(nextClueCode: successorCode);
+    // 3. Füge neue Station in die Reihenfolge ein
+    final targetIndex = _hunt.clueOrder.indexOf(targetCode);
+    _hunt.clueOrder.insert(targetIndex + 1, newStationCode);
+
+    saveChanges();
+    notifyListeners();
+  }
+  
+  // NEU: Fügt eine Station vor einer Ziel-Station ein.
+  /// Inserts a new station before a target station in the order.
+  void insertStationBefore(String targetCode, String newStationCode) {
+    final newClue = _hunt.clues[newStationCode];
+    if (newClue == null) return;
+
+    // Finde den Vorgänger der Ziel-Station
+    final predecessor = _hunt.clues.values.firstWhere(
+      (c) => c.nextClueCode == targetCode,
+      orElse: () => Clue(code: '', type: 'text', content: ''),
+    );
+
+    // 1. Verknüpfe Vorgänger mit neuer Station
+    if (predecessor.code.isNotEmpty) {
+      _hunt.clues[predecessor.code] = predecessor.copyWith(nextClueCode: newStationCode);
+    }
+    // 2. Verknüpfe neue Station mit der Ziel-Station
+    _hunt.clues[newStationCode] = newClue.copyWith(nextClueCode: targetCode);
+    // 3. Füge neue Station in die Reihenfolge ein
+    final targetIndex = _hunt.clueOrder.indexOf(targetCode);
+    _hunt.clueOrder.insert(targetIndex, newStationCode);
+
+    saveChanges();
+    notifyListeners();
+  }
+
 
   Future<void> updateHuntSettings(
     String newName,
@@ -298,10 +375,7 @@ class HuntProvider with ChangeNotifier {
     );
   }
 
-  // --- NEU: Methode zum Aktualisieren der Geofences ---
-  /// Aktualisiert die Geofence-Trigger der aktuellen Mission und speichert die Änderungen.
   Future<void> updateGeofences(List<GeofenceTrigger> newTriggers) async {
-    // Erstellt eine neue Hunt-Instanz mit den aktualisierten Triggern
     _hunt = Hunt(
       name: _hunt.name,
       clues: _hunt.clues,
@@ -314,13 +388,11 @@ class HuntProvider with ChangeNotifier {
       primaryColorHex: _hunt.primaryColorHex,
       fontFamily: _hunt.fontFamily,
       allowRiddleSkips: _hunt.allowRiddleSkips,
-      geofenceTriggers: newTriggers, // Hier wird die neue Liste verwendet
+      geofenceTriggers: newTriggers,
     );
-    // Ruft die zentrale Speicher-Methode auf, die auch die UI benachrichtigt
     await saveChanges();
   }
   
-  // KORREKTUR: Komplette Logik zum Erstellen einer neuen Mission überarbeitet
   Future<Hunt> createNewHunt(
     String name, {
     required String archetype,
@@ -340,13 +412,10 @@ class HuntProvider with ChangeNotifier {
     final List<String> clueOrder = [];
     final allExistingCodes = existingCodes ?? [];
 
-    // Erstelle eine Liste der sequentiellen Codes
-    // KORREKTUR hier: Wir erstellen eine Station WENIGER als angefordert, da START und FINALE dazukommen.
     final intermediateCodes = List.generate(
-        numberOfStations - 2, // Wir brauchen Platz für Start und Finale
+        numberOfStations - 2, 
         (i) => 'STN${(i + 1).toString().padLeft(3, '0')}');
 
-    // 1. STARTX Station erstellen und verknüpfen
     final firstStationCode =
         intermediateCodes.isNotEmpty ? intermediateCodes.first : 'FINALE';
     clues['STARTX'] = Clue(
@@ -358,7 +427,6 @@ class HuntProvider with ChangeNotifier {
     );
     clueOrder.add('STARTX');
 
-    // 2. Alle Zwischenstationen erstellen und verketten
     for (int i = 0; i < intermediateCodes.length; i++) {
       final currentCode = intermediateCodes[i];
       final nextClueCode = (i < intermediateCodes.length - 1)
@@ -366,7 +434,6 @@ class HuntProvider with ChangeNotifier {
           : 'FINALE';
       clues[currentCode] = Clue(
         code: currentCode,
-        // *** HIER IST DIE KORREKTUR ***
         name: 'Station ${i + 1}',
         type: 'text',
         content: 'Inhalt für Station ${i + 1}.',
@@ -375,7 +442,6 @@ class HuntProvider with ChangeNotifier {
       clueOrder.add(currentCode);
     }
 
-    // 3. FINALE Station erstellen
     clues['FINALE'] = Clue(
       code: 'FINALE',
       name: 'Das Ziel',
@@ -431,13 +497,10 @@ class HuntProvider with ChangeNotifier {
 
   void importItemsToHunt(List<Item> itemsToCopy) {
     for (var item in itemsToCopy) {
-      // Erstelle eine tiefe Kopie
       final itemCopy = Item.fromJson(item.toJson());
 
-      // Generiere eine neue, einzigartige ID
       final newId = CodeGeneratorService.generateUniqueCode(_hunt.items.keys.toList());
 
-      // Erstelle das finale Item-Objekt mit der neuen ID
       final newItem = Item(
         id: newId,
         name: itemCopy.name,
@@ -449,7 +512,6 @@ class HuntProvider with ChangeNotifier {
         itemCategory: itemCopy.itemCategory,
       );
 
-      // Füge das neue Item zur _hunt.items-Map hinzu
       _hunt.items[newItem.id] = newItem;
     }
     saveChanges();
