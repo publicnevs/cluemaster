@@ -197,7 +197,11 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
             final selectedType =
                 await _showRiddleTypeSelectionSheet(context, clue.riddleType);
             if (selectedType != null && selectedType != clue.riddleType) {
-              widget.model.updateRiddleData({'riddleType': selectedType});
+              final Map<String, dynamic> updates = {'riddleType': selectedType};
+              if (selectedType == RiddleType.gpsTrigger) {
+                updates['transitionType'] = TransitionType.geoAnimatedInput;
+              }
+              widget.model.updateRiddleData(updates);
             }
           },
         ),
@@ -216,6 +220,8 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
                 _buildPathDirectionRiddleFields(context)
               else if (clue.riddleType == RiddleType.gps)
                 _buildGpsRiddleFields(context, clue)
+              else if (clue.riddleType == RiddleType.gpsTrigger)
+                _buildGpsTriggerFields(context)
               else if (clue.riddleType == RiddleType.decision)
                 _buildDecisionRiddleFields(context)
               else if (clue.riddleType == RiddleType.riddle)
@@ -235,6 +241,25 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
+      ],
+    );
+  }
+
+  Widget _buildGpsTriggerFields(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          leading: const Icon(Icons.info_outline, color: Colors.blueAccent),
+          title: const Text('Hinweis zur Konfiguration'),
+          subtitle: const Text(
+              'Die genaue Ziel-Position und der Radius für diesen Trigger werden im "Standort"-Tab dieser Station festgelegt.'),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Stelle sicher, dass im "Logik"-Tab ein "Nächster Code" und eine "Geo-gesteuerte" Übergangsart festgelegt sind.',
+          style: Theme.of(context).textTheme.bodySmall,
+        )
       ],
     );
   }
@@ -558,6 +583,8 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
         return 'Wegbeschreibung (Schatzkarte)';
       case RiddleType.riddle:
         return 'Rätsel';
+      case RiddleType.gpsTrigger:
+        return 'Ort finden (GPS-Trigger)';
     }
   }
 
@@ -620,4 +647,3 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
       child: Text(title,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)));
 }
-

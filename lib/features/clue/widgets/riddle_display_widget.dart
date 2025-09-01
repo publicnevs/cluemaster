@@ -39,6 +39,8 @@ class RiddleDisplayWidget extends StatelessWidget {
         return _buildPathDirectionPrompt(context);
       case RiddleType.gps:
         return _buildGpsRiddlePrompt(context);
+      case RiddleType.gpsTrigger:
+        return _buildGpsTriggerPrompt(context);
       case RiddleType.multipleChoice:
         return _buildTextualRiddleWidget(context, isMultipleChoice: true);
       case RiddleType.decision:
@@ -48,6 +50,32 @@ class RiddleDisplayWidget extends StatelessWidget {
       default:
         return _buildTextualRiddleWidget(context, isMultipleChoice: false);
     }
+  }
+
+  Widget _buildGpsTriggerPrompt(BuildContext context) {
+    return Column(
+      children: [
+        if (clue.question != null && clue.question!.isNotEmpty)
+          MarkdownBody(
+            data: clue.question!,
+            styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+              p: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+              textAlign: WrapAlignment.center,
+            ),
+          ),
+        const SizedBox(height: 24),
+        const Icon(Icons.location_searching, size: 80, color: Colors.amber),
+        const SizedBox(height: 16),
+        Text(
+          "BEGIB DICH ZUM ZIELORT, UM FORTZUFAHREN",
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: Colors.amber,
+                fontFamily: 'SpecialElite',
+              ),
+        ),
+      ],
+    );
   }
 
   Widget _buildPathDirectionPrompt(BuildContext context) {
@@ -61,7 +89,6 @@ class RiddleDisplayWidget extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        // KORREKTUR: Neuer, ansprechenderer Button
         GestureDetector(
           onTap: onStartPathDirectionNavigation,
           child: Container(
@@ -118,7 +145,6 @@ class RiddleDisplayWidget extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        // KORREKTUR: Neuer, ansprechenderer Button
         GestureDetector(
           onTap: onStartGpsNavigation,
           child: Container(

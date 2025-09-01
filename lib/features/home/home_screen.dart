@@ -426,6 +426,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       );
 
     await _refreshHuntData();
+    if (!mounted) return; // FIX
     final latestClueState = _currentHunt.clues[clue.code]!;
 
     setState(() {
@@ -436,13 +437,18 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     final nextCodeToProcess = latestClueState.nextClueCode;
 
     if (nextCodeToProcess != null && nextCodeToProcess.isNotEmpty && !latestClueState.isFinalClue) {
-      switch (latestClueState.transitionType) {
+      final transition = latestClueState.transitionType;
+      switch (transition) {
         case TransitionType.animatedInput:
+        case TransitionType.geoAnimatedInput: // FIX
           _startCodeAnimation(nextCodeToProcess);
           break;
         case TransitionType.directJump:
+        case TransitionType.geoDirectJump: // FIX
           final nextClue = _currentHunt.clues[nextCodeToProcess];
           if (nextClue != null) {
+            // FIX: Guard against async gaps
+            if (!mounted) return;
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(
@@ -495,9 +501,9 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           fontWeight: FontWeight.w600,
           fontFamily: 'SpecialElite'),
       decoration: BoxDecoration(
-        border: Border.all(color: theme.onSurface.withOpacity(0.3)),
+        border: Border.all(color: theme.onSurface.withAlpha((255 * 0.3).round())), // FIX
         borderRadius: BorderRadius.circular(8),
-        color: _isBusy ? theme.secondary.withOpacity(0.1) : theme.surface,
+        color: _isBusy ? theme.secondary.withAlpha((255 * 0.1).round()) : theme.surface, // FIX
       ),
     );
 

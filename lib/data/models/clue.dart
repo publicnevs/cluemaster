@@ -71,7 +71,8 @@ enum RiddleType {
   gps,
   decision,
   pathDirection,
-  riddle, // Added for generic riddle type
+  riddle,
+  gpsTrigger, // NEU
 }
 
 enum ImageEffect {
@@ -111,6 +112,10 @@ enum TransitionType {
   animatedInput,
   /// Die nächste Station wird direkt geladen, ohne das Codeschloss zu zeigen.
   directJump,
+  /// Nach Erreichen des Geo-Ziels wird der Code animiert.
+  geoAnimatedInput, // NEU
+  /// Nach Erreichen des Geo-Ziels wird direkt gesprungen.
+  geoDirectJump, // NEU
 }
 
 class Reward {
@@ -760,4 +765,3 @@ class Clue {
     };
   }
 }
-

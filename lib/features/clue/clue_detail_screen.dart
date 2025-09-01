@@ -108,8 +108,8 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         .toList();
     _isSolved = widget.clue.solved && !widget.clue.isDecisionRiddle;
 
-    if (widget.clue.type == 'gps_location' && !_isSolved) {
-      _startGpsMonitoring();
+    if (widget.clue.riddleType == RiddleType.gpsTrigger && !_isSolved) {
+      _startGpsTriggerListener();
     }
 
     _startStopwatch();
@@ -141,6 +141,32 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     _positionStream?.cancel();
     super.dispose();
   }
+  
+  Future<void> _startGpsTriggerListener() async {
+    // Permission checks etc. are handled in home_screen
+    const locationSettings = LocationSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 5, // Check every 5 meters
+    );
+    _positionStream = Geolocator.getPositionStream(
+            locationSettings: locationSettings)
+        .listen((Position position) {
+      if (widget.clue.latitude != null &&
+          widget.clue.longitude != null &&
+          widget.clue.radius != null) {
+        final distance = Geolocator.distanceBetween(
+          position.latitude,
+          position.longitude,
+          widget.clue.latitude!,
+          widget.clue.longitude!,
+        );
+        if (distance <= widget.clue.radius!) {
+          _solveRiddle();
+          _positionStream?.cancel();
+        }
+      }
+    });
+  }
 
   Future<void> _playBackgroundAudio() async {
     if (widget.clue.audioContentPath != null) {
@@ -155,29 +181,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         debugPrint('Error playing background audio: $e');
       }
     }
-  }
-
-  Future<void> _startGpsMonitoring() async {
-    const locationSettings = LocationSettings(
-      accuracy: LocationAccuracy.high,
-      distanceFilter: 10,
-    );
-    _positionStream = Geolocator.getPositionStream(
-            locationSettings: locationSettings)
-        .listen((Position position) {
-      if (widget.clue.location != null) {
-        final distance = Geolocator.distanceBetween(
-          position.latitude,
-          position.longitude,
-          widget.clue.location!.latitude,
-          widget.clue.location!.longitude,
-        );
-        if (distance <= widget.clue.location!.radius) {
-          _solveRiddle();
-          _positionStream?.cancel();
-        }
-      }
-    });
   }
 
   Future<void> _handleStationEntryEvents() async {
@@ -436,10 +439,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                 duration: const Duration(milliseconds: 500),
                 child: Column(
                   children: [
-                    if (widget.clue.type == 'gps_location' &&
-                        widget.clue.stimulus != null)
-                      _buildStimulusWidget(widget.clue.stimulus!)
-                    else if (widget.clue.type == 'photo_task')
+                    if (widget.clue.type == 'photo_task')
                       _buildPhotoTaskWidget()
                     else if (widget.clue.type == 'magical_scanner')
                       ElevatedButton(
@@ -520,28 +520,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildStimulusWidget(Stimulus stimulus) {
-    return Column(
-      children: [
-        Text(
-          "Findet den folgenden Ort:",
-          style: Theme.of(context).textTheme.headlineSmall,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 16),
-        buildMediaWidgetForClue(
-          hunt: widget.hunt,
-          clue: Clue(
-            type: stimulus.type,
-            content: stimulus.content,
-            description: stimulus.description,
-            code: 'stimulus',
-          ),
-        ),
-      ],
     );
   }
 
@@ -644,7 +622,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
 
     if ((!widget.clue.isRiddle && !_isInteractionPending) || _isSolved) {
-      if (widget.clue.isDecisionRiddle) {
+      if (widget.clue.isDecisionRiddle || widget.clue.riddleType == RiddleType.gpsTrigger) {
         return const SizedBox.shrink();
       }
       final bool hasNextCode =
@@ -678,7 +656,11 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       if (nextClueCode != null && nextClueCode.isNotEmpty) {
         final nextClue = _currentHunt.clues[nextClueCode];
         if (nextClue != null) {
-          if (widget.clue.transitionType == TransitionType.directJump) {
+          final transition = widget.clue.transitionType;
+          final isAnimated = transition == TransitionType.animatedInput || transition == TransitionType.geoAnimatedInput;
+          final isDirect = transition == TransitionType.directJump || transition == TransitionType.geoDirectJump;
+
+          if (isDirect) {
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(
@@ -698,10 +680,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
                 builder: (_) => HomeScreen(
                   hunt: _currentHunt,
                   huntProgress: widget.huntProgress,
-                  codeToAnimate:
-                      widget.clue.transitionType == TransitionType.animatedInput
-                          ? nextClueCode
-                          : null,
+                  codeToAnimate: isAnimated ? nextClueCode : null,
                 ),
               ),
               (route) => route.isFirst,

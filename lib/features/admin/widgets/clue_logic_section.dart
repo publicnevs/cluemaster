@@ -27,7 +27,6 @@ class ClueLogicSection extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // HIER SIND DIE NEU HINZUGEFÜGTEN SEKTIONEN
         _buildConditionsAndTransitionSection(context),
         const Divider(height: 40, thickness: 1),
         _buildItemManagementSection(context),
@@ -50,7 +49,6 @@ class ClueLogicSection extends StatelessWidget {
     );
   }
 
-  // NEUE METHODE: Bündelt die wiederhergestellten Logik-Optionen
   Widget _buildConditionsAndTransitionSection(BuildContext context) {
     final clue = model.clue;
     return Column(
@@ -58,7 +56,6 @@ class ClueLogicSection extends StatelessWidget {
       children: [
         _buildSectionHeader(context, 'Bedingungen & Übergang'),
         const SizedBox(height: 16),
-        // 1. Benötigtes Item
         _buildItemDropdown(
           context: context,
           label: 'Benötigtes Item (optional)',
@@ -69,38 +66,70 @@ class ClueLogicSection extends StatelessWidget {
           },
         ),
         const SizedBox(height: 16),
-        // 2. Art des Übergangs (Dropdown)
         if (!clue.isFinalClue && !clue.isDecisionRiddle)
-          DropdownButtonFormField<TransitionType>(
-            value: clue.transitionType,
-            items: const [
-              DropdownMenuItem(
-                value: TransitionType.manual,
-                child: Text('Manuell (Spieler gibt Code ein)'),
-              ),
-              DropdownMenuItem(
-                value: TransitionType.animatedInput,
-                child: Text('Animierte Eingabe'),
-              ),
-              DropdownMenuItem(
-                value: TransitionType.directJump,
-                child: Text('Direkter Sprung (ohne Code-Eingabe)'),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                model.updateRiddleData({'transitionType': value});
-              }
-            },
-            decoration: const InputDecoration(
-              labelText: 'Übergang zur nächsten Station',
-            ),
-          ),
+          _buildTransitionDropdown(context, clue),
       ],
     );
   }
 
-  // Hilfsmethode für das Item-Dropdown
+  Widget _buildTransitionDropdown(BuildContext context, Clue clue) {
+    final isGpsTrigger = clue.riddleType == RiddleType.gpsTrigger;
+
+    final List<DropdownMenuItem<TransitionType>> transitionItems = isGpsTrigger
+        ? const [
+            DropdownMenuItem(
+              value: TransitionType.geoAnimatedInput,
+              child: Text('Geo: Automatische Eingabe'),
+            ),
+            DropdownMenuItem(
+              value: TransitionType.geoDirectJump,
+              child: Text('Geo: Direkter Sprung'),
+            ),
+          ]
+        : const [
+            DropdownMenuItem(
+              value: TransitionType.manual,
+              child: Text('Manuell (Spieler gibt Code ein)'),
+            ),
+            DropdownMenuItem(
+              value: TransitionType.animatedInput,
+              child: Text('Animierte Eingabe'),
+            ),
+            DropdownMenuItem(
+              value: TransitionType.directJump,
+              child: Text('Direkter Sprung (ohne Code-Eingabe)'),
+            ),
+          ];
+
+    TransitionType currentValue = clue.transitionType;
+    if (isGpsTrigger &&
+        ![
+          TransitionType.geoAnimatedInput,
+          TransitionType.geoDirectJump
+        ].contains(currentValue)) {
+      currentValue = TransitionType.geoAnimatedInput; // Standardwert
+    } else if (!isGpsTrigger &&
+        [
+          TransitionType.geoAnimatedInput,
+          TransitionType.geoDirectJump
+        ].contains(currentValue)) {
+      currentValue = TransitionType.animatedInput; // Standardwert
+    }
+
+    return DropdownButtonFormField<TransitionType>(
+      value: currentValue,
+      items: transitionItems,
+      onChanged: (value) {
+        if (value != null) {
+          model.updateRiddleData({'transitionType': value});
+        }
+      },
+      decoration: const InputDecoration(
+        labelText: 'Übergang zur nächsten Station',
+      ),
+    );
+  }
+
   Widget _buildItemDropdown({
     required BuildContext context,
     required String label,
@@ -137,7 +166,6 @@ class ClueLogicSection extends StatelessWidget {
       ),
     );
   }
-
 
   Widget _buildItemManagementSection(BuildContext context) {
     return Column(

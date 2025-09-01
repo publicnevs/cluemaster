@@ -213,6 +213,10 @@ class _StationCardState extends State<StationCard> {
           icon = Icons.quiz; // Using a generic quiz icon for Rätsel
           tooltip = 'Rätsel';
           break;
+        case RiddleType.gpsTrigger: // FIX
+          icon = Icons.my_location;
+          tooltip = 'Ort finden (GPS-Trigger)';
+          break;
       }
     } else {
       switch (widget.clue.type) {
@@ -245,7 +249,7 @@ class _StationCardState extends State<StationCard> {
     final List<Widget> warnings = [];
     if (widget.isDeadEnd) {
       warnings.add(
-        Tooltip(
+        const Tooltip(
           message: 'Sackgasse! Diese Station führt nirgendwo hin.',
           child: Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 16),
         ),
@@ -374,4 +378,3 @@ class _StationCardState extends State<StationCard> {
     );
   }
 }
-
