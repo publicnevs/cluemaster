@@ -381,11 +381,12 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             ),
             const SizedBox(height: 8),
             Wrap(
-              spacing: 8,
+              spacing: 6,
               runSpacing: 4,
               alignment: WrapAlignment.center,
               children: [
                 AppButton(
+                  size: AppButtonSize.small,
                   onPressed: () => _handleImageSelection(_pickImageFromCamera),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
@@ -397,6 +398,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                   ),
                 ),
                 AppButton(
+                  size: AppButtonSize.small,
                   onPressed: () => _handleImageSelection(_pickImageFromGallery),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
@@ -408,6 +410,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                   ),
                 ),
                 AppButton(
+                  size: AppButtonSize.small,
                   onPressed: () => _handleImageSelection(_generateAiImage),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
@@ -425,6 +428,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                       return const SizedBox.shrink();
                     }
                     return AppButton(
+                      size: AppButtonSize.small,
                       onPressed: () {
                         _briefingImagePathNotifier.value = null;
                       },

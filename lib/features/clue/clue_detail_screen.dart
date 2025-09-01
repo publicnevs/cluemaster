@@ -1,3 +1,5 @@
+// lib/features/clue/clue_detail_screen.dart
+
 import 'package:clue_master/features/clue/widgets/hint_section_widget.dart';
 import 'package:clue_master/features/shared/widgets/reward_dialog.dart';
 import 'package:just_audio/just_audio.dart';
@@ -674,64 +676,21 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     return const SizedBox.shrink();
   }
 
+  // --- KORRIGIERTE NAVIGATIONS-LOGIK ---
   Future<void> _completeStation() async {
     if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
       await _addNotebookEntry(widget.clue);
     }
-
+    // Wenn die finale Station gelöst ist, navigiere zum Auswertungsbildschirm.
     if (widget.clue.isFinalClue) {
       _solveRiddle();
-    } else {
-      final nextClueCode = widget.clue.nextClueCode;
-      if (nextClueCode != null && nextClueCode.isNotEmpty) {
-        final nextClue = _currentHunt.clues[nextClueCode];
-        if (nextClue != null) {
-          if (widget.clue.transitionType == TransitionType.directJump || widget.clue.transitionType == TransitionType.geoDirectJump) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ClueDetailScreen(
-                  hunt: _currentHunt,
-                  clue: nextClue,
-                  huntProgress: widget.huntProgress,
-                  isLocationTrackingActive: widget.isLocationTrackingActive,
-                ),
-              ),
-            );
-          } else {
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(
-                settings: const RouteSettings(name: HomeScreen.routeName),
-                builder: (_) => HomeScreen(
-                  hunt: _currentHunt,
-                  huntProgress: widget.huntProgress,
-                  codeToAnimate:
-                      (widget.clue.transitionType == TransitionType.animatedInput || widget.clue.transitionType == TransitionType.geoAnimatedInput)
-                          ? nextClueCode
-                          : null,
-                ),
-              ),
-              (route) => route.isFirst,
-            );
-          }
-        }
-      } else {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            settings: const RouteSettings(name: HomeScreen.routeName),
-            builder: (_) => HomeScreen(
-              hunt: _currentHunt,
-              huntProgress: widget.huntProgress,
-            ),
-          ),
-          (route) => route.isFirst,
-        );
-      }
+      return;
     }
+    // Andernfalls, kehre einfach zum HomeScreen zurück.
+    // Der HomeScreen wartet bereits und wird die Logik für die nächste Station übernehmen.
+    Navigator.of(context).pop();
   }
-
+  
   Future<void> _takePhoto() async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: ImageSource.camera);
@@ -853,11 +812,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     if (result == true) await _solveRiddle();
   }
 
-  // KORREKTUR: Hängt den Eintrag an die manuellen Notizen an.
   Future<void> _addNotebookEntry(Clue clue) async {
     if (clue.notebookEntry != null && clue.notebookEntry!.isNotEmpty) {
       final entryText = "\n\n--- Nachricht [${clue.name ?? clue.code}] ---\n${clue.notebookEntry!}\n";
-      // Verhindert doppelte Einträge, falls der Spieler die Station verlässt und wieder betritt
       if (!widget.huntProgress.manualNotes.contains(entryText)) {
         widget.huntProgress.manualNotes += entryText;
         await _saveProgress();
@@ -902,8 +859,6 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
       });
     }
 
-    debugPrint(
-        'ClueDetailScreen: _solveRiddle - isFinalClue: ${widget.clue.isFinalClue}');
     if (widget.clue.isFinalClue) {
       widget.huntProgress.endTime = DateTime.now();
       _stopwatchTimer?.cancel();
@@ -924,6 +879,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 
+  // --- KORRIGIERTE NAVIGATIONS-LOGIK ---
   Future<void> _makeDecision(int choiceIndex) async {
     if (!mounted) return;
 
@@ -933,9 +889,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     if (widget.clue.notebookTrigger == NotebookTrigger.onSolve) {
       await _addNotebookEntry(widget.clue);
     }
-
     await _grantRewards(afterRiddleSolved: true);
-
+    
+    // 1. Finde den Code und die Übergangsart für die gewählte Option
     String? nextCode;
     if (widget.clue.decisionNextClueCodes != null &&
         widget.clue.decisionNextClueCodes!.length > choiceIndex) {
@@ -946,44 +902,44 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     if (widget.clue.decisionTransitions.length > choiceIndex) {
       transition = widget.clue.decisionTransitions[choiceIndex];
     }
+    
+    // Finde die nächste Station (Clue)
+    final nextClue = (nextCode != null) ? _currentHunt.clues[nextCode] : null;
 
-    if (mounted) {
-      Clue? nextClue;
-      if (nextCode != null) {
-        nextClue = _currentHunt.clues[nextCode];
-      }
-
-      if ((transition == TransitionType.directJump || transition == TransitionType.geoDirectJump) && nextClue != null) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ClueDetailScreen(
-              hunt: _currentHunt,
-              clue: nextClue!,
-              huntProgress: widget.huntProgress,
-              isLocationTrackingActive: widget.isLocationTrackingActive,
-            ),
+    // 2. Entscheide, wie navigiert werden soll
+    if ((transition == TransitionType.directJump) && nextClue != null) {
+      // Direkter Sprung: Ersetze den aktuellen Bildschirm durch den nächsten
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ClueDetailScreen(
+            hunt: _currentHunt,
+            clue: nextClue,
+            huntProgress: widget.huntProgress,
+            isLocationTrackingActive: widget.isLocationTrackingActive,
           ),
-        );
-      } else {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            settings: const RouteSettings(name: HomeScreen.routeName),
-            builder: (_) => HomeScreen(
-              hunt: _currentHunt,
-              huntProgress: widget.huntProgress,
-              codeToAnimate:
-                  ((transition == TransitionType.animatedInput || transition == TransitionType.geoAnimatedInput) && nextCode != null)
-                      ? nextCode
-                      : null,
-            ),
+        ),
+      );
+    } else {
+      // Manueller oder animierter Übergang: Gehe zurück zum HomeScreen
+      // Der HomeScreen wird den `codeToAnimate` (falls vorhanden) verwenden
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          settings: const RouteSettings(name: HomeScreen.routeName),
+          builder: (_) => HomeScreen(
+            hunt: _currentHunt,
+            huntProgress: widget.huntProgress,
+            codeToAnimate: (transition == TransitionType.animatedInput && nextCode != null)
+                ? nextCode
+                : null,
           ),
-          (route) => route.isFirst,
-        );
-      }
+        ),
+        (route) => route.isFirst,
+      );
     }
   }
+
 
   Future<void> _grantRewards({bool afterRiddleSolved = false}) async {
     if (widget.clue.rewards.isEmpty) return;
@@ -1122,4 +1078,3 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     }
   }
 }
-
