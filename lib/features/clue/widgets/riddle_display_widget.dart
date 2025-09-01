@@ -1,5 +1,3 @@
-// lib/features/clue/widgets/riddle_display_widget.dart
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -145,16 +143,14 @@ class RiddleDisplayWidget extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        GestureDetector(
-          onTap: onStartGpsNavigation,
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.amber.withOpacity(0.2),
-              border: Border.all(color: Colors.amber, width: 2),
-            ),
-            child: const Icon(Icons.gps_fixed, color: Colors.amber, size: 60),
+        // KORREKTUR: Icon-Button durch einen großen, klaren Button ersetzt.
+        ElevatedButton.icon(
+          onPressed: onStartGpsNavigation,
+          icon: const Icon(Icons.explore_outlined),
+          label: const Text('Navigation zum Ziel starten'),
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+            textStyle: const TextStyle(fontSize: 18, fontFamily: 'SpecialElite'),
           ),
         ),
       ],
@@ -275,3 +271,4 @@ class RiddleDisplayWidget extends StatelessWidget {
     );
   }
 }
+

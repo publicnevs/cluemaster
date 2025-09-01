@@ -1,5 +1,3 @@
-// lib/features/clue/gps_navigation_screen.dart
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -86,6 +84,16 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
       return;
     }
 
+    // NEU: Versuche, eine schnelle erste Position zu bekommen.
+    try {
+      Position? lastKnown = await Geolocator.getLastKnownPosition();
+      if (lastKnown != null && mounted) {
+        _updatePosition(lastKnown);
+      }
+    } catch (e) {
+      debugPrint("Konnte letzte bekannte Position nicht abrufen: $e");
+    }
+
     _startCompassListener();
     _startLocationListener();
     setState(() => _isLoading = false);
@@ -103,43 +111,49 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
     }
   }
 
+  // NEU: Eigene Methode zur Positions-Verarbeitung
+  void _updatePosition(Position position) {
+    if (widget.clue.latitude != null &&
+        widget.clue.longitude != null &&
+        mounted) {
+      final newBearing = Geolocator.bearingBetween(
+        position.latitude,
+        position.longitude,
+        widget.clue.latitude!,
+        widget.clue.longitude!,
+      );
+
+      final newDistance = Geolocator.distanceBetween(
+        position.latitude,
+        position.longitude,
+        widget.clue.latitude!,
+        widget.clue.longitude!,
+      );
+
+      setState(() {
+        _distanceInMeters = newDistance;
+        _bearing = newBearing;
+        _isNearby = newDistance <= (widget.clue.radius ?? 15);
+
+        if (_isNearby && !_isCompleting) {
+          _startArrivalTimer();
+        } else if (!_isNearby) {
+          _cancelArrivalTimer();
+        }
+      });
+    }
+  }
+
   void _startLocationListener() {
     const LocationSettings locationSettings = LocationSettings(
       accuracy: LocationAccuracy.high,
-      distanceFilter: 1, // KORREKTUR: Reduziert für schnellere Updates
+      distanceFilter: 1,
     );
 
     _positionStream = Geolocator.getPositionStream(locationSettings: locationSettings)
         .listen((Position? position) {
-      if (position != null &&
-          widget.clue.latitude != null &&
-          widget.clue.longitude != null &&
-          mounted) {
-        final newBearing = Geolocator.bearingBetween(
-          position.latitude,
-          position.longitude,
-          widget.clue.latitude!,
-          widget.clue.longitude!,
-        );
-
-        final newDistance = Geolocator.distanceBetween(
-          position.latitude,
-          position.longitude,
-          widget.clue.latitude!,
-          widget.clue.longitude!,
-        );
-
-        setState(() {
-          _distanceInMeters = newDistance;
-          _bearing = newBearing;
-          _isNearby = newDistance <= (widget.clue.radius ?? 15);
-
-          if (_isNearby && !_isCompleting) {
-            _startArrivalTimer();
-          } else if (!_isNearby) {
-            _cancelArrivalTimer();
-          }
-        });
+      if (position != null) {
+        _updatePosition(position); // NEU: Aufruf der zentralen Methode
       }
     }, onError: (error) {
       if (mounted) {
@@ -180,7 +194,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // KORREKTUR: Hintergrundbild wird sofort und unabhängig vom GPS-Status definiert.
     final hasCustomBackground = widget.clue.backgroundImagePath != null &&
         widget.clue.backgroundImagePath!.isNotEmpty;
     final ImageProvider backgroundImage;
@@ -198,7 +211,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
         elevation: 0,
       ),
       extendBodyBehindAppBar: true,
-      // KORREKTUR: Der Container mit dem Hintergrundbild ist jetzt die Basis des Bodys.
       body: Container(
         decoration: BoxDecoration(
           image: DecorationImage(
@@ -296,7 +308,6 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
                   height: 300,
                 ),
               ),
-              // KORREKTUR: Der Navigationspfeil wird nur angezeigt, wenn ein Peilwinkel vorhanden ist.
               if (_bearing != null)
                 Transform.rotate(
                   angle: (((_bearing ?? 0) - (_heading ?? 0)) * (pi / 180)),
@@ -335,3 +346,4 @@ class _GpsNavigationScreenState extends State<GpsNavigationScreen> {
     );
   }
 }
+
