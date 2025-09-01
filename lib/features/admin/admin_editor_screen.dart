@@ -76,7 +76,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final editorModel = Provider.of<ClueEditorModel>(context, listen: false);
-    _updateControllersFromModel(editorModel.clue);
+    _updateControllersFromModel(editorModel.clue, isInitialSetup: true);
   }
 
   @override
@@ -97,15 +97,18 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
      _updateControllersFromModel(clue);
   }
 
-  // KORRIGIERT: Intelligente Aktualisierung der Controller-Werte
-  void _updateControllersFromModel(Clue clue) {
+  // KORREKTUR: Die Methode wurde überarbeitet, um das Überschreiben des Code-Feldes zu verhindern.
+  void _updateControllersFromModel(Clue clue, {bool isInitialSetup = false}) {
+    // Das Code-Feld wird nur beim allerersten Aufbau des Editors gesetzt.
+    // Danach ist der Controller die "Quelle der Wahrheit".
+    if (isInitialSetup) {
+      _codeController.text = clue.code;
+    }
+
+    // Alle anderen Felder können sicher aktualisiert werden, da sie nicht direkt editiert werden
+    // oder ihre Änderungen über den Provider laufen.
     if (_nameController.text != (clue.name ?? '')) {
       _nameController.text = clue.name ?? '';
-    }
-    // Wichtig: Setzt den Code im Textfeld nur, wenn er sich vom aktuellen Text unterscheidet.
-    // Das verhindert die Endlosschleife, die deine Eingabe überschreibt.
-    if (_codeController.text != clue.code) {
-      _codeController.text = clue.code;
     }
     if (_nextClueCodeController.text != (clue.nextClueCode ?? '')) {
       _nextClueCodeController.text = clue.nextClueCode ?? '';
@@ -128,6 +131,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   void _updateModelFromControllers(ClueEditorModel model) {
     model.updateName(_nameController.text);
+    // KORREKTUR: Stellt sicher, dass der finale Wert aus dem Textfeld im Modell landet.
     model.updateCode(_codeController.text);
     model.updateNextClueCode(_nextClueCodeController.text);
   }
@@ -386,7 +390,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 labelText: 'Code',
                                 isDense: true,
                               ),
-                              // KORRIGIERT: Validator, der den Edit-Mode berücksichtigt
+                              // KORREKTUR: Der Validator prüft jetzt korrekt, ob ein Code beim Bearbeiten bereits existiert.
                               validator: (value) {
                                 final code = value?.trim() ?? '';
                                 if (code.isEmpty) {

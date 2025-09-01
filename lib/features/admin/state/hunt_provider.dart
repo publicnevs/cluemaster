@@ -320,49 +320,59 @@ class HuntProvider with ChangeNotifier {
     await saveChanges();
   }
   
-    Future<Hunt> createNewHunt(
+  // KORREKTUR: Komplette Logik zum Erstellen einer neuen Mission überarbeitet
+  Future<Hunt> createNewHunt(
     String name, {
     required String archetype,
     required String ageGroup,
     required int numberOfStations,
-    List<String>? selectedModifiers, // New parameter
-    String? aiLanguage, // New parameter
-    List<String>? existingCodes, // NEW: Pass existing codes for unique code generation
+    List<String>? selectedModifiers,
+    String? aiLanguage,
+    List<String>? existingCodes,
   }) async {
     final aiSystemPrompt = AiPromptLibrary.generateSystemPrompt(
       archetype: archetype,
       ageGroup: ageGroup,
-      selectedModifiers: selectedModifiers, // Pass modifiers
+      selectedModifiers: selectedModifiers,
     );
 
     final Map<String, Clue> clues = {};
     final List<String> clueOrder = [];
+    final allExistingCodes = existingCodes ?? [];
 
-    // Add STARTX
+    // Erstelle eine Liste der sequentiellen Codes
+    final intermediateCodes = List.generate(
+        numberOfStations, (i) => 'STN${(i + 1).toString().padLeft(3, '0')}');
+
+    // 1. STARTX Station erstellen und verknüpfen
+    final firstStationCode =
+        intermediateCodes.isNotEmpty ? intermediateCodes.first : 'FINALE';
     clues['STARTX'] = Clue(
       code: 'STARTX',
       name: 'Startpunkt',
       type: 'text',
-      content: 'Willkommen zur Mission! Der erste Hinweis lautet STN001.',
-      nextClueCode: 'STN001',
+      content: 'Willkommen zur Mission!',
+      nextClueCode: firstStationCode,
     );
     clueOrder.add('STARTX');
 
-    // Add intermediate stations
-    for (int i = 1; i <= numberOfStations; i++) {
-      final code = CodeGeneratorService.generateUniqueCode(existingCodes ?? []); // Use existingCodes
-      final nextClueCode = i < numberOfStations ? 'STN${(i + 1).toString().padLeft(3, '0')}' : 'FINALE';
-      clues[code] = Clue(
-        code: code,
-        name: 'Station $i',
+    // 2. Alle Zwischenstationen erstellen und verketten
+    for (int i = 0; i < intermediateCodes.length; i++) {
+      final currentCode = intermediateCodes[i];
+      final nextClueCode = (i < intermediateCodes.length - 1)
+          ? intermediateCodes[i + 1]
+          : 'FINALE';
+      clues[currentCode] = Clue(
+        code: currentCode,
+        name: 'Station ${i + 2}',
         type: 'text',
-        content: 'Inhalt für Station $i.',
+        content: 'Inhalt für Station ${i + 2}.',
         nextClueCode: nextClueCode,
       );
-      clueOrder.add(code);
+      clueOrder.add(currentCode);
     }
 
-    // Add FINALE
+    // 3. FINALE Station erstellen
     clues['FINALE'] = Clue(
       code: 'FINALE',
       name: 'Das Ziel',
@@ -377,9 +387,9 @@ class HuntProvider with ChangeNotifier {
       archetype: archetype,
       ageGroup: ageGroup,
       aiSystemPrompt: aiSystemPrompt,
-      selectedModifiers: selectedModifiers, // Store modifiers in Hunt object
-      aiLanguage: aiLanguage, // Store aiLanguage in Hunt object
-      targetTimeInMinutes: 15, // Set default target time to 15 minutes
+      selectedModifiers: selectedModifiers,
+      aiLanguage: aiLanguage,
+      targetTimeInMinutes: 15,
       clues: clues,
       clueOrder: clueOrder,
     );
