@@ -1,9 +1,9 @@
 import 'package:clue_master/features/clue/widgets/hint_section_widget.dart';
+import 'package:clue_master/features/shared/widgets/reward_dialog.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'dart:async';
 import 'dart:io';
-import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
@@ -853,35 +853,21 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     if (result == true) await _solveRiddle();
   }
 
+  // KORREKTUR: Hängt den Eintrag an die manuellen Notizen an.
   Future<void> _addNotebookEntry(Clue clue) async {
     if (clue.notebookEntry != null && clue.notebookEntry!.isNotEmpty) {
-      final newLogEntry = {
-        'station': clue.name ?? 'Station: ${clue.code}',
-        'entry': clue.notebookEntry!,
-      };
-
-      final alreadyExists = widget.huntProgress.automaticLogEntries.any(
-          (entry) =>
-              entry['station'] == newLogEntry['station'] &&
-              entry['entry'] == newLogEntry['entry']);
-
-      if (!alreadyExists) {
-        widget.huntProgress.automaticLogEntries.add(newLogEntry);
-        await _saveProgress(); 
+      final entryText = "\n\n--- Automatischer Eintrag [${clue.name ?? clue.code}] ---\n${clue.notebookEntry!}\n";
+      // Verhindert doppelte Einträge, falls der Spieler die Station verlässt und wieder betritt
+      if (!widget.huntProgress.manualNotes.contains(entryText)) {
+        widget.huntProgress.manualNotes += entryText;
+        await _saveProgress();
         if (mounted) {
-          final controller = ScaffoldMessenger.of(context).showSnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Row(
-                children: [
-                  Icon(Icons.edit_note, color: Colors.white),
-                  SizedBox(width: 8),
-                  Text('Neuer Eintrag im Logbuch!'),
-                ],
-              ),
+              content: Text('Eintrag zu "Meine Notizen" hinzugefügt!'),
               duration: Duration(seconds: 2),
             ),
           );
-          await controller.closed;
         }
       }
     }
@@ -1018,103 +1004,9 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
     if (newItems.isNotEmpty && mounted) {
       _soundService.playSound(SoundEffect.clueUnlocked);
       for (final item in newItems) {
-        await _showItemRewardDialog(item);
+        await showItemRewardDialog(context, item);
       }
     }
-  }
-
-  Future<void> _showItemRewardDialog(Item item) async {
-    final confettiController =
-        ConfettiController(duration: const Duration(seconds: 2));
-    confettiController.play();
-
-    Widget buildItemThumbnail(Item item, Color accentColor) {
-      if (item.thumbnailPath.startsWith('ICON:')) {
-        final iconName = item.thumbnailPath.replaceFirst('ICON:', '');
-        IconData iconData;
-        switch (iconName) {
-          case 'highlight':
-            iconData = Icons.highlight;
-            break;
-          case 'password':
-            iconData = Icons.password;
-            break;
-          default:
-            iconData = Icons.construction;
-        }
-        return Icon(iconData, size: 80, color: accentColor);
-      } else if (item.thumbnailPath.isNotEmpty) {
-        if (item.thumbnailPath.startsWith('file://')) {
-          return Image.file(
-              File(item.thumbnailPath.replaceFirst('file://', '')),
-              height: 80,
-              fit: BoxFit.contain);
-        } else {
-          return Image.asset(item.thumbnailPath,
-              height: 80, fit: BoxFit.contain);
-        }
-      }
-      return Icon(Icons.category_outlined, size: 80, color: Colors.white38);
-    }
-
-    return showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            AlertDialog(
-              title: const Text('Gegenstand erhalten!'),
-              content: SingleChildScrollView(
-                child: ListBody(
-                  children: <Widget>[
-                    buildItemThumbnail(item, Colors.amber),
-                    const SizedBox(height: 20),
-                    Text(item.name,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(color: Colors.amber)),
-                    if (item.description != null &&
-                        item.description!.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Text(item.description!, textAlign: TextAlign.center),
-                    ]
-                  ],
-                ),
-              ),
-              actionsAlignment: MainAxisAlignment.center,
-              actions: <Widget>[
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.check),
-                  label: const Text('Super!'),
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
-                ),
-              ],
-            ),
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConfettiWidget(
-                confettiController: confettiController,
-                blastDirectionality: BlastDirectionality.explosive,
-                shouldLoop: false,
-                colors: const [
-                  Colors.green,
-                  Colors.blue,
-                  Colors.pink,
-                  Colors.orange,
-                  Colors.purple
-                ],
-              ),
-            ),
-          ],
-        );
-      },
-    );
   }
 
   Future<void> _showHintSelectionDialog() async {

@@ -5,6 +5,7 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:clue_master/core/services/sound_service.dart';
 import 'package:clue_master/features/shared/game_header.dart';
 import 'package:clue_master/features/shared/qr_scanner_screen.dart';
+import 'package:clue_master/features/shared/widgets/reward_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -15,6 +16,7 @@ import 'package:vibration/vibration.dart';
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
+import '../../data/models/item.dart';
 import '../../data/repositories/hunt_repository.dart';
 import '../clue/clue_detail_screen.dart';
 import '../../main.dart';
@@ -110,8 +112,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   @override
   void didPopNext() {
-    // KORREKTUR: Lädt den Spielstand neu, wenn man zu diesem Bildschirm zurückkehrt.
-    // Das stellt sicher, dass der "Zurück"-Button korrekt angezeigt wird.
     _refreshData();
     _startStopwatch();
   }
@@ -133,7 +133,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     };
   }
 
-  // KORREKTUR: Kombinierte Methode zum Neuladen von Hunt und Progress.
   Future<void> _refreshData() async {
     final loadedHunts = await _huntRepository.loadHunts();
     final loadedProgress = await _huntRepository.loadOngoingProgress();
@@ -266,65 +265,57 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   Future<void> _checkGeofenceTriggers(Position currentPosition) async {
     bool triggerFired = false;
     for (var trigger in _currentHunt.geofenceTriggers) {
-      if (!trigger.hasBeenTriggered) {
+      if (!_huntProgress.triggeredGeofenceIds.contains(trigger.id)) {
         final distance = Geolocator.distanceBetween(
           currentPosition.latitude, currentPosition.longitude,
           trigger.latitude, trigger.longitude,
         );
 
         if (distance <= trigger.radius) {
-          trigger.hasBeenTriggered = true;
+          _huntProgress.triggeredGeofenceIds.add(trigger.id);
           triggerFired = true;
 
           _soundService.playSound(SoundEffect.clueUnlocked);
           Vibration.vibrate(duration: 300);
           
           if (trigger.notebookEntry != null && trigger.notebookEntry!.isNotEmpty) {
-            final newLogEntry = {
-              'station': 'Ort: ${trigger.id}',
-              'entry': trigger.notebookEntry!,
-            };
-            if (!_huntProgress.automaticLogEntries.any((e) => e['station'] == newLogEntry['station'] && e['entry'] == newLogEntry['entry'])) {
-              _huntProgress.automaticLogEntries.add(newLogEntry);
-               if(mounted) {
+            final entryText = "\n\n--- Automatischer Eintrag [Ort: ${trigger.id}] ---\n${trigger.notebookEntry!}\n";
+            if (!_huntProgress.manualNotes.contains(entryText)) {
+              _huntProgress.manualNotes += entryText;
+              if(mounted) {
                  ScaffoldMessenger.of(context).showSnackBar(
                    const SnackBar(
-                     content: Row(
-                       children: [
-                         Icon(Icons.edit_note, color: Colors.white),
-                         SizedBox(width: 8),
-                         Text('Neuer Eintrag im Logbuch!'),
-                       ],
-                     ),
-                     duration: Duration(seconds: 3),
+                     content: Text('Eintrag zu "Meine Notizen" hinzugefügt!'),
+                     duration: Duration(seconds: 2),
                    ),
                  );
                }
             }
           }
 
-          String? rewardMessage;
-          if (trigger.rewardItemId != null) {
-            if (_huntProgress.collectedItemIds.add(trigger.rewardItemId!)) {
-               final item = _currentHunt.items[trigger.rewardItemId!];
-               final itemName = item?.name ?? 'unbekanntes Item';
-               rewardMessage = 'Gegenstand erhalten: **$itemName**';
-            }
-          }
-
           if (mounted) {
-            showDialog(
+            await showDialog(
               context: context,
               builder: (context) => AlertDialog(
                 title: const Text('Nachricht entdeckt!'),
                 content: SingleChildScrollView(
-                  child: MarkdownBody(
-                    data: '${trigger.message}${rewardMessage != null ? '\n\n$rewardMessage' : ''}',
-                  ),
+                  child: MarkdownBody(data: trigger.message),
                 ),
                 actions: [ TextButton( onPressed: () => Navigator.of(context).pop(), child: const Text('OK'),), ],
               ),
             );
+
+            if (trigger.rewardItemId != null) {
+              final item = _currentHunt.items[trigger.rewardItemId!] ?? HuntRepository.defaultGlobalItems.where((i) => i.id == trigger.rewardItemId).fold<Item?>(null, (p, e) => e);
+              if (item != null && _huntProgress.collectedItemIds.add(trigger.rewardItemId!)) {
+                if (mounted) {
+                  await showDialog(
+                    context: context,
+                    builder: (context) => RewardDialog(item: item, hintText: "Schau in dein Inventar!"),
+                  );
+                }
+              }
+            }
           }
         }
       }
@@ -450,7 +441,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         case TransitionType.geoDirectJump:
           final nextClue = _currentHunt.clues[nextCodeToProcess];
           if (nextClue != null) {
-            // Guard against async gaps
             if (mounted) {
               Navigator.pushReplacement(
                 context,
@@ -480,7 +470,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     }
   }
 
-  // NEU: Navigiert zur zuletzt angesehenen Station.
   Future<void> _navigateToLastClue() async {
     if (_isBusy || _huntProgress.lastViewedClueCode == null) return;
     _soundService.playSound(SoundEffect.buttonClick);
@@ -492,7 +481,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       if (!mounted) return;
       await _navigateToClueDetail(clue);
     } else {
-      // Fallback, falls die Station nicht mehr existiert
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Konnte letzte Station nicht finden.')),
       );
@@ -588,7 +576,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                       )
                     : null,
               ),
-              // NEU: "Zurück zur letzten Station"-Button
               if (_huntProgress.lastViewedClueCode != null) ...[
                 OutlinedButton.icon(
                   onPressed: _navigateToLastClue,
