@@ -93,26 +93,26 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
               'Du hast bei dieser Mission bereits Fortschritt erzielt. Möchtest du weiterspielen oder von vorne beginnen?'),
           actions: [
             AppButton(
-              onPressed: () => Navigator.pop(context, 'reset'),
+              onPressed: () => Navigator.pop(context, 'continue'),
               variant: AppButtonVariant.tertiary,
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.restart_alt),
                   SizedBox(width: 8),
-                  Text('Neu starten'),
+                  Text('Fortsetzen'),
                 ],
               ),
             ),
             const SizedBox(width: 8), // Add spacing
             AppButton(
-              onPressed: () => Navigator.pop(context, 'continue'),
+              onPressed: () => Navigator.pop(context, 'reset'),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.flight_takeoff),
                   SizedBox(width: 8),
-                  Text('Fortsetzen'),
+                  Text('Neu starten'),
                 ],
               ),
             ),

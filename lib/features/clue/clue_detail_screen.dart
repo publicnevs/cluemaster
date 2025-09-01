@@ -856,7 +856,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
   // KORREKTUR: Hängt den Eintrag an die manuellen Notizen an.
   Future<void> _addNotebookEntry(Clue clue) async {
     if (clue.notebookEntry != null && clue.notebookEntry!.isNotEmpty) {
-      final entryText = "\n\n--- Automatischer Eintrag [${clue.name ?? clue.code}] ---\n${clue.notebookEntry!}\n";
+      final entryText = "\n\n--- Nachricht [${clue.name ?? clue.code}] ---\n${clue.notebookEntry!}\n";
       // Verhindert doppelte Einträge, falls der Spieler die Station verlässt und wieder betritt
       if (!widget.huntProgress.manualNotes.contains(entryText)) {
         widget.huntProgress.manualNotes += entryText;
@@ -864,7 +864,7 @@ class _ClueDetailScreenState extends State<ClueDetailScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Eintrag zu "Meine Notizen" hinzugefügt!'),
+              content: Text('Eine Nachricht \n wurde zu \n "Meine Notizen" hinzugefügt!'),
               duration: Duration(seconds: 2),
             ),
           );

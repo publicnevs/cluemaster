@@ -56,6 +56,10 @@ class ClueLogicSection extends StatelessWidget {
       children: [
         _buildSectionHeader(context, 'Bedingungen & Übergang'),
         const SizedBox(height: 16),
+        if (!clue.isFinalClue && !clue.isDecisionRiddle) ...[
+          _buildTransitionDropdown(context, clue),
+          const SizedBox(height: 16),
+        ],
         _buildItemDropdown(
           context: context,
           label: 'Benötigtes Item (optional)',
@@ -65,9 +69,6 @@ class ClueLogicSection extends StatelessWidget {
             model.updateRequiredItemId(itemId);
           },
         ),
-        const SizedBox(height: 16),
-        if (!clue.isFinalClue && !clue.isDecisionRiddle)
-          _buildTransitionDropdown(context, clue),
       ],
     );
   }
