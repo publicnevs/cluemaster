@@ -70,35 +70,34 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
   }
 
-  /// Navigiert nach erfolgreichem Login in den Admin-Bereich.
-  /// Wenn [widget.targetHuntName] gesetzt ist und ein passender Hunt existiert,
-  /// wird direkt das Dashboard dieses Hunts geöffnet. Andernfalls die Hunt-Liste.
+  /// KORREKTUR: Die Navigationslogik wurde überarbeitet, um robuster zu sein.
   Future<void> _navigateToAdminArea() async {
     final String? targetName = widget.targetHuntName?.trim();
+    Hunt? targetHunt; // Kann null sein, wenn die Jagd nicht gefunden wird
+
     try {
       if (targetName != null && targetName.isNotEmpty) {
         final List<Hunt> hunts = await _huntRepository.loadHunts();
         if (hunts.isNotEmpty) {
-          // Suche exakten Match, sonst Fallback auf ersten
-          final Hunt target = hunts.firstWhere(
+          // Versucht, die exakte Jagd zu finden, ohne einen Fehler zu werfen.
+          targetHunt = hunts.firstWhere(
             (h) => h.name.toLowerCase() == targetName.toLowerCase(),
-            orElse: () => hunts.first,
+            // WICHTIG: Gibt null zurück, anstatt die erste Jagd zu nehmen
+            orElse: () => null as Hunt,
           );
-          if (!mounted) return;
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => AdminDashboardScreen(hunt: target)),
-          );
-          return;
         }
       }
     } catch (e) {
       debugPrint('Konnte Ziel-Hunt für "$targetName" nicht laden: $e');
-      // Fallback unten
     }
 
     if (!mounted) return;
+
+    // Ersetzt den Login-Bildschirm immer durch die Liste, um eine saubere Navigation zu gewährleisten.
+    // Übergibt optional die zu öffnende Jagd.
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const AdminHuntListScreen()),
+      MaterialPageRoute(
+          builder: (_) => AdminHuntListScreen(huntToAutoOpen: targetHunt)),
     );
   }
 
@@ -174,7 +173,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // KORREKTUR: Theme-Daten werden aus dem Context geholt
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -232,7 +230,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     : 'Mit Fingerabdruck einloggen'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 50),
-                  // KORREKTUR: Zugriff über colorScheme
                   foregroundColor: theme.colorScheme.primary,
                   side: BorderSide(color: theme.colorScheme.primary.withAlpha(128)),
                 ),

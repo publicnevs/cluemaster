@@ -23,7 +23,10 @@ import '../../main.dart'; // Added
 import '../../core/theme/theme_provider.dart';
 
 class AdminHuntListScreen extends StatefulWidget {
-  const AdminHuntListScreen({super.key});
+  // NEU: Nimmt optional eine Mission entgegen, die sofort geöffnet werden soll.
+  final Hunt? huntToAutoOpen;
+
+  const AdminHuntListScreen({super.key, this.huntToAutoOpen});
 
   @override
   State<AdminHuntListScreen> createState() => _AdminHuntListScreenState();
@@ -39,7 +42,16 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
   @override
   void initState() {
     super.initState();
-    _loadHunts(); // ok in initState
+    _loadHunts();
+    
+    // NEU: Öffnet das Dashboard automatisch nach dem ersten Frame, falls eine Mission übergeben wurde.
+    if (widget.huntToAutoOpen != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _navigateToDashboard(widget.huntToAutoOpen!);
+        }
+      });
+    }
   }
 
   @override
@@ -47,7 +59,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
     if (!_routeSubscribed && route is PageRoute) {
-      routeObserver.subscribe(this, route); // sicher hier
+      routeObserver.subscribe(this, route);
       _routeSubscribed = true;
     }
   }
@@ -62,7 +74,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
 
   @override
   void didPopNext() {
-    _isNavigating = false; // Reset navigation flag
+    _isNavigating = false;
     _loadHunts();
   }
 
@@ -73,16 +85,15 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     }
   }
 
-  // HILFSMETHODE für sichere Navigation
   Future<void> _safeNavigate(Future<void> Function() navAction) async {
     if (_isNavigating) return;
-    if (!mounted) return; // New check at the very beginning
+    if (!mounted) return;
 
     setState(() => _isNavigating = true);
     try {
       await navAction();
     } finally {
-      if (mounted) { // Ensure setState is only called if mounted
+      if (mounted) {
         setState(() => _isNavigating = false);
       }
     }
@@ -91,13 +102,13 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     Future<void> _navigateToNewHunt() async {
     _safeNavigate(() async {
       final nameController = TextEditingController();
-      final numberOfStationsController = TextEditingController(text: '6'); // Default to 6 stations
+      final numberOfStationsController = TextEditingController(text: '6');
       final archetypes = AiPromptLibrary.archetypePrompts.keys.toList();
       final ageGroups = AiPromptLibrary.ageGroupPrompts.keys.toList();
-      final availableModifiers = AiPromptLibrary.languageModifiers.keys.toList(); // New: Get available modifiers
+      final availableModifiers = AiPromptLibrary.languageModifiers.keys.toList();
       String? selectedArchetype = archetypes.isNotEmpty ? archetypes.first : null;
       String? selectedAgeGroup = ageGroups.isNotEmpty ? ageGroups.first : null;
-      List<String> selectedModifiers = []; // New: To store selected modifiers
+      List<String> selectedModifiers = [];
 
       final result = await showDialog<Map<String, dynamic>>(
         context: context,
@@ -223,7 +234,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
           ageGroup: result['ageGroup']!,
           numberOfStations: result['numberOfStations']!,
           selectedModifiers: List<String>.from(result['selectedModifiers']!),
-          existingCodes: _hunts.expand((hunt) => hunt.clues.keys).toList(), // Pass existing codes
+          existingCodes: _hunts.expand((hunt) => hunt.clues.keys).toList(),
         );
         newHuntProvider.loadHunt(newHunt);
         if (mounted) {
@@ -271,20 +282,18 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     });
   }
 
-  // NEW: Navigate to AdminEditorScreen
   void _navigateToStationEditor(Hunt hunt) {
     _safeNavigate(() async {
       if (!mounted) return;
 
       Clue clueToEdit;
       if (hunt.clues.isNotEmpty) {
-        clueToEdit = hunt.clues.values.first; // Take the first clue
+        clueToEdit = hunt.clues.values.first;
       } else {
-        // Create a new default clue if no clues exist
         clueToEdit = Clue(
-          code: 'NEW_CLUE_1', // Provide a default unique code
-          type: 'text', // Default type
-          content: 'New Clue Content', // Default content
+          code: 'NEW_CLUE_1',
+          type: 'text',
+          content: 'New Clue Content',
         );
       }
 
@@ -294,7 +303,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => MultiProvider( // Use MultiProvider to provide both HuntProvider and ClueEditorModel
+          builder: (_) => MultiProvider(
             providers: [
               ChangeNotifierProvider.value(value: HuntProvider()..loadHunt(hunt)),
               ChangeNotifierProvider.value(value: clueEditorModel),
@@ -302,7 +311,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
             child: AdminEditorScreen(
               hunt: hunt,
               existingCodes: hunt.clues.keys.toList(),
-              codeToEdit: clueToEdit.code, // Pass the code of the clue being edited
+              codeToEdit: clueToEdit.code,
             ),
           ),
         ),
@@ -491,14 +500,14 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.end, // Align buttons to the right
+                                mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
                                   IconButton(
                                     onPressed: () => _navigateToMissionControl(hunt),
                                     tooltip: 'Kapitelübersicht',
                                     icon: const Icon(Icons.alt_route_outlined),
-                                    iconSize: 20, // Smaller icon size
-                                    visualDensity: VisualDensity.compact, // Make it more compact
+                                    iconSize: 20,
+                                    visualDensity: VisualDensity.compact,
                                   ),
                                   IconButton(
                                     onPressed: () => _navigateToDashboard(hunt),
@@ -511,14 +520,14 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
                                     onPressed: () => _exportHuntWithFeedback(hunt),
                                     tooltip: 'Mission teilen/exportieren',
                                     icon: const Icon(Icons.share, color: Colors.blue),
-                                    iconSize: 20, // Smaller icon size
+                                    iconSize: 20,
                                     visualDensity: VisualDensity.compact,
                                   ),
                                   IconButton(
                                     onPressed: () => _deleteHunt(hunt),
                                     tooltip: 'Mission löschen',
                                     icon: const Icon(Icons.delete, color: Colors.red),
-                                    iconSize: 20, // Smaller icon size
+                                    iconSize: 20,
                                     visualDensity: VisualDensity.compact,
                                   ),
                                 ],
@@ -535,15 +544,15 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
       floatingActionButton: PopupMenuButton<String>(
         onSelected: (value) {
           if (value == 'new') {
-            _navigateToNewHunt();         // <— kein _safeNavigate hier!
+            _navigateToNewHunt();
           } else if (value == 'import') {
             _importHunt();
           } else if (value == 'ai') {
-            _navigateToAiGenerator();     // dito
+            _navigateToAiGenerator();
           }
         },
         child: AppButton(
-          onPressed: null, // This button is just a placeholder for the PopupMenuButton
+          onPressed: null,
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
