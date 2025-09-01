@@ -12,9 +12,10 @@ class HuntProgress {
   Set<String> triggeredGeofenceIds; // New: Track triggered geofences
   String manualNotes;
   List<Map<String, String>> automaticLogEntries;
-
-  // HINZUGEFÜGT: Zählt, wie viele Rätsel übersprungen wurden.
   int skippedRiddlesCount;
+  
+  // NEU: Speichert den Code der zuletzt angesehenen Station.
+  String? lastViewedClueCode; 
 
   final String progressId;
 
@@ -29,7 +30,8 @@ class HuntProgress {
     this.triggeredGeofenceIds = const {}, // New
     this.manualNotes = '',
     this.automaticLogEntries = const [],
-    this.skippedRiddlesCount = 0, // HINZUGEFÜGT
+    this.skippedRiddlesCount = 0,
+    this.lastViewedClueCode, // NEU im Konstruktor
     String? progressId,
   }) : progressId = progressId ?? DateTime.now().toIso8601String();
 
@@ -54,16 +56,16 @@ class HuntProgress {
       collectedItemIds: json['collectedItemIds'] != null
           ? Set<String>.from(json['collectedItemIds'])
           : {},
-      triggeredGeofenceIds: json['triggeredGeofenceIds'] != null // New
+      triggeredGeofenceIds: json['triggeredGeofenceIds'] != null
           ? Set<String>.from(json['triggeredGeofenceIds'])
           : {},
-      manualNotes: json['manualNotes'] ?? json['notebookContent'] ?? '', // Rückwärtskompatibel
+      manualNotes: json['manualNotes'] ?? json['notebookContent'] ?? '', 
       automaticLogEntries: json['automaticLogEntries'] != null
           ? List<Map<String, String>>.from(
               (json['automaticLogEntries'] as List).map((item) => Map<String, String>.from(item)))
           : [],
-      // HINZUGEFÜGT: Liest den Wert aus der JSON-Datei
       skippedRiddlesCount: json['skippedRiddlesCount'] ?? 0,
+      lastViewedClueCode: json['lastViewedClueCode'], // NEU in fromJson
       progressId: json['progressId'],
     );
   }
@@ -77,11 +79,11 @@ class HuntProgress {
       'hintsUsed': hintsUsed,
       'distanceWalkedInMeters': distanceWalkedInMeters,
       'collectedItemIds': collectedItemIds.toList(),
-      'triggeredGeofenceIds': triggeredGeofenceIds.toList(), // New
+      'triggeredGeofenceIds': triggeredGeofenceIds.toList(),
       'manualNotes': manualNotes,
       'automaticLogEntries': automaticLogEntries,
-      // HINZUGEFÜGT: Schreibt den Wert in die JSON-Datei
       'skippedRiddlesCount': skippedRiddlesCount,
+      'lastViewedClueCode': lastViewedClueCode, // NEU in toJson
       'progressId': progressId,
     };
   }

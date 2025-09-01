@@ -96,7 +96,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               const SizedBox(height: 8),
               LinearProgressIndicator(
                 value: progressValue,
-                backgroundColor: Theme.of(context).colorScheme.surface.withOpacity(0.3),
+                backgroundColor: Theme.of(context).colorScheme.surface.withAlpha(70),
                 valueColor: const AlwaysStoppedAnimation<Color>(Colors.amber),
                 minHeight: 2,
               ),
@@ -194,8 +194,9 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
 
   Widget _buildNotebookButton(BuildContext context, SoundService soundService) {
     return IconButton(
-      icon: const Icon(Icons.edit_note_outlined),
-      tooltip: 'Notizbuch',
+      // NEU: Icon geändert zu einem aufgeschlagenen Buch
+      icon: const Icon(Icons.menu_book_outlined),
+      tooltip: 'Missions-Logbuch',
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints.tightFor(width: 40, height: 40),
       onPressed: () {
@@ -204,6 +205,8 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
           context,
           MaterialPageRoute(
             builder: (_) => NotebookScreen(
+              // NEU: Hunt-Objekt wird jetzt übergeben
+              hunt: hunt,
               huntProgress: huntProgress,
             ),
           ),
@@ -283,24 +286,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                     );
                   },
                 ),
-                ListTile(
-                  leading: const Icon(Icons.list_alt_outlined),
-                  title: const Text('Logbuch'),
-                  onTap: () {
-                    soundService.playSound(SoundEffect.buttonClick);
-                    Navigator.of(dialogContext).pop();
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ClueListScreen(
-                          hunt: hunt,
-                          huntProgress: huntProgress,
-                          isLocationTrackingActive: isLocationTrackingActive,
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                // ENTFERNT: Der alte "Logbuch"-Eintrag ist jetzt im Header.
                 if (hunt.showDashboard)
                   ListTile(
                     leading: const Icon(Icons.dashboard),
@@ -376,4 +362,3 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(100.0);
 }
-

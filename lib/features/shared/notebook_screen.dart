@@ -1,12 +1,20 @@
-import 'dart:async';
+import "dart:async";
 import 'package:flutter/material.dart';
+import '../../data/models/hunt.dart';
+import '../../data/models/clue.dart';
 import '../../data/models/hunt_progress.dart';
 import '../../data/repositories/hunt_repository.dart';
 
 class NotebookScreen extends StatefulWidget {
+  // NEU: Benötigt jetzt das ganze Hunt-Objekt für die Logik
+  final Hunt hunt;
   final HuntProgress huntProgress;
 
-  const NotebookScreen({super.key, required this.huntProgress});
+  const NotebookScreen({
+    super.key,
+    required this.hunt,
+    required this.huntProgress,
+  });
 
   @override
   State<NotebookScreen> createState() => _NotebookScreenState();
@@ -16,6 +24,9 @@ class _NotebookScreenState extends State<NotebookScreen> with SingleTickerProvid
   late TabController _tabController;
   late TextEditingController _manualNotesController;
   final HuntRepository _huntRepository = HuntRepository();
+
+  // Hält den Zustand der aufgeklappten Einträge im Logbuch
+  final Map<String, bool> _isExpanded = {};
 
   @override
   void initState() {
@@ -32,17 +43,11 @@ class _NotebookScreenState extends State<NotebookScreen> with SingleTickerProvid
   }
 
   Future<void> _saveManualNotes() async {
-    // 1. Update das lokale Progress-Objekt
     widget.huntProgress.manualNotes = _manualNotesController.text;
-
-    // 2. Lade den aktuellen Stand aller laufenden Missionen
     final allProgress = await _huntRepository.loadOngoingProgress();
     allProgress[widget.huntProgress.huntName] = widget.huntProgress;
-
-    // 3. Speichere alles zurück auf die Festplatte
     await _huntRepository.saveOngoingProgress(allProgress);
 
-    // 4. Gib dem Spieler Feedback
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -51,7 +56,6 @@ class _NotebookScreenState extends State<NotebookScreen> with SingleTickerProvid
           duration: Duration(seconds: 2),
         ),
       );
-      // Entfernt den Fokus vom Textfeld, damit die Tastatur verschwindet
       FocusScope.of(context).unfocus();
     }
   }
@@ -64,22 +68,22 @@ class _NotebookScreenState extends State<NotebookScreen> with SingleTickerProvid
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
+            // NEU: Angepasste Tab-Namen
+            Tab(icon: Icon(Icons.history), text: 'Missions-Logbuch'),
             Tab(icon: Icon(Icons.edit_note), text: 'Meine Notizen'),
-            Tab(icon: Icon(Icons.book_outlined), text: 'Logbuch'),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
         children: [
+          _buildMissionLogTab(), // NEU: Der dynamische Logbuch-Tab
           _buildManualNotesTab(),
-          _buildAutomaticLogTab(),
         ],
       ),
     );
   }
 
-  // Tab 1: Manuelle Notizen
   Widget _buildManualNotesTab() {
     return Column(
       children: [
@@ -88,10 +92,10 @@ class _NotebookScreenState extends State<NotebookScreen> with SingleTickerProvid
             padding: const EdgeInsets.all(16.0),
             child: TextField(
               controller: _manualNotesController,
-              maxLines: null, // Erlaubt unendlich viele Zeilen
-              expands: true, // Füllt den verfügbaren Platz
+              maxLines: null,
+              expands: true,
               decoration: const InputDecoration(
-                hintText: 'Hier kannst du deine Gedanken und Hinweise notieren...', 
+                hintText: 'Hier kannst du deine Gedanken und Hinweise notieren...',
                 border: InputBorder.none,
               ),
               style: const TextStyle(fontSize: 16, height: 1.5),
@@ -113,52 +117,126 @@ class _NotebookScreenState extends State<NotebookScreen> with SingleTickerProvid
     );
   }
 
-  // Tab 2: Automatisches Logbuch
-  Widget _buildAutomaticLogTab() {
-    final entries = widget.huntProgress.automaticLogEntries;
+  Widget _buildMissionLogTab() {
+    // 1. Alle entdeckbaren Elemente sammeln
+    final List<dynamic> allDiscoverables = [
+      ...widget.hunt.clues.values,
+      ...widget.hunt.geofenceTriggers
+    ];
 
-    if (entries.isEmpty) {
-      return const Center(
-        child: Text(
-          'Das Logbuch ist noch leer.\nGelöste Rätsel erscheinen hier.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 16, fontStyle: FontStyle.italic),
+    // 2. Entdeckte Elemente filtern und sortieren
+    final List<dynamic> discoveredItems = allDiscoverables.where((item) {
+      if (item is Clue) return item.hasBeenViewed;
+      if (item is GeofenceTrigger) return widget.huntProgress.triggeredGeofenceIds.contains(item.id);
+      return false;
+    }).toList();
+
+    // Sortierung: STARTX immer zuerst, dann nach viewedTimestamp
+    discoveredItems.sort((a, b) {
+      if (a is Clue && a.code.toUpperCase() == 'STARTX') return -1;
+      if (b is Clue && b.code.toUpperCase() == 'STARTX') return 1;
+      
+      DateTime? timeA = (a is Clue) ? a.viewedTimestamp : null;
+      DateTime? timeB = (b is Clue) ? b.viewedTimestamp : null;
+
+      if (timeA == null && timeB == null) return 0;
+      if (timeA == null) return 1;
+      if (timeB == null) return -1;
+      return timeA.compareTo(timeB);
+    });
+
+    // 3. Anzahl der unentdeckten Elemente berechnen
+    final totalDiscoverableCount = widget.hunt.clues.length + widget.hunt.geofenceTriggers.length;
+    final undiscoveredCount = totalDiscoverableCount - discoveredItems.length;
+
+    if (discoveredItems.isEmpty && undiscoveredCount <= 0) {
+      return const Center(child: Text('Das Logbuch ist noch leer.'));
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16.0),
+      itemCount: discoveredItems.length + undiscoveredCount,
+      itemBuilder: (context, index) {
+        // Entdeckte Elemente anzeigen
+        if (index < discoveredItems.length) {
+          final item = discoveredItems[index];
+          if (item is Clue) {
+            return _buildLogEntry(
+              key: item.code,
+              title: item.name ?? 'Station: ${item.code}',
+              icon: Icons.flag_outlined,
+              content: item.notebookEntry,
+            );
+          }
+          if (item is GeofenceTrigger) {
+            return _buildLogEntry(
+              key: item.id,
+              title: 'Ort entdeckt: ${item.id}',
+              icon: Icons.location_on_outlined,
+              content: item.notebookEntry,
+            );
+          }
+        }
+        // Platzhalter für unentdeckte Elemente anzeigen
+        return _buildUndiscoveredEntry();
+      },
+    );
+  }
+
+  Widget _buildLogEntry({
+    required String key,
+    required String title,
+    required IconData icon,
+    String? content,
+  }) {
+    // Wenn kein Inhalt zum Ausklappen da ist, zeige ein einfaches ListTile
+    if (content == null || content.isEmpty) {
+      return Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: ListTile(
+          leading: Icon(icon, color: Colors.amber),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
         ),
       );
     }
 
-    // Zeigt die neuesten Einträge oben an
-    final reversedEntries = entries.reversed.toList();
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(16.0),
-      itemCount: reversedEntries.length,
-      itemBuilder: (context, index) {
-        final entry = reversedEntries[index];
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  entry['station'] ?? 'Unbekannte Station',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.amber,
-                      ),
-                ),
-                const Divider(height: 16),
-                Text(
-                  entry['entry'] ?? 'Kein Eintrag.',
-                  style: const TextStyle(fontSize: 16, height: 1.4),
-                ),
-              ],
+    // Ansonsten, zeige ein ExpansionTile
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ExpansionTile(
+        key: PageStorageKey(key),
+        initiallyExpanded: _isExpanded[key] ?? false,
+        onExpansionChanged: (isExpanding) {
+          setState(() {
+            _isExpanded[key] = isExpanding;
+          });
+        },
+        leading: Icon(icon, color: Colors.amber),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Text(
+              content,
+              style: const TextStyle(fontSize: 16, height: 1.4),
             ),
           ),
-        );
-      },
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUndiscoveredEntry() {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      color: Colors.grey.withOpacity(0.1),
+      child: ListTile(
+        leading: Icon(Icons.question_mark, color: Colors.grey.shade600),
+        title: Text(
+          'Unentdeckter Eintrag',
+          style: TextStyle(fontStyle: FontStyle.italic, color: Colors.grey.shade600),
+        ),
+      ),
     );
   }
 }
