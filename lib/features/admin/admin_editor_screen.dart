@@ -97,33 +97,31 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
      _updateControllersFromModel(clue);
   }
 
-  // KORREKTUR: Die Methode wurde überarbeitet, um das Überschreiben des Code-Feldes zu verhindern.
   void _updateControllersFromModel(Clue clue, {bool isInitialSetup = false}) {
-    // Das Code-Feld wird nur beim allerersten Aufbau des Editors gesetzt.
-    // Danach ist der Controller die "Quelle der Wahrheit".
     if (isInitialSetup) {
       _codeController.text = clue.code;
     }
 
-    // Alle anderen Felder können sicher aktualisiert werden, da sie nicht direkt editiert werden
-    // oder ihre Änderungen über den Provider laufen.
     if (_nameController.text != (clue.name ?? '')) {
       _nameController.text = clue.name ?? '';
     }
     if (_nextClueCodeController.text != (clue.nextClueCode ?? '')) {
       _nextClueCodeController.text = clue.nextClueCode ?? '';
     }
-    if (_latitudeController.text != (clue.latitude?.toString() ?? '')) {
-      _latitudeController.text = clue.latitude?.toString() ?? '';
+    // KORREKTUR: Die Controller-Updates sind jetzt zuverlässiger
+    final latText = clue.latitude?.toString() ?? '';
+    final lonText = clue.longitude?.toString() ?? '';
+    if (_latitudeController.text != latText) {
+      _latitudeController.text = latText;
     }
-    if (_longitudeController.text != (clue.longitude?.toString() ?? '')) {
-      _longitudeController.text = clue.longitude?.toString() ?? '';
+    if (_longitudeController.text != lonText) {
+      _longitudeController.text = lonText;
     }
   }
 
   void _save(ClueEditorModel model) {
     if (_formKey.currentState!.validate()) {
-      _updateModelFromControllers(model); // Erst validieren, dann Model updaten
+      _updateModelFromControllers(model);
       final updatedMap = {model.clue.code: model.clue};
       Navigator.pop(context, updatedMap);
     }
@@ -131,7 +129,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
 
   void _updateModelFromControllers(ClueEditorModel model) {
     model.updateName(_nameController.text);
-    // KORREKTUR: Stellt sicher, dass der finale Wert aus dem Textfeld im Modell landet.
     model.updateCode(_codeController.text);
     model.updateNextClueCode(_nextClueCodeController.text);
   }
@@ -390,20 +387,15 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                                 labelText: 'Code',
                                 isDense: true,
                               ),
-                              // KORREKTUR: Der Validator prüft jetzt korrekt, ob ein Code beim Bearbeiten bereits existiert.
                               validator: (value) {
                                 final code = value?.trim() ?? '';
                                 if (code.isEmpty) {
                                   return 'Der Code ist ein Pflichtfeld.';
                                 }
-                                // Wenn wir einen neuen Hinweis erstellen (codeToEdit ist null)
-                                // UND der Code bereits existiert, dann Fehler.
                                 if (widget.codeToEdit == null &&
                                     widget.existingCodes.contains(code)) {
                                   return 'Dieser Code existiert bereits.';
                                 }
-                                // Wenn wir einen Hinweis bearbeiten (codeToEdit ist nicht null),
-                                // der Code geändert wurde UND der neue Code bereits existiert, dann Fehler.
                                 if (widget.codeToEdit != null &&
                                     code != widget.codeToEdit &&
                                     widget.existingCodes.contains(code)) {
@@ -486,7 +478,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                            huntProvider.updateAllowRiddleSkips(value ?? false);
                         },
                       ),
-                      _buildLocationTab(editorModel),
+                      _buildLocationTab(editorModel), // KORREKTUR hier
                       ClueLogicSection(
                         model: editorModel,
                         allItems: combinedAllItems,
@@ -538,6 +530,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 
+  // KORREKTUR: Die komplette Standort-Tab-Logik wurde überarbeitet.
   Widget _buildLocationTab(ClueEditorModel model) {
     return ListView(
       padding: const EdgeInsets.all(16.0),
@@ -555,12 +548,12 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           child: AppButton(
             variant: AppButtonVariant.secondary,
             onPressed: () => _pickLocationOnMap(model),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.map_outlined),
-                SizedBox(width: 8),
-                Text('Ort auf Karte auswählen'),
+                const Icon(Icons.map_outlined),
+                const SizedBox(width: 8),
+                Text(model.clue.latitude == null ? 'Ort auf Karte auswählen' : 'Ort auf Karte ändern'),
               ],
             ),
           ),
@@ -578,10 +571,13 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
           decoration: const InputDecoration(labelText: 'Längengrad (Longitude)'),
         ),
         const SizedBox(height: 16),
-        Center(
-          child: _isFetchingLocation
-              ? const CircularProgressIndicator()
-              : AppButton(
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (_isFetchingLocation)
+              const CircularProgressIndicator()
+            else
+              AppButton(
                   variant: AppButtonVariant.tertiary,
                   onPressed: () => _handleGetCurrentLocation(model),
                   child: const Row(
@@ -593,14 +589,15 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                     ],
                   ),
                 ),
-        ),
-         if(model.clue.latitude != null || model.clue.longitude != null) ...[
-            const SizedBox(height: 16),
-            Center(
-              child: AppButton(
+            
+            // NEU: Der "Löschen"-Button, der nur bei Bedarf erscheint.
+            if (model.clue.latitude != null || model.clue.longitude != null) ...[
+              const SizedBox(width: 16),
+              AppButton(
                 variant: AppButtonVariant.danger,
                 size: AppButtonSize.small,
                 onPressed: () {
+                  // Setzt die Koordinaten im Model auf null.
                   model.updateLocation(latitude: null, longitude: null);
                 },
                 child: const Row(
@@ -608,12 +605,13 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                   children: [
                     Icon(Icons.delete_forever_outlined),
                     SizedBox(width: 8),
-                    Text('Standort löschen'),
+                    Text('Löschen'),
                   ],
                 ),
               ),
-            ),
-         ]
+            ]
+          ],
+        ),
       ],
     );
   }

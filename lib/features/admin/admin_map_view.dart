@@ -84,8 +84,6 @@ class _AdminMapViewState extends State<AdminMapView> {
     _isLayoutInitialized = true;
   }
 
-  // Die fehlerhafte Funktion _offsetToLatLng wurde komplett entfernt, da sie nicht benötigt wird.
-
   void _showContextMenu(BuildContext context, TapDownDetails details, Clue clue,
       HuntProvider provider) {
     final RenderBox overlay =
@@ -95,19 +93,20 @@ class _AdminMapViewState extends State<AdminMapView> {
       Offset.zero & overlay.size,
     );
     
+    // KORREKTUR: Menü wird jetzt dynamisch aufgebaut, um Position ändern zu können.
+    final bool hasPosition = clue.latitude != null && clue.longitude != null;
     final menuItems = <PopupMenuEntry<String>>[
       const PopupMenuItem<String>(
         value: 'edit',
         child:
             ListTile(leading: Icon(Icons.edit_outlined), title: Text('Bearbeiten')),
       ),
-      if (clue.latitude == null || clue.longitude == null)
-        const PopupMenuItem<String>(
-          value: 'assign_pos',
-          child: ListTile(
-              leading: Icon(Icons.add_location_alt_outlined),
-              title: Text('Position festlegen')),
-        ),
+      PopupMenuItem<String>(
+        value: 'assign_pos',
+        child: ListTile(
+            leading: Icon(hasPosition ? Icons.edit_location_alt_outlined : Icons.add_location_alt_outlined),
+            title: Text(hasPosition ? 'Position ändern' : 'Position festlegen')),
+      ),
       const PopupMenuItem<String>(
         value: 'insert_before',
         child: ListTile(
@@ -158,7 +157,7 @@ class _AdminMapViewState extends State<AdminMapView> {
   Future<void> _assignPositionOnMap(BuildContext context, Clue clue, HuntProvider provider) async {
     final result = await Navigator.push<MapPickerResult>(
       context,
-      MaterialPageRoute(builder: (_) => const MapPickerScreen()),
+      MaterialPageRoute(builder: (_) => MapPickerScreen(initialPoint: clue.latitude != null ? LatLng(clue.latitude!, clue.longitude!) : null)),
     );
     if(result != null && mounted) {
       provider.assignGpsToStation(clue.code, result.point.latitude, result.point.longitude);
@@ -383,33 +382,38 @@ class _AdminMapViewState extends State<AdminMapView> {
     );
   }
 
+  // KORREKTUR: Marker-Design wurde angepasst
   Widget _buildMarkerWidget(BuildContext context, Clue clue,
       {bool isVirtual = false, bool isFeedback = false}) {
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: isFeedback
-              ? Colors.blue.withAlpha((255 * 0.9).round())
-              : Colors.black.withAlpha((255 * 0.7).round()),
-          borderRadius: BorderRadius.circular(isVirtual ? 4 : 20),
-          border: Border.all(color: isVirtual ? Colors.cyan : Colors.red, width: 1),
-        ),
-        child: Text(
-          clue.name ?? clue.code,
-          style: const TextStyle(color: Colors.white, fontSize: 12),
-          textAlign: TextAlign.center,
+    return Tooltip(
+      message: clue.name ?? clue.code,
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: isFeedback
+                ? Colors.blue.withAlpha((255 * 0.9).round())
+                : Colors.black.withAlpha((255 * 0.7).round()),
+            shape: BoxShape.circle,
+            border: Border.all(color: isVirtual ? Colors.cyan : Colors.red, width: 1.5),
+          ),
+          child: Text(
+            clue.code, // Zeigt nur noch den Code an
+            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+            textAlign: TextAlign.center,
+          ),
         ),
       ),
     );
   }
 
+  // KORREKTUR: Marker-Größe wurde angepasst
   Marker _buildGpsMarker(
       BuildContext context, Clue clue, HuntProvider huntProvider) {
     return Marker(
-      width: 120.0,
-      height: 40.0,
+      width: 60.0, // Kleiner
+      height: 60.0, // Kleiner
       point: LatLng(clue.latitude!, clue.longitude!),
       child: GestureDetector(
         onTapDown: (details) =>
