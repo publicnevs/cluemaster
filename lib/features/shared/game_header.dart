@@ -7,6 +7,7 @@ import 'package:clue_master/core/theme/theme_provider.dart';
 
 import '../../data/models/hunt.dart';
 import '../../data/models/hunt_progress.dart';
+import '../../data/models/clue.dart'; // NEUER IMPORT
 import '../home/home_screen.dart';
 import '../clue/clue_list_screen.dart';
 import '../inventory/inventory_screen.dart';
@@ -14,6 +15,7 @@ import '../notebook/notebook_screen.dart';
 import '../admin/admin_login_screen.dart';
 import '../home/hunt_selection_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../clue/clue_detail_screen.dart'; // NEUER IMPORT
 
 class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   final Hunt hunt;
@@ -73,8 +75,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               Stack(
                 alignment: Alignment.center,
                 children: [
-                  // KORREKTUR: Missionsname und Stations-Zähler sind jetzt zusammen in einer Zeile,
-                  // um den horizontalen Platz besser zu nutzen.
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -117,7 +117,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  // KORREKTUR: Nur noch die Zeit wird links angezeigt.
                   Expanded(
                     child: _buildStatusElement(
                       icon: Icons.timer_outlined,
@@ -128,7 +127,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // KORREKTUR: Das Logbuch-Icon wird jetzt hier angezeigt.
                       _buildNotebookButton(context, soundService),
                       _buildInventoryButton(context, itemCount, soundService),
                       _buildMenuButton(context, soundService),
@@ -195,7 +193,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  // KORREKTUR: Button-Logik für das neue Logbuch
   Widget _buildNotebookButton(BuildContext context, SoundService soundService) {
     return IconButton(
       icon: const Icon(Icons.menu_book_outlined),
@@ -288,7 +285,31 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                     );
                   },
                 ),
-                // KORREKTUR: Das alte "Logbuch" wurde entfernt, da es jetzt im Header ist.
+                // NEU: Bedingter Menüeintrag für "Zurück zur letzten Station"
+                if (huntProgress.lastViewedClueCode != null)
+                  ListTile(
+                    leading: const Icon(Icons.replay_outlined, color: Colors.amber),
+                    title: const Text('Zur letzten Station'),
+                    onTap: () {
+                      soundService.playSound(SoundEffect.buttonClick);
+                      Navigator.of(dialogContext).pop();
+                      final lastClueCode = huntProgress.lastViewedClueCode!;
+                      final clue = hunt.clues[lastClueCode];
+                      if (clue != null) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ClueDetailScreen(
+                              hunt: hunt,
+                              clue: clue,
+                              huntProgress: huntProgress,
+                              isLocationTrackingActive: isLocationTrackingActive,
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
                 if (hunt.showDashboard)
                   ListTile(
                     leading: const Icon(Icons.dashboard),
