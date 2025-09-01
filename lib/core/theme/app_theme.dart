@@ -223,11 +223,11 @@ class Themes {
   );
 
   static const AppTheme oceanTwilight = AppTheme(
-    primary: Color(0xFF1B2D4F),
-    onPrimary: Color.fromARGB(255, 201, 201, 205),
-    accent: Color(0xFF4FA0D9),
-    surface: Color(0xFFEAF4FA),
-    onSurface: Color.fromARGB(255, 117, 117, 123),
+    primary: Color(0xFF4FA0D9), // Helles Blau als Haupt-Aktionsfarbe
+    onPrimary: Colors.black,
+    accent: Color(0xFF1B2D4F), // Dunkles Blau als Akzent
+    surface: Color(0xFF0A192F), // KORRIGIERT: Ein schöner, dunkler Blauton für den Hintergrund
+    onSurface: Color(0xFFE6E9EE), // KORRIGIERT: Helle Schrift für den dunklen Grund
     success: Color(0xFF5AC8FA),
     danger: Color(0xFFEB4D4B),
     focusRing: Color(0xFF4FA0D9),

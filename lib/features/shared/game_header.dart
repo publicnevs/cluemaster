@@ -73,18 +73,32 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               Stack(
                 alignment: Alignment.center,
                 children: [
-                  Container(
-                    width: double.infinity,
-                    alignment: Alignment.center,
-                    child: Text(
-                      hunt.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'SpecialElite',
+                  // KORREKTUR: Missionsname und Stations-Zähler sind jetzt zusammen in einer Zeile,
+                  // um den horizontalen Platz besser zu nutzen.
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          hunt.name,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'SpecialElite',
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '($viewedClues / $totalClues)',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontFamily: 'SpecialElite',
+                          color: Theme.of(context).colorScheme.onSurface.withAlpha(180),
+                        ),
+                      )
+                    ],
                   ),
                   if (isLocationTrackingActive)
                     Positioned(
@@ -102,33 +116,19 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
               ),
               const SizedBox(height: 8),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Flexible(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: _buildStatusElement(
-                            icon: Icons.timer_outlined,
-                            text: displayTime,
-                            textColor: timeColor,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Flexible(
-                          child: _buildStatusElement(
-                            icon: Icons.flag_outlined,
-                            text: '$viewedClues / $totalClues',
-                          ),
-                        ),
-                      ],
+                  // KORREKTUR: Nur noch die Zeit wird links angezeigt.
+                  Expanded(
+                    child: _buildStatusElement(
+                      icon: Icons.timer_outlined,
+                      text: displayTime,
+                      textColor: timeColor,
                     ),
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildHintButton(context, soundService),
+                      // KORREKTUR: Das Logbuch-Icon wird jetzt hier angezeigt.
                       _buildNotebookButton(context, soundService),
                       _buildInventoryButton(context, itemCount, soundService),
                       _buildMenuButton(context, soundService),
@@ -160,12 +160,15 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
       children: [
         Icon(icon, size: 16),
         const SizedBox(width: 6),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 14,
-            color: textColor,
-            fontFamily: 'SpecialElite',
+        Flexible(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 14,
+              color: textColor,
+              fontFamily: 'SpecialElite',
+            ),
+            overflow: TextOverflow.ellipsis,
           ),
         ),
       ],
@@ -192,9 +195,9 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
+  // KORREKTUR: Button-Logik für das neue Logbuch
   Widget _buildNotebookButton(BuildContext context, SoundService soundService) {
     return IconButton(
-      // NEU: Icon geändert zu einem aufgeschlagenen Buch
       icon: const Icon(Icons.menu_book_outlined),
       tooltip: 'Missions-Logbuch',
       padding: EdgeInsets.zero,
@@ -205,7 +208,6 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
           context,
           MaterialPageRoute(
             builder: (_) => NotebookScreen(
-              // NEU: Hunt-Objekt wird jetzt übergeben
               hunt: hunt,
               huntProgress: huntProgress,
             ),
@@ -286,7 +288,7 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
                     );
                   },
                 ),
-                // ENTFERNT: Der alte "Logbuch"-Eintrag ist jetzt im Header.
+                // KORREKTUR: Das alte "Logbuch" wurde entfernt, da es jetzt im Header ist.
                 if (hunt.showDashboard)
                   ListTile(
                     leading: const Icon(Icons.dashboard),
@@ -362,3 +364,4 @@ class GameHeader extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(100.0);
 }
+

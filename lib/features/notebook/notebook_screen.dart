@@ -1,4 +1,5 @@
 import "dart:async";
+import 'package:clue_master/features/clue/clue_detail_screen.dart';
 import 'package:flutter/material.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/clue.dart';
@@ -67,8 +68,11 @@ class _NotebookScreenState extends State<NotebookScreen> with SingleTickerProvid
         title: const Text('Notizbuch'),
         bottom: TabBar(
           controller: _tabController,
+          // NEU: Optimierte Farben für bessere Lesbarkeit
+          indicatorColor: Colors.amber,
+          labelColor: Colors.amber,
+          unselectedLabelColor: Colors.grey,
           tabs: const [
-            // NEU: Angepasste Tab-Namen
             Tab(icon: Icon(Icons.history), text: 'Missions-Logbuch'),
             Tab(icon: Icon(Icons.edit_note), text: 'Meine Notizen'),
           ],
@@ -77,7 +81,7 @@ class _NotebookScreenState extends State<NotebookScreen> with SingleTickerProvid
       body: TabBarView(
         controller: _tabController,
         children: [
-          _buildMissionLogTab(), // NEU: Der dynamische Logbuch-Tab
+          _buildMissionLogTab(),
           _buildManualNotesTab(),
         ],
       ),
@@ -118,20 +122,17 @@ class _NotebookScreenState extends State<NotebookScreen> with SingleTickerProvid
   }
 
   Widget _buildMissionLogTab() {
-    // 1. Alle entdeckbaren Elemente sammeln
     final List<dynamic> allDiscoverables = [
       ...widget.hunt.clues.values,
       ...widget.hunt.geofenceTriggers
     ];
 
-    // 2. Entdeckte Elemente filtern und sortieren
     final List<dynamic> discoveredItems = allDiscoverables.where((item) {
       if (item is Clue) return item.hasBeenViewed;
       if (item is GeofenceTrigger) return widget.huntProgress.triggeredGeofenceIds.contains(item.id);
       return false;
     }).toList();
 
-    // Sortierung: STARTX immer zuerst, dann nach viewedTimestamp
     discoveredItems.sort((a, b) {
       if (a is Clue && a.code.toUpperCase() == 'STARTX') return -1;
       if (b is Clue && b.code.toUpperCase() == 'STARTX') return 1;
@@ -145,7 +146,6 @@ class _NotebookScreenState extends State<NotebookScreen> with SingleTickerProvid
       return timeA.compareTo(timeB);
     });
 
-    // 3. Anzahl der unentdeckten Elemente berechnen
     final totalDiscoverableCount = widget.hunt.clues.length + widget.hunt.geofenceTriggers.length;
     final undiscoveredCount = totalDiscoverableCount - discoveredItems.length;
 
@@ -157,79 +157,118 @@ class _NotebookScreenState extends State<NotebookScreen> with SingleTickerProvid
       padding: const EdgeInsets.all(16.0),
       itemCount: discoveredItems.length + undiscoveredCount,
       itemBuilder: (context, index) {
-        // Entdeckte Elemente anzeigen
         if (index < discoveredItems.length) {
           final item = discoveredItems[index];
           if (item is Clue) {
-            return _buildLogEntry(
-              key: item.code,
-              title: item.name ?? 'Station: ${item.code}',
-              icon: Icons.flag_outlined,
-              content: item.notebookEntry,
-            );
+            return _buildClueLogEntry(item);
           }
           if (item is GeofenceTrigger) {
-            return _buildLogEntry(
-              key: item.id,
-              title: 'Ort entdeckt: ${item.id}',
-              icon: Icons.location_on_outlined,
-              content: item.notebookEntry,
-            );
+            return _buildGeofenceLogEntry(item);
           }
         }
-        // Platzhalter für unentdeckte Elemente anzeigen
         return _buildUndiscoveredEntry();
       },
     );
   }
 
-  Widget _buildLogEntry({
-    required String key,
-    required String title,
-    required IconData icon,
-    String? content,
-  }) {
-    // Wenn kein Inhalt zum Ausklappen da ist, zeige ein einfaches ListTile
-    if (content == null || content.isEmpty) {
-      return Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        child: ListTile(
-          leading: Icon(icon, color: Colors.amber),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        ),
+  // NEU: Eigene Methode für Stations-Einträge
+  Widget _buildClueLogEntry(Clue clue) {
+    // Logik zur Erstellung des Untertitels (wie im alten Logbuch)
+    Widget subtitleWidget;
+    final baseStyle = TextStyle(color: Colors.grey[400]);
+    final highlightStyle = TextStyle(color: Colors.amber[300], fontStyle: FontStyle.italic);
+
+    if (clue.isDecisionRiddle) {
+      subtitleWidget = Text('Nächster Schritt: Mehrere Optionen', style: highlightStyle);
+    } else if (clue.solved && clue.nextClueCode != null && clue.nextClueCode!.isNotEmpty) {
+      subtitleWidget = Text('Nächster Code: ${clue.nextClueCode}', style: highlightStyle);
+    } else if (clue.solved && !clue.isFinalClue) {
+      subtitleWidget = Text('Nächster Code: Unbekannt', style: baseStyle.copyWith(color: Colors.orangeAccent));
+    } else {
+      subtitleWidget = Text(
+        clue.question ?? clue.description ?? clue.content,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: baseStyle,
       );
     }
 
-    // Ansonsten, zeige ein ExpansionTile
+    final hasContent = clue.notebookEntry != null && clue.notebookEntry!.isNotEmpty;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: ExpansionTile(
-        key: PageStorageKey(key),
-        initiallyExpanded: _isExpanded[key] ?? false,
-        onExpansionChanged: (isExpanding) {
-          setState(() {
-            _isExpanded[key] = isExpanding;
-          });
-        },
-        leading: Icon(icon, color: Colors.amber),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        children: [
+        key: PageStorageKey(clue.code),
+        initiallyExpanded: _isExpanded[clue.code] ?? false,
+        onExpansionChanged: hasContent ? (isExpanding) {
+          setState(() => _isExpanded[clue.code] = isExpanding);
+        } : null,
+        leading: const Icon(Icons.flag_outlined, color: Colors.amber),
+        title: Text(clue.name ?? 'Station: ${clue.code}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: subtitleWidget,
+        // NEU: Button zum Reinspringen in die Station
+        trailing: IconButton(
+          icon: const Icon(Icons.open_in_new),
+          tooltip: 'Station ansehen',
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ClueDetailScreen(
+                  hunt: widget.hunt,
+                  clue: clue,
+                  huntProgress: widget.huntProgress,
+                  isLocationTrackingActive: false, // In der Rückschau ist Tracking immer aus
+                ),
+              ),
+            );
+          },
+        ),
+        children: hasContent ? [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Text(
-              content,
+              clue.notebookEntry!,
               style: const TextStyle(fontSize: 16, height: 1.4),
             ),
           ),
-        ],
+        ] : [],
+      ),
+    );
+  }
+  
+  // NEU: Eigene Methode für Geofence-Einträge
+  Widget _buildGeofenceLogEntry(GeofenceTrigger trigger) {
+    final hasContent = trigger.notebookEntry != null && trigger.notebookEntry!.isNotEmpty;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ExpansionTile(
+        key: PageStorageKey(trigger.id),
+        initiallyExpanded: _isExpanded[trigger.id] ?? false,
+        onExpansionChanged: hasContent ? (isExpanding) {
+          setState(() => _isExpanded[trigger.id] = isExpanding);
+        } : null,
+        leading: const Icon(Icons.location_on_outlined, color: Colors.amber),
+        title: Text('Ort entdeckt: ${trigger.id}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text(trigger.message, maxLines: 1, overflow: TextOverflow.ellipsis),
+        children: hasContent ? [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Text(
+              trigger.notebookEntry!,
+              style: const TextStyle(fontSize: 16, height: 1.4),
+            ),
+          ),
+        ] : [],
       ),
     );
   }
 
+
   Widget _buildUndiscoveredEntry() {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      color: Colors.grey.withOpacity(0.1),
+      color: Theme.of(context).colorScheme.onSurface.withAlpha(10),
       child: ListTile(
         leading: Icon(Icons.question_mark, color: Colors.grey.shade600),
         title: Text(
@@ -240,3 +279,5 @@ class _NotebookScreenState extends State<NotebookScreen> with SingleTickerProvid
     );
   }
 }
+
+

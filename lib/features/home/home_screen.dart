@@ -110,9 +110,9 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   @override
   void didPopNext() {
-    if (!_isBusy) {
-      _refreshHuntData();
-    }
+    // KORREKTUR: Lädt den Spielstand neu, wenn man zu diesem Bildschirm zurückkehrt.
+    // Das stellt sicher, dass der "Zurück"-Button korrekt angezeigt wird.
+    _refreshData();
     _startStopwatch();
   }
 
@@ -133,16 +133,19 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     };
   }
 
-  Future<void> _refreshHuntData() async {
-    final allHunts = await _huntRepository.loadHunts();
-    if (!mounted) return;
-    final updatedHunt = allHunts.firstWhere((h) => h.name == widget.hunt.name,
-        orElse: () => _currentHunt);
-    setState(() {
-      _currentHunt = updatedHunt;
-      _initializeClues();
-    });
+  // KORREKTUR: Kombinierte Methode zum Neuladen von Hunt und Progress.
+  Future<void> _refreshData() async {
+    final loadedHunts = await _huntRepository.loadHunts();
+    final loadedProgress = await _huntRepository.loadOngoingProgress();
+    if (mounted) {
+      setState(() {
+        _currentHunt = loadedHunts.firstWhere((h) => h.name == widget.hunt.name, orElse: () => _currentHunt);
+        _huntProgress = loadedProgress[widget.hunt.name] ?? _huntProgress;
+        _initializeClues();
+      });
+    }
   }
+
 
   void _startStopwatch() {
     if (_huntProgress.startTime == null || _stopwatchTimer?.isActive == true) return;
@@ -425,8 +428,9 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                 )),
       );
 
-    await _refreshHuntData();
-    if (!mounted) return; // FIX
+    await _refreshData();
+    if (!mounted) return;
+
     final latestClueState = _currentHunt.clues[clue.code]!;
 
     setState(() {
@@ -437,29 +441,29 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     final nextCodeToProcess = latestClueState.nextClueCode;
 
     if (nextCodeToProcess != null && nextCodeToProcess.isNotEmpty && !latestClueState.isFinalClue) {
-      final transition = latestClueState.transitionType;
-      switch (transition) {
+      switch (latestClueState.transitionType) {
         case TransitionType.animatedInput:
-        case TransitionType.geoAnimatedInput: // FIX
+        case TransitionType.geoAnimatedInput:
           _startCodeAnimation(nextCodeToProcess);
           break;
         case TransitionType.directJump:
-        case TransitionType.geoDirectJump: // FIX
+        case TransitionType.geoDirectJump:
           final nextClue = _currentHunt.clues[nextCodeToProcess];
           if (nextClue != null) {
-            // FIX: Guard against async gaps
-            if (!mounted) return;
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                settings: const RouteSettings(name: HomeScreen.routeName),
-                builder: (_) => HomeScreen(
-                  hunt: _currentHunt,
-                  huntProgress: _huntProgress,
-                  directJumpClue: nextClue,
+            // Guard against async gaps
+            if (mounted) {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  settings: const RouteSettings(name: HomeScreen.routeName),
+                  builder: (_) => HomeScreen(
+                    hunt: _currentHunt,
+                    huntProgress: _huntProgress,
+                    directJumpClue: nextClue,
+                  ),
                 ),
-              ),
-            );
+              );
+            }
           } else {
             _codeFocusNode.requestFocus();
             setState(() => _isBusy = false);
@@ -476,6 +480,24 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     }
   }
 
+  // NEU: Navigiert zur zuletzt angesehenen Station.
+  Future<void> _navigateToLastClue() async {
+    if (_isBusy || _huntProgress.lastViewedClueCode == null) return;
+    _soundService.playSound(SoundEffect.buttonClick);
+    final lastCode = _huntProgress.lastViewedClueCode!;
+    final clue = _currentHunt.clues[lastCode];
+    if (clue != null) {
+      _stopStopwatch();
+      await _saveCurrentState();
+      if (!mounted) return;
+      await _navigateToClueDetail(clue);
+    } else {
+      // Fallback, falls die Station nicht mehr existiert
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Konnte letzte Station nicht finden.')),
+      );
+    }
+  }
 
   Future<void> _scanAndSubmit() async {
     if (_isBusy) return;
@@ -501,9 +523,9 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           fontWeight: FontWeight.w600,
           fontFamily: 'SpecialElite'),
       decoration: BoxDecoration(
-        border: Border.all(color: theme.onSurface.withAlpha((255 * 0.3).round())), // FIX
+        border: Border.all(color: theme.onSurface.withAlpha(70)),
         borderRadius: BorderRadius.circular(8),
-        color: _isBusy ? theme.secondary.withAlpha((255 * 0.1).round()) : theme.surface, // FIX
+        color: _isBusy ? theme.secondary.withAlpha(25) : theme.surface,
       ),
     );
 
@@ -566,8 +588,24 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                       )
                     : null,
               ),
-              const Text('oder'),
-              const SizedBox(height: 8),
+              // NEU: "Zurück zur letzten Station"-Button
+              if (_huntProgress.lastViewedClueCode != null) ...[
+                OutlinedButton.icon(
+                  onPressed: _navigateToLastClue,
+                  icon: const Icon(Icons.arrow_back_ios_new, size: 16),
+                  label: const Text('Zurück zur letzten Station'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white70,
+                    side: const BorderSide(color: Colors.white38),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text('oder'),
+                const SizedBox(height: 8),
+              ] else ... [
+                const Text('oder'),
+                const SizedBox(height: 8),
+              ],
               TextButton.icon(
                 style: TextButton.styleFrom(
                   foregroundColor: Colors.amber[200],
@@ -586,3 +624,4 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     );
   }
 }
+
