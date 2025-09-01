@@ -341,8 +341,10 @@ class HuntProvider with ChangeNotifier {
     final allExistingCodes = existingCodes ?? [];
 
     // Erstelle eine Liste der sequentiellen Codes
+    // KORREKTUR hier: Wir erstellen eine Station WENIGER als angefordert, da START und FINALE dazukommen.
     final intermediateCodes = List.generate(
-        numberOfStations, (i) => 'STN${(i + 1).toString().padLeft(3, '0')}');
+        numberOfStations - 2, // Wir brauchen Platz für Start und Finale
+        (i) => 'STN${(i + 1).toString().padLeft(3, '0')}');
 
     // 1. STARTX Station erstellen und verknüpfen
     final firstStationCode =
@@ -364,9 +366,10 @@ class HuntProvider with ChangeNotifier {
           : 'FINALE';
       clues[currentCode] = Clue(
         code: currentCode,
-        name: 'Station ${i + 2}',
+        // *** HIER IST DIE KORREKTUR ***
+        name: 'Station ${i + 1}',
         type: 'text',
-        content: 'Inhalt für Station ${i + 2}.',
+        content: 'Inhalt für Station ${i + 1}.',
         nextClueCode: nextClueCode,
       );
       clueOrder.add(currentCode);

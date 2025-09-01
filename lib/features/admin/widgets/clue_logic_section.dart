@@ -27,6 +27,9 @@ class ClueLogicSection extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // HIER SIND DIE NEU HINZUGEFÜGTEN SEKTIONEN
+        _buildConditionsAndTransitionSection(context),
+        const Divider(height: 40, thickness: 1),
         _buildItemManagementSection(context),
         const Divider(height: 40, thickness: 1),
         _buildItemInteractionsSection(context),
@@ -46,6 +49,95 @@ class ClueLogicSection extends StatelessWidget {
       ],
     );
   }
+
+  // NEUE METHODE: Bündelt die wiederhergestellten Logik-Optionen
+  Widget _buildConditionsAndTransitionSection(BuildContext context) {
+    final clue = model.clue;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(context, 'Bedingungen & Übergang'),
+        const SizedBox(height: 16),
+        // 1. Benötigtes Item
+        _buildItemDropdown(
+          context: context,
+          label: 'Benötigtes Item (optional)',
+          hint: 'Spieler muss dieses Item besitzen, um die Station zu sehen.',
+          currentValue: clue.requiredItemId,
+          onChanged: (itemId) {
+            model.updateRequiredItemId(itemId);
+          },
+        ),
+        const SizedBox(height: 16),
+        // 2. Art des Übergangs (Dropdown)
+        if (!clue.isFinalClue && !clue.isDecisionRiddle)
+          DropdownButtonFormField<TransitionType>(
+            value: clue.transitionType,
+            items: const [
+              DropdownMenuItem(
+                value: TransitionType.manual,
+                child: Text('Manuell (Spieler gibt Code ein)'),
+              ),
+              DropdownMenuItem(
+                value: TransitionType.animatedInput,
+                child: Text('Animierte Eingabe'),
+              ),
+              DropdownMenuItem(
+                value: TransitionType.directJump,
+                child: Text('Direkter Sprung (ohne Code-Eingabe)'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value != null) {
+                model.updateRiddleData({'transitionType': value});
+              }
+            },
+            decoration: const InputDecoration(
+              labelText: 'Übergang zur nächsten Station',
+            ),
+          ),
+      ],
+    );
+  }
+
+  // Hilfsmethode für das Item-Dropdown
+  Widget _buildItemDropdown({
+    required BuildContext context,
+    required String label,
+    required String hint,
+    required String? currentValue,
+    required ValueChanged<String?> onChanged,
+  }) {
+    final items = List<Item>.from(allItems)
+      ..sort((a, b) => a.name.compareTo(b.name));
+
+    final dropdownItems = [
+      const DropdownMenuItem<String>(
+        value: null,
+        child: Text('Kein Item', style: TextStyle(fontStyle: FontStyle.italic)),
+      ),
+      ...items.map((item) {
+        return DropdownMenuItem<String>(
+          value: item.id,
+          child: Text(item.name),
+        );
+      }),
+    ];
+
+    final finalValue =
+        items.any((item) => item.id == currentValue) ? currentValue : null;
+
+    return DropdownButtonFormField<String>(
+      value: finalValue,
+      items: dropdownItems,
+      onChanged: onChanged,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+      ),
+    );
+  }
+
 
   Widget _buildItemManagementSection(BuildContext context) {
     return Column(
@@ -376,4 +468,3 @@ class ClueLogicSection extends StatelessWidget {
     );
   }
 }
-
