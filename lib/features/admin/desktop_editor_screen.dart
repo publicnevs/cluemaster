@@ -3,7 +3,10 @@
 import 'package:clue_master/data/models/item.dart';
 import 'package:clue_master/features/admin/state/clue_editor_model.dart';
 import 'package:clue_master/features/admin/state/hunt_provider.dart';
+import 'package:clue_master/core/services/ai_prompt_library.dart';
 import 'package:clue_master/features/admin/widgets/flowchart_panel.dart';
+import 'package:clue_master/features/admin/widgets/geofence_editor_panel.dart'; // KORREKTUR: Fehlender Import
+import 'package:clue_master/features/admin/widgets/item_editor_panel.dart';       // KORREKTUR: Fehlender Import
 import 'package:clue_master/features/admin/widgets/map_view_panel.dart';
 import 'package:clue_master/features/admin/widgets/station_editor_panel.dart';
 import 'package:clue_master/features/admin/widgets/hunt_settings_panel.dart';
@@ -33,6 +36,65 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     super.dispose();
   }
 
+  Future<void> _createNewMission(BuildContext context) async {
+    final desktopProvider = context.read<DesktopEditorProvider>();
+    final nameController = TextEditingController();
+    final archetypes = AiPromptLibrary.archetypePrompts.keys.toList();
+    String? selectedArchetype = archetypes.isNotEmpty ? archetypes.first : null;
+
+    final newHuntName = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('Neue Mission erstellen'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(hintText: 'Name der Mission'),
+                  autofocus: true,
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  decoration: const InputDecoration(labelText: 'Wähle einen Archetyp'),
+                  value: selectedArchetype,
+                  items: archetypes.map((archetype) => DropdownMenuItem(value: archetype, child: Text(archetype))).toList(),
+                  onChanged: (newValue) => setDialogState(() => selectedArchetype = newValue),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
+              FilledButton(
+                onPressed: () {
+                  if (nameController.text.trim().isNotEmpty) {
+                    Navigator.pop(context, nameController.text.trim());
+                  }
+                },
+                child: const Text('Erstellen'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (newHuntName != null && selectedArchetype != null) {
+      final tempHuntProvider = HuntProvider();
+      await tempHuntProvider.createNewHunt(
+        newHuntName,
+        // HIER IST DIE KORREKTUR:
+        archetype: selectedArchetype!, // Das '!' sagt dem Compiler "Ich weiß, es ist nicht null."
+        ageGroup: 'Erwachsene (ab 18 Jahre)',
+        numberOfStations: 3,
+      );
+
+      await desktopProvider.loadHunts();
+      desktopProvider.selectHuntByName(newHuntName);
+    }
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -41,7 +103,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       ),
       body: Row(
         children: [
-          // Panel 1: Projekt-Explorer mit fester Breite
           SizedBox(
             width: 280,
             child: Column(
@@ -53,15 +114,8 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
             ),
           ),
           const VerticalDivider(width: 1),
-
-          // Panel 2: Haupt-Arbeitsbereich
-          Expanded(
-            flex: 5,
-            child: _buildMainEditorPanel(),
-          ),
+          Expanded(flex: 5, child: _buildMainEditorPanel()),
           const VerticalDivider(width: 1),
-
-          // Panel 3: Kontext-Ansicht
           Expanded(
             flex: 3,
             child: Column(
@@ -79,27 +133,46 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
 
   Widget _buildMissionListPanel() {
     final provider = context.watch<DesktopEditorProvider>();
-    if (provider.isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (provider.hunts.isEmpty) {
-      return const Center(child: Text('Keine Missionen gefunden.'));
-    }
-    return ListView.builder(
-      itemCount: provider.hunts.length,
-      itemBuilder: (context, index) {
-        final hunt = provider.hunts[index];
-        final isSelected = provider.selectedHunt?.name == hunt.name;
-        return ListTile(
-          title: Text(hunt.name),
-          selected: isSelected,
-          selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
-          onTap: () => provider.selectHunt(hunt),
-        );
-      },
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Missionen', style: Theme.of(context).textTheme.titleMedium),
+              IconButton(
+                icon: const Icon(Icons.add_circle_outline),
+                tooltip: 'Neue Mission erstellen',
+                onPressed: () => _createNewMission(context),
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: provider.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : provider.hunts.isEmpty
+                  ? const Center(child: Text('Keine Missionen gefunden.'))
+                  : ListView.builder(
+                      itemCount: provider.hunts.length,
+                      itemBuilder: (context, index) {
+                        final hunt = provider.hunts[index];
+                        final isSelected = provider.selectedHunt?.name == hunt.name;
+                        return ListTile(
+                          title: Text(hunt.name),
+                          selected: isSelected,
+                          selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
+                          onTap: () => provider.selectHunt(hunt),
+                        );
+                      },
+                    ),
+        ),
+      ],
     );
   }
-  
+
   Widget _buildMissionElementsPanel() {
     final provider = context.watch<DesktopEditorProvider>();
     final selectedHunt = provider.selectedHunt;
@@ -126,7 +199,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
           child: TabBarView(
             controller: _tabController,
             children: [
-              // Tab 1: Stationen
               ListView.builder(
                 itemCount: clues.length,
                 itemBuilder: (context, index) {
@@ -142,7 +214,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                   );
                 },
               ),
-              // Tab 2: Geofences
               ListView.builder(
                 itemCount: geofences.length,
                 itemBuilder: (context, index) {
@@ -158,7 +229,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                   );
                 },
               ),
-              // Tab 3: Items
               ListView.builder(
                 itemCount: items.length,
                 itemBuilder: (context, index) {
@@ -192,16 +262,37 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
           ChangeNotifierProvider(create: (_) => HuntProvider()..loadHunt(selectedHunt)),
           ChangeNotifierProvider(create: (_) => ClueEditorModel()..initialize(desktopProvider.selectedClue!)),
         ],
-        child: StationEditorPanel(clue: desktopProvider.selectedClue!, hunt: selectedHunt),
+        child: StationEditorPanel(
+          // KORREKTUR 1: Eindeutigen Key für das Station-Panel hinzufügen
+          key: ValueKey(desktopProvider.selectedClue!.code),
+          clue: desktopProvider.selectedClue!,
+          hunt: selectedHunt,
+        ),
       );
     }
 
-    if (desktopProvider.selectedGeofence != null) {
-      return Center(child: Text("Editor für Geofence: ${desktopProvider.selectedGeofence!.id}"));
+    if (desktopProvider.selectedGeofence != null && selectedHunt != null) {
+      return ChangeNotifierProvider(
+        create: (_) => HuntProvider()..loadHunt(selectedHunt),
+        child: GeofenceEditorPanel(
+          // KORREKTUR 2: Eindeutigen Key für das Geofence-Panel hinzufügen
+          key: ValueKey(desktopProvider.selectedGeofence!.id),
+          trigger: desktopProvider.selectedGeofence!,
+          hunt: selectedHunt,
+        ),
+      );
     }
 
-    if (desktopProvider.selectedItem != null) {
-      return Center(child: Text("Editor für Item: ${desktopProvider.selectedItem!.name}"));
+    if (desktopProvider.selectedItem != null && selectedHunt != null) {
+      return ChangeNotifierProvider(
+        create: (_) => HuntProvider()..loadHunt(selectedHunt),
+        child: ItemEditorPanel(
+          // KORREKTUR 3: Eindeutigen Key für das Item-Panel hinzufügen
+          key: ValueKey(desktopProvider.selectedItem!.id),
+          item: desktopProvider.selectedItem!,
+          hunt: selectedHunt,
+        ),
+      );
     }
 
     if (selectedHunt != null) {
@@ -258,7 +349,8 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
 
   Widget _buildPlaceholderPanel(String title, {required IconData icon, bool isMain = false}) {
     return Container(
-      color: isMain ? Colors.transparent : Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
+      // KORREKTUR: Veraltete Farbe ersetzt
+      color: isMain ? Colors.transparent : Theme.of(context).colorScheme.surfaceContainer,
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

@@ -172,11 +172,16 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    // KORREKTUR: ListView durch eine Column ersetzt, um die unendliche Höhe zu vermeiden.
+    // Das Padding wird direkt an die Column übergeben.
+    return Padding(
       padding: const EdgeInsets.all(16.0),
-      children: [
-        _buildRiddleForm(context),
-      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildRiddleForm(context),
+        ],
+      ),
     );
   }
 

@@ -18,14 +18,12 @@ class DesktopEditorProvider with ChangeNotifier {
   Clue? _selectedClue;
   Clue? get selectedClue => _selectedClue;
 
-  // NEU: Zustand für ausgewählten Geofence
   GeofenceTrigger? _selectedGeofence;
   GeofenceTrigger? get selectedGeofence => _selectedGeofence;
 
-  // NEU: Zustand für ausgewähltes Item
   Item? _selectedItem;
   Item? get selectedItem => _selectedItem;
-
+  
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
@@ -36,9 +34,9 @@ class DesktopEditorProvider with ChangeNotifier {
   Future<void> loadHunts() async {
     _isLoading = true;
     notifyListeners();
-
+    
     _hunts = await _huntRepository.loadHunts();
-
+    
     _isLoading = false;
     notifyListeners();
   }
@@ -46,15 +44,23 @@ class DesktopEditorProvider with ChangeNotifier {
   void selectHunt(Hunt hunt) {
     if (_selectedHunt?.name != hunt.name) {
       _selectedHunt = hunt;
-      // Setzt alles andere zurück, wenn eine neue Mission gewählt wird
-      _selectedClue = null;
+      _selectedClue = null; 
       _selectedGeofence = null;
       _selectedItem = null;
       notifyListeners();
     }
   }
 
-  // Wählt eine Station aus und hebt die Auswahl der anderen Elemente auf
+  // NEU: Helfer-Methode, um eine Mission nach Namen auszuwählen
+  void selectHuntByName(String name) {
+    try {
+      final huntToSelect = _hunts.firstWhere((h) => h.name == name);
+      selectHunt(huntToSelect);
+    } catch (e) {
+      debugPrint("Konnte die neu erstellte Mission '$name' nicht finden zum Auswählen.");
+    }
+  }
+
   void selectClue(Clue clue) {
     _selectedClue = clue;
     _selectedGeofence = null;
@@ -62,7 +68,6 @@ class DesktopEditorProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  // NEU: Wählt einen Geofence aus
   void selectGeofence(GeofenceTrigger geofence) {
     _selectedGeofence = geofence;
     _selectedClue = null;
@@ -70,7 +75,6 @@ class DesktopEditorProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  // NEU: Wählt ein Item aus
   void selectItem(Item item) {
     _selectedItem = item;
     _selectedClue = null;
