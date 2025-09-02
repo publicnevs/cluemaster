@@ -1,8 +1,11 @@
+// lib/features/admin/desktop_editor_screen.dart
+
 import 'package:clue_master/features/admin/state/clue_editor_model.dart';
 import 'package:clue_master/features/admin/state/hunt_provider.dart';
-import 'package:clue_master/features/admin/widgets/flowchart_panel.dart'; // Neuer Import
+import 'package:clue_master/features/admin/widgets/flowchart_panel.dart';
 import 'package:clue_master/features/admin/widgets/map_view_panel.dart';
 import 'package:clue_master/features/admin/widgets/station_editor_panel.dart';
+import 'package:clue_master/features/admin/widgets/hunt_settings_panel.dart'; // NEUER IMPORT
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'state/desktop_editor_provider.dart';
@@ -50,7 +53,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> {
               children: [
                 Expanded(child: _buildMapPanel()),
                 const Divider(height: 1),
-                Expanded(child: _buildFlowPanel()), // HIER WIRD ES VERWENDET
+                Expanded(child: _buildFlowPanel()),
               ],
             ),
           ),
@@ -81,17 +84,17 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> {
       },
     );
   }
-  
+
   Widget _buildMissionElementsPanel() {
     final provider = context.watch<DesktopEditorProvider>();
     final selectedHunt = provider.selectedHunt;
-  
+
     if (selectedHunt == null) {
       return _buildPlaceholderPanel('Elemente der Mission', icon: Icons.account_tree_outlined);
     }
     final clues = selectedHunt.clues.values.toList();
     clues.sort((a, b) => a.code.compareTo(b.code));
-  
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -126,39 +129,35 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> {
     final selectedClue = desktopProvider.selectedClue;
     final selectedHunt = desktopProvider.selectedHunt;
 
-    if (selectedClue == null || selectedHunt == null) {
-      return _buildBriefingPanel();
+    // Wenn eine Station ausgewählt ist, zeige den StationEditorPanel
+    if (selectedClue != null && selectedHunt != null) {
+      return MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: desktopProvider),
+          ChangeNotifierProvider(
+            create: (_) => HuntProvider()..loadHunt(selectedHunt),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => ClueEditorModel()..initialize(selectedClue),
+          ),
+        ],
+        child: StationEditorPanel(
+          clue: selectedClue,
+          hunt: selectedHunt,
+        ),
+      );
     }
-  
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider.value(value: desktopProvider),
-        ChangeNotifierProvider(
-          create: (_) => HuntProvider()..loadHunt(selectedHunt),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => ClueEditorModel()..initialize(selectedClue),
-        ),
-      ],
-      child: StationEditorPanel(
-        clue: selectedClue,
-        hunt: selectedHunt,
-      ),
-    );
-  }
 
-  Widget _buildBriefingPanel() {
-    final selectedHunt = context.watch<DesktopEditorProvider>().selectedHunt;
-    if (selectedHunt == null) {
-      return _buildPlaceholderPanel('Keine Mission ausgewählt', icon: Icons.edit_note, isMain: true);
+    // Wenn keine Station, aber eine Mission ausgewählt ist, zeige den HuntSettingsPanel
+    if (selectedHunt != null) {
+       return ChangeNotifierProvider(
+        create: (_) => HuntProvider()..loadHunt(selectedHunt),
+        child: const HuntSettingsPanel(),
+      );
     }
-    return Center(
-      child: Text(
-        'Briefing für:\n${selectedHunt.name}',
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.headlineSmall,
-      ),
-    );
+
+    // Ansonsten zeige einen Platzhalter
+    return _buildPlaceholderPanel('Keine Mission ausgewählt', icon: Icons.edit_note, isMain: true);
   }
 
   Widget _buildMapPanel() {
