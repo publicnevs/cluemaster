@@ -199,20 +199,29 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> {
     );
   }
 
-  Widget _buildFlowPanel() {
+  // DIE KORRIGIERTE METHODE
+Widget _buildFlowPanel() {
   final selectedHunt = context.watch<DesktopEditorProvider>().selectedHunt;
-  final selectedClue = context.watch<DesktopEditorProvider>().selectedClue;
 
-  if (selectedHunt == null) {
-    return _buildPlaceholderPanel('Flow-Ansicht', icon: Icons.hub_outlined);
-  }
-
-  return FlowchartPanel(
-    hunt: selectedHunt,
-    selectedClueCode: selectedClue?.code,
-    onClueTap: (clueCode) {
-      context.read<DesktopEditorProvider>().selectClue(selectedHunt.clues[clueCode]!);
-    },
+  // Wir holen die Daten jetzt direkt aus dem Provider.
+  // Das FlowchartPanel benötigt nur noch die ausgewählte Mission.
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: Text(
+          'Flow-Ansicht',
+          style: Theme.of(context).textTheme.titleMedium,
+          textAlign: TextAlign.center,
+        ),
+      ),
+      const Divider(height: 1),
+      Expanded(
+        // Wir übergeben nur noch die "hunt", der Rest passiert im Panel selbst.
+        child: FlowchartPanel(hunt: selectedHunt),
+      ),
+    ],
   );
 }
 

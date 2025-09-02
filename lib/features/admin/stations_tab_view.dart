@@ -5,8 +5,6 @@ import 'package:provider/provider.dart';
 
 import '../../data/models/clue.dart';
 import 'state/hunt_provider.dart';
-import 'admin_editor_screen.dart'; // Wichtig: Der Import bleibt, zeigt aber auf die korrigierte Version
-import 'state/clue_editor_model.dart';
 import 'widgets/station_card.dart';
 import 'clue_test_screen.dart';
 
@@ -29,9 +27,9 @@ class StationsTabView extends StatelessWidget {
 
           if (clue == null) {
             return Card(
+                key: ValueKey(code),
                 child: ListTile(
-                    title: Text('Fehler: Station $code nicht gefunden!')),
-                key: ValueKey(code));
+                    title: Text('Fehler: Station $code nicht gefunden!')));
           }
 
           final isFixed =
@@ -52,7 +50,12 @@ class StationsTabView extends StatelessWidget {
                     huntProvider.updateClueName(clue.code, newName),
                 onNextClueChanged: (nextCode) =>
                     huntProvider.updateNextClueCode(clue.code, nextCode),
-                onEdit: () => _openEditor(context, huntProvider, code),
+                // KORREKTUR: onEdit ruft keine Methode mehr auf, da der alte Editor nicht mehr existiert.
+                // Wir übergeben eine leere Funktion, um den Fehler zu beheben.
+                onEdit: () {
+                  // Diese Funktion ist im Kontext des alten Dashboards jetzt leer.
+                  // Die Bearbeitung findet im neuen Desktop-Editor statt.
+                },
                 onTest: () => _testStation(context, huntProvider, clue),
                 onDuplicate: () => huntProvider.duplicateStation(clue),
                 onDelete: () => _deleteStation(context, huntProvider, code),
@@ -92,23 +95,6 @@ class StationsTabView extends StatelessWidget {
     }
   }
 
-  void _openEditor(
-      BuildContext context, HuntProvider provider, String code) async {
-    final result = await Navigator.push<Map<String, Clue>>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AdminEditorScreen(
-          hunt: provider.hunt,
-          codeToEdit: code,
-          existingCodes: provider.hunt.clues.keys.toList(),
-        ),
-      ),
-    );
-    if (result != null) {
-      provider.updateClue(code, result);
-    }
-  }
-
   void _testStation(BuildContext context, HuntProvider provider, Clue clue) {
     Navigator.push(
       context,
@@ -134,4 +120,3 @@ class StationsTabView extends StatelessWidget {
     );
   }
 }
-
