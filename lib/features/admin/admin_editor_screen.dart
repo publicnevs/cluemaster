@@ -530,6 +530,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
     );
   }
 
+  
+
   // KORREKTUR: Die komplette Standort-Tab-Logik wurde überarbeitet.
   Widget _buildLocationTab(ClueEditorModel model) {
     return ListView(
@@ -643,7 +645,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     DropdownButtonFormField<String>(
-                      value: allItems.any((it) => it.id == selectedItemId)
+                      initialValue: allItems.any((it) => it.id == selectedItemId)
                           ? selectedItemId
                           : null,
                       items: allItems
@@ -659,7 +661,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen>
                     const Text('Ergebnis bei Erfolg',
                         style: TextStyle(fontWeight: FontWeight.bold)),
                     DropdownButtonFormField<String>(
-                      value: successContentType,
+                      initialValue: successContentType,
                       items: const [
                         DropdownMenuItem(
                             value: 'image', child: Text('Neues Bild')),

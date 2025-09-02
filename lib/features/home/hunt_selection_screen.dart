@@ -2,12 +2,17 @@
 
 // ignore_for_file: use_build_context_synchronously
 
+import 'dart:io' show Platform; // Für die Abfrage des Betriebssystems (Windows, etc.)
+import 'package:flutter/foundation.dart' show kIsWeb; // Für die generelle Web-Abfrage
+import '../admin/admin_editor_screen.dart'; // Unser neuer Screen
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:clue_master/core/theme/app_theme.dart';
 import 'package:clue_master/core/theme/theme_provider.dart';
 import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../admin/state/desktop_editor_provider.dart';
+import '../admin/desktop_editor_screen.dart';
 
 import '../../core/services/import_export_service.dart';
 import '../../data/models/hunt.dart';
@@ -18,7 +23,6 @@ import 'briefing_screen.dart';
 import '../clue/statistics_screen.dart';
 import '../shared/about_screen.dart';
 import 'package:clue_master/features/shared/widgets/app_button.dart';
-import '../dashboard/dashboard_screen.dart';
 
 class HuntSelectionScreen extends StatefulWidget {
   const HuntSelectionScreen({super.key});
@@ -168,7 +172,21 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     }
   }
 
-  void _navigateToAdmin() async {
+    void _navigateToAdmin() async {
+  // Plattform-Prüfung
+  if (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
+    // Auf Desktop: Navigiere zum neuen Desktop-Editor mit seinem Provider
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider(
+          create: (context) => DesktopEditorProvider(),
+          child: const DesktopEditorScreen(),
+        ),
+      ),
+    );
+  } else {
+    // Auf Mobile: Navigiere zum Admin-Login-Screen
     final refreshIsNeeded = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
@@ -178,6 +196,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
       _loadData();
     }
   }
+}
 
   @override
   Widget build(BuildContext context) {
@@ -265,7 +284,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                       margin: const EdgeInsets.symmetric(vertical: 6.0),
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                          backgroundColor: Theme.of(context).colorScheme.primary.withAlpha(51),
                           child: Text(
                             '${index + 1}',
                             style: TextStyle(
@@ -284,7 +303,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                             Text(
                               '${hunt.clues.length} Stationen',
                               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                                color: Theme.of(context).colorScheme.onSurface.withAlpha(178),
                               ),
                             ),
                           ],
