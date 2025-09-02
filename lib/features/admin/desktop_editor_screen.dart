@@ -24,7 +24,6 @@ class DesktopEditorScreen extends StatefulWidget {
 class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   
-  // Provider-Instanzen für die aktuell ausgewählten Elemente
   HuntProvider? _currentHuntProvider;
   ClueEditorModel? _currentClueEditorModel;
 
@@ -180,11 +179,25 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Missionen', style: Theme.of(context).textTheme.titleMedium),
-              IconButton(
-                icon: const Icon(Icons.add_circle_outline),
-                tooltip: 'Neue Mission erstellen',
-                onPressed: () => _createNewMission(context),
-              ),
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.file_upload_outlined),
+                    tooltip: 'Mission importieren',
+                    onPressed: () => provider.importHunt(context),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.file_download_outlined),
+                    tooltip: 'Ausgewählte Mission exportieren',
+                    onPressed: provider.selectedHunt == null ? null : () => provider.exportHunt(context),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add_circle_outline),
+                    tooltip: 'Neue Mission erstellen',
+                    onPressed: () => _createNewMission(context),
+                  ),
+                ],
+              )
             ],
           ),
         ),
@@ -220,14 +233,15 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 
-  // VOLLSTÄNDIG ÜBERARBEITET
   Widget _buildMissionElementsPanel() {
-    final provider = context.watch<DesktopEditorProvider>();
-    final selectedHunt = provider.selectedHunt;
+    final desktopProvider = context.watch<DesktopEditorProvider>();
+    final selectedHunt = desktopProvider.selectedHunt;
 
     if (selectedHunt == null) {
       return _buildPlaceholderPanel('Elemente der Mission', icon: Icons.account_tree_outlined);
     }
+    
+    final huntProvider = _getOrCreateHuntProvider(selectedHunt);
 
     final clues = selectedHunt.clues.values.toList()..sort((a, b) => a.code.compareTo(b.code));
     final geofences = [...selectedHunt.geofenceTriggers]..sort((a, b) => a.id.compareTo(b.id));
@@ -247,11 +261,15 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
           child: TabBarView(
             controller: _tabController,
             children: [
-              ListView.builder(
-                itemCount: clues.length,
+              _buildElementList(
+                title: 'Stationen',
+                items: clues,
+                onAdd: () {
+                  huntProvider.addNewStationToEnd();
+                },
                 itemBuilder: (context, index) {
                   final clue = clues[index];
-                  final isSelected = provider.selectedClue?.code == clue.code;
+                  final isSelected = desktopProvider.selectedClue?.code == clue.code;
                   return ListTile(
                     title: Text(clue.name ?? clue.code),
                     subtitle: Text(clue.code),
@@ -259,42 +277,52 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                     selected: isSelected,
                     selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
                     onTap: () {
-                      if (provider.selectedClue?.code != clue.code) {
+                      if (desktopProvider.selectedClue?.code != clue.code) {
                         _currentClueEditorModel?.dispose();
                         _currentClueEditorModel = null;
                       }
-                      provider.selectClue(clue);
+                      desktopProvider.selectClue(clue);
                     },
                   );
                 },
               ),
-              ListView.builder(
-                itemCount: geofences.length,
+              _buildElementList(
+                title: 'Geofences',
+                items: geofences,
+                onAdd: () {
+                  final newGeofence = huntProvider.addNewGeofence();
+                  desktopProvider.selectGeofence(newGeofence);
+                },
                 itemBuilder: (context, index) {
                   final geofence = geofences[index];
-                  final isSelected = provider.selectedGeofence?.id == geofence.id;
+                  final isSelected = desktopProvider.selectedGeofence?.id == geofence.id;
                   return ListTile(
                     title: Text(geofence.id),
                     subtitle: Text(geofence.message, maxLines: 1, overflow: TextOverflow.ellipsis),
                     dense: true,
                     selected: isSelected,
                     selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
-                    onTap: () => provider.selectGeofence(geofence),
+                    onTap: () => desktopProvider.selectGeofence(geofence),
                   );
                 },
               ),
-              ListView.builder(
-                itemCount: items.length,
+              _buildElementList(
+                title: 'Items',
+                items: items,
+                onAdd: () {
+                  final newItem = huntProvider.addNewItem();
+                  desktopProvider.selectItem(newItem);
+                },
                 itemBuilder: (context, index) {
                   final item = items[index];
-                  final isSelected = provider.selectedItem?.id == item.id;
+                  final isSelected = desktopProvider.selectedItem?.id == item.id;
                   return ListTile(
                     title: Text(item.name),
                     subtitle: Text(item.id),
                     dense: true,
                     selected: isSelected,
                     selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
-                    onTap: () => provider.selectItem(item),
+                    onTap: () => desktopProvider.selectItem(item),
                   );
                 },
               ),
@@ -305,7 +333,39 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 
-  // VOLLSTÄNDIG ÜBERARBEITET
+  Widget _buildElementList<T>({
+    required String title,
+    required List<T> items,
+    required Widget Function(BuildContext, int) itemBuilder,
+    required VoidCallback onAdd,
+  }) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleSmall),
+              IconButton(
+                icon: const Icon(Icons.add_circle_outline),
+                tooltip: '$title hinzufügen',
+                onPressed: onAdd,
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: ListView.builder(
+            itemCount: items.length,
+            itemBuilder: itemBuilder,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildMainEditorPanel() {
     final desktopProvider = context.watch<DesktopEditorProvider>();
     final selectedHunt = desktopProvider.selectedHunt;
@@ -314,7 +374,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       return _buildPlaceholderPanel('Keine Mission ausgewählt', icon: Icons.edit_note, isMain: true);
     }
     
-    // Logik, um den korrekten Editor basierend auf der Auswahl anzuzeigen
     if (desktopProvider.selectedClue != null) {
       final huntProvider = _getOrCreateHuntProvider(selectedHunt);
       final clueEditorModel = _getOrCreateClueEditorModel(desktopProvider.selectedClue!);
@@ -359,7 +418,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       );
     }
 
-    // Standardmäßig die Missions-Einstellungen anzeigen, wenn nichts spezifisches ausgewählt ist
     final huntProvider = _getOrCreateHuntProvider(selectedHunt);
       
     return ChangeNotifierProvider.value(
@@ -434,3 +492,4 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 }
+

@@ -31,6 +31,43 @@ class HuntProvider with ChangeNotifier {
     validateStations();
   }
 
+  /// Adds a new, empty geofence trigger to the mission.
+  GeofenceTrigger addNewGeofence() {
+    final newId = CodeGeneratorService.generateUniqueCode(
+      _hunt.geofenceTriggers.map((t) => t.id).toList(),
+    );
+    final newTrigger = GeofenceTrigger(
+      id: newId,
+      latitude: 0, // Default coordinates
+      longitude: 0,
+      radius: 20,
+      message: 'Du hast einen neuen Ort entdeckt!',
+    );
+    _hunt.geofenceTriggers.add(newTrigger);
+    saveChanges();
+    notifyListeners();
+    return newTrigger;
+  }
+
+  /// Adds a new, empty item to the mission.
+  Item addNewItem() {
+    final newId = CodeGeneratorService.generateUniqueCode(
+      _hunt.items.keys.toList(),
+    );
+    final newItem = Item(
+      id: newId,
+      name: 'Neues Item',
+      thumbnailPath: 'assets/items/placeholder.png',
+      contentType: ItemContentType.image,
+      content: 'assets/images/placeholder.png', // Placeholder content
+      description: 'Eine Beschreibung für das neue Item.',
+    );
+    _hunt.items[newId] = newItem;
+    saveChanges();
+    notifyListeners();
+    return newItem;
+  }
+
   // --- Station & Clue Logic ---
 
   /// Ensures the clue order is consistent with the clues in the hunt.
@@ -123,27 +160,56 @@ class HuntProvider with ChangeNotifier {
     notifyListeners();
   }
   
-  // AKTUALISIERT: Diese Methode verknüpft jetzt automatisch den Pfad neu.
   /// Deletes a station from the hunt and re-links the path.
   void deleteStation(String code) {
     final clueToDelete = _hunt.clues[code];
     if (clueToDelete == null) return;
   
-    // Finde die Station, die auf die zu löschende Station zeigt
     final predecessor = _hunt.clues.values.firstWhere(
       (c) => c.nextClueCode == code,
-      orElse: () => Clue(code: '', type: 'text', content: ''), // leeres Clue als Fallback
+      orElse: () => Clue(code: '', type: 'text', content: ''),
     );
 
-    // Wenn ein Vorgänger existiert, aktualisiere seinen nextClueCode
     if (predecessor.code.isNotEmpty) {
       _hunt.clues[predecessor.code] = predecessor.copyWith(nextClueCode: clueToDelete.nextClueCode);
     }
   
-    // Entferne die Station
     _hunt.clues.remove(code);
     _hunt.clueOrder.remove(code);
   
+    saveChanges();
+    notifyListeners();
+  }
+
+  /// Deletes an item from the hunt and all references to it.
+  void deleteItem(String itemId) {
+    _hunt.items.remove(itemId);
+    _hunt.startingItemIds.remove(itemId);
+
+    _hunt.clues.forEach((code, clue) {
+      final updatedRewards = List<Reward>.from(clue.rewards)
+        ..removeWhere((r) => r.itemId == itemId);
+      final updatedItemsToRemove = List<String>.from(clue.itemsToRemove)
+        ..remove(itemId);
+      final updatedInteractions = List<ItemInteraction>.from(clue.itemInteractions)
+        ..removeWhere((i) => i.itemId == itemId);
+      final updatedRequiredItemId = clue.requiredItemId == itemId ? null : clue.requiredItemId;
+
+      _hunt.clues[code] = clue.copyWith(
+        rewards: updatedRewards,
+        itemsToRemove: updatedItemsToRemove,
+        itemInteractions: updatedInteractions,
+        requiredItemId: updatedRequiredItemId,
+      );
+    });
+
+    saveChanges();
+    notifyListeners();
+  }
+
+  /// Deletes a geofence trigger from the hunt.
+  void deleteGeofence(String triggerId) {
+    _hunt.geofenceTriggers.removeWhere((trigger) => trigger.id == triggerId);
     saveChanges();
     notifyListeners();
   }
@@ -216,7 +282,6 @@ class HuntProvider with ChangeNotifier {
     saveChanges();
   }
 
-  // NEU: Weist einer Station GPS-Koordinaten zu.
   /// Assigns real-world GPS coordinates to a station.
   void assignGpsToStation(String code, double latitude, double longitude) {
     final clue = _hunt.clues[code];
@@ -227,7 +292,6 @@ class HuntProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  // NEU: Fügt eine Station nach einer Ziel-Station ein.
   /// Inserts a new station after a target station in the order.
   void insertStationAfter(String targetCode, String newStationCode) {
     final targetClue = _hunt.clues[targetCode];
@@ -236,11 +300,8 @@ class HuntProvider with ChangeNotifier {
 
     final successorCode = targetClue.nextClueCode;
 
-    // 1. Verknüpfe Ziel-Station mit neuer Station
     _hunt.clues[targetCode] = targetClue.copyWith(nextClueCode: newStationCode);
-    // 2. Verknüpfe neue Station mit dem ursprünglichen Nachfolger
     _hunt.clues[newStationCode] = newClue.copyWith(nextClueCode: successorCode);
-    // 3. Füge neue Station in die Reihenfolge ein
     final targetIndex = _hunt.clueOrder.indexOf(targetCode);
     _hunt.clueOrder.insert(targetIndex + 1, newStationCode);
 
@@ -248,25 +309,20 @@ class HuntProvider with ChangeNotifier {
     notifyListeners();
   }
   
-  // NEU: Fügt eine Station vor einer Ziel-Station ein.
   /// Inserts a new station before a target station in the order.
   void insertStationBefore(String targetCode, String newStationCode) {
     final newClue = _hunt.clues[newStationCode];
     if (newClue == null) return;
 
-    // Finde den Vorgänger der Ziel-Station
     final predecessor = _hunt.clues.values.firstWhere(
       (c) => c.nextClueCode == targetCode,
       orElse: () => Clue(code: '', type: 'text', content: ''),
     );
 
-    // 1. Verknüpfe Vorgänger mit neuer Station
     if (predecessor.code.isNotEmpty) {
       _hunt.clues[predecessor.code] = predecessor.copyWith(nextClueCode: newStationCode);
     }
-    // 2. Verknüpfe neue Station mit der Ziel-Station
     _hunt.clues[newStationCode] = newClue.copyWith(nextClueCode: targetCode);
-    // 3. Füge neue Station in die Reihenfolge ein
     final targetIndex = _hunt.clueOrder.indexOf(targetCode);
     _hunt.clueOrder.insert(targetIndex, newStationCode);
 
@@ -282,12 +338,12 @@ class HuntProvider with ChangeNotifier {
     int? newTargetTimeInMinutes,
     bool? newAllowRiddleSkips,
     bool? newShowDashboard,
-    String? newArchetype, // New parameter
-    String? newAgeGroup, // New parameter
-    String? newAiSystemPrompt, // New parameter
-    List<String>? newSelectedModifiers, // New parameter
-    String? newAiLanguage, // New parameter
-    String? newThemeId, // NEW parameter
+    String? newArchetype,
+    String? newAgeGroup,
+    String? newAiSystemPrompt,
+    List<String>? newSelectedModifiers,
+    String? newAiLanguage,
+    String? newThemeId,
     bool? newHintsEnabled,
     int? newHintDelayInSeconds,
     bool? newHintDeductsPoints,
@@ -313,12 +369,12 @@ class HuntProvider with ChangeNotifier {
       primaryColorHex: _hunt.primaryColorHex,
       fontFamily: _hunt.fontFamily,
       targetTimeInMinutes: newTargetTimeInMinutes ?? _hunt.targetTimeInMinutes,
-      archetype: newArchetype ?? _hunt.archetype, // Use new parameter
-      ageGroup: newAgeGroup ?? _hunt.ageGroup, // Use new parameter
-      aiSystemPrompt: newAiSystemPrompt ?? _hunt.aiSystemPrompt, // Use new parameter
-      selectedModifiers: newSelectedModifiers ?? _hunt.selectedModifiers, // Use new parameter
-      aiLanguage: newAiLanguage ?? _hunt.aiLanguage, // Use new parameter
-      themeId: newThemeId ?? _hunt.themeId, // NEW parameter
+      archetype: newArchetype ?? _hunt.archetype,
+      ageGroup: newAgeGroup ?? _hunt.ageGroup,
+      aiSystemPrompt: newAiSystemPrompt ?? _hunt.aiSystemPrompt,
+      selectedModifiers: newSelectedModifiers ?? _hunt.selectedModifiers,
+      aiLanguage: newAiLanguage ?? _hunt.aiLanguage,
+      themeId: newThemeId ?? _hunt.themeId,
       hintsEnabled: newHintsEnabled ?? _hunt.hintsEnabled,
       hintDelayInSeconds: newHintDelayInSeconds ?? _hunt.hintDelayInSeconds,
       hintDeductsPoints: newHintDeductsPoints ?? _hunt.hintDeductsPoints,
@@ -335,12 +391,12 @@ class HuntProvider with ChangeNotifier {
       _hunt.targetTimeInMinutes,
       _hunt.allowRiddleSkips,
       showDashboard,
-      _hunt.archetype, // Pass existing archetype
-      _hunt.ageGroup, // Pass existing ageGroup
-      _hunt.aiSystemPrompt, // Pass existing aiSystemPrompt
-      _hunt.selectedModifiers, // Pass existing selectedModifiers
-      _hunt.aiLanguage, // Pass existing aiLanguage
-      _hunt.themeId, // Pass existing themeId
+      _hunt.archetype,
+      _hunt.ageGroup,
+      _hunt.aiSystemPrompt,
+      _hunt.selectedModifiers,
+      _hunt.aiLanguage,
+      _hunt.themeId,
       _hunt.hintsEnabled,
       _hunt.hintDelayInSeconds,
       _hunt.hintDeductsPoints,
@@ -357,7 +413,7 @@ class HuntProvider with ChangeNotifier {
       _hunt.briefingText,
       _hunt.briefingImageUrl,
       _hunt.targetTimeInMinutes,
-      allowSkips, // The new value
+      allowSkips,
       _hunt.showDashboard,
       _hunt.archetype,
       _hunt.ageGroup,
@@ -468,8 +524,6 @@ class HuntProvider with ChangeNotifier {
     return newHunt;
   }
 
-  // --- Saving ---
-
   /// Updates the hunt's items and starting item IDs and saves changes.
   Future<void> updateHuntItems(Map<String, Item> newItems, List<String> newStartingItemIds) async {
     _hunt = Hunt(
@@ -478,8 +532,8 @@ class HuntProvider with ChangeNotifier {
       briefingText: _hunt.briefingText,
       briefingImageUrl: _hunt.briefingImageUrl,
       targetTimeInMinutes: _hunt.targetTimeInMinutes,
-      items: newItems, // Updated items
-      startingItemIds: newStartingItemIds, // Updated starting item IDs
+      items: newItems,
+      startingItemIds: newStartingItemIds,
       geofenceTriggers: _hunt.geofenceTriggers,
       clueOrder: _hunt.clueOrder,
       primaryColorHex: _hunt.primaryColorHex,
@@ -490,7 +544,7 @@ class HuntProvider with ChangeNotifier {
       ageGroup: _hunt.ageGroup,
       aiSystemPrompt: _hunt.aiSystemPrompt,
       selectedModifiers: _hunt.selectedModifiers,
-      aiLanguage: _hunt.aiLanguage, // Pass existing aiLanguage
+      aiLanguage: _hunt.aiLanguage,
     );
     await saveChanges();
   }

@@ -1,11 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../data/models/item.dart';
 import '../../../data/models/hunt.dart';
+import '../state/desktop_editor_provider.dart';
 import '../state/hunt_provider.dart';
 
 class ItemEditorPanel extends StatefulWidget {
@@ -24,8 +23,6 @@ class ItemEditorPanel extends StatefulWidget {
 
 class _ItemEditorPanelState extends State<ItemEditorPanel> {
   final _formKey = GlobalKey<FormState>();
-  final _imagePicker = ImagePicker();
-  final _uuid = const Uuid();
 
   late TextEditingController _idController;
   late TextEditingController _nameController;
@@ -56,6 +53,7 @@ class _ItemEditorPanelState extends State<ItemEditorPanel> {
     _examineTextController = TextEditingController(text: item.examineText ?? '');
     _contentController = TextEditingController(text: item.content);
     _selectedContentType = item.contentType;
+    setState(() {});
   }
 
   @override
@@ -68,12 +66,12 @@ class _ItemEditorPanelState extends State<ItemEditorPanel> {
     super.dispose();
   }
 
-  void _saveItem() {
+  void _saveChanges() {
     if (_formKey.currentState!.validate()) {
       final huntProvider = context.read<HuntProvider>();
       final currentItems = Map<String, Item>.from(huntProvider.hunt.items);
 
-      // Falls die ID geändert wurde, entferne den alten Eintrag
+      // If the ID was changed, remove the old entry
       if (widget.item.id != _idController.text.trim()) {
         currentItems.remove(widget.item.id);
       }
@@ -92,74 +90,113 @@ class _ItemEditorPanelState extends State<ItemEditorPanel> {
 
       currentItems[newItem.id] = newItem;
       huntProvider.updateHuntItems(currentItems, huntProvider.hunt.startingItemIds);
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Item gespeichert!'), backgroundColor: Colors.green),
+      );
+    }
+  }
+  
+  void _discardChanges() {
+    _initializeControllers();
+  }
+
+  Future<void> _deleteItem() async {
+     final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Item löschen?'),
+        content: Text('Möchtest du das Item "${widget.item.name}" wirklich endgültig löschen? Es wird aus allen Belohnungen und Bedingungen entfernt.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abbrechen')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Löschen', style: TextStyle(color: Colors.redAccent))),
+        ],
+      ),
+    );
+
+    if (confirm == true && mounted) {
+      final huntProvider = context.read<HuntProvider>();
+      final desktopProvider = context.read<DesktopEditorProvider>();
+      desktopProvider.deleteSelectedItem(huntProvider);
     }
   }
 
+
   @override
   Widget build(BuildContext context) {
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(24.0),
-        children: [
-          TextFormField(
-            controller: _idController,
-            decoration: const InputDecoration(labelText: 'Eindeutige ID'),
-            onChanged: (_) => _saveItem(),
+    return Scaffold(
+       appBar: AppBar(
+        title: Text('Item: ${_nameController.text}'),
+        backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+            tooltip: 'Löschen',
+            onPressed: _deleteItem,
           ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _nameController,
-            decoration: const InputDecoration(labelText: 'Anzeigename'),
-            onChanged: (_) => _saveItem(),
-          ),
-          const Divider(height: 40),
-          Text('Inhalt & Aussehen', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<ItemContentType>(
-            value: _selectedContentType,
-            items: const [
-              DropdownMenuItem(value: ItemContentType.image, child: Text('Bild')),
-              DropdownMenuItem(value: ItemContentType.audio, child: Text('Audio')),
-              DropdownMenuItem(value: ItemContentType.video, child: Text('Video')),
-              DropdownMenuItem(value: ItemContentType.text, child: Text('Text')),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                setState(() {
-                  _selectedContentType = value;
-                  _contentController.clear();
-                  _saveItem();
-                });
-              }
-            },
-            decoration: const InputDecoration(labelText: 'Typ des Inhalts'),
-          ),
-          const SizedBox(height: 16),
-          // Hier könnten je nach Typ unterschiedliche Felder angezeigt werden
-          // Fürs Erste ein einfaches Textfeld für den Content-Pfad/Text
-          TextFormField(
-            controller: _contentController,
-            decoration: InputDecoration(labelText: 'Inhalt (Dateipfad oder Text)'),
-            onChanged: (_) => _saveItem(),
-            maxLines: 3,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _descriptionController,
-            decoration: const InputDecoration(labelText: 'Beschreibung (Flavor Text)'),
-            onChanged: (_) => _saveItem(),
-            maxLines: 2,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _examineTextController,
-            decoration: const InputDecoration(labelText: '"Untersuchen"-Text (optionaler Hinweis)'),
-            onChanged: (_) => _saveItem(),
-            maxLines: 2,
-          ),
+          TextButton.icon(onPressed: _discardChanges, icon: const Icon(Icons.undo), label: const Text('Verwerfen')),
+          const SizedBox(width: 8),
+          FilledButton.icon(onPressed: _saveChanges, icon: const Icon(Icons.save), label: const Text('Speichern')),
+          const SizedBox(width: 16),
         ],
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(24.0),
+          children: [
+            TextFormField(
+              controller: _idController,
+              decoration: const InputDecoration(labelText: 'Eindeutige ID'),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _nameController,
+              decoration: const InputDecoration(labelText: 'Anzeigename'),
+            ),
+            const Divider(height: 40),
+            Text('Inhalt & Aussehen', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<ItemContentType>(
+              value: _selectedContentType,
+              items: const [
+                DropdownMenuItem(value: ItemContentType.image, child: Text('Bild')),
+                DropdownMenuItem(value: ItemContentType.audio, child: Text('Audio')),
+                DropdownMenuItem(value: ItemContentType.video, child: Text('Video')),
+                DropdownMenuItem(value: ItemContentType.text, child: Text('Text')),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    _selectedContentType = value;
+                    _contentController.clear();
+                  });
+                }
+              },
+              decoration: const InputDecoration(labelText: 'Typ des Inhalts'),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _contentController,
+              decoration: const InputDecoration(labelText: 'Inhalt (Dateipfad oder Text)'),
+              maxLines: 3,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _descriptionController,
+              decoration: const InputDecoration(labelText: 'Beschreibung (Flavor Text)'),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _examineTextController,
+              decoration: const InputDecoration(labelText: '"Untersuchen"-Text (optionaler Hinweis)'),
+              maxLines: 2,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
+

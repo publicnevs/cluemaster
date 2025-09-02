@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/models/clue.dart';
+import 'state/clue_editor_model.dart';
 import 'state/hunt_provider.dart';
 import 'widgets/station_card.dart';
 import 'clue_test_screen.dart';
+import 'widgets/station_editor_panel.dart';
 
 class StationsTabView extends StatelessWidget {
   const StationsTabView({super.key});
@@ -50,11 +52,27 @@ class StationsTabView extends StatelessWidget {
                     huntProvider.updateClueName(clue.code, newName),
                 onNextClueChanged: (nextCode) =>
                     huntProvider.updateNextClueCode(clue.code, nextCode),
-                // KORREKTUR: onEdit ruft keine Methode mehr auf, da der alte Editor nicht mehr existiert.
-                // Wir übergeben eine leere Funktion, um den Fehler zu beheben.
                 onEdit: () {
-                  // Diese Funktion ist im Kontext des alten Dashboards jetzt leer.
-                  // Die Bearbeitung findet im neuen Desktop-Editor statt.
+                  // KORREKTUR: Navigation zum mobilen Editor wiederhergestellt
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => MultiProvider(
+                        providers: [
+                          ChangeNotifierProvider.value(value: huntProvider),
+                          ChangeNotifierProvider(
+                            create: (_) => ClueEditorModel()..initialize(clue),
+                          ),
+                          // Der DesktopProvider wird hier nicht benötigt
+                        ],
+                        // Der StationEditorPanel hat einen eigenen Scaffold und funktioniert als Bildschirm
+                        child: StationEditorPanel(
+                          clue: clue,
+                          hunt: hunt,
+                        ),
+                      ),
+                    ),
+                  );
                 },
                 onTest: () => _testStation(context, huntProvider, clue),
                 onDuplicate: () => huntProvider.duplicateStation(clue),
@@ -120,3 +138,4 @@ class StationsTabView extends StatelessWidget {
     );
   }
 }
+
