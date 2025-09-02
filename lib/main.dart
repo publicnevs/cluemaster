@@ -2,6 +2,8 @@
 
 import 'package:clue_master/core/theme/theme_provider.dart';
 import 'package:clue_master/features/home/splash_screen.dart';
+import 'package:clue_master/features/admin/state/hunt_provider.dart';
+import 'package:clue_master/features/admin/state/desktop_editor_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -16,12 +18,22 @@ Future<void> main() async {
   // Lädt die .env-Datei, bevor die App startet
   await dotenv.load(fileName: ".env");
 
-  // NEU: Sperrt die App-Ausrichtung auf das Hochformat.
+  // Sperrt die App-Ausrichtung auf das Hochformat.
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
   ]);
 
-  runApp(const ClueMasterApp());
+  // MultiProvider: Theme + Hunt + DesktopEditor global bereitstellen
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => HuntProvider()),
+        ChangeNotifierProvider(create: (_) => DesktopEditorProvider()),
+      ],
+      child: const ClueMasterApp(),
+    ),
+  );
 }
 
 class ClueMasterApp extends StatelessWidget {
@@ -29,19 +41,17 @@ class ClueMasterApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => ThemeProvider(),
-      child: Consumer<ThemeProvider>(
-        builder: (context, themeProvider, child) {
-          return MaterialApp(
-            title: 'MissionControl by Sven Kompe',
-            theme: themeProvider.materialTheme,
-            home: const SplashScreen(),
-            navigatorObservers: [routeObserver],
-            debugShowCheckedModeBanner: false,
-          );
-        },
-      ),
+    // ThemeProvider wird jetzt vom MultiProvider oben geliefert
+    return Consumer<ThemeProvider>(
+      builder: (context, themeProvider, child) {
+        return MaterialApp(
+          title: 'MissionControl by Sven Kompe',
+          theme: themeProvider.materialTheme,
+          home: const SplashScreen(),
+          navigatorObservers: [routeObserver],
+          debugShowCheckedModeBanner: false,
+        );
+      },
     );
   }
 }

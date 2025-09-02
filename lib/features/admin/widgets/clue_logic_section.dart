@@ -180,12 +180,10 @@ class ClueLogicSection extends StatelessWidget {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 24),
-        // --- HIER WURDE DIE ÜBERSCHRIFT ANGEPASST ---
-        Text('Belohnungen', style: Theme.of(context).textTheme.titleMedium),
+        _buildSectionHeader(context, 'Belohnungen', size: 18),
         _buildRewardList(context),
         const SizedBox(height: 24),
-        // --- HIER WURDE DIE ÜBERSCHRIFT ANGEPASST ---
-        Text('Items entfernen', style: Theme.of(context).textTheme.titleMedium),
+        _buildSectionHeader(context, 'Items entfernen', size: 18),
         _buildItemsToRemoveList(context),
       ],
     );
@@ -500,4 +498,4 @@ class ClueLogicSection extends StatelessWidget {
       ),
     );
   }
-}
+} 

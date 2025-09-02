@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map_dragmarker/flutter_map_dragmarker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+
+import '../state/desktop_editor_provider.dart';
+import '../state/hunt_provider.dart';
 import '../../../data/models/clue.dart';
 import '../../../data/models/hunt.dart';
-import '../state/desktop_editor_provider.dart';
 
-// Dies ist das wiederverwendbare Widget, das nur die Karte anzeigt.
+/// OSM-Karte mit:
+/// - allen Stationen als draggable Marker
+/// - Tap-to-Set (setzt Position der selektierten Station)
+/// - FAB: "Position = Kartenmitte" + "Fit Bounds"
 class MapViewPanel extends StatefulWidget {
   final Hunt? hunt;
-
-  const MapViewPanel({super.key, this.hunt});
+  const MapViewPanel({super.key, required this.hunt});
 
   @override
   State<MapViewPanel> createState() => _MapViewPanelState();
@@ -19,116 +24,176 @@ class MapViewPanel extends StatefulWidget {
 class _MapViewPanelState extends State<MapViewPanel> {
   final MapController _mapController = MapController();
 
-  @override
-  void initState() {
-    super.initState();
-    // Zentriert die Karte, wenn das Widget zum ersten Mal gebaut wird.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _fitMapToBounds();
-      }
-    });
-  }
-
-  @override
-  void didUpdateWidget(covariant MapViewPanel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Zentriert die Karte jedes Mal neu, wenn eine neue Mission ausgewählt wird.
-    if (widget.hunt?.name != oldWidget.hunt?.name) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _fitMapToBounds();
-        }
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _mapController.dispose();
-    super.dispose();
-  }
-
   void _fitMapToBounds() {
     if (widget.hunt == null) return;
-    
+
     final points = widget.hunt!.clues.values
-        .where((clue) => clue.latitude != null && clue.longitude != null)
-        .map((clue) => LatLng(clue.latitude!, clue.longitude!))
+        .where((c) => c.latitude != null && c.longitude != null)
+        .map((c) => LatLng(c.latitude!, c.longitude!))
         .toList();
 
-    if (points.isEmpty) {
-        _mapController.move(const LatLng(52.26, 10.52), 10.0); // Standardansicht Braunschweig
-        return;
-    };
+    if (points.isEmpty) return;
 
-    if (points.length == 1) {
-      _mapController.move(points.first, 15.0);
-    } else {
-      final bounds = LatLngBounds.fromPoints(points);
-      _mapController.fitCamera(
-        CameraFit.bounds(
-          bounds: bounds,
-          padding: const EdgeInsets.all(50.0),
-        ),
-      );
-    }
+    final bounds = LatLngBounds.fromPoints(points);
+    _mapController.fitCamera(
+      CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(48)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.hunt == null) {
-      // Zeigt einen Platzhalter, wenn keine Mission ausgewählt ist.
       return const Center(child: Text("Keine Mission ausgewählt"));
     }
 
-    final stationMarkers = widget.hunt!.clues.values
-        .where((clue) => clue.latitude != null && clue.longitude != null)
-        .map((clue) => _buildGpsMarker(context, clue))
+    final huntProvider = context.read<HuntProvider>();
+    final selected = context.watch<DesktopEditorProvider>().selectedClue;
+
+    final dragMarkers = widget.hunt!.clues.values
+        .where((c) => c.latitude != null && c.longitude != null)
+        .map(
+          (c) => _buildDragMarker(
+            context,
+            c,
+            huntProvider,
+            isSelected: selected != null && selected.code == c.code,
+          ),
+        )
         .toList();
 
-    return FlutterMap(
-      mapController: _mapController,
-      options: const MapOptions(
-        initialCenter: LatLng(52.26, 10.52), // Braunschweig
-        initialZoom: 13,
-      ),
+    return Stack(
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: const LatLng(52.26, 10.52),
+            initialZoom: 13,
+            onTap: (tapPos, latLng) {
+              // Tap-to-Set: setzt Position der selektierten Station
+              final sel = context.read<DesktopEditorProvider>().selectedClue;
+              if (sel != null) {
+                huntProvider.assignGpsToStation(
+                  sel.code,
+                  latLng.latitude,
+                  latLng.longitude,
+                );
+              }
+            },
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            ),
+            DragMarkers(markers: dragMarkers),
+          ],
         ),
-        MarkerLayer(markers: stationMarkers),
+
+        // FABs (rechts unten)
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FloatingActionButton.extended(
+                heroTag: "centerToSelected",
+                onPressed: () {
+                  final sel =
+                      context.read<DesktopEditorProvider>().selectedClue;
+                  if (sel == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Bitte zuerst eine Station auswählen.'),
+                      ),
+                    );
+                    return;
+                  }
+                  final center = _mapController.camera.center;
+                  huntProvider.assignGpsToStation(
+                    sel.code,
+                    center.latitude,
+                    center.longitude,
+                  );
+                },
+                label: const Text('Position = Kartenmitte'),
+                icon: const Icon(Icons.my_location),
+              ),
+              const SizedBox(height: 12),
+              FloatingActionButton(
+                heroTag: "fitBounds",
+                onPressed: _fitMapToBounds,
+                tooltip: 'Ansicht zentrieren',
+                child: const Icon(Icons.center_focus_strong),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
 
-  Marker _buildGpsMarker(BuildContext context, Clue clue) {
-    return Marker(
-      width: 40.0,
-      height: 40.0,
+  DragMarker _buildDragMarker(
+    BuildContext context,
+    Clue clue,
+    HuntProvider huntProvider, {
+    bool isSelected = false,
+  }) {
+    return DragMarker(
+      key: GlobalKey<DragMarkerWidgetState>(),
       point: LatLng(clue.latitude!, clue.longitude!),
-      child: GestureDetector(
-        onTap: () {
-          // Wählt die angeklickte Station im Provider aus
-          context.read<DesktopEditorProvider>().selectClue(clue);
-        },
-        child: Tooltip(
-          message: clue.name ?? clue.code,
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.black.withAlpha(180),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.red, width: 2),
-              ),
-              child: Center(
-                child: Icon(Icons.location_on, color: Colors.red, size: 20),
-              ),
-            ),
+      size: const Size(60, 60),
+      offset: const Offset(0, -20),
+      // v8: builder(BuildContext, LatLng currentPos, bool isDragging)
+      builder: (ctx, pos, isDragging) => _buildMarkerWidget(
+        ctx,
+        clue,
+        isSelected: isSelected,
+        isDragging: isDragging,
+      ),
+      onDragEnd: (details, newLatLng) {
+        huntProvider.assignGpsToStation(
+          clue.code,
+          newLatLng.latitude,
+          newLatLng.longitude,
+        );
+      },
+    );
+  }
+
+  Widget _buildMarkerWidget(
+    BuildContext context,
+    Clue clue, {
+    bool isSelected = false,
+    bool isDragging = false,
+  }) {
+    final baseSize = isSelected ? 42.0 : 34.0;
+    final labelStyle = TextStyle(
+      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+    );
+    final bgBase = Theme.of(context).colorScheme.surface;
+    final bg = bgBase.withValues(alpha: 0.85); // statt withOpacity
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          isDragging ? Icons.edit_location : Icons.location_on,
+          size: baseSize,
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(6),
+            border: isSelected ? Border.all(width: 2) : null,
+          ),
+          child: Text(
+            (clue.name ?? clue.code),
+            textAlign: TextAlign.center,
+            style: labelStyle,
           ),
         ),
-      ),
+      ],
     );
   }
 }
