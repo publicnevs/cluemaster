@@ -1,4 +1,7 @@
+import 'dart:io';
 import 'package:auto_size_text/auto_size_text.dart';
+import 'package:clue_master/features/admin/desktop_editor_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +16,7 @@ import 'package:clue_master/features/dashboard/dashboard_screen.dart';
 import '../../core/services/ai_prompt_library.dart';
 import 'admin_ai_generator_screen.dart';
 import 'package:clue_master/features/shared/widgets/app_button.dart';
+import 'state/desktop_editor_provider.dart';
 import 'state/hunt_provider.dart';
 import '../../main.dart';
 import '../../core/theme/theme_provider.dart';
@@ -545,3 +549,4 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     );
   }
 }
+
