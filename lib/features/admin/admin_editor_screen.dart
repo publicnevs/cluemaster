@@ -6,6 +6,7 @@ import 'widgets/map_view_panel.dart'; // Neuer Import
 import 'widgets/flowchart_panel.dart';
 import 'widgets/station_editor_panel.dart';
 import 'widgets/geofence_editor_panel.dart';
+import 'widgets/item_editor_panel.dart';
 import 'state/clue_editor_model.dart';
 import 'state/hunt_provider.dart';
 
@@ -144,6 +145,16 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> {
         create: (_) => HuntProvider()..loadHunt(selectedHunt),
         child: GeofenceEditorPanel(
           trigger: desktopProvider.selectedGeofence!,
+          hunt: selectedHunt,
+        ),
+      );
+    }
+
+    if (desktopProvider.selectedItem != null && selectedHunt != null) {
+      return ChangeNotifierProvider(
+        create: (_) => HuntProvider()..loadHunt(selectedHunt),
+        child: ItemEditorPanel(
+          item: desktopProvider.selectedItem!,
           hunt: selectedHunt,
         ),
       );
