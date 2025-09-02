@@ -4,7 +4,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:clue_master/data/models/clue.dart';
 import 'package:clue_master/features/admin/state/clue_editor_model.dart';
-import 'package:clue_master/features/admin/admin_editor_screen.dart';
 import 'package:clue_master/features/admin/widgets/map_picker_screen.dart';
 import '../../data/models/hunt.dart';
 import 'state/hunt_provider.dart';
@@ -93,31 +92,13 @@ class _AdminMapViewState extends State<AdminMapView> {
       Offset.zero & overlay.size,
     );
     
-    // KORREKTUR: Menü wird jetzt dynamisch aufgebaut, um Position ändern zu können.
     final bool hasPosition = clue.latitude != null && clue.longitude != null;
     final menuItems = <PopupMenuEntry<String>>[
       const PopupMenuItem<String>(
-        value: 'edit',
-        child:
-            ListTile(leading: Icon(Icons.edit_outlined), title: Text('Bearbeiten')),
-      ),
-      PopupMenuItem<String>(
         value: 'assign_pos',
         child: ListTile(
-            leading: Icon(hasPosition ? Icons.edit_location_alt_outlined : Icons.add_location_alt_outlined),
-            title: Text(hasPosition ? 'Position ändern' : 'Position festlegen')),
-      ),
-      const PopupMenuItem<String>(
-        value: 'insert_before',
-        child: ListTile(
-            leading: Icon(Icons.add_road_outlined),
-            title: Text('Davor einfügen')),
-      ),
-      const PopupMenuItem<String>(
-        value: 'insert_after',
-        child: ListTile(
-            leading: Icon(Icons.add_road_outlined),
-            title: Text('Danach einfügen')),
+            leading: Icon(Icons.add_location_alt_outlined),
+            title: Text('Position festlegen/ändern')),
       ),
       const PopupMenuDivider(),
       const PopupMenuItem<String>(
@@ -135,17 +116,8 @@ class _AdminMapViewState extends State<AdminMapView> {
     ).then((value) {
       if (!mounted || value == null) return;
       switch (value) {
-        case 'edit':
-          _openEditor(context, clue, provider);
-          break;
         case 'delete':
           _confirmDelete(context, clue, provider);
-          break;
-        case 'insert_before':
-          _selectAndInsertStation(context, clue.code, provider, before: true);
-          break;
-        case 'insert_after':
-          _selectAndInsertStation(context, clue.code, provider, before: false);
           break;
         case 'assign_pos':
           _assignPositionOnMap(context, clue, provider);
@@ -162,26 +134,6 @@ class _AdminMapViewState extends State<AdminMapView> {
     if(result != null && mounted) {
       provider.assignGpsToStation(clue.code, result.point.latitude, result.point.longitude);
     }
-  }
-
-  Future<void> _openEditor(
-      BuildContext context, Clue clue, HuntProvider provider) async {
-    await Navigator.push<Map<String, Clue>>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ChangeNotifierProvider.value(
-          value: provider,
-          child: ChangeNotifierProvider(
-            create: (_) => ClueEditorModel()..initialize(clue),
-            child: AdminEditorScreen(
-              hunt: provider.hunt,
-              codeToEdit: clue.code,
-              existingCodes: provider.hunt.clues.keys.toList(),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _confirmDelete(
@@ -208,64 +160,10 @@ class _AdminMapViewState extends State<AdminMapView> {
     }
   }
 
-  Future<void> _selectAndInsertStation(
-      BuildContext context, String targetCode, HuntProvider provider,
-      {required bool before}) async {
-    if (!mounted) return;
-    final unlinkedClues = provider.unreachableCodes
-        .map((code) => provider.hunt.clues[code])
-        .whereType<Clue>()
-        .toList();
-
-    if (unlinkedClues.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Keine unverknüpften Stationen zum Einfügen verfügbar.')));
-      return;
-    }
-
-    final selectedCode = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Station zum Einfügen auswählen'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: unlinkedClues.length,
-            itemBuilder: (listCtx, index) {
-              final clue = unlinkedClues[index];
-              return ListTile(
-                title: Text(clue.name ?? clue.code),
-                onTap: () => Navigator.pop(ctx, clue.code),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-
-    if (selectedCode != null) {
-      if (before) {
-        provider.insertStationBefore(targetCode, selectedCode);
-      } else {
-        provider.insertStationAfter(targetCode, selectedCode);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final huntProvider = Provider.of<HuntProvider>(context);
     final hunt = huntProvider.hunt;
-
-    final screenSize = MediaQuery.of(context).size;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        setState(() {
-          _initializeVirtualLayout(hunt, screenSize);
-        });
-      }
-    });
 
     final stationMarkers = hunt.clues.values
         .where((clue) => clue.latitude != null && clue.longitude != null)
@@ -304,8 +202,6 @@ class _AdminMapViewState extends State<AdminMapView> {
               MarkerLayer(markers: stationMarkers),
             ],
           ),
-          ..._buildVirtualMarkers(context, hunt, huntProvider),
-          _buildUnreachableSandbox(context, hunt, huntProvider),
         ],
       ),
       floatingActionButton: FloatingActionButton(
@@ -316,73 +212,6 @@ class _AdminMapViewState extends State<AdminMapView> {
     );
   }
 
-  List<Widget> _buildVirtualMarkers(
-      BuildContext context, Hunt hunt, HuntProvider huntProvider) {
-    return hunt.clues.values
-        .where((clue) => clue.latitude == null || clue.longitude == null)
-        .map((clue) {
-      final position = _virtualPositions[clue.code] ?? const Offset(20, 80);
-      return Positioned(
-        left: position.dx,
-        top: position.dy,
-        child: GestureDetector(
-          onTapDown: (details) =>
-              _showContextMenu(context, details, clue, huntProvider),
-          child: _buildMarkerWidget(context, clue, isVirtual: true)
-        ),
-      );
-    }).toList();
-  }
-
-  Widget _buildUnreachableSandbox(
-      BuildContext context, Hunt hunt, HuntProvider huntProvider) {
-    final unreachableClues = huntProvider.unreachableCodes
-        .map((code) => hunt.clues[code])
-        .whereType<Clue>()
-        .toList();
-
-    if (unreachableClues.isEmpty) return const SizedBox.shrink();
-
-    return Positioned(
-      bottom: 20,
-      left: 20,
-      child: Card(
-        child: Container(
-          padding: const EdgeInsets.all(8.0),
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width * 0.4,
-            maxHeight: MediaQuery.of(context).size.height * 0.3,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Unverknüpfte Stationen',
-                  style: Theme.of(context).textTheme.titleSmall),
-              const Divider(),
-              Expanded(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: unreachableClues.length,
-                  itemBuilder: (ctx, index) {
-                    final clue = unreachableClues[index];
-                    return ListTile(
-                      dense: true,
-                      title: Text(clue.name ?? clue.code,
-                          overflow: TextOverflow.ellipsis),
-                      leading: const Icon(Icons.link_off, size: 16),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // KORREKTUR: Marker-Design wurde angepasst
   Widget _buildMarkerWidget(BuildContext context, Clue clue,
       {bool isVirtual = false, bool isFeedback = false}) {
     return Tooltip(
@@ -399,7 +228,7 @@ class _AdminMapViewState extends State<AdminMapView> {
             border: Border.all(color: isVirtual ? Colors.cyan : Colors.red, width: 1.5),
           ),
           child: Text(
-            clue.code, // Zeigt nur noch den Code an
+            clue.code,
             style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
             textAlign: TextAlign.center,
           ),
@@ -408,12 +237,11 @@ class _AdminMapViewState extends State<AdminMapView> {
     );
   }
 
-  // KORREKTUR: Marker-Größe wurde angepasst
   Marker _buildGpsMarker(
       BuildContext context, Clue clue, HuntProvider huntProvider) {
     return Marker(
-      width: 60.0, // Kleiner
-      height: 60.0, // Kleiner
+      width: 60.0,
+      height: 60.0,
       point: LatLng(clue.latitude!, clue.longitude!),
       child: GestureDetector(
         onTapDown: (details) =>

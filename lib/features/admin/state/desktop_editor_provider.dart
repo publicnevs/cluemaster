@@ -1,5 +1,3 @@
-// lib/features/admin/state/desktop_editor_provider.dart
-
 import 'package:flutter/material.dart';
 import '../../../data/models/clue.dart';
 import '../../../data/models/hunt.dart';
@@ -14,7 +12,8 @@ class DesktopEditorProvider with ChangeNotifier {
   Hunt? _selectedHunt;
   Hunt? get selectedHunt => _selectedHunt;
 
-  // Später werden hier noch selectedClue, selectedGeofence etc. hinzugefügt
+  Clue? _selectedClue;
+  Clue? get selectedClue => _selectedClue;
   
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -36,8 +35,16 @@ class DesktopEditorProvider with ChangeNotifier {
   void selectHunt(Hunt hunt) {
     if (_selectedHunt?.name != hunt.name) {
       _selectedHunt = hunt;
-      // TODO: Später hier die Details (Stationen, Geofences) für das untere Panel laden
+      _selectedClue = null; 
+      notifyListeners();
+    }
+  }
+
+  void selectClue(Clue clue) {
+    if (_selectedClue?.code != clue.code) {
+      _selectedClue = clue;
       notifyListeners();
     }
   }
 }
+

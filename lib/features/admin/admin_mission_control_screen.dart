@@ -1,5 +1,3 @@
-// lib/features/admin/admin_mission_control_screen.dart
-
 import 'package:flutter/material.dart';
 import 'dart:math';
 import 'package:provider/provider.dart';
@@ -8,10 +6,8 @@ import 'package:vector_math/vector_math_64.dart' as math hide Colors;
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import 'state/hunt_provider.dart';
-import 'package:clue_master/features/admin/admin_editor_screen.dart';
 import 'state/clue_editor_model.dart';
 
-// Kompakte Layout-Konstanten
 const double _kNodeWidth = 140.0;
 const double _kNodeHeight = 60.0;
 const double _kGridSpacingX = 180.0;
@@ -70,27 +66,6 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     });
   }
 
-  Future<void> _openEditor(String code) async {
-    final huntProvider = Provider.of<HuntProvider>(context, listen: false);
-    await Navigator.push<Map<String, Clue>>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ChangeNotifierProvider.value(
-          value: huntProvider,
-          child: ChangeNotifierProvider(
-            create: (_) => ClueEditorModel()
-              ..initialize(huntProvider.hunt.clues[code]!),
-            child: AdminEditorScreen(
-              hunt: huntProvider.hunt,
-              codeToEdit: code,
-              existingCodes: huntProvider.hunt.clues.keys.toList(),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Rect _getContentBounds(Map<String, Offset> positions) {
     if (positions.isEmpty) return const Rect.fromLTWH(0, 0, 900, 600);
 
@@ -127,7 +102,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
 
     _transformationController.value = Matrix4.identity()
       ..setTranslation(math.Vector3(translateX, translateY, 0.0))
-      ..scale(scale, scale, scale);
+      ..scale(scale, scale, 1.0);
   }
 
   @override
@@ -224,7 +199,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
                   child: _OptimizedFlowNode(
                     clue: clue,
                     isProblematic: _analysis.unreachable.contains(entry.key),
-                    onTap: () => _openEditor(clue.code),
+                    onTap: () { /* Klick-Aktion hier (z.B. im Desktop-Editor die Station auswählen) */ },
                   ),
                 );
               }),
@@ -235,10 +210,6 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     );
   }
 }
-
-// =======================================================================
-// OPTIMIERTE LAYOUT-BERECHNUNG
-// =======================================================================
 
 class _OptimizedLayoutCalculator {
   final Hunt hunt;
@@ -364,10 +335,6 @@ class _OptimizedLayoutCalculator {
     return positions;
   }
 }
-
-// =======================================================================
-// OPTIMIERTE UI-KOMPONENTEN
-// =======================================================================
 
 class _OptimizedFlowNode extends StatelessWidget {
   final Clue clue;
@@ -524,10 +491,6 @@ class _OptimizedConnectionPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }
-
-// =======================================================================
-// DATENKLASSEN
-// =======================================================================
 
 class _GraphAnalysis {
   final Set<String> allNodes;

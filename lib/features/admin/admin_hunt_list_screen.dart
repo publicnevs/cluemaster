@@ -4,26 +4,20 @@ import 'package:provider/provider.dart';
 
 import '../../core/services/import_export_service.dart';
 import '../../data/models/hunt.dart';
-import '../../data/models/clue.dart';
 import '../../data/repositories/hunt_repository.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_change_password_screen.dart';
 import 'admin_mission_control_screen.dart';
-import 'admin_hunt_settings_screen.dart'; // NEW
-import 'admin_editor_screen.dart'; // NEW: For Station Editor
-import 'state/clue_editor_model.dart';
-
 import 'package:clue_master/features/dashboard/dashboard_screen.dart';
 
-import '../../core/services/ai_prompt_library.dart'; // Added this line
+import '../../core/services/ai_prompt_library.dart';
 import 'admin_ai_generator_screen.dart';
 import 'package:clue_master/features/shared/widgets/app_button.dart';
 import 'state/hunt_provider.dart';
-import '../../main.dart'; // Added
+import '../../main.dart';
 import '../../core/theme/theme_provider.dart';
 
 class AdminHuntListScreen extends StatefulWidget {
-  // NEU: Nimmt optional eine Mission entgegen, die sofort geöffnet werden soll.
   final Hunt? huntToAutoOpen;
 
   const AdminHuntListScreen({super.key, this.huntToAutoOpen});
@@ -44,7 +38,6 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     super.initState();
     _loadHunts();
     
-    // NEU: Öffnet das Dashboard automatisch nach dem ersten Frame, falls eine Mission übergeben wurde.
     if (widget.huntToAutoOpen != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -189,7 +182,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
                           });
                         },
                       );
-                    }).toList(),
+                    }),
                   ],
                 ),
               ),
@@ -198,8 +191,8 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
                   onPressed: () {
                     Navigator.pop(context);
                   },
-                  child: const Text('Abbrechen'),
                   variant: AppButtonVariant.tertiary,
+                  child: const Text('Abbrechen'),
                 ),
                 AppButton(
                   onPressed: () {
@@ -233,7 +226,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
           archetype: result['archetype']!,
           ageGroup: result['ageGroup']!,
           numberOfStations: result['numberOfStations']!,
-          selectedModifiers: List<String>.from(result['selectedModifiers']!),
+          selectedModifiers: List<String>.from(result['selectedModifiers']),
           existingCodes: _hunts.expand((hunt) => hunt.clues.keys).toList(),
         );
         newHuntProvider.loadHunt(newHunt);
@@ -282,43 +275,6 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     });
   }
 
-  void _navigateToStationEditor(Hunt hunt) {
-    _safeNavigate(() async {
-      if (!mounted) return;
-
-      Clue clueToEdit;
-      if (hunt.clues.isNotEmpty) {
-        clueToEdit = hunt.clues.values.first;
-      } else {
-        clueToEdit = Clue(
-          code: 'NEW_CLUE_1',
-          type: 'text',
-          content: 'New Clue Content',
-        );
-      }
-
-      final clueEditorModel = ClueEditorModel();
-      clueEditorModel.initialize(clueToEdit);
-
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => MultiProvider(
-            providers: [
-              ChangeNotifierProvider.value(value: HuntProvider()..loadHunt(hunt)),
-              ChangeNotifierProvider.value(value: clueEditorModel),
-            ],
-            child: AdminEditorScreen(
-              hunt: hunt,
-              existingCodes: hunt.clues.keys.toList(),
-              codeToEdit: clueToEdit.code,
-            ),
-          ),
-        ),
-      );
-    });
-  }
-
   Future<void> _deleteHunt(Hunt huntToDelete) async {
     final confirm = await showDialog<bool>(
         context: context,
@@ -329,13 +285,13 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
               actions: [
                 AppButton(
                     onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Abbrechen'),
                     variant: AppButtonVariant.tertiary,
+                    child: const Text('Abbrechen'),
                 ),
                 AppButton(
                     onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Löschen'),
                     variant: AppButtonVariant.danger,
+                    child: const Text('Löschen'),
                 ),
               ],
             ));

@@ -1,15 +1,10 @@
-
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:clue_master/data/repositories/hunt_repository.dart';
-import 'package:clue_master/features/admin/admin_editor_screen.dart';
-import 'package:clue_master/features/admin/admin_geofence_editor_screen.dart';
-import 'package:clue_master/features/admin/state/clue_editor_model.dart';
 import 'package:clue_master/features/admin/state/hunt_provider.dart';
 import 'package:clue_master/features/clue/clue_detail_screen.dart';
 import 'package:clue_master/features/dashboard/geofence_detail_screen.dart';
 import 'package:clue_master/features/dashboard/geofence_map_screen.dart';
-import 'package:clue_master/features/inventory/item_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -135,7 +130,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildStations(BuildContext context, HuntProvider huntProvider) {
     final hunt = huntProvider.hunt;
     final clues = hunt.clues.values.toList();
-    clues.sort((a, b) => (a.description ?? '').compareTo(b.description ?? ''));
+    clues.sort((a, b) => (a.name ?? a.code).compareTo(b.name ?? b.code));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -150,43 +145,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           itemCount: clues.length,
           itemBuilder: (context, index) {
             final clue = clues[index];
-
-            // NEU: Logik zur Erstellung des Anzeigenamens
             final displayName = (clue.name != null && clue.name!.isNotEmpty)
-                ? '${clue.name} (${clue.code})' // Zeigt "Name (CODE)" an
-                : clue.code;                  // Fallback: Zeigt nur den Code an
+                ? '${clue.name} (${clue.code})'
+                : clue.code;
 
             return ListTile(
-              title: Text(displayName), // <-- KORREKTUR
-              subtitle: Text(clue.description ?? 'Keine Beschreibung'), // <-- KORREKTUR
-              trailing: IconButton(
-                icon: const Icon(Icons.edit),
-                onPressed: () async {
-                  final result = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => MultiProvider(
-                        providers: [
-                          ChangeNotifierProvider(
-                            create: (_) => ClueEditorModel()..initialize(clue),
-                          ),
-                          ChangeNotifierProvider.value(
-                            value: huntProvider, // Use the existing huntProvider
-                          ),
-                        ],
-                        child: AdminEditorScreen(
-                          hunt: hunt,
-                          codeToEdit: clue.code,
-                          existingCodes: hunt.clues.keys.toList(),
-                        ),
-                      ),
-                    ),
-                  );
-                  if (result != null) {
-                    _refreshHunts();
-                  }
-                },
-              ),
+              title: Text(displayName),
+              subtitle: Text(clue.description ?? 'Keine Beschreibung'),
               onTap: () async {
                 final progress = await _huntRepository.loadOngoingProgress();
                 if (mounted) {
@@ -248,34 +213,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             return ListTile(
               title: Text(geofence.id),
               subtitle: Text('Lat: ${geofence.latitude}, Lon: ${geofence.longitude}, Radius: ${geofence.radius}m'),
-              trailing: IconButton(
-                icon: const Icon(Icons.edit),
-                onPressed: () async {
-                  final result = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => AdminGeofenceEditorScreen(
-                        hunt: hunt,
-                        existingTrigger: geofence,
-                        onSave: (trigger) {
-                          final index = hunt.geofenceTriggers.indexWhere((t) => t.id == trigger.id);
-                          if (index != -1) {
-                            hunt.geofenceTriggers[index] = trigger;
-                          } else {
-                            hunt.geofenceTriggers.add(trigger);
-                          }
-                          huntProvider.updateGeofences(hunt.geofenceTriggers);
-                          Navigator.pop(context, true);
-                        },
-                        existingTriggerIds: hunt.geofenceTriggers.map((t) => t.id).toList(),
-                      ),
-                    ),
-                  );
-                  if (result == true) {
-                    _refreshHunts();
-                  }
-                },
-              ),
               onTap: () {
                 Navigator.push(
                   context,

@@ -4,7 +4,7 @@
 
 import 'dart:io' show Platform; // Für die Abfrage des Betriebssystems (Windows, etc.)
 import 'package:flutter/foundation.dart' show kIsWeb; // Für die generelle Web-Abfrage
-import '../admin/admin_editor_screen.dart'; // Unser neuer Screen
+
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:clue_master/core/theme/app_theme.dart';
 import 'package:clue_master/core/theme/theme_provider.dart';

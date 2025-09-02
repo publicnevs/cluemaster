@@ -1,11 +1,8 @@
-// lib/features/admin/stations_tab_view.dart
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/models/clue.dart';
 import 'state/hunt_provider.dart';
-import 'package:clue_master/features/admin/admin_editor_screen.dart';
 import 'state/clue_editor_model.dart';
 import 'widgets/station_card.dart';
 import 'clue_test_screen.dart';
@@ -15,7 +12,6 @@ class StationsTabView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Get the HuntProvider from the widget tree.
     final huntProvider = Provider.of<HuntProvider>(context);
     final hunt = huntProvider.hunt;
 
@@ -23,7 +19,6 @@ class StationsTabView extends StatelessWidget {
       body: ReorderableListView.builder(
         padding: const EdgeInsets.all(16.0),
         itemCount: hunt.clueOrder.length,
-        // Call the onReorder method from the provider.
         onReorder: huntProvider.onReorder,
         itemBuilder: (context, index) {
           final code = hunt.clueOrder[index];
@@ -31,9 +26,10 @@ class StationsTabView extends StatelessWidget {
 
           if (clue == null) {
             return Card(
+                key: ValueKey(code),
                 child: ListTile(
                     title: Text('Fehler: Station $code nicht gefunden!')),
-                key: ValueKey(code));
+                );
           }
 
           final isFixed =
@@ -47,7 +43,6 @@ class StationsTabView extends StatelessWidget {
               StationCard(
                 clue: clue,
                 allClueCodes: hunt.clueOrder,
-                isDuplicateCode: false, // This should be handled by the provider
                 isDeadEnd: huntProvider.deadEndCodes.contains(code),
                 isUnreachable: huntProvider.unreachableCodes.contains(code),
                 canDrag: !isFixed,
@@ -65,7 +60,6 @@ class StationsTabView extends StatelessWidget {
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
-        // Call the addNewStationToEnd method from the provider.
         onPressed: huntProvider.addNewStationToEnd,
         icon: const Icon(Icons.add),
         label: const Text('Station hinzufügen'),
@@ -73,7 +67,6 @@ class StationsTabView extends StatelessWidget {
     );
   }
 
-  /// Helper method to show the delete confirmation dialog.
   Future<void> _deleteStation(
       BuildContext context, HuntProvider provider, String code) async {
     final confirm = await showDialog<bool>(
@@ -97,14 +90,14 @@ class StationsTabView extends StatelessWidget {
     }
   }
 
-  /// Helper method to open the editor screen.
   void _openEditor(
       BuildContext context, HuntProvider provider, String code) async {
+    // Hier verwenden wir den mobilen Editor-Screen, da dieser Tab zur mobilen Ansicht gehört
     final result = await Navigator.push<Map<String, Clue>>(
       context,
       MaterialPageRoute(
         builder: (_) => ChangeNotifierProvider.value(
-          value: provider, // Pass the existing provider
+          value: provider,
           child: ChangeNotifierProvider(
             create: (_) =>
                 ClueEditorModel()..initialize(provider.hunt.clues[code]!),
@@ -122,7 +115,6 @@ class StationsTabView extends StatelessWidget {
     }
   }
 
-  /// Helper method to open the test screen.
   void _testStation(BuildContext context, HuntProvider provider, Clue clue) {
     Navigator.push(
       context,
@@ -135,7 +127,6 @@ class StationsTabView extends StatelessWidget {
     );
   }
 
-  /// Helper method to build the insert station button.
   Widget _buildInsertStationButton(
       BuildContext context, HuntProvider provider, int index) {
     return Center(
