@@ -1,3 +1,5 @@
+// lib/features/admin/widgets/clue_logic_section.dart
+
 import 'package:flutter/material.dart';
 
 import '../../../data/models/clue.dart';
@@ -24,8 +26,8 @@ class ClueLogicSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    // KORREKTUR: ListView durch Column ersetzt, um Layout-Fehler zu vermeiden
+    return Column(
       children: [
         _buildConditionsAndTransitionSection(context),
         const Divider(height: 40, thickness: 1),

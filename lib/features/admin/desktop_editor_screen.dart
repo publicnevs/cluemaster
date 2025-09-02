@@ -84,9 +84,8 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     if (newHuntName != null && selectedArchetype != null) {
       final tempHuntProvider = HuntProvider();
       await tempHuntProvider.createNewHunt(
-        newHuntName,
-        // HIER IST DIE KORREKTUR:
-        archetype: selectedArchetype!, // Das '!' sagt dem Compiler "Ich weiß, es ist nicht null."
+        newHuntName!, // KORREKTUR HIER
+        archetype: selectedArchetype!,
         ageGroup: 'Erwachsene (ab 18 Jahre)',
         numberOfStations: 3,
       );
@@ -295,7 +294,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     if (selectedHunt != null) {
        return ChangeNotifierProvider(
         create: (_) => HuntProvider()..loadHunt(selectedHunt),
-        child: const HuntSettingsPanel(),
+        child: HuntSettingsPanel(key: ValueKey(selectedHunt.name)),
       );
     }
     
@@ -317,7 +316,10 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
         ),
         const Divider(height: 1),
         Expanded(
-          child: MapViewPanel(hunt: selectedHunt),
+          child: MapViewPanel(
+            key: ValueKey(selectedHunt?.name ?? 'no-hunt'),
+            hunt: selectedHunt
+          ),
         ),
       ],
     );
