@@ -43,6 +43,9 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
   final _mediaService = EditorMediaService();
   final _aiService = AiService();
   
+  // WICHTIG: Controller als Instanzvariable, damit er nicht bei jedem Rebuild neu erstellt wird
+  late final TextEditingController _codeController;
+  
   // Wir verwalten hier den Zustand für Audio-Aufnahmen etc.
   bool _isRecording = false;
   bool _isFetchingLocation = false;
@@ -52,13 +55,33 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _mediaService.initializeRecorder();
+    
+    // Controller nur einmal initialisieren
+    _codeController = TextEditingController(
+      text: context.read<ClueEditorModel>().clue.code,
+    );
+    
+    // Listener hinzufügen
+    _codeController.addListener(_onCodeChanged);
   }
 
   @override
   void dispose() {
     _tabController.dispose();
     _mediaService.dispose();
+    _codeController.dispose(); // Controller ordnungsgemäß freigeben
     super.dispose();
+  }
+
+  // Separate Methode für Code-Änderungen
+  void _onCodeChanged() {
+    final newCode = _codeController.text;
+    final currentCode = context.read<ClueEditorModel>().clue.code;
+    
+    // Nur aktualisieren wenn sich der Code tatsächlich geändert hat
+    if (newCode != currentCode) {
+      context.read<ClueEditorModel>().updateCode(newCode);
+    }
   }
   
   Future<void> _commitEdits() async {
@@ -79,7 +102,13 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
 
   void _discardEdits() {
     final model = context.read<ClueEditorModel>();
-    model.initialize(widget.hunt.clues[widget.clue.code] ?? widget.clue);
+    final originalClue = widget.hunt.clues[widget.clue.code] ?? widget.clue;
+    model.initialize(originalClue);
+    
+    // Controller-Text zurücksetzen ohne Listener zu triggern
+    _codeController.removeListener(_onCodeChanged);
+    _codeController.text = originalClue.code;
+    _codeController.addListener(_onCodeChanged);
   }
   
   // --- Callback-Methoden für die Sektions-Widgets ---
@@ -119,14 +148,16 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     final huntProvider = context.watch<HuntProvider>();
     final allItems = HuntRepository.defaultGlobalItems + huntProvider.hunt.items.values.toList();
     
-    // Für die Basic Info Section
-    final codeController = TextEditingController(text: clueEditorModel.clue.code);
-    codeController.addListener(() {
-      clueEditorModel.updateCode(codeController.text);
-    });
+    // Controller-Text synchronisieren, falls sich das Model extern geändert hat
+    if (_codeController.text != clueEditorModel.clue.code) {
+      _codeController.removeListener(_onCodeChanged);
+      _codeController.text = clueEditorModel.clue.code;
+      _codeController.addListener(_onCodeChanged);
+    }
 
+    // Für die Basic Info Section - verwende den persistenten Controller
     final basicInfoSection = ClueBasicInfoSection(
-      codeController: codeController,
+      codeController: _codeController,
       codeToEdit: widget.clue.code,
       existingCodes: huntProvider.hunt.clues.keys.toList(),
       selectedRequiredItemId: clueEditorModel.clue.requiredItemId,

@@ -6,14 +6,14 @@ import 'package:vector_math/vector_math_64.dart' as math hide Colors;
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import './state/hunt_provider.dart';
-import './state/clue_editor_model.dart';
-import './state/desktop_editor_provider.dart'; // NEUER IMPORT
+import './state/desktop_editor_provider.dart';
 
 const double _kNodeWidth = 140.0;
 const double _kNodeHeight = 60.0;
 const double _kGridSpacingX = 180.0;
-const double _kGridSpacingY = 80.0;
+const double _kGridSpacingY = 100.0; // Etwas mehr Platz für die Anker
 const double _kPadding = 40.0;
+const double _kLinkHandleSize = 20.0;
 
 class AdminMissionControlScreen extends StatefulWidget {
   const AdminMissionControlScreen({super.key});
@@ -30,6 +30,13 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   Map<String, Offset> _nodePositions = {};
   _GraphAnalysis _analysis = const _GraphAnalysis();
   Hunt? _currentHunt;
+
+  // NEUE STATE-VARIABLEN ZUM VERWALTEN DES VERKNÜPFUNGS-VORGANGS
+  String? _linkingStartNodeCode;
+  Offset? _linkingStartOffset;
+  Offset? _linkingCurrentDragOffset;
+  String? _linkingHoverTargetNodeCode;
+
 
   @override
   void didChangeDependencies() {
@@ -69,44 +76,33 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
 
   Rect _getContentBounds(Map<String, Offset> positions) {
     if (positions.isEmpty) return const Rect.fromLTWH(0, 0, 900, 600);
-
     double minX = double.infinity, minY = double.infinity;
     double maxX = -double.infinity, maxY = -double.infinity;
-
     positions.forEach((_, offset) {
       minX = min(minX, offset.dx);
       minY = min(minY, offset.dy);
       maxX = max(maxX, offset.dx + _kNodeWidth);
       maxY = max(maxY, offset.dy + _kNodeHeight);
     });
-
     return Rect.fromLTRB(
         minX - _kPadding, minY - _kPadding, maxX + _kPadding, maxY + _kPadding);
   }
 
   void _fitToContent(Size viewport) {
     if (_nodePositions.isEmpty || viewport.isEmpty) return;
-
     final contentBounds = _getContentBounds(_nodePositions);
-
     final scaleX = viewport.width / contentBounds.width;
     final scaleY = viewport.height / contentBounds.height;
     final scale = min(scaleX, scaleY) * 0.85;
-
     final scaledContentWidth = contentBounds.width * scale;
     final scaledContentHeight = contentBounds.height * scale;
-
-    final translateX =
-        (viewport.width - scaledContentWidth) / 2 - contentBounds.left * scale;
-    final translateY = (viewport.height - scaledContentHeight) / 2 -
-        contentBounds.top * scale;
-
+    final translateX = (viewport.width - scaledContentWidth) / 2 - contentBounds.left * scale;
+    final translateY = (viewport.height - scaledContentHeight) / 2 - contentBounds.top * scale;
     _transformationController.value = Matrix4.identity()
       ..setTranslation(math.Vector3(translateX, translateY, 0.0))
       ..scale(scale, scale, 1.0);
   }
   
-  // NEU: Methode zum Anzeigen des Kontextmenüs
   void _showContextMenu(BuildContext context, TapDownDetails details, Clue clue) {
     final huntProvider = context.read<HuntProvider>();
     final desktopProvider = context.read<DesktopEditorProvider>();
@@ -149,7 +145,6 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     });
   }
 
-  // NEU: Methode für den Bestätigungsdialog beim Löschen
   Future<void> _confirmDelete(BuildContext context, Clue clue, HuntProvider provider) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -165,7 +160,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
         ],
       ),
     );
-    if (confirm == true) {
+    if (confirm == true && mounted) {
       provider.deleteStation(clue.code);
     }
   }
@@ -177,19 +172,15 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: Colors.black.withAlpha((255 * 0.05).round()),
+            color: Colors.black.withValues(alpha: 0.05),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildCompactStat(
-                    'Stationen', _analysis.allNodes.length, Colors.blue.shade300),
-                _buildCompactStat(
-                    'Start', _analysis.startNodes.length, Colors.green.shade300),
-                _buildCompactStat(
-                    'Finale', _analysis.finalNodes.length, Colors.amber.shade300),
+                _buildCompactStat('Stationen', _analysis.allNodes.length, Colors.blue.shade300),
+                _buildCompactStat('Start', _analysis.startNodes.length, Colors.green.shade300),
+                _buildCompactStat('Finale', _analysis.finalNodes.length, Colors.amber.shade300),
                 if (_analysis.unreachable.isNotEmpty)
-                  _buildCompactStat(
-                      'Fehler', _analysis.unreachable.length, Colors.red.shade300),
+                  _buildCompactStat('Fehler', _analysis.unreachable.length, Colors.red.shade300),
               ],
             ),
           ),
@@ -213,23 +204,67 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          value.toString(),
-          style: TextStyle(
-              fontSize: 20, fontWeight: FontWeight.bold, color: color),
-        ),
+        Text(value.toString(), style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color)),
         Text(label, style: const TextStyle(fontSize: 10)),
       ],
     );
   }
 
+  // NEU: Logik für das visuelle Verknüpfen
+  void _onLinkDragStart(String code, Offset startPosition) {
+    final RenderBox box = context.findRenderObject() as RenderBox;
+    final localPosition = box.globalToLocal(startPosition);
+    final Matrix4 inverseMatrix = Matrix4.inverted(_transformationController.value);
+    final untransformedPosition = MatrixUtils.transformPoint(inverseMatrix, localPosition);
+
+    setState(() {
+      _linkingStartNodeCode = code;
+      _linkingStartOffset = untransformedPosition;
+      _linkingCurrentDragOffset = untransformedPosition;
+    });
+  }
+
+  void _onLinkDragUpdate(Offset newPosition) {
+    if (_linkingStartNodeCode == null) return;
+    
+    final RenderBox box = context.findRenderObject() as RenderBox;
+    final localPosition = box.globalToLocal(newPosition);
+    final Matrix4 inverseMatrix = Matrix4.inverted(_transformationController.value);
+    final untransformedPosition = MatrixUtils.transformPoint(inverseMatrix, localPosition);
+
+    String? hoverTarget;
+    _nodePositions.forEach((code, offset) {
+      if (code == _linkingStartNodeCode) return;
+      final nodeRect = Rect.fromLTWH(offset.dx, offset.dy, _kNodeWidth, _kNodeHeight);
+      if (nodeRect.contains(untransformedPosition)) {
+        hoverTarget = code;
+      }
+    });
+
+    setState(() {
+      _linkingCurrentDragOffset = untransformedPosition;
+      _linkingHoverTargetNodeCode = hoverTarget;
+    });
+  }
+
+  void _onLinkDragEnd() {
+    if (_linkingStartNodeCode != null && _linkingHoverTargetNodeCode != null) {
+      context.read<HuntProvider>().updateNextClueCode(_linkingStartNodeCode!, _linkingHoverTargetNodeCode!);
+    }
+    setState(() {
+      _linkingStartNodeCode = null;
+      _linkingStartOffset = null;
+      _linkingCurrentDragOffset = null;
+      _linkingHoverTargetNodeCode = null;
+    });
+  }
+
+
   Widget _buildOptimizedFlowChart() {
     if (_nodePositions.isEmpty) {
       return const Center(child: Text('Keine Stationen vorhanden.'));
     }
-
     final contentBounds = _getContentBounds(_nodePositions);
-
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: Colors.grey.shade700),
@@ -254,6 +289,8 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
                       hunt: _currentHunt!,
                       nodePositions: _nodePositions,
                       contentBounds: contentBounds,
+                      linkingStartOffset: _linkingStartOffset,
+                      linkingEndOffset: _linkingCurrentDragOffset,
                     ),
                   ),
                   ..._nodePositions.entries.map((entry) {
@@ -265,21 +302,25 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
                       top: entry.value.dy - contentBounds.top,
                       child: Draggable<String>(
                         data: clue.code,
-                        feedback: _OptimizedFlowNode(clue: clue, isProblematic: false, isFeedback: true),
+                        feedback: _OptimizedFlowNode(
+                          clue: clue, 
+                          isProblematic: false, 
+                          isFeedback: true,
+                          onSecondaryTapDown: (details) {},
+                          onLinkDragStart: (details) {},
+                          onLinkDragUpdate: (details) {},
+                          onLinkDragEnd: () {},
+                        ),
                         onDragEnd: (details) {},
-                        child: GestureDetector( // NEU: GestureDetector für das Kontextmenü
+                        child: _OptimizedFlowNode(
+                          clue: clue,
+                          isProblematic: _analysis.unreachable.contains(entry.key),
+                          isHoverTarget: _linkingHoverTargetNodeCode == clue.code, // NEU
+                          onTap: () => context.read<DesktopEditorProvider>().selectClue(clue),
+                          onLinkDragStart: (details) => _onLinkDragStart(clue.code, details.globalPosition),
+                          onLinkDragUpdate: (details) => _onLinkDragUpdate(details.globalPosition),
+                          onLinkDragEnd: () => _onLinkDragEnd(),
                           onSecondaryTapDown: (details) => _showContextMenu(context, details, clue),
-                          onLongPressStart: (details) {
-                            // Für Mobilgeräte, die keinen Rechtsklick haben
-                            final adjustedDetails = TapDownDetails(
-                              globalPosition: details.globalPosition
-                            );
-                            _showContextMenu(context, adjustedDetails, clue);
-                          },
-                          child: _OptimizedFlowNode(
-                            clue: clue,
-                            isProblematic: _analysis.unreachable.contains(entry.key),
-                          ),
                         ),
                       ),
                     );
@@ -293,7 +334,6 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
             final localPosition = (context.findRenderObject() as RenderBox).globalToLocal(details.offset);
             final Matrix4 inverseMatrix = Matrix4.inverted(_transformationController.value);
             final untransformedPosition = MatrixUtils.transformPoint(inverseMatrix, localPosition);
-
             setState(() {
               _nodePositions[code] = Offset(
                 untransformedPosition.dx - (_kNodeWidth / 2) + contentBounds.left,
@@ -435,48 +475,92 @@ class _OptimizedLayoutCalculator {
 class _OptimizedFlowNode extends StatelessWidget {
   final Clue clue;
   final bool isProblematic;
-  final VoidCallback? onTap; // Geändert zu optional
+  final bool isHoverTarget; // NEU
   final bool isFeedback;
+  final VoidCallback? onTap;
+  final Function(TapDownDetails) onSecondaryTapDown; // NEU
+  final Function(DragStartDetails) onLinkDragStart; // NEU
+  final Function(DragUpdateDetails) onLinkDragUpdate; // NEU
+  final Function() onLinkDragEnd; // NEU
   
   const _OptimizedFlowNode({
     required this.clue, 
     required this.isProblematic,
-    this.onTap, // Geändert zu optional
+    this.isHoverTarget = false,
     this.isFeedback = false,
+    this.onTap,
+    required this.onSecondaryTapDown,
+    required this.onLinkDragStart,
+    required this.onLinkDragUpdate,
+    required this.onLinkDragEnd,
   });
 
   @override
   Widget build(BuildContext context) {
+    final nodeColor = isFeedback ? Colors.blue.withValues(alpha: 0.5) : _getNodeColor();
+    
     return SizedBox(
       width: _kNodeWidth,
       height: _kNodeHeight,
-      child: Material(
-        color: isFeedback ? Colors.blue.withOpacity(0.5) : _getNodeColor(),
-        elevation: isFeedback ? 8 : 2,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          onTap: onTap,
+      child: GestureDetector(
+        onTap: onTap,
+        onSecondaryTapDown: onSecondaryTapDown,
+        child: Material(
+          color: nodeColor,
+          elevation: isFeedback ? 8 : 2,
           borderRadius: BorderRadius.circular(8),
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  clue.name?.isNotEmpty == true ? clue.name! : clue.code,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12, 
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Highlight-Rahmen, wenn ein Link darüber schwebt
+              if (isHoverTarget)
+                Positioned.fill(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.cyanAccent, width: 3),
+                    ),
                   ),
                 ),
-                if (isProblematic)
-                  const Icon(Icons.warning, color: Colors.orange, size: 16),
-              ],
-            ),
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    clue.name?.isNotEmpty == true ? clue.name! : clue.code,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
+                ),
+              ),
+              if (isProblematic)
+                const Positioned(top: 2, left: 2, child: Icon(Icons.warning, color: Colors.orange, size: 16)),
+              
+              // NEU: Ankerpunkt für ausgehende Verknüpfung
+              if (!clue.isFinalClue)
+                Positioned(
+                  right: -_kLinkHandleSize / 2,
+                  top: (_kNodeHeight - _kLinkHandleSize) / 2,
+                  child: GestureDetector(
+                    onPanStart: onLinkDragStart,
+                    onPanUpdate: onLinkDragUpdate,
+                    onPanEnd: (details) => onLinkDragEnd(),
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      child: Container(
+                        width: _kLinkHandleSize,
+                        height: _kLinkHandleSize,
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade300,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.5)
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -497,11 +581,16 @@ class _OptimizedConnectionPainter extends CustomPainter {
   final Map<String, Offset> nodePositions;
   final Map<String, String> _normalizedNames;
   final Rect contentBounds;
+  // NEU: Parameter für die "Live"-Linie beim Verknüpfen
+  final Offset? linkingStartOffset;
+  final Offset? linkingEndOffset;
 
   _OptimizedConnectionPainter({
     required this.hunt, 
     required this.nodePositions,
     required this.contentBounds,
+    this.linkingStartOffset,
+    this.linkingEndOffset,
   }) : _normalizedNames = {for (var key in hunt.clues.keys) key.toLowerCase(): key};
 
   @override
@@ -547,18 +636,37 @@ class _OptimizedConnectionPainter extends CustomPainter {
         if (endPos == null) continue;
 
         final startCenter = Offset(
-          startPos.dx - contentBounds.left + _kNodeWidth / 2,
+          startPos.dx - contentBounds.left + _kNodeWidth, // Start von der rechten Kante
           startPos.dy - contentBounds.top + _kNodeHeight / 2,
         );
         
         final endCenter = Offset(
-          endPos.dx - contentBounds.left + _kNodeWidth / 2,
+          endPos.dx - contentBounds.left, // Ende an der linken Kante
           endPos.dy - contentBounds.top + _kNodeHeight / 2,
         );
         
         canvas.drawLine(startCenter, endCenter, paint);
         _drawArrowHead(canvas, startCenter, endCenter, arrowPaint);
       }
+    }
+    
+    // NEU: Logik zum Zeichnen der "Live"-Linie
+    if (linkingStartOffset != null && linkingEndOffset != null) {
+      final livePaint = Paint()
+        ..color = Colors.cyanAccent
+        ..strokeWidth = 3.0
+        ..style = PaintingStyle.stroke;
+      
+      final startPoint = Offset(
+        linkingStartOffset!.dx - contentBounds.left,
+        linkingStartOffset!.dy - contentBounds.top,
+      );
+      final endPoint = Offset(
+        linkingEndOffset!.dx - contentBounds.left,
+        linkingEndOffset!.dy - contentBounds.top,
+      );
+
+      canvas.drawLine(startPoint, endPoint, livePaint);
     }
   }
   
@@ -567,21 +675,10 @@ class _OptimizedConnectionPainter extends CustomPainter {
     const arrowSize = 8.0;
     const arrowAngle = pi / 6;
     
-    final arrowP1 = Offset(
-      end.dx - arrowSize * cos(direction - arrowAngle),
-      end.dy - arrowSize * sin(direction - arrowAngle),
-    );
+    final p1 = end + Offset.fromDirection(direction + pi - arrowAngle, arrowSize);
+    final p2 = end + Offset.fromDirection(direction + pi + arrowAngle, arrowSize);
     
-    final arrowP2 = Offset(
-      end.dx - arrowSize * cos(direction + arrowAngle),
-      end.dy - arrowSize * sin(direction + arrowAngle),
-    );
-    
-    final path = Path()
-      ..moveTo(end.dx, end.dy)
-      ..lineTo(arrowP1.dx, arrowP1.dy)
-      ..lineTo(arrowP2.dx, arrowP2.dy)
-      ..close();
+    final path = Path()..moveTo(end.dx, end.dy)..lineTo(p1.dx, p1.dy)..lineTo(p2.dx, p2.dy)..close();
       
     canvas.drawPath(path, paint);
   }
