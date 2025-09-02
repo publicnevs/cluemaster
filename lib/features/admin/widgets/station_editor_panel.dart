@@ -10,6 +10,8 @@ import '../../../data/repositories/hunt_repository.dart';
 import '../state/clue_editor_model.dart';
 import '../state/hunt_provider.dart';
 import '../services/editor_media_service.dart';
+import '../state/desktop_editor_provider.dart';
+import 'clue_basic_info_section.dart';
 import 'clue_content_section.dart';
 import 'clue_logic_section.dart';
 import 'clue_riddle_section.dart';
@@ -59,6 +61,27 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     super.dispose();
   }
   
+  Future<void> _commitEdits() async {
+    final model = context.read<ClueEditorModel>();
+    final huntProvider = context.read<HuntProvider>();
+    final desktopProvider = context.read<DesktopEditorProvider>();
+
+    final oldCode = widget.clue.code;
+    final updatedClue = model.clue;
+    
+    huntProvider.updateClue(oldCode, {updatedClue.code: updatedClue});
+    await huntProvider.saveChanges();
+
+    // Wichtig: Auswahl auf die aktualisierte Station setzen,
+    // falls sich der Code geändert hat.
+    desktopProvider.selectClue(updatedClue);
+  }
+
+  void _discardEdits() {
+    final model = context.read<ClueEditorModel>();
+    model.initialize(widget.hunt.clues[widget.clue.code] ?? widget.clue);
+  }
+  
   // --- Callback-Methoden für die Sektions-Widgets ---
 
   Future<void> _pickMedia(String type, {ImageSource? source}) async {
@@ -96,56 +119,82 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     final huntProvider = context.watch<HuntProvider>();
     final allItems = HuntRepository.defaultGlobalItems + huntProvider.hunt.items.values.toList();
     
-    // Die drei Sektionen als wiederverwendbare Widgets
-    final contentSection = ClueContentSection(
-      model: clueEditorModel,
-      isRecording: _isRecording,
-      onPickMedia: _pickMedia,
-      onToggleRecording: () {}, // TODO
-      onGenerateAiImage: _generateAiImage,
-      onGenerateAiText: () {}, // TODO
-      onGenerateAiDescription: () {}, // TODO
-      allItems: allItems,
-      isFetchingLocation: _isFetchingLocation,
-    );
+    // Für die Basic Info Section
+    final codeController = TextEditingController(text: clueEditorModel.clue.code);
+    codeController.addListener(() {
+      clueEditorModel.updateCode(codeController.text);
+    });
 
-    final riddleSection = ClueRiddleSection(
-      model: clueEditorModel,
+    final basicInfoSection = ClueBasicInfoSection(
+      codeController: codeController,
+      codeToEdit: widget.clue.code,
+      existingCodes: huntProvider.hunt.clues.keys.toList(),
+      selectedRequiredItemId: clueEditorModel.clue.requiredItemId,
       availableItems: allItems,
-      onPickGpsBackgroundImage: () {}, // TODO
-      onGenerateAiImage: _generateAiImage,
-      allowRiddleSkips: clueEditorModel.clue.allowRiddleSkip,
-      onAllowRiddleSkipsChanged: (value) {
-        clueEditorModel.updateRiddleData({'allowRiddleSkip': value ?? false});
-      },
+      onRequiredItemChanged: (id) => clueEditorModel.updateRequiredItemId(id),
     );
 
-    final logicSection = ClueLogicSection(
-      model: clueEditorModel,
-      allItems: allItems,
-      onAddItemInteraction: () {}, // TODO
-      onEditItemInteraction: (interaction) {}, // TODO
-      onRemoveItemInteraction: (interaction) {}, // TODO
-      isFetchingLocation: _isFetchingLocation,
-    );
-
-    // KERNLOGIK: Entscheide basierend auf der Breite, welche Ansicht gezeigt wird
-    if (screenWidth > desktopBreakpoint) {
-      // --- DESKTOP-ANSICHT ---
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _buildSectionHeader(context, 'Inhalt'),
-          contentSection,
-          const Divider(height: 48, thickness: 1),
-          _buildSectionHeader(context, 'Rätsel'),
-          riddleSection,
-          const Divider(height: 48, thickness: 1),
-          _buildSectionHeader(context, 'Logik & Belohnungen'),
-          logicSection,
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Station: ${clueEditorModel.clue.name ?? clueEditorModel.clue.code}'),
+        backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
+        actions: [
+          TextButton.icon(onPressed: _discardEdits, icon: const Icon(Icons.undo), label: const Text('Verwerfen')),
+          const SizedBox(width: 8),
+          FilledButton.icon(onPressed: _commitEdits, icon: const Icon(Icons.save), label: const Text('Speichern')),
+          const SizedBox(width: 16),
         ],
-      );
-    } else {
+      ),
+      body: Builder(
+        builder: (context) {
+          // Die drei Sektionen als wiederverwendbare Widgets
+          final contentSection = ClueContentSection(
+            model: clueEditorModel,
+            isRecording: _isRecording,
+            onPickMedia: _pickMedia,
+            onToggleRecording: () {}, // TODO
+            onGenerateAiImage: _generateAiImage,
+            onGenerateAiText: () {}, // TODO
+            onGenerateAiDescription: () {}, // TODO
+            allItems: allItems,
+            isFetchingLocation: _isFetchingLocation,
+          );
+          final riddleSection = ClueRiddleSection(
+            model: clueEditorModel,
+            availableItems: allItems,
+            onPickGpsBackgroundImage: () {}, // TODO
+            onGenerateAiImage: _generateAiImage,
+            allowRiddleSkips: clueEditorModel.clue.allowRiddleSkip,
+            onAllowRiddleSkipsChanged: (value) {
+              clueEditorModel.updateRiddleData({'allowRiddleSkip': value ?? false});
+            },
+          );
+          final logicSection = ClueLogicSection(
+            model: clueEditorModel,
+            allItems: allItems,
+            onAddItemInteraction: () {}, // TODO
+            onEditItemInteraction: (interaction) {}, // TODO
+            onRemoveItemInteraction: (interaction) {}, // TODO
+            isFetchingLocation: _isFetchingLocation,
+          );
+          if (screenWidth > desktopBreakpoint) {
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _buildSectionHeader(context, 'Stammdaten'),
+                basicInfoSection,
+                const Divider(height: 48, thickness: 1),
+                _buildSectionHeader(context, 'Inhalt'),
+                contentSection,
+                const Divider(height: 48, thickness: 1),
+                _buildSectionHeader(context, 'Rätsel'),
+                riddleSection,
+                const Divider(height: 48, thickness: 1),
+                _buildSectionHeader(context, 'Logik & Belohnungen'),
+                logicSection,
+              ],
+            );
+          }
       // --- MOBILE-ANSICHT ---
       return Column(
         children: [

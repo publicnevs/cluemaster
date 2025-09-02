@@ -40,14 +40,14 @@ class HuntProvider with ChangeNotifier {
 
     if (clueKeys.length != orderKeys.length ||
         !clueKeys.containsAll(orderKeys)) {
-      final sortedKeys = clueKeys.toList()
-        ..sort((a, b) {
-          if (a.toUpperCase() == 'STARTX') return -1;
-          if (b.toUpperCase() == 'STARTX') return 1;
-          if (a.toUpperCase() == 'FINALE') return 1;
-          if (b.toUpperCase() == 'FINALE') return -1;
-          return a.compareTo(b);
-        });
+      final sortedKeys = clueKeys.toList();
+      sortedKeys.sort((a, b) {
+        if (a.toUpperCase() == 'STARTX') return -1;
+        if (b.toUpperCase() == 'STARTX') return 1;
+        if (a.toUpperCase() == 'FINALE') return 1;
+        if (b.toUpperCase() == 'FINALE') return -1;
+        return a.compareTo(b);
+      });
 
       final hasStart = sortedKeys.any((k) => k.toUpperCase() == 'STARTX');
       final hasFinale = sortedKeys.any((k) => k.toUpperCase() == 'FINALE');

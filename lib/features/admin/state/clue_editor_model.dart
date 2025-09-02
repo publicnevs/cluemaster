@@ -8,8 +8,9 @@ class ClueEditorModel extends ChangeNotifier {
   late Clue _clue;
   Clue get clue => _clue;
 
-  void initialize(Clue initialClue) {
+  ClueEditorModel initialize(Clue initialClue) {
     _clue = Clue.fromJson(initialClue.code, initialClue.toJson());
+    return this;
   }
 
   // --- Spezifische Update-Methoden ---

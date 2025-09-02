@@ -181,7 +181,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     }
 
     final clues = selectedHunt.clues.values.toList()..sort((a, b) => a.code.compareTo(b.code));
-    final geofences = selectedHunt.geofenceTriggers..sort((a, b) => a.id.compareTo(b.id));
+    final geofences = [...selectedHunt.geofenceTriggers]..sort((a, b) => a.id.compareTo(b.id));
     final items = selectedHunt.items.values.toList()..sort((a, b) => a.name.compareTo(b.name));
 
     return Column(
