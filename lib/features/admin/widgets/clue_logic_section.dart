@@ -180,10 +180,12 @@ class ClueLogicSection extends StatelessWidget {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 24),
-        _buildSectionHeader(context, 'Belohnungen', size: 18),
+        // --- HIER WURDE DIE ÜBERSCHRIFT ANGEPASST ---
+        Text('Belohnungen', style: Theme.of(context).textTheme.titleMedium),
         _buildRewardList(context),
         const SizedBox(height: 24),
-        _buildSectionHeader(context, 'Items entfernen', size: 18),
+        // --- HIER WURDE DIE ÜBERSCHRIFT ANGEPASST ---
+        Text('Items entfernen', style: Theme.of(context).textTheme.titleMedium),
         _buildItemsToRemoveList(context),
       ],
     );

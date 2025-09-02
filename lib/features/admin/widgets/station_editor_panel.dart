@@ -178,25 +178,41 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
             isFetchingLocation: _isFetchingLocation,
           );
           if (screenWidth > desktopBreakpoint) {
-            // --- DESKTOP-ANSICHT ---
-            return ListView(
-              padding: const EdgeInsets.all(16),
+            // --- NEUE DESKTOP-ANSICHT MIT ZWEI SPALTEN ---
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildSectionHeader(context, 'Stammdaten'),
-                basicInfoSection,
-                const Divider(height: 48, thickness: 1),
-                _buildSectionHeader(context, 'Inhalt'),
-                contentSection,
-                const Divider(height: 48, thickness: 1),
-                _buildSectionHeader(context, 'Rätsel'),
-                riddleSection,
-                const Divider(height: 48, thickness: 1),
-                _buildSectionHeader(context, 'Logik & Belohnungen'),
-                logicSection,
+                // --- SPALTE 1 (Stammdaten & Inhalt) ---
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      _buildSectionHeader(context, 'Stammdaten'),
+                      basicInfoSection,
+                      const Divider(height: 48, thickness: 1),
+                      _buildSectionHeader(context, 'Inhalt'),
+                      contentSection,
+                    ],
+                  ),
+                ),
+                const VerticalDivider(width: 1),
+                // --- SPALTE 2 (Rätsel & Logik) ---
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      _buildSectionHeader(context, 'Rätsel'),
+                      riddleSection,
+                      const Divider(height: 48, thickness: 1),
+                      _buildSectionHeader(context, 'Logik & Belohnungen'),
+                      logicSection,
+                    ],
+                  ),
+                ),
               ],
             );
           }
-      // --- MOBILE-ANSICHT ---
+      // --- MOBILE-ANSICHT (bleibt unverändert) ---
       return Column(
         children: [
           TabBar(
@@ -211,9 +227,11 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
             child: TabBarView(
               controller: _tabController,
               children: [
-                contentSection,
-                riddleSection,
-                logicSection,
+                // Für Mobile-Ansicht packen wir jede Sektion in einen eigenen ListView,
+                // damit sie unabhängig scrollbar sind.
+                ListView(padding: const EdgeInsets.all(16), children: [basicInfoSection, const SizedBox(height: 24), contentSection]),
+                ListView(padding: const EdgeInsets.all(16), children: [riddleSection]),
+                ListView(padding: const EdgeInsets.all(16), children: [logicSection]),
               ],
             ),
           ),

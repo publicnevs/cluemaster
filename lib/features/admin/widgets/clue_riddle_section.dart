@@ -229,14 +229,14 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
                 _buildGpsTriggerFields(context)
               else if (clue.riddleType == RiddleType.decision)
                 _buildDecisionRiddleFields(context)
-              else if (clue.riddleType == RiddleType.riddle)
-                _buildRiddleContentFields(context)
-              else
-                _buildTextRiddleFields(context),
-              const Divider(height: 40, thickness: 1),
+                                else if (clue.riddleType == RiddleType.riddle)
+                    _buildRiddleContentFields(context)
+                  else
+                    _buildTextualRiddleWidget(context, isMultipleChoice: false),
+                  const Divider(height: 40, thickness: 1),
             ],
           ),
-        _buildSectionHeader(context, 'Weiteres'),
+        // --- HIER WURDE DIE ÜBERSCHRIFT "WEITERES" ENTFERNT ---
         CheckboxListTile(
           title: const Text('Rätsel überspringbar?'),
           value: widget.model.clue.allowRiddleSkip,
@@ -379,7 +379,7 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
     );
   }
 
-  Widget _buildTextRiddleFields(BuildContext context) {
+  Widget _buildTextualRiddleWidget(BuildContext context, {required bool isMultipleChoice}) {
     if (widget.model.clue.riddleType == RiddleType.multipleChoice) {
       final clue = widget.model.clue;
       final options = List<String>.from(clue.options ?? []);
