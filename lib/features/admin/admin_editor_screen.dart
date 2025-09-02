@@ -5,6 +5,7 @@ import 'state/desktop_editor_provider.dart';
 import 'widgets/map_view_panel.dart'; // Neuer Import
 import 'widgets/flowchart_panel.dart';
 import 'widgets/station_editor_panel.dart';
+import 'widgets/geofence_editor_panel.dart';
 import 'state/clue_editor_model.dart';
 import 'state/hunt_provider.dart';
 
@@ -136,6 +137,17 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> {
     final desktopProvider = context.watch<DesktopEditorProvider>();
     final selectedClue = desktopProvider.selectedClue;
     final selectedHunt = desktopProvider.selectedHunt;
+
+    if (desktopProvider.selectedGeofence != null && selectedHunt != null) {
+      // Stellt den HuntProvider für das Panel bereit, damit es speichern kann
+      return ChangeNotifierProvider(
+        create: (_) => HuntProvider()..loadHunt(selectedHunt),
+        child: GeofenceEditorPanel(
+          trigger: desktopProvider.selectedGeofence!,
+          hunt: selectedHunt,
+        ),
+      );
+    }
 
     if (selectedClue == null || selectedHunt == null) {
       // Wenn keine Station ausgewählt ist, zeige stattdessen den Briefing-Editor
