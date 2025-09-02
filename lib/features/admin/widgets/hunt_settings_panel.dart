@@ -179,7 +179,7 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
       key: _formKey,
       child: ListView(
         padding: const EdgeInsets.all(16),
-        children: [
+        children: [ // Start der Widgets in der ListView
           Text('Name der Mission', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 16),
           TextFormField(
@@ -189,10 +189,7 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
           ),
           const Divider(height: 40),
 
-          // ... (Alle anderen UI-Elemente wie Briefing-Text, Bildauswahl, etc. kommen hierher)
-          // Der Code ist identisch zu dem aus AdminHuntSettingsScreen, deshalb hier gekürzt.
-
-          Text('Missions-Briefing', style: Theme.of(context).textTheme.titleLarge),
+          _buildSectionHeader(context, 'Missions-Briefing'),
           const SizedBox(height: 16),
           TextFormField(
             controller: _briefingTextController,
@@ -216,7 +213,7 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
            const SizedBox(height: 8),
           Wrap(
             spacing: 6,
-            runSpacing: 4,
+            runSpacing: 4, // Abstand zwischen Zeilen, wenn umgebrochen wird
             alignment: WrapAlignment.center,
             children: [
                AppButton(size: AppButtonSize.small, onPressed: () => _handleImageSelection(_pickImageFromCamera), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.camera_alt_outlined), SizedBox(width: 8), Text('Kamera')])),
@@ -224,15 +221,21 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
                AppButton(size: AppButtonSize.small, onPressed: () => _handleImageSelection(_generateAiImage), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.auto_awesome_outlined), SizedBox(width: 8), Text('KI-Bild')])),
             ],
           ),
-
           const Divider(height: 40),
-          Text('KI-Einstellungen', style: Theme.of(context).textTheme.titleLarge),
+          _buildSectionHeader(context, 'KI-Einstellungen'),
           const SizedBox(height: 16),
            DropdownButtonFormField<String>(
             value: _selectedArchetype,
             decoration: const InputDecoration(labelText: 'Archetyp'),
+            dropdownColor: Theme.of(context).colorScheme.primary,
             items: AiPromptLibrary.archetypePrompts.keys.map((String value) {
-              return DropdownMenuItem<String>(value: value, child: Text(value));
+              return DropdownMenuItem<String>(
+                value: value,
+                child: Text(
+                  value,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
+                ),
+              );
             }).toList(),
             onChanged: (String? newValue) => setState(() => _selectedArchetype = newValue),
           ),
@@ -240,13 +243,68 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
            DropdownButtonFormField<String>(
             value: _selectedThemeId,
             decoration: const InputDecoration(labelText: 'Theme'),
+            dropdownColor: Theme.of(context).colorScheme.primary,
             items: Themes.allThemeIds.map((String value) {
-              return DropdownMenuItem<String>(value: value, child: Text(value));
+              return DropdownMenuItem<String>(
+                value: value,
+                child: Text(
+                  value,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
+                ),
+              );
             }).toList(),
             onChanged: (String? newValue) => setState(() => _selectedThemeId = newValue),
           ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            value: _selectedAiLanguage,
+            decoration: const InputDecoration(labelText: 'KI-Sprache'),
+            dropdownColor: Theme.of(context).colorScheme.primary,
+            items: _languageOptions.map((String value) {
+              return DropdownMenuItem<String>(
+                value: value,
+                child: Text(
+                  value,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
+                ),
+              );
+            }).toList(),
+            onChanged: (String? newValue) => setState(() => _selectedAiLanguage = newValue),
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _aiSystemPromptController,
+            decoration: const InputDecoration(
+              labelText: 'KI System-Prompt (Experten-Modus)',
+              hintText: 'Zusätzliche Anweisungen für die KI (z.B. "Antworte immer wie ein Pirat").',
+              alignLabelWithHint: true,
+              border: OutlineInputBorder(),
+            ),
+            maxLines: 5,
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _selectedModifiersController,
+            decoration: const InputDecoration(
+              labelText: 'KI Modifikatoren (kommagetrennt)',
+              hintText: 'Zusätzliche Wörter, die der KI-Antwort beigefügt werden.',
+            ),
+          ),
 
-          const SizedBox(height: 32),
+          const Divider(height: 40),
+          _buildSectionHeader(context, 'Hinweissystem'),
+          ValueListenableBuilder<bool>(
+            valueListenable: _hintsEnabledNotifier,
+            builder: (context, hintsEnabled, child) {
+              return CheckboxListTile(
+                title: const Text('Hinweissystem aktivieren'),
+                value: hintsEnabled,
+                onChanged: (value) => _hintsEnabledNotifier.value = value ?? false,
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+              );
+            }),
+          // ... (Rest der Widgets bleiben gleich)
           AppButton(
             onPressed: _saveHunt,
             child: const Row(
@@ -256,6 +314,14 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildSectionHeader(BuildContext context, String title) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
+      child: Text(title,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)),
     );
   }
 }

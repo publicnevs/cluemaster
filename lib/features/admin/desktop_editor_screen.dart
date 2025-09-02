@@ -83,8 +83,17 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   decoration: const InputDecoration(labelText: 'Wähle einen Archetyp'),
+                  dropdownColor: Theme.of(context).colorScheme.primary, // Hintergrundfarbe des Dropdowns
                   value: selectedArchetype,
-                  items: archetypes.map((archetype) => DropdownMenuItem(value: archetype, child: Text(archetype))).toList(),
+                  items: archetypes.map((archetype) => DropdownMenuItem(
+                    value: archetype,
+                    child: Text(
+                      archetype,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onPrimary, // Textfarbe im Dropdown
+                      ),
+                    ),
+                  )).toList(),
                   onChanged: (newValue) => setDialogState(() => selectedArchetype = newValue),
                 ),
               ],
