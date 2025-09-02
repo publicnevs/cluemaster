@@ -1,5 +1,7 @@
 import 'package:clue_master/features/admin/state/clue_editor_model.dart';
 import 'package:clue_master/features/admin/state/hunt_provider.dart';
+import 'package:clue_master/features/admin/widgets/flowchart_panel.dart'; // Neuer Import
+import 'package:clue_master/features/admin/widgets/map_view_panel.dart';
 import 'package:clue_master/features/admin/widgets/station_editor_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -21,29 +23,34 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> {
       ),
       body: Row(
         children: [
+          // Panel 1: Projekt-Explorer
           Expanded(
             flex: 2,
             child: Column(
               children: [
-                Expanded(flex: 3, child: _buildMissionListPanel()),
+                Expanded(flex: 1, child: _buildMissionListPanel()),
                 const Divider(height: 1),
-                Expanded(flex: 7, child: _buildMissionElementsPanel()),
+                Expanded(flex: 2, child: _buildMissionElementsPanel()),
               ],
             ),
           ),
           const VerticalDivider(width: 1),
+
+          // Panel 2: Haupt-Arbeitsbereich
           Expanded(
             flex: 5,
             child: _buildMainEditorPanel(),
           ),
           const VerticalDivider(width: 1),
+
+          // Panel 3: Kontext-Ansicht
           Expanded(
             flex: 3,
             child: Column(
               children: [
-                Expanded(child: _buildPlaceholderPanel('Kartenansicht', icon: Icons.map_outlined)),
+                Expanded(child: _buildMapPanel()),
                 const Divider(height: 1),
-                Expanded(child: _buildPlaceholderPanel('Flowchart-Ansicht', icon: Icons.insights)),
+                Expanded(child: _buildFlowPanel()), // HIER WIRD ES VERWENDET
               ],
             ),
           ),
@@ -74,17 +81,17 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> {
       },
     );
   }
-
+  
   Widget _buildMissionElementsPanel() {
     final provider = context.watch<DesktopEditorProvider>();
     final selectedHunt = provider.selectedHunt;
-
+  
     if (selectedHunt == null) {
       return _buildPlaceholderPanel('Elemente der Mission', icon: Icons.account_tree_outlined);
     }
     final clues = selectedHunt.clues.values.toList();
     clues.sort((a, b) => a.code.compareTo(b.code));
-
+  
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -120,13 +127,18 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> {
     final selectedHunt = desktopProvider.selectedHunt;
 
     if (selectedClue == null || selectedHunt == null) {
-      return _buildPlaceholderPanel('Keine Station ausgewählt', icon: Icons.edit_note, isMain: true);
+      return _buildBriefingPanel();
     }
-
+  
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => HuntProvider()..loadHunt(selectedHunt)),
-        ChangeNotifierProvider(create: (_) => ClueEditorModel()..initialize(selectedClue)),
+        ChangeNotifierProvider.value(value: desktopProvider),
+        ChangeNotifierProvider(
+          create: (_) => HuntProvider()..loadHunt(selectedHunt),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ClueEditorModel()..initialize(selectedClue),
+        ),
       ],
       child: StationEditorPanel(
         clue: selectedClue,
@@ -135,7 +147,63 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> {
     );
   }
 
-  Widget _buildPlaceholderPanel(String text, {required IconData icon, bool isMain = false}) {
+  Widget _buildBriefingPanel() {
+    final selectedHunt = context.watch<DesktopEditorProvider>().selectedHunt;
+    if (selectedHunt == null) {
+      return _buildPlaceholderPanel('Keine Mission ausgewählt', icon: Icons.edit_note, isMain: true);
+    }
+    return Center(
+      child: Text(
+        'Briefing für:\n${selectedHunt.name}',
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+    );
+  }
+
+  Widget _buildMapPanel() {
+    final selectedHunt = context.watch<DesktopEditorProvider>().selectedHunt;
+    return Column(
+       crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Text(
+            'Kartenansicht',
+            style: Theme.of(context).textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: MapViewPanel(hunt: selectedHunt),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFlowPanel() {
+    final selectedHunt = context.watch<DesktopEditorProvider>().selectedHunt;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Text(
+            'Flow-Ansicht',
+            style: Theme.of(context).textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: FlowchartPanel(hunt: selectedHunt),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPlaceholderPanel(String title, {required IconData icon, bool isMain = false}) {
     return Container(
       color: isMain ? Colors.transparent : Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
       child: Center(
@@ -144,11 +212,10 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> {
           children: [
             Icon(icon, size: isMain ? 48 : 32, color: Colors.grey),
             const SizedBox(height: 8),
-            Text(text, style: const TextStyle(color: Colors.grey)),
+            Text(title, style: const TextStyle(color: Colors.grey)),
           ],
         ),
       ),
     );
   }
 }
-

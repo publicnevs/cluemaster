@@ -1,19 +1,20 @@
+// lib/features/admin/stations_tab_view.dart
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/models/clue.dart';
 import 'state/hunt_provider.dart';
+import 'admin_editor_screen.dart'; // Wichtig: Der Import bleibt, zeigt aber auf die korrigierte Version
 import 'state/clue_editor_model.dart';
 import 'widgets/station_card.dart';
 import 'clue_test_screen.dart';
-import 'admin_editor_screen.dart';
 
 class StationsTabView extends StatelessWidget {
   const StationsTabView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // Greife auf den HuntProvider zu, der vom AdminDashboardScreen bereitgestellt wird.
     final huntProvider = Provider.of<HuntProvider>(context);
     final hunt = huntProvider.hunt;
 
@@ -28,14 +29,13 @@ class StationsTabView extends StatelessWidget {
 
           if (clue == null) {
             return Card(
-                key: ValueKey(code),
                 child: ListTile(
                     title: Text('Fehler: Station $code nicht gefunden!')),
-                );
+                key: ValueKey(code));
           }
 
           final isFixed =
-              code.toUpperCase() == 'STARTX' || code.toUpperCase() == 'FINALE';
+              code.toUpperCase() == 'STARTX' || clue.isFinalClue;
 
           return Column(
             key: ValueKey(code),
@@ -52,28 +52,7 @@ class StationsTabView extends StatelessWidget {
                     huntProvider.updateClueName(clue.code, newName),
                 onNextClueChanged: (nextCode) =>
                     huntProvider.updateNextClueCode(clue.code, nextCode),
-                onEdit: () async {
-                  final result = await Navigator.push<Map<String, Clue>>(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ChangeNotifierProvider.value(
-                        value: huntProvider,
-                        child: ChangeNotifierProvider(
-                          create: (_) =>
-                              ClueEditorModel()..initialize(clue),
-                          child: AdminEditorScreen(
-                            hunt: huntProvider.hunt,
-                            codeToEdit: code,
-                            existingCodes: huntProvider.hunt.clues.keys.toList(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                  if (result != null) {
-                    huntProvider.updateClue(code, result);
-                  }
-                },
+                onEdit: () => _openEditor(context, huntProvider, code),
                 onTest: () => _testStation(context, huntProvider, clue),
                 onDuplicate: () => huntProvider.duplicateStation(clue),
                 onDelete: () => _deleteStation(context, huntProvider, code),
@@ -90,7 +69,6 @@ class StationsTabView extends StatelessWidget {
     );
   }
 
-  /// Helper-Methode zum Anzeigen des Löschen-Dialogs.
   Future<void> _deleteStation(
       BuildContext context, HuntProvider provider, String code) async {
     final confirm = await showDialog<bool>(
@@ -114,9 +92,23 @@ class StationsTabView extends StatelessWidget {
     }
   }
 
-  
+  void _openEditor(
+      BuildContext context, HuntProvider provider, String code) async {
+    final result = await Navigator.push<Map<String, Clue>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdminEditorScreen(
+          hunt: provider.hunt,
+          codeToEdit: code,
+          existingCodes: provider.hunt.clues.keys.toList(),
+        ),
+      ),
+    );
+    if (result != null) {
+      provider.updateClue(code, result);
+    }
+  }
 
-  /// Helper-Methode zum Öffnen des Test-Screens.
   void _testStation(BuildContext context, HuntProvider provider, Clue clue) {
     Navigator.push(
       context,
@@ -129,7 +121,6 @@ class StationsTabView extends StatelessWidget {
     );
   }
 
-  /// Helper-Methode zum Erstellen des "Einfügen"-Buttons.
   Widget _buildInsertStationButton(
       BuildContext context, HuntProvider provider, int index) {
     return Center(
