@@ -23,6 +23,10 @@ class DesktopEditorScreen extends StatefulWidget {
 
 class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  
+  // Provider Instanzen für die aktuell ausgewählten Elemente
+  HuntProvider? _currentHuntProvider;
+  ClueEditorModel? _currentClueEditorModel;
 
   @override
   void initState() {
@@ -33,7 +37,27 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
   @override
   void dispose() {
     _tabController.dispose();
+    _currentHuntProvider?.dispose();
+    _currentClueEditorModel?.dispose();
     super.dispose();
+  }
+
+  // Methode zum Erstellen/Aktualisieren der HuntProvider Instanz
+  HuntProvider _getOrCreateHuntProvider(hunt) {
+    if (_currentHuntProvider == null) {
+      _currentHuntProvider = HuntProvider();
+      _currentHuntProvider!.loadHunt(hunt);
+    }
+    return _currentHuntProvider!;
+  }
+
+  // Methode zum Erstellen/Aktualisieren der ClueEditorModel Instanz
+  ClueEditorModel _getOrCreateClueEditorModel(clue) {
+    if (_currentClueEditorModel == null) {
+      _currentClueEditorModel = ClueEditorModel();
+      _currentClueEditorModel!.initialize(clue);
+    }
+    return _currentClueEditorModel!;
   }
 
   Future<void> _createNewMission(BuildContext context) async {
@@ -42,7 +66,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     final archetypes = AiPromptLibrary.archetypePrompts.keys.toList();
     String? selectedArchetype = archetypes.isNotEmpty ? archetypes.first : null;
 
-    final newHuntName = await showDialog<String>(
+    final result = await showDialog<Map<String, String>>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) {
@@ -69,8 +93,11 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
               TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
               FilledButton(
                 onPressed: () {
-                  if (nameController.text.trim().isNotEmpty) {
-                    Navigator.pop(context, nameController.text.trim());
+                  if (nameController.text.trim().isNotEmpty && selectedArchetype != null) {
+                    Navigator.pop(context, {
+                      'name': nameController.text.trim(),
+                      'archetype': selectedArchetype!,
+                    });
                   }
                 },
                 child: const Text('Erstellen'),
@@ -81,19 +108,26 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       ),
     );
 
-    if (newHuntName != null && selectedArchetype != null) {
-      final tempHuntProvider = HuntProvider();
-      await tempHuntProvider.createNewHunt(
-        newHuntName!, // KORREKTUR HIER
-        archetype: selectedArchetype!,
+    if (result != null && result['name'] != null && result['archetype'] != null) {
+      final newHuntProvider = HuntProvider();
+      await newHuntProvider.createNewHunt(
+        result['name']!,
+        archetype: result['archetype']!,
         ageGroup: 'Erwachsene (ab 18 Jahre)',
         numberOfStations: 3,
       );
 
       await desktopProvider.loadHunts();
-      desktopProvider.selectHuntByName(newHuntName);
+      desktopProvider.selectHuntByName(result['name']!);
+      
+      // Provider zurücksetzen, damit neue Mission geladen wird
+      _currentHuntProvider?.dispose();
+      _currentHuntProvider = null;
+      _currentClueEditorModel?.dispose();
+      _currentClueEditorModel = null;
     }
   }
+  
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -163,7 +197,16 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                           title: Text(hunt.name),
                           selected: isSelected,
                           selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
-                          onTap: () => provider.selectHunt(hunt),
+                          onTap: () {
+                            // Provider zurücksetzen wenn neue Mission ausgewählt wird
+                            if (provider.selectedHunt?.name != hunt.name) {
+                              _currentHuntProvider?.dispose();
+                              _currentHuntProvider = null;
+                              _currentClueEditorModel?.dispose();
+                              _currentClueEditorModel = null;
+                            }
+                            provider.selectHunt(hunt);
+                          },
                         );
                       },
                     ),
@@ -209,7 +252,14 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                     dense: true,
                     selected: isSelected,
                     selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
-                    onTap: () => provider.selectClue(clue),
+                    onTap: () {
+                      // ClueEditorModel zurücksetzen wenn neue Station ausgewählt wird
+                      if (provider.selectedClue?.code != clue.code) {
+                        _currentClueEditorModel?.dispose();
+                        _currentClueEditorModel = null;
+                      }
+                      provider.selectClue(clue);
+                    },
                   );
                 },
               ),
@@ -255,14 +305,17 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     final selectedHunt = desktopProvider.selectedHunt;
 
     if (desktopProvider.selectedClue != null && selectedHunt != null) {
+      final huntProvider = _getOrCreateHuntProvider(selectedHunt);
+      final clueEditorModel = _getOrCreateClueEditorModel(desktopProvider.selectedClue!);
+      
       return MultiProvider(
         providers: [
           ChangeNotifierProvider.value(value: desktopProvider),
-          ChangeNotifierProvider(create: (_) => HuntProvider()..loadHunt(selectedHunt)),
-          ChangeNotifierProvider(create: (_) => ClueEditorModel()..initialize(desktopProvider.selectedClue!)),
+          ChangeNotifierProvider.value(value: huntProvider),
+          ChangeNotifierProvider.value(value: clueEditorModel),
         ],
         child: StationEditorPanel(
-          key: ValueKey(desktopProvider.selectedClue!.code),
+          key: ValueKey('${selectedHunt.name}-${desktopProvider.selectedClue!.code}'),
           clue: desktopProvider.selectedClue!,
           hunt: selectedHunt,
         ),
@@ -270,10 +323,12 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     }
 
     if (desktopProvider.selectedGeofence != null && selectedHunt != null) {
-      return ChangeNotifierProvider(
-        create: (_) => HuntProvider()..loadHunt(selectedHunt),
+      final huntProvider = _getOrCreateHuntProvider(selectedHunt);
+      
+      return ChangeNotifierProvider.value(
+        value: huntProvider,
         child: GeofenceEditorPanel(
-          key: ValueKey(desktopProvider.selectedGeofence!.id),
+          key: ValueKey('${selectedHunt.name}-${desktopProvider.selectedGeofence!.id}'),
           trigger: desktopProvider.selectedGeofence!,
           hunt: selectedHunt,
         ),
@@ -281,10 +336,12 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     }
 
     if (desktopProvider.selectedItem != null && selectedHunt != null) {
-      return ChangeNotifierProvider(
-        create: (_) => HuntProvider()..loadHunt(selectedHunt),
+      final huntProvider = _getOrCreateHuntProvider(selectedHunt);
+      
+      return ChangeNotifierProvider.value(
+        value: huntProvider,
         child: ItemEditorPanel(
-          key: ValueKey(desktopProvider.selectedItem!.id),
+          key: ValueKey('${selectedHunt.name}-${desktopProvider.selectedItem!.id}'),
           item: desktopProvider.selectedItem!,
           hunt: selectedHunt,
         ),
@@ -292,9 +349,13 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     }
 
     if (selectedHunt != null) {
-       return ChangeNotifierProvider(
-        create: (_) => HuntProvider()..loadHunt(selectedHunt),
-        child: HuntSettingsPanel(key: ValueKey(selectedHunt.name)),
+      final huntProvider = _getOrCreateHuntProvider(selectedHunt);
+      
+      return ChangeNotifierProvider.value(
+        value: huntProvider,
+        child: HuntSettingsPanel(
+          key: ValueKey('${selectedHunt.name}-settings'),
+        ),
       );
     }
     
@@ -340,7 +401,10 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
         ),
         const Divider(height: 1),
         Expanded(
-          child: FlowchartPanel(hunt: selectedHunt),
+          child: FlowchartPanel(
+            key: ValueKey(selectedHunt?.name ?? 'no-hunt-flow'),
+            hunt: selectedHunt
+          ),
         ),
       ],
     );
