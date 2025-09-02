@@ -31,6 +31,7 @@ class ClueEditorModel extends ChangeNotifier {
     notifyListeners();
   }
   
+  // NEUE METHODE ZUM AKTUALISIEREN DER GPS-KOORDINATEN
   void updateLocation({double? latitude, double? longitude}) {
     _clue = _clue.copyWith(latitude: latitude, longitude: longitude);
     notifyListeners();
@@ -142,4 +143,3 @@ class ClueEditorModel extends ChangeNotifier {
     notifyListeners();
   }
 }
-

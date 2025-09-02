@@ -24,7 +24,7 @@ class DesktopEditorScreen extends StatefulWidget {
 class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   
-  // Provider Instanzen für die aktuell ausgewählten Elemente
+  // Provider-Instanzen für die aktuell ausgewählten Elemente
   HuntProvider? _currentHuntProvider;
   ClueEditorModel? _currentClueEditorModel;
 
@@ -42,7 +42,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     super.dispose();
   }
 
-  // Methode zum Erstellen/Aktualisieren der HuntProvider Instanz
   HuntProvider _getOrCreateHuntProvider(hunt) {
     if (_currentHuntProvider == null) {
       _currentHuntProvider = HuntProvider();
@@ -51,7 +50,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     return _currentHuntProvider!;
   }
 
-  // Methode zum Erstellen/Aktualisieren der ClueEditorModel Instanz
   ClueEditorModel _getOrCreateClueEditorModel(clue) {
     if (_currentClueEditorModel == null) {
       _currentClueEditorModel = ClueEditorModel();
@@ -83,14 +81,14 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   decoration: const InputDecoration(labelText: 'Wähle einen Archetyp'),
-                  dropdownColor: Theme.of(context).colorScheme.primary, // Hintergrundfarbe des Dropdowns
+                  dropdownColor: Theme.of(context).colorScheme.primary,
                   value: selectedArchetype,
                   items: archetypes.map((archetype) => DropdownMenuItem(
                     value: archetype,
                     child: Text(
                       archetype,
                       style: TextStyle(
-                        color: Theme.of(context).colorScheme.onPrimary, // Textfarbe im Dropdown
+                        color: Theme.of(context).colorScheme.onPrimary,
                       ),
                     ),
                   )).toList(),
@@ -129,7 +127,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       await desktopProvider.loadHunts();
       desktopProvider.selectHuntByName(result['name']!);
       
-      // Provider zurücksetzen, damit neue Mission geladen wird
       _currentHuntProvider?.dispose();
       _currentHuntProvider = null;
       _currentClueEditorModel?.dispose();
@@ -207,7 +204,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                           selected: isSelected,
                           selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
                           onTap: () {
-                            // Provider zurücksetzen wenn neue Mission ausgewählt wird
                             if (provider.selectedHunt?.name != hunt.name) {
                               _currentHuntProvider?.dispose();
                               _currentHuntProvider = null;
@@ -224,6 +220,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 
+  // VOLLSTÄNDIG ÜBERARBEITET
   Widget _buildMissionElementsPanel() {
     final provider = context.watch<DesktopEditorProvider>();
     final selectedHunt = provider.selectedHunt;
@@ -262,7 +259,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                     selected: isSelected,
                     selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
                     onTap: () {
-                      // ClueEditorModel zurücksetzen wenn neue Station ausgewählt wird
                       if (provider.selectedClue?.code != clue.code) {
                         _currentClueEditorModel?.dispose();
                         _currentClueEditorModel = null;
@@ -309,11 +305,17 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 
+  // VOLLSTÄNDIG ÜBERARBEITET
   Widget _buildMainEditorPanel() {
     final desktopProvider = context.watch<DesktopEditorProvider>();
     final selectedHunt = desktopProvider.selectedHunt;
 
-    if (desktopProvider.selectedClue != null && selectedHunt != null) {
+    if (selectedHunt == null) {
+      return _buildPlaceholderPanel('Keine Mission ausgewählt', icon: Icons.edit_note, isMain: true);
+    }
+    
+    // Logik, um den korrekten Editor basierend auf der Auswahl anzuzeigen
+    if (desktopProvider.selectedClue != null) {
       final huntProvider = _getOrCreateHuntProvider(selectedHunt);
       final clueEditorModel = _getOrCreateClueEditorModel(desktopProvider.selectedClue!);
       
@@ -331,7 +333,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       );
     }
 
-    if (desktopProvider.selectedGeofence != null && selectedHunt != null) {
+    if (desktopProvider.selectedGeofence != null) {
       final huntProvider = _getOrCreateHuntProvider(selectedHunt);
       
       return ChangeNotifierProvider.value(
@@ -344,7 +346,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       );
     }
 
-    if (desktopProvider.selectedItem != null && selectedHunt != null) {
+    if (desktopProvider.selectedItem != null) {
       final huntProvider = _getOrCreateHuntProvider(selectedHunt);
       
       return ChangeNotifierProvider.value(
@@ -357,18 +359,15 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       );
     }
 
-    if (selectedHunt != null) {
-      final huntProvider = _getOrCreateHuntProvider(selectedHunt);
+    // Standardmäßig die Missions-Einstellungen anzeigen, wenn nichts spezifisches ausgewählt ist
+    final huntProvider = _getOrCreateHuntProvider(selectedHunt);
       
-      return ChangeNotifierProvider.value(
-        value: huntProvider,
-        child: HuntSettingsPanel(
-          key: ValueKey('${selectedHunt.name}-settings'),
-        ),
-      );
-    }
-    
-    return _buildPlaceholderPanel('Keine Mission ausgewählt', icon: Icons.edit_note, isMain: true);
+    return ChangeNotifierProvider.value(
+      value: huntProvider,
+      child: HuntSettingsPanel(
+        key: ValueKey('${selectedHunt.name}-settings'),
+      ),
+    );
   }
 
   Widget _buildMapPanel() {

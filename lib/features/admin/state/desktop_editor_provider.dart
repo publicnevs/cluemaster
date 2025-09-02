@@ -18,6 +18,7 @@ class DesktopEditorProvider with ChangeNotifier {
   Clue? _selectedClue;
   Clue? get selectedClue => _selectedClue;
 
+  // NEU: Zustand für Geofences und Items
   GeofenceTrigger? _selectedGeofence;
   GeofenceTrigger? get selectedGeofence => _selectedGeofence;
 
@@ -44,6 +45,7 @@ class DesktopEditorProvider with ChangeNotifier {
   void selectHunt(Hunt hunt) {
     if (_selectedHunt?.name != hunt.name) {
       _selectedHunt = hunt;
+      // Alle untergeordneten Auswahlen zurücksetzen
       _selectedClue = null; 
       _selectedGeofence = null;
       _selectedItem = null;
@@ -51,7 +53,6 @@ class DesktopEditorProvider with ChangeNotifier {
     }
   }
 
-  // NEU: Helfer-Methode, um eine Mission nach Namen auszuwählen
   void selectHuntByName(String name) {
     try {
       final huntToSelect = _hunts.firstWhere((h) => h.name == name);
@@ -62,12 +63,14 @@ class DesktopEditorProvider with ChangeNotifier {
   }
 
   void selectClue(Clue clue) {
+    // Setzt die Clue als aktiv und deaktiviert die anderen
     _selectedClue = clue;
     _selectedGeofence = null;
     _selectedItem = null;
     notifyListeners();
   }
 
+  // NEUE METHODEN
   void selectGeofence(GeofenceTrigger geofence) {
     _selectedGeofence = geofence;
     _selectedClue = null;

@@ -4,9 +4,11 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:latlong2/latlong.dart'; // NEUER IMPORT
 import '../../../data/models/clue.dart';
 import '../../../data/models/item.dart';
 import '../state/clue_editor_model.dart';
+import 'map_picker_screen.dart'; 
 
 class _PathStepData {
   bool isActive;
@@ -169,11 +171,36 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
     widget.model.removeListener(_onModelChanged);
     super.dispose();
   }
+  
+  // NEUE METHODE ZUM ÖFFNEN DES MAP PICKERS
+  Future<void> _openMapPicker() async {
+    final clue = widget.model.clue;
+    final result = await showDialog<MapPickerResult>(
+      context: context,
+      builder: (_) => Dialog(
+        child: SizedBox(
+          width: MediaQuery.of(context).size.width * 0.7,
+          height: MediaQuery.of(context).size.height * 0.8,
+          child: MapPickerScreen(
+            initialPoint: clue.latitude != null && clue.longitude != null
+                ? LatLng(clue.latitude!, clue.longitude!)
+                : null,
+            initialRadius: clue.radius,
+          ),
+        ),
+      ),
+    );
+
+    if (result != null) {
+      widget.model.updateLocation(latitude: result.point.latitude, longitude: result.point.longitude);
+      if (result.radius != null) {
+        widget.model.updateRiddleData({'radius': result.radius});
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    // KORREKTUR: ListView durch eine Column ersetzt, um die unendliche Höhe zu vermeiden.
-    // Das Padding wird direkt an die Column übergeben.
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Column(
@@ -229,14 +256,13 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
                 _buildGpsTriggerFields(context)
               else if (clue.riddleType == RiddleType.decision)
                 _buildDecisionRiddleFields(context)
-                                else if (clue.riddleType == RiddleType.riddle)
-                    _buildRiddleContentFields(context)
-                  else
-                    _buildTextualRiddleWidget(context, isMultipleChoice: false),
-                  const Divider(height: 40, thickness: 1),
+              else if (clue.riddleType == RiddleType.riddle)
+                _buildRiddleContentFields(context)
+              else
+                _buildTextualRiddleWidget(context, isMultipleChoice: false),
+              const Divider(height: 40, thickness: 1),
             ],
           ),
-        // --- HIER WURDE DIE ÜBERSCHRIFT "WEITERES" ENTFERNT ---
         CheckboxListTile(
           title: const Text('Rätsel überspringbar?'),
           value: widget.model.clue.allowRiddleSkip,
@@ -250,15 +276,61 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
     );
   }
 
+  // VOLLSTÄNDIG ÜBERARBEITET
   Widget _buildGpsTriggerFields(BuildContext context) {
+    final clue = widget.model.clue;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ListTile(
-          leading: const Icon(Icons.info_outline, color: Colors.blueAccent),
-          title: const Text('Hinweis zur Konfiguration'),
-          subtitle: const Text(
-              'Die genaue Ziel-Position und der Radius für diesen Trigger werden im "Standort"-Tab dieser Station festgelegt.'),
+        Text('Ziel-Position & Radius', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
+                key: ValueKey('lat-trigger-${clue.code}'),
+                initialValue: clue.latitude?.toString() ?? '',
+                decoration: const InputDecoration(labelText: 'Breitengrad'),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                onChanged: (val) {
+                  final lat = double.tryParse(val);
+                  if (lat != null) widget.model.updateLocation(latitude: lat);
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextFormField(
+                key: ValueKey('lon-trigger-${clue.code}'),
+                initialValue: clue.longitude?.toString() ?? '',
+                decoration: const InputDecoration(labelText: 'Längengrad'),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                onChanged: (val) {
+                  final lon = double.tryParse(val);
+                  if (lon != null) widget.model.updateLocation(longitude: lon);
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextFormField(
+                key: ValueKey('rad-trigger-${clue.code}'),
+                initialValue: clue.radius?.toString() ?? '20',
+                decoration: const InputDecoration(labelText: 'Radius (m)'),
+                keyboardType: TextInputType.number,
+                onChanged: (val) {
+                  final rad = double.tryParse(val);
+                  if (rad != null) widget.model.updateRiddleData({'radius': rad});
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ElevatedButton.icon(
+          icon: const Icon(Icons.map_outlined),
+          label: const Text('Ort auf Karte auswählen'),
+          onPressed: _openMapPicker,
         ),
         const SizedBox(height: 16),
         Text(
@@ -269,12 +341,51 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
     );
   }
 
+  // VOLLSTÄNDIG ÜBERARBEITET
   Widget _buildGpsRiddleFields(BuildContext context, Clue clue) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-         Text(
-          'Der Standort für dieses GPS-Rätsel wird im "Standort"-Tab festgelegt.',
-          style: TextStyle(fontStyle: FontStyle.italic, color: Colors.amber[200]),
+        Text('Ziel-Position', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
+                key: ValueKey('lat-${clue.code}'),
+                initialValue: clue.latitude?.toString() ?? '',
+                decoration: const InputDecoration(labelText: 'Breitengrad'),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                onChanged: (val) {
+                  final lat = double.tryParse(val);
+                  if (lat != null) {
+                    widget.model.updateLocation(latitude: lat);
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextFormField(
+                key: ValueKey('lon-${clue.code}'),
+                initialValue: clue.longitude?.toString() ?? '',
+                decoration: const InputDecoration(labelText: 'Längengrad'),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                onChanged: (val) {
+                  final lon = double.tryParse(val);
+                  if (lon != null) {
+                    widget.model.updateLocation(longitude: lon);
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ElevatedButton.icon(
+          icon: const Icon(Icons.map_outlined),
+          label: const Text('Ort auf Karte auswählen'),
+          onPressed: _openMapPicker,
         ),
         _buildGpsBackgroundSection(context),
       ],
