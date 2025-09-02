@@ -178,6 +178,7 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
             isFetchingLocation: _isFetchingLocation,
           );
           if (screenWidth > desktopBreakpoint) {
+            // --- DESKTOP-ANSICHT ---
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -218,8 +219,10 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
           ),
         ],
       );
-    }
-  }
+    },
+   ),
+  );
+ }
 
   Widget _buildSectionHeader(BuildContext context, String title) {
     return Padding(
