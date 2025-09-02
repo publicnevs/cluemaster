@@ -81,7 +81,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     final clue = widget.model.clue;
 
     // Update content controller
-    final modelContent = clue.content ?? '';
+    final modelContent = clue.content;
     if (modelContent != _contentController.text) {
       _updateControllerText(_contentController, modelContent);
       _initializeVideoController(modelContent);
@@ -144,7 +144,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     if (_videoController != null && _videoController!.dataSource == path) return;
 
     await _videoController?.dispose();
-    final file = File(path.replaceFirst('file://', ''));
+    final file = File(Uri.parse(path).toFilePath());
     if (!await file.exists()) {
       setState(() => _videoController = null);
       return;
@@ -186,7 +186,6 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
       if (mounted) {
-        // KORREKTUR: Ruft die spezifische Methode im ClueEditorModel auf.
         widget.model.updateHelpTexts(
           hint1: _hint1Controller.text.trim().isEmpty ? null : _hint1Controller.text.trim(),
           hint2: _hint2Controller.text.trim().isEmpty ? null : _hint2Controller.text.trim(),
@@ -230,7 +229,7 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             DropdownMenuItem(value: 'video', child: Text('Video')),
             DropdownMenuItem(value: 'photo_task', child: Text('Foto-Aufgabe')),
             DropdownMenuItem(value: 'magical_scanner', child: Text('Magischer Scanner')),
-            DropdownMenuItem(value: 'riddle', child: Text('Rätsel')), // Added Rätsel option
+            DropdownMenuItem(value: 'riddle', child: Text('Rätsel')),
           ],
           onChanged: (value) {
             if (value != null) {
@@ -331,15 +330,11 @@ class _ClueContentSectionState extends State<ClueContentSection> {
             icon: const Icon(Icons.auto_awesome),
             label: const Text('KI-Intro generieren'),
             onPressed: () async {
-              // This is a simplified version. A real implementation would
-              // likely involve a service call and state management.
-              // For now, we'll just simulate an AI response.
               const aiResponse = 'Ein mysteriöses Signal wurde entdeckt. Benutze den Scanner, um die Quelle zu finden.';
               _scannerIntroController.text = aiResponse;
             },
           ),
           const Divider(height: 32),
-          // Anstatt eines veränderbaren Textfeldes, zeige einen statischen Hinweis an
           const Text(
             'Das Video-Asset ist fest hinterlegt als\nassets/images/magical_scanner.mp4',
             style: TextStyle(fontStyle: FontStyle.italic, color: Colors.white70),
@@ -544,7 +539,8 @@ class _ClueContentSectionState extends State<ClueContentSection> {
     switch (clue.type) {
       case 'image':
         preview = path.startsWith('file://')
-            ? Image.file(File(path.replaceFirst('file://', '')), fit: BoxFit.cover)
+            // KORREKTUR HIER:
+            ? Image.file(File(Uri.parse(path).toFilePath()), fit: BoxFit.cover)
             : Image.asset(path, fit: BoxFit.cover);
         break;
       case 'video':

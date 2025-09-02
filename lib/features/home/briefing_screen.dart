@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
-import 'package:just_audio/just_audio.dart'; // Import für den AudioPlayer
+import 'package:just_audio/just_audio.dart';
 import 'package:vibration/vibration.dart';
 import '../../core/services/sound_service.dart';
 import '../../data/models/hunt.dart';
@@ -21,28 +21,25 @@ class BriefingScreen extends StatefulWidget {
 
 class _BriefingScreenState extends State<BriefingScreen> {
   final SoundService _soundService = SoundService();
-  final AudioPlayer _audioPlayer = AudioPlayer(); // Player für das Missions-Audio
+  final AudioPlayer _audioPlayer = AudioPlayer();
 
   @override
   void initState() {
     super.initState();
-    _playBriefingAudio(); // Spielt das korrekte Audio ab
+    _playBriefingAudio();
   }
 
-  /// Spielt das Briefing-Audio ab, falls vorhanden, ansonsten den Standard-Sound.
   Future<void> _playBriefingAudio() async {
-    // Prüft, ob ein spezifisches Audio für die Mission hinterlegt ist
     if (widget.hunt.briefingAudioContentPath != null &&
         widget.hunt.briefingAudioContentPath!.isNotEmpty) {
       try {
         final audioPath = widget.hunt.briefingAudioContentPath!;
-        // Lädt die Datei, je nachdem ob es eine App-interne oder eine lokale Datei ist
         if (audioPath.startsWith('file://')) {
-          await _audioPlayer.setFilePath(audioPath.replaceFirst('file://', ''));
+          // KORREKTUR: Richtige URI-Umwandlung
+          await _audioPlayer.setFilePath(Uri.parse(audioPath).toFilePath());
         } else {
           await _audioPlayer.setAsset(audioPath);
         }
-        // Setzt Lautstärke und Loop-Einstellung aus der Mission
         await _audioPlayer.setVolume(widget.hunt.briefingAudioVolume);
         if (widget.hunt.briefingAudioLoop) {
           _audioPlayer.setLoopMode(LoopMode.one);
@@ -50,11 +47,9 @@ class _BriefingScreenState extends State<BriefingScreen> {
         _audioPlayer.play();
       } catch (e) {
         debugPrint("Fehler beim Abspielen des Briefing-Audios, spiele Fallback: $e");
-        // Fallback, falls die Datei nicht geladen werden kann
         _soundService.playSound(SoundEffect.appStart);
       }
     } else {
-      // Fallback, wenn kein spezifisches Audio gesetzt ist
       _soundService.playSound(SoundEffect.appStart);
     }
   }
@@ -98,7 +93,7 @@ class _BriefingScreenState extends State<BriefingScreen> {
   @override
   void dispose() {
     _soundService.dispose();
-    _audioPlayer.dispose(); // Wichtig: Gibt die Ressourcen des Players frei
+    _audioPlayer.dispose();
     super.dispose();
   }
 
@@ -110,7 +105,8 @@ class _BriefingScreenState extends State<BriefingScreen> {
         children: [
           if (widget.hunt.briefingImageUrl != null)
             Image.file(
-              File(widget.hunt.briefingImageUrl!.replaceFirst('file://', '')),
+              // KORREKTUR: Richtige URI-Umwandlung
+              File(Uri.parse(widget.hunt.briefingImageUrl!).toFilePath()),
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) {
                 return Container(

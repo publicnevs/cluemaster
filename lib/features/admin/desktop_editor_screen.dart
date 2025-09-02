@@ -5,8 +5,8 @@ import 'package:clue_master/features/admin/state/clue_editor_model.dart';
 import 'package:clue_master/features/admin/state/hunt_provider.dart';
 import 'package:clue_master/core/services/ai_prompt_library.dart';
 import 'package:clue_master/features/admin/widgets/flowchart_panel.dart';
-import 'package:clue_master/features/admin/widgets/geofence_editor_panel.dart'; // KORREKTUR: Fehlender Import
-import 'package:clue_master/features/admin/widgets/item_editor_panel.dart';       // KORREKTUR: Fehlender Import
+import 'package:clue_master/features/admin/widgets/geofence_editor_panel.dart';
+import 'package:clue_master/features/admin/widgets/item_editor_panel.dart';
 import 'package:clue_master/features/admin/widgets/map_view_panel.dart';
 import 'package:clue_master/features/admin/widgets/station_editor_panel.dart';
 import 'package:clue_master/features/admin/widgets/hunt_settings_panel.dart';
@@ -263,7 +263,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
           ChangeNotifierProvider(create: (_) => ClueEditorModel()..initialize(desktopProvider.selectedClue!)),
         ],
         child: StationEditorPanel(
-          // KORREKTUR 1: Eindeutigen Key für das Station-Panel hinzufügen
           key: ValueKey(desktopProvider.selectedClue!.code),
           clue: desktopProvider.selectedClue!,
           hunt: selectedHunt,
@@ -275,7 +274,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       return ChangeNotifierProvider(
         create: (_) => HuntProvider()..loadHunt(selectedHunt),
         child: GeofenceEditorPanel(
-          // KORREKTUR 2: Eindeutigen Key für das Geofence-Panel hinzufügen
           key: ValueKey(desktopProvider.selectedGeofence!.id),
           trigger: desktopProvider.selectedGeofence!,
           hunt: selectedHunt,
@@ -287,7 +285,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       return ChangeNotifierProvider(
         create: (_) => HuntProvider()..loadHunt(selectedHunt),
         child: ItemEditorPanel(
-          // KORREKTUR 3: Eindeutigen Key für das Item-Panel hinzufügen
           key: ValueKey(desktopProvider.selectedItem!.id),
           item: desktopProvider.selectedItem!,
           hunt: selectedHunt,
@@ -349,7 +346,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
 
   Widget _buildPlaceholderPanel(String title, {required IconData icon, bool isMain = false}) {
     return Container(
-      // KORREKTUR: Veraltete Farbe ersetzt
       color: isMain ? Colors.transparent : Theme.of(context).colorScheme.surfaceContainer,
       child: Center(
         child: Column(

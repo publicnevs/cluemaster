@@ -1,3 +1,5 @@
+// lib/features/shared/media_widgets.dart
+
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:clue_master/features/shared/widgets/mosaic_widget.dart';
 import 'dart:async';
@@ -39,7 +41,8 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
     }
 
     Widget image = widget.clue.content.startsWith('file://')
-        ? Image.file(File(widget.clue.content.replaceFirst('file://', '')))
+        // KORREKTUR: Richtige URI-Umwandlung
+        ? Image.file(File(Uri.parse(widget.clue.content).toFilePath()))
         : Image.asset(widget.clue.content);
 
     // Wende den ausgewählten Filter an
@@ -121,7 +124,6 @@ Widget buildMediaWidgetForClue({required Hunt hunt, required Clue clue}) {
       return mediaWidget;
 
     case 'image':
-      // Das neue interaktive Widget wird hier verwendet
       mediaWidget = InteractiveImageWrapper(hunt: hunt, clue: clue);
       break;
     case 'audio':
@@ -142,8 +144,6 @@ Widget buildMediaWidgetForClue({required Hunt hunt, required Clue clue}) {
       mediaWidget = const Center(child: Text('Unbekannter Inhaltstyp'));
   }
 
-  // Diese äußere Spalte wird jetzt nur noch für Bild, Audio und Video verwendet,
-  // um deren optionale (kursiv formatierte) Beschreibung anzuzeigen.
   return Column(
     children: [
       mediaWidget,
@@ -158,9 +158,6 @@ Widget buildMediaWidgetForClue({required Hunt hunt, required Clue clue}) {
   );
 }
 
-// ============================================================
-// STARK ÜBERARBEITET: MorseCodeWidget ist jetzt interaktiv
-// ============================================================
 class MorseCodeWidget extends StatefulWidget {
   final String text;
   final TextEffect effect;
@@ -288,7 +285,6 @@ class _MorseCodeWidgetState extends State<MorseCodeWidget> {
 }
 
 
-// ... (Rest der Datei: ImagePuzzleWidget, AudioPlayerWidget, VideoPlayerWidget bleiben unverändert)
 class ImagePuzzleWidget extends StatefulWidget {
   final String imagePath;
   const ImagePuzzleWidget({super.key, required this.imagePath});
@@ -310,8 +306,8 @@ class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
   Future<void> _createPuzzle() async {
     Uint8List imageBytes;
     if (widget.imagePath.startsWith('file://')) {
-      imageBytes =
-          await File(widget.imagePath.replaceFirst('file://', '')).readAsBytes();
+      // KORREKTUR: Richtige URI-Umwandlung
+      imageBytes = await File(Uri.parse(widget.imagePath).toFilePath()).readAsBytes();
     } else {
       final byteData = await rootBundle.load(widget.imagePath);
       imageBytes = byteData.buffer.asUint8List();
@@ -393,8 +389,6 @@ class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
   }
 }
 
-// Ersetze das bestehende AudioPlayerWidget durch dieses hier:
-
 class AudioPlayerWidget extends StatefulWidget {
   final String path;
   final bool autostart;
@@ -417,12 +411,13 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
   Future<void> _initPlayer() async {
     try {
       if (widget.path.startsWith('file://')) {
-        final filePath = widget.path.replaceFirst('file://', '');
+        // KORREKTUR: Richtige URI-Umwandlung
+        final filePath = Uri.parse(widget.path).toFilePath();
         await _player.setFilePath(filePath);
       } else {
         await _player.setAsset(widget.path);
       }
-      await _player.setVolume(widget.mediaOptions.volume); // Added
+      await _player.setVolume(widget.mediaOptions.volume);
       if (widget.mediaOptions.loop) {
         _player.setLoopMode(LoopMode.one);
       }
@@ -493,7 +488,6 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
                           Slider(
                             min: 0.0,
                             max: duration.inSeconds.toDouble(),
-                            // KORREKTUR: Hier wird die clamp()-Methode angewendet
                             value: position.inSeconds.toDouble().clamp(0.0, duration.inSeconds.toDouble()),
                             onChanged: (newValue) {
                               _player.seek(Duration(seconds: newValue.toInt()));
@@ -550,7 +544,8 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   void initState() {
     super.initState();
     if (widget.path.startsWith('file://')) {
-      final videoFile = File(widget.path.replaceFirst('file://', ''));
+      // KORREKTUR: Richtige URI-Umwandlung
+      final videoFile = File(Uri.parse(widget.path).toFilePath());
       _controller = VideoPlayerController.file(videoFile);
     } else {
       _controller = VideoPlayerController.asset(widget.path);
@@ -558,7 +553,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     
     _initializeVideoPlayerFuture = _controller.initialize();
     _controller.setLooping(widget.mediaOptions.loop);
-    _controller.setVolume(widget.mediaOptions.volume.clamp(0.0, 1.0)); // Added
+    _controller.setVolume(widget.mediaOptions.volume.clamp(0.0, 1.0));
     if (widget.autostart) {
       _controller.play();
     }
@@ -659,4 +654,3 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     );
   }
 }
-//

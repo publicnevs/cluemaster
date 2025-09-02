@@ -1,3 +1,4 @@
+// lib/features/admin/admin_hunt_settings_screen.dart
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -367,8 +368,8 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                     borderRadius: BorderRadius.circular(8),
                     image: briefingImagePath != null
                         ? DecorationImage(
-                            image: FileImage(File(
-                                briefingImagePath.replaceFirst('file://', ''))),
+                            // KORREKTUR HIER:
+                            image: FileImage(File(Uri.parse(briefingImagePath).toFilePath())),
                             fit: BoxFit.cover,
                           )
                         : null,
@@ -754,4 +755,3 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     );
   }
 }
-
