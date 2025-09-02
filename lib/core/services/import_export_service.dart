@@ -122,7 +122,7 @@ class ImportExportService {
         throw Exception("Fehler beim Erstellen der ZIP-Datei.");
       }
 
-      final sanitizedHuntName = hunt.name.replaceAll(RegExp(r'[\/*?:"<<>>|]'), '_');
+      final sanitizedHuntName = hunt.name.replaceAll(RegExp(r'[\/*?:"<>|]'), '_');
       
       // Platform-specific export logic
       if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {

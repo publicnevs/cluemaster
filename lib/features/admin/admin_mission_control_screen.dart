@@ -5,8 +5,9 @@ import 'package:vector_math/vector_math_64.dart' as math hide Colors;
 
 import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
-import 'state/hunt_provider.dart';
-import 'state/clue_editor_model.dart';
+import './state/hunt_provider.dart';
+import './state/clue_editor_model.dart';
+import './state/desktop_editor_provider.dart'; // NEUER IMPORT
 
 const double _kNodeWidth = 140.0;
 const double _kNodeHeight = 60.0;
@@ -104,6 +105,70 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
       ..setTranslation(math.Vector3(translateX, translateY, 0.0))
       ..scale(scale, scale, 1.0);
   }
+  
+  // NEU: Methode zum Anzeigen des Kontextmenüs
+  void _showContextMenu(BuildContext context, TapDownDetails details, Clue clue) {
+    final huntProvider = context.read<HuntProvider>();
+    final desktopProvider = context.read<DesktopEditorProvider>();
+    final RenderBox overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    
+    showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(details.globalPosition.dx, details.globalPosition.dy, 30, 30),
+        Offset.zero & overlay.size,
+      ),
+      items: <PopupMenuEntry<String>>[
+        const PopupMenuItem<String>(
+          value: 'edit',
+          child: ListTile(leading: Icon(Icons.edit_note_outlined), title: Text('Bearbeiten')),
+        ),
+        const PopupMenuItem<String>(
+          value: 'duplicate',
+          child: ListTile(leading: Icon(Icons.copy_outlined), title: Text('Duplizieren')),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'delete',
+          child: ListTile(leading: Icon(Icons.delete_outline, color: Colors.redAccent), title: Text('Löschen', style: TextStyle(color: Colors.redAccent))),
+        ),
+      ],
+    ).then((String? value) {
+      if (value == null) return;
+      switch (value) {
+        case 'edit':
+          desktopProvider.selectClue(clue);
+          break;
+        case 'duplicate':
+          huntProvider.duplicateStation(clue);
+          break;
+        case 'delete':
+          _confirmDelete(context, clue, huntProvider);
+          break;
+      }
+    });
+  }
+
+  // NEU: Methode für den Bestätigungsdialog beim Löschen
+  Future<void> _confirmDelete(BuildContext context, Clue clue, HuntProvider provider) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Station löschen?'),
+        content: Text('Möchtest du die Station "${clue.name ?? clue.code}" wirklich endgültig löschen?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abbrechen')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Löschen', style: TextStyle(color: Colors.redAccent)),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      provider.deleteStation(clue.code);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -176,35 +241,66 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
         minScale: 0.2,
         maxScale: 2.0,
         constrained: false,
-        child: SizedBox(
-          width: contentBounds.width,
-          height: contentBounds.height,
-          child: Stack(
-            children: [
-              CustomPaint(
-                size: Size(contentBounds.width, contentBounds.height),
-                painter: _OptimizedConnectionPainter(
-                  hunt: _currentHunt!,
-                  nodePositions: _nodePositions,
-                  contentBounds: contentBounds,
-                ),
-              ),
-              ..._nodePositions.entries.map((entry) {
-                final clue = _currentHunt!.clues[entry.key];
-                if (clue == null) return const SizedBox.shrink();
-
-                return Positioned(
-                  left: entry.value.dx - contentBounds.left,
-                  top: entry.value.dy - contentBounds.top,
-                  child: _OptimizedFlowNode(
-                    clue: clue,
-                    isProblematic: _analysis.unreachable.contains(entry.key),
-                    onTap: () { /* Klick-Aktion hier (z.B. im Desktop-Editor die Station auswählen) */ },
+        child: DragTarget<String>(
+          builder: (context, candidateData, rejectedData) {
+            return SizedBox(
+              width: contentBounds.width,
+              height: contentBounds.height,
+              child: Stack(
+                children: [
+                  CustomPaint(
+                    size: Size(contentBounds.width, contentBounds.height),
+                    painter: _OptimizedConnectionPainter(
+                      hunt: _currentHunt!,
+                      nodePositions: _nodePositions,
+                      contentBounds: contentBounds,
+                    ),
                   ),
-                );
-              }),
-            ],
-          ),
+                  ..._nodePositions.entries.map((entry) {
+                    final clue = _currentHunt!.clues[entry.key];
+                    if (clue == null) return const SizedBox.shrink();
+
+                    return Positioned(
+                      left: entry.value.dx - contentBounds.left,
+                      top: entry.value.dy - contentBounds.top,
+                      child: Draggable<String>(
+                        data: clue.code,
+                        feedback: _OptimizedFlowNode(clue: clue, isProblematic: false, isFeedback: true),
+                        onDragEnd: (details) {},
+                        child: GestureDetector( // NEU: GestureDetector für das Kontextmenü
+                          onSecondaryTapDown: (details) => _showContextMenu(context, details, clue),
+                          onLongPressStart: (details) {
+                            // Für Mobilgeräte, die keinen Rechtsklick haben
+                            final adjustedDetails = TapDownDetails(
+                              globalPosition: details.globalPosition
+                            );
+                            _showContextMenu(context, adjustedDetails, clue);
+                          },
+                          child: _OptimizedFlowNode(
+                            clue: clue,
+                            isProblematic: _analysis.unreachable.contains(entry.key),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            );
+          },
+          onAcceptWithDetails: (details) {
+            final code = details.data;
+            final localPosition = (context.findRenderObject() as RenderBox).globalToLocal(details.offset);
+            final Matrix4 inverseMatrix = Matrix4.inverted(_transformationController.value);
+            final untransformedPosition = MatrixUtils.transformPoint(inverseMatrix, localPosition);
+
+            setState(() {
+              _nodePositions[code] = Offset(
+                untransformedPosition.dx - (_kNodeWidth / 2) + contentBounds.left,
+                untransformedPosition.dy - (_kNodeHeight / 2) + contentBounds.top,
+              );
+            });
+          },
         ),
       ),
     );
@@ -339,12 +435,14 @@ class _OptimizedLayoutCalculator {
 class _OptimizedFlowNode extends StatelessWidget {
   final Clue clue;
   final bool isProblematic;
-  final VoidCallback onTap;
+  final VoidCallback? onTap; // Geändert zu optional
+  final bool isFeedback;
   
   const _OptimizedFlowNode({
     required this.clue, 
     required this.isProblematic,
-    required this.onTap,
+    this.onTap, // Geändert zu optional
+    this.isFeedback = false,
   });
 
   @override
@@ -353,8 +451,8 @@ class _OptimizedFlowNode extends StatelessWidget {
       width: _kNodeWidth,
       height: _kNodeHeight,
       child: Material(
-        color: _getNodeColor(),
-        elevation: 2,
+        color: isFeedback ? Colors.blue.withOpacity(0.5) : _getNodeColor(),
+        elevation: isFeedback ? 8 : 2,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           onTap: onTap,
