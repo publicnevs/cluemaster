@@ -110,7 +110,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   }
 
   Future<void> _handlePickMedia(ImageSource source, String type) async {
-    final newPath = await _mediaService.pickMedia(source, type);
+    final newPath = await _mediaService.pickMedia(source, type, huntName: widget.hunt.name);
     if (newPath != null) {
       setState(() {
         _mediaContentPathController.text = newPath;
@@ -578,7 +578,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     ];
 
     return DropdownButtonFormField<String>(
-      value: _selectedRewardItemId,
+      initialValue: _selectedRewardItemId,
       items: dropdownItems,
       onChanged: (itemId) {
         setState(() {

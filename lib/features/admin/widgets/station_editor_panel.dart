@@ -102,7 +102,9 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
   }
   
   Future<void> _pickMedia(String type, {ImageSource? source}) async {
-    final newPath = await _mediaService.pickMedia(source ?? ImageSource.gallery, type);
+    final newPath = await _mediaService.pickMedia(
+      source ?? ImageSource.gallery, type, huntName: widget.hunt.name
+    );
     if (newPath != null) {
       context.read<ClueEditorModel>().updateContent(content: newPath);
     }

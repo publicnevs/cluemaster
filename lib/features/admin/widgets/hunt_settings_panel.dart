@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:just_audio/just_audio.dart';
 
 import '../../../core/services/ai_service.dart';
 import '../../../core/services/ai_prompt_library.dart';
@@ -13,7 +12,6 @@ import '../state/hunt_provider.dart';
 import '../services/editor_media_service.dart';
 import '../../shared/widgets/app_button.dart';
 import 'ai_image_generator_dialog.dart';
-import '../../shared/media_widgets.dart';
 
 class HuntSettingsPanel extends StatefulWidget {
   const HuntSettingsPanel({super.key});
@@ -45,8 +43,7 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
   late TextEditingController _hintPointDeductionController;
 
   final _formKey = GlobalKey<FormState>();
-  final _audioPlayer = AudioPlayer();
-  final _mediaService = EditorMediaService();
+  late final EditorMediaService _mediaService;
   final _aiService = AiService();
 
   static const List<String> _languageOptions = [
@@ -56,6 +53,7 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
   @override
   void initState() {
     super.initState();
+    _mediaService = EditorMediaService();
     // Initialisiert alle Controller mit den Daten der aktuell ausgewählten Mission
     _initializeControllers();
   }
@@ -106,7 +104,6 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
     _hintDelayInSecondsController.dispose();
     _hintDeductsPointsNotifier.dispose();
     _hintPointDeductionController.dispose();
-    _audioPlayer.dispose();
     super.dispose();
   }
 
@@ -152,9 +149,6 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
       _briefingImagePathNotifier.value = newPath;
     }
   }
-
-  Future<String?> _pickImageFromCamera() async => await _mediaService.pickMedia(ImageSource.camera, 'image');
-  Future<String?> _pickImageFromGallery() async => await _mediaService.pickMedia(ImageSource.gallery, 'image');
 
   Future<String?> _generateAiImage() async {
     if (!context.mounted) return null;
@@ -216,57 +210,62 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
             runSpacing: 4, // Abstand zwischen Zeilen, wenn umgebrochen wird
             alignment: WrapAlignment.center,
             children: [
-               AppButton(size: AppButtonSize.small, onPressed: () => _handleImageSelection(_pickImageFromCamera), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.camera_alt_outlined), SizedBox(width: 8), Text('Kamera')])),
-               AppButton(size: AppButtonSize.small, onPressed: () => _handleImageSelection(_pickImageFromGallery), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.photo_library_outlined), SizedBox(width: 8), Text('Galerie')])),
+               AppButton(size: AppButtonSize.small, onPressed: () => _handleImageSelection(() => _mediaService.pickMedia(ImageSource.camera, 'image', huntName: hunt.name)), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.camera_alt_outlined), SizedBox(width: 8), Text('Kamera')])),
+               AppButton(size: AppButtonSize.small, onPressed: () => _handleImageSelection(() => _mediaService.pickMedia(ImageSource.gallery, 'image', huntName: hunt.name)), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.photo_library_outlined), SizedBox(width: 8), Text('Galerie')])),
                AppButton(size: AppButtonSize.small, onPressed: () => _handleImageSelection(_generateAiImage), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.auto_awesome_outlined), SizedBox(width: 8), Text('KI-Bild')])),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            alignment: WrapAlignment.center,
+            children: [
+              AppButton(
+                onPressed: () async {
+                  final newPath = await _mediaService.pickMedia(ImageSource.gallery, 'audio', huntName: hunt.name);
+                  if (newPath != null) {
+                    _briefingAudioPathNotifier.value = newPath;
+                  }
+                },
+                child: const Text('Audio auswählen'),
+              ),
             ],
           ),
           const Divider(height: 40),
           _buildSectionHeader(context, 'KI-Einstellungen'),
           const SizedBox(height: 16),
            DropdownButtonFormField<String>(
-            value: _selectedArchetype,
+            initialValue: _selectedArchetype,
             decoration: const InputDecoration(labelText: 'Archetyp'),
-            dropdownColor: Theme.of(context).colorScheme.primary,
             items: AiPromptLibrary.archetypePrompts.keys.map((String value) {
               return DropdownMenuItem<String>(
                 value: value,
-                child: Text(
-                  value,
-                  style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
-                ),
+                child: Text(value),
               );
             }).toList(),
             onChanged: (String? newValue) => setState(() => _selectedArchetype = newValue),
           ),
           const SizedBox(height: 16),
            DropdownButtonFormField<String>(
-            value: _selectedThemeId,
-            decoration: const InputDecoration(labelText: 'Theme'),
-            dropdownColor: Theme.of(context).colorScheme.primary,
-            items: Themes.allThemeIds.map((String value) {
+            initialValue: _selectedAgeGroup,
+            decoration: const InputDecoration(labelText: 'Altersgruppe'),
+            items: AiPromptLibrary.ageGroupPrompts.keys.map((String value) {
               return DropdownMenuItem<String>(
                 value: value,
-                child: Text(
-                  value,
-                  style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
-                ),
+                child: Text(value),
               );
             }).toList(),
-            onChanged: (String? newValue) => setState(() => _selectedThemeId = newValue),
+            onChanged: (String? newValue) => setState(() => _selectedAgeGroup = newValue),
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
-            value: _selectedAiLanguage,
+            initialValue: _selectedAiLanguage,
             decoration: const InputDecoration(labelText: 'KI-Sprache'),
-            dropdownColor: Theme.of(context).colorScheme.primary,
             items: _languageOptions.map((String value) {
               return DropdownMenuItem<String>(
                 value: value,
-                child: Text(
-                  value,
-                  style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
-                ),
+                child: Text(value),
               );
             }).toList(),
             onChanged: (String? newValue) => setState(() => _selectedAiLanguage = newValue),

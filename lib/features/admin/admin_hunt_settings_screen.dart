@@ -3,13 +3,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:just_audio/just_audio.dart'; // For AudioPlayer
-import 'package:clue_master/features/shared/media_widgets.dart'; // For AudioPlayerWidget
+import 'package:just_audio/just_audio.dart';
+import 'package:clue_master/features/shared/media_widgets.dart';
 import 'package:clue_master/data/models/clue.dart'; // Added for MediaOptions
 
 import '../../core/services/ai_service.dart';
-import '../../core/services/ai_prompt_library.dart'; // Added this line
+import '../../core/services/ai_prompt_library.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/models/clue.dart';
 import 'state/hunt_provider.dart';
 import 'services/editor_media_service.dart';
 import 'package:clue_master/features/shared/widgets/app_button.dart';
@@ -44,7 +45,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   late ValueNotifier<String?> _briefingAudioPathNotifier;
   late ValueNotifier<bool> _briefingAudioLoopNotifier;
   late ValueNotifier<double> _briefingAudioVolumeNotifier;
-  final AudioPlayer _audioPlayer = AudioPlayer(); // For preview playback
 
   late final EditorMediaService _mediaService;
   late final AiService _aiService;
@@ -104,7 +104,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _hintDelayInSecondsController.dispose();
     _hintDeductsPointsNotifier.dispose();
     _hintPointDeductionController.dispose();
-    _audioPlayer.dispose();
     super.dispose();
   }
 
@@ -150,11 +149,13 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   }
 
   Future<String?> _pickImageFromCamera() async {
-    return await _mediaService.pickMedia(ImageSource.camera, 'image');
+    final huntName = context.read<HuntProvider>().hunt.name;
+    return await _mediaService.pickMedia(ImageSource.camera, 'image', huntName: huntName);
   }
 
   Future<String?> _pickImageFromGallery() async {
-    return await _mediaService.pickMedia(ImageSource.gallery, 'image');
+    final huntName = context.read<HuntProvider>().hunt.name;
+    return await _mediaService.pickMedia(ImageSource.gallery, 'image', huntName: huntName);
   }
 
   Future<String?> _generateAiImage() async {
@@ -289,6 +290,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                           duration: Duration(days: 1),
                         ));
 
+                        if (!innerContext.mounted) return;
                         try {
                           final currentBriefingText = _briefingTextController.text;
                           final effectiveArchetype = hunt.archetype ?? AiPromptLibrary.defaultArchetype;
@@ -338,13 +340,13 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                             );
                           }
                         } catch (e) {
-                          if (!mounted) return;
+                          if (!innerContext.mounted) return;
                           messenger.showSnackBar(SnackBar(
                             content: Text('Fehler bei KI-Generierung: ${e.toString()}'),
                             backgroundColor: Colors.red,
                           ));
                         } finally {
-                          if (mounted) {
+                          if (innerContext.mounted) {
                             messenger.hideCurrentSnackBar();
                           }
                         }
@@ -474,7 +476,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
               children: [
                 AppButton(
                   onPressed: () async {
-                    final newPath = await _mediaService.pickMedia(ImageSource.gallery, 'audio');
+                    final newPath = await _mediaService.pickMedia(ImageSource.gallery, 'audio', huntName: hunt.name);
                     if (newPath != null) {
                       _briefingAudioPathNotifier.value = newPath;
                     }
@@ -567,7 +569,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             const Divider(),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _selectedArchetype,
+              initialValue: _selectedArchetype,
               decoration: const InputDecoration(labelText: 'Archetyp'),
               items: AiPromptLibrary.archetypePrompts.keys.map((String value) {
                 return DropdownMenuItem<String>(
@@ -583,7 +585,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _selectedAgeGroup,
+              initialValue: _selectedAgeGroup,
               decoration: const InputDecoration(labelText: 'Altersgruppe'),
               items: AiPromptLibrary.ageGroupPrompts.keys.map((String value) {
                 return DropdownMenuItem<String>(
@@ -617,7 +619,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _selectedAiLanguage,
+              initialValue: _selectedAiLanguage,
               decoration: const InputDecoration(labelText: 'KI Sprache'),
               items: _languageOptions.map((String value) {
                 return DropdownMenuItem<String>(
@@ -633,7 +635,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _selectedThemeId,
+              initialValue: _selectedThemeId,
               decoration: const InputDecoration(labelText: 'Theme'),
               items: Themes.allThemeIds.map((String value) {
                 return DropdownMenuItem<String>(

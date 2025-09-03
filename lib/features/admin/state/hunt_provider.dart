@@ -1,6 +1,8 @@
 // lib/features/admin/state/hunt_provider.dart
 
 import 'package:flutter/foundation.dart';
+import 'command_history.dart';
+import 'commands.dart';
 import '../../../core/services/ai_prompt_library.dart';
 import '../../../core/services/code_generator_service.dart';
 import '../../../data/models/clue.dart';
@@ -14,6 +16,7 @@ import '../../../data/repositories/hunt_repository.dart';
 /// listeners when the hunt data changes.
 class HuntProvider with ChangeNotifier {
   final HuntRepository _huntRepository = HuntRepository();
+  final CommandHistory commandHistory = CommandHistory();
 
   late Hunt _hunt;
   Hunt get hunt => _hunt;
@@ -27,8 +30,24 @@ class HuntProvider with ChangeNotifier {
   /// Loads a hunt into the provider and performs initial validation.
   void loadHunt(Hunt hunt) {
     _hunt = hunt;
+    // Stellt sicher, dass der Provider auf Änderungen in der History lauscht,
+    // um z.B. UI-Buttons (Undo/Redo) zu aktualisieren.
+    commandHistory.addListener(notifyListeners);
+    // Setzt den Verlauf zurück, wenn eine neue Mission geladen wird.
+    commandHistory.clear();
     ensureClueOrder();
     validateStations();
+  }
+
+  // Methoden, um die Aktionen aus der UI an den CommandHistory weiterzuleiten
+  void undo() => commandHistory.undo();
+  void redo() => commandHistory.redo();
+
+  @override
+  void dispose() {
+    commandHistory.removeListener(notifyListeners);
+    commandHistory.dispose();
+    super.dispose();
   }
 
   /// Adds a new, empty geofence trigger to the mission.
@@ -254,8 +273,7 @@ class HuntProvider with ChangeNotifier {
     }
   }
 
-  /// **NEU:** Updates only the next clue code for a specific clue.
-  /// This is more performant than updating the entire clue object.
+  /// Updates only the next clue code for a specific clue.
   void updateNextClueCode(String clueCode, String? nextClueCode) {
     if (_hunt.clues.containsKey(clueCode)) {
       _hunt.clues[clueCode] = _hunt.clues[clueCode]!.copyWith(nextClueCode: nextClueCode);
@@ -264,44 +282,19 @@ class HuntProvider with ChangeNotifier {
     }
   }
 
-  /// Updates a full clue, handling potential code changes.
+  /// Updates a full clue using the Command pattern for undo/redo.
   void updateClue(String oldCode, Clue updatedClue) {
-    final newCode = updatedClue.code;
-    
-    // If the code has changed, we need to update references
-    if (newCode != oldCode) {
-      // 1. Remove the old clue
-      _hunt.clues.remove(oldCode);
-
-      // 2. Update the order list
-      final index = _hunt.clueOrder.indexOf(oldCode);
-      if (index != -1) {
-        _hunt.clueOrder[index] = newCode;
-      }
-
-      // 3. Update any other clues that pointed to the old code
-      final pointingClues = _hunt.clues.values.where(
-        (c) => c.nextClueCode == oldCode || (c.decisionNextClueCodes?.contains(oldCode) ?? false)
-      ).toList();
-
-      for (var pointingClue in pointingClues) {
-         if (pointingClue.nextClueCode == oldCode) {
-           _hunt.clues[pointingClue.code] = pointingClue.copyWith(nextClueCode: newCode);
-         }
-         // Handle decisionNextClueCodes update
-         if (pointingClue.decisionNextClueCodes?.contains(oldCode) ?? false) {
-            final newDecisionCodes = pointingClue.decisionNextClueCodes!
-                .map((code) => code == oldCode ? newCode : code)
-                .toList();
-            _hunt.clues[pointingClue.code] = pointingClue.copyWith(decisionNextClueCodes: newDecisionCodes);
-         }
-      }
+    // Die eigentliche Logik wird jetzt in ein Command-Objekt gekapselt.
+    // Der HuntProvider delegiert die Ausführung an den CommandHistory-Manager.
+    final oldClue = _hunt.clues[oldCode];
+    if (oldClue == null) {
+      debugPrint("Undo/Redo Fehler: Konnte die Original-Station nicht finden.");
+      return;
     }
 
-    // 4. Add/update the clue with the new data
-    _hunt.clues[newCode] = updatedClue;
-    saveChanges();
-    notifyListeners();
+    // Erstelle den Befehl mit dem Vorher- und Nachher-Zustand.
+    final command = UpdateClueCommand(this, oldCode, oldClue, updatedClue);
+    commandHistory.execute(command);
   }
 
   /// Assigns real-world GPS coordinates to a station.
@@ -488,7 +481,6 @@ class HuntProvider with ChangeNotifier {
 
     final Map<String, Clue> clues = {};
     final List<String> clueOrder = [];
-    final allExistingCodes = existingCodes ?? [];
 
     final intermediateCodes = List.generate(
         numberOfStations - 2, 
@@ -606,4 +598,3 @@ class HuntProvider with ChangeNotifier {
     validateStations();
   }
 }
-
