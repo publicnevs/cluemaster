@@ -5,19 +5,23 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:clue_master/features/shared/media_widgets.dart';
-import 'package:clue_master/data/models/clue.dart'; // Added for MediaOptions
+import 'package:clue_master/data/models/clue.dart';
 
 import '../../core/services/ai_service.dart';
 import '../../core/services/ai_prompt_library.dart';
 import '../../core/theme/app_theme.dart';
-import '../../data/models/clue.dart';
 import 'state/hunt_provider.dart';
 import 'services/editor_media_service.dart';
 import 'package:clue_master/features/shared/widgets/app_button.dart';
 import 'widgets/ai_image_generator_dialog.dart';
 import 'package:clue_master/utils/uri_path_helper.dart';
 
+/// Ein Bildschirm zur Bearbeitung der globalen Einstellungen einer Schnitzeljagd.
+///
+/// Dieser Bildschirm enthält ein Formular mit verschiedenen Abschnitten zur
+/// Konfiguration von Missionsdetails, KI-Verhalten, Hinweissystem und mehr.
 class AdminHuntSettingsScreen extends StatefulWidget {
+  /// Erstellt eine Instanz von [AdminHuntSettingsScreen].
   const AdminHuntSettingsScreen({super.key});
 
   @override
@@ -62,7 +66,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   void initState() {
     super.initState();
     final hunt = Provider.of<HuntProvider>(context, listen: false).hunt;
-    debugPrint('AdminHuntSettingsScreen initState: Hunt Name: ${hunt.name}, HashCode: ${hunt.hashCode}');
     _aiSystemPromptController = TextEditingController(text: hunt.aiSystemPrompt ?? '');
     _selectedModifiersController = TextEditingController(text: hunt.selectedModifiers?.join(', ') ?? '');
     _selectedArchetype = hunt.archetype;
@@ -90,7 +93,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
 
   @override
   void dispose() {
-    debugPrint('AdminHuntSettingsScreen dispose');
     _aiSystemPromptController.dispose();
     _selectedModifiersController.dispose();
     _nameController.dispose();
@@ -107,6 +109,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     super.dispose();
   }
 
+  /// Speichert die aktuellen Einstellungen der Jagd über den [HuntProvider].
   Future<void> _saveHunt(HuntProvider huntProvider) async {
     if (_formKey.currentState!.validate()) {
             await huntProvider.updateHuntSettings(
@@ -141,6 +144,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     }
   }
 
+  /// Behandelt die Auswahl eines Bildes und aktualisiert den Notifier.
   Future<void> _handleImageSelection(Future<String?> Function() getImage) async {
     final newPath = await getImage();
     if (newPath != null) {
@@ -148,16 +152,19 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     }
   }
 
+  /// Wählt ein Bild mit der Gerätekamera aus.
   Future<String?> _pickImageFromCamera() async {
     final huntName = context.read<HuntProvider>().hunt.name;
     return await _mediaService.pickMedia(ImageSource.camera, 'image', huntName: huntName);
   }
 
+  /// Wählt ein Bild aus der Gerätegalerie aus.
   Future<String?> _pickImageFromGallery() async {
     final huntName = context.read<HuntProvider>().hunt.name;
     return await _mediaService.pickMedia(ImageSource.gallery, 'image', huntName: huntName);
   }
 
+  /// Öffnet den Dialog zur Generierung eines KI-Bildes.
   Future<String?> _generateAiImage() async {
     if (!context.mounted) return null;
     final imagePath = await Navigator.push<String>(
@@ -173,6 +180,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     return null;
   }
 
+  /// Baut eine Vorschaukarte für das aktuell ausgewählte Theme.
   Widget _buildThemePreviewCard() {
     final previewTheme = Themes.fromThemeId(_selectedThemeId);
     final themeData = previewTheme.toThemeData();
@@ -229,7 +237,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   Widget build(BuildContext context) {
     final huntProvider = Provider.of<HuntProvider>(context);
     final hunt = huntProvider.hunt;
-    debugPrint('AdminHuntSettingsScreen build: Hunt Name: ${hunt.name}, HashCode: ${hunt.hashCode}');
 
     return Scaffold(
       body: Form(

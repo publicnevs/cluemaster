@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:convert'; // Added for JSON parsing
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -11,20 +11,30 @@ import 'package:flutter_sound/flutter_sound.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:clue_master/core/services/ai_service.dart';
-import 'package:clue_master/core/services/ai_prompt_library.dart'; // Added for AI prompt library
+import 'package:clue_master/core/services/ai_prompt_library.dart';
 import 'package:clue_master/features/admin/services/editor_media_service.dart';
 import 'package:clue_master/features/admin/widgets/ai_image_generator_dialog.dart';
 import '../../data/models/hunt.dart';
 import 'widgets/map_picker_screen.dart';
 
+/// Definiert die Arten von Medien, die mit einem Geofence-Trigger verknüpft werden können.
 enum GeofenceMediaType { none, image, video, audio }
 
+/// Ein Bildschirm zum Erstellen und Bearbeiten von [GeofenceTrigger]n.
+///
+/// Bietet ein Formular zur Definition aller Eigenschaften eines Geofence-Triggers,
+/// einschließlich Standort, Radius, Nachricht, Belohnungen und optionalen Medien.
 class AdminGeofenceEditorScreen extends StatefulWidget {
+  /// Ein optionaler, bereits existierender Trigger, der bearbeitet werden soll.
   final GeofenceTrigger? existingTrigger;
+  /// Die aktuelle Jagd, zu der der Trigger gehört.
   final Hunt hunt;
+  /// Eine Callback-Funktion, die aufgerufen wird, wenn der Trigger gespeichert wird.
   final Function(GeofenceTrigger) onSave;
+  /// Eine Liste der IDs aller bereits existierenden Trigger, um Duplikate zu vermeiden.
   final List<String> existingTriggerIds;
 
+  /// Erstellt eine Instanz von [AdminGeofenceEditorScreen].
   const AdminGeofenceEditorScreen({
     super.key,
     this.existingTrigger,
@@ -59,6 +69,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   bool _autoPlayMedia = false;
   bool _isFetchingLocation = false;
 
+  /// Gibt `true` zurück, wenn ein bestehender Trigger bearbeitet wird.
   bool get _isEditing => widget.existingTrigger != null;
 
   @override
@@ -81,6 +92,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     _notebookEntryController = TextEditingController(text: trigger?.notebookEntry ?? '');
   }
 
+  /// Initialisiert den Audio-Recorder.
   Future<void> _initializeRecorder() async {
     await _audioRecorder.openRecorder();
     setState(() {
@@ -101,6 +113,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     super.dispose();
   }
 
+  /// Konvertiert einen String in einen [GeofenceMediaType].
   GeofenceMediaType _getMediaTypeFromString(String? type) {
     if (type == null) return GeofenceMediaType.none;
     return GeofenceMediaType.values.firstWhere(
@@ -109,6 +122,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     );
   }
 
+  /// Behandelt die Auswahl von Medien aus der Galerie oder Kamera.
   Future<void> _handlePickMedia(ImageSource source, String type) async {
     final newPath = await _mediaService.pickMedia(source, type, huntName: widget.hunt.name);
     if (newPath != null) {
@@ -118,6 +132,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     }
   }
 
+  /// Öffnet den Dialog zur Generierung eines KI-Bildes.
   Future<void> _handleGenerateAiImage() async {
     final imagePath = await Navigator.push<String>( 
       context,
@@ -134,6 +149,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     }
   }
 
+  /// Generiert eine Nachricht für den Geofence-Trigger mithilfe der KI.
   Future<void> _handleGenerateAiMessage() async {
     if (!mounted) return;
 
@@ -206,6 +222,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     }
   }
 
+  /// Startet oder stoppt die Audioaufnahme.
   Future<void> _toggleRecording() async {
     if (!_isRecorderInitialized) return;
 
@@ -229,6 +246,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     }
   }
 
+  /// Öffnet den Karten-Auswahl-Bildschirm.
   Future<void> _openMapPicker() async {
     final initialLat = double.tryParse(_latitudeController.text);
     final initialLon = double.tryParse(_longitudeController.text);
@@ -259,6 +277,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     }
   }
 
+  /// Ruft den aktuellen Standort des Geräts ab und füllt die Formularfelder aus.
   Future<void> _getCurrentLocation() async {
     setState(() => _isFetchingLocation = true);
     try {
@@ -292,6 +311,10 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     }
   }
 
+  /// Speichert den Geofence-Trigger.
+  ///
+  /// Validiert das Formular und ruft die `onSave`-Callback-Funktion mit dem
+  /// neuen oder aktualisierten [GeofenceTrigger]-Objekt auf.
   void _save() {
     if (_formKey.currentState!.validate()) {
       final trigger = GeofenceTrigger(
@@ -484,6 +507,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     );
   }
 
+  /// Baut das Feld zur Auswahl des Medieninhalts basierend auf dem [_selectedMediaType].
   Widget _buildMediaContentField() {
     switch (_selectedMediaType) {
       case GeofenceMediaType.image:
@@ -560,6 +584,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     }
   }
 
+  /// Baut ein Dropdown-Menü zur Auswahl eines Belohnungs-Items.
   Widget _buildItemDropdown() {
     final items = widget.hunt.items.values.toList()
       ..sort((a, b) => a.name.compareTo(b.name));

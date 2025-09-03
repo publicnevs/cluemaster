@@ -1,11 +1,22 @@
 // lib/core/services/ai_prompt_library.dart
 
+/// Eine statische Bibliothek zur Erstellung von System-Prompts für ein KI-Modell.
+///
+/// Diese Klasse dient als zentrale Anlaufstelle für die dynamische Generierung
+/// von detaillierten System-Prompts. Ein System-Prompt gibt der KI eine Rolle,
+/// einen Kontext und Verhaltensregeln vor, um die Qualität und das Format ihrer
+/// Antworten zu steuern.
+///
+/// Die Bibliothek ist modular aufgebaut und kombiniert verschiedene Teile:
+/// 1. **Archetypen:** Definieren das Grundszenario (z.B. Piratenmission, Agententhriller).
+/// 2. **Altersgruppen-Modifikatoren:** Passen die Komplexität und Sprache an die Zielgruppe an.
+/// 3. **Sprach-Modifikatoren:** Fügen optionale stilistische Anpassungen hinzu (z.B. humorvoll, düster).
+/// 4. **Struktur-Anweisungen:** Erzwingen ein bestimmtes Ausgabeformat (z.B. JSON).
+///
+/// Die `generate...` Methoden setzen diese Bausteine zu einem finalen Prompt zusammen.
 class AiPromptLibrary {
-  /// =======================================================================
-  /// 1. ARCHETYP-GRUND-PROMPTS
-  /// Definiert die Rolle, Tonalität und den kreativen Rahmen für die KI.
-  /// Die Archetypen sind thematisch gruppiert für eine bessere Übersicht.
-  /// =======================================================================
+  /// Definiert die Rolle, Tonalität und den kreativen Rahmen für die KI
+  /// basierend auf einem ausgewählten thematischen Archetyp.
   static const Map<String, String> archetypePrompts = {
     // --- Gruppe: Klassiker & Abenteuer ---
     'Familienabenteuer': """
@@ -114,10 +125,7 @@ class AiPromptLibrary {
     """,
   };
 
-  /// =======================================================================
-  /// 2. ALTERSGRUPPEN-MODIFIKATOREN
   /// Passt die Anweisungen an die gewählte Zielgruppe an.
-  /// =======================================================================
   static const Map<String, String> ageGroupPrompts = {
     'Kinder (bis 12 Jahre)': """
       **Zusatzanweisung für die Zielgruppe:** Passe alle Texte und Rätsel für Kinder (ca. 8-12 Jahre) an.
@@ -139,10 +147,7 @@ class AiPromptLibrary {
     """,
   };
 
-  /// =======================================================================
-  /// 3. SPRACH-MODIFIKATOREN
   /// Fügt spezifische sprachliche oder thematische Anpassungen hinzu.
-  /// =======================================================================
   static const Map<String, String> languageModifiers = {
     'humorvoll': """
       **Zusatzanweisung für den Stil:** Füge eine Prise trockenen, subtilen Humor hinzu. Die Charaktere dürfen sarkastische Kommentare machen.
@@ -158,14 +163,14 @@ class AiPromptLibrary {
     """,
   };
 
-  // Default values for "abenteuerlich" flavor if no archetype/ageGroup is selected
+  /// Der Standard-Archetyp, der verwendet wird, wenn keine Auswahl getroffen wird.
   static const String defaultArchetype = 'Familienabenteuer';
+  /// Die Standard-Altersgruppe, die verwendet wird, wenn keine Auswahl getroffen wird.
   static const String defaultAgeGroup = 'Erwachsene';
 
-  /// =======================================================================
-  /// 4. FINALE STRUKTUR-ANWEISUNG (IMMER GLEICH)
-  /// Stellt sicher, dass die KI immer das korrekte Format liefert.
-  /// =======================================================================
+  /// Stellt sicher, dass die KI immer eine Antwort im korrekten JSON-Format liefert.
+  /// Dies ist eine entscheidende Regel, um die maschinelle Verarbeitbarkeit der
+  /// KI-Antworten zu gewährleisten.
   static const String structurePrompt = """
     **WICHTIGE STRUKTUR-REGELN:**
     Deine Aufgabe ist es, basierend auf den obigen Anweisungen und dem User-Input, Inhalte für eine Station zu generieren.
@@ -182,11 +187,18 @@ class AiPromptLibrary {
     Antworte niemals mit erklärendem Text außerhalb des JSON-Objekts.
   """;
 
-
-  /// =======================================================================
-  /// 5. DIE GENERATOR-FUNKTION
-  /// Baut den finalen System-Prompt aus den Bausteinen zusammen.
-  /// =======================================================================
+  /// Baut den finalen System-Prompt für die Generierung von Rätseln und
+  /// Beschreibungen im JSON-Format zusammen.
+  ///
+  /// Kombiniert den ausgewählten [archetype], die [ageGroup] und optionale
+  /// [selectedModifiers] mit den festen Struktur-Anweisungen.
+  ///
+  /// - [archetype]: Der thematische Rahmen für die KI.
+  /// - [ageGroup]: Die Zielgruppe, an die der Inhalt angepasst werden soll.
+  /// - [selectedModifiers]: Eine Liste von optionalen Stil-Anpassungen.
+  ///
+  /// Gibt den vollständigen System-Prompt als String zurück oder `null`, wenn
+  /// ein ungültiger Archetyp oder eine ungültige Altersgruppe angegeben wurde.
   static String? generateSystemPrompt({
     required String archetype,
     required String ageGroup,
@@ -221,10 +233,17 @@ class AiPromptLibrary {
     return promptBuffer.toString();
   }
 
-  /// =======================================================================
-  /// 6. GENERATOR-FUNKTION FÜR BRIEFING-TEXTE
-  /// Baut den System-Prompt für die Generierung von Briefing-Texten zusammen.
-  /// =======================================================================
+  /// Baut den System-Prompt speziell für die Generierung von Briefing-Texten zusammen.
+  ///
+  /// Ähnlich wie [generateSystemPrompt], aber mit spezifischen Anweisungen für die
+  /// Erstellung einer kurzen, atmosphärischen Story-Einleitung. Die KI wird
+  /// angewiesen, reinen Text ohne JSON-Formatierung zu liefern.
+  ///
+  /// - [archetype]: Der thematische Rahmen.
+  /// - [ageGroup]: Die Zielgruppe.
+  /// - [selectedModifiers]: Optionale Stil-Anpassungen.
+  ///
+  /// Gibt den vollständigen System-Prompt als String zurück.
   static String? generateBriefingSystemPrompt({
     required String archetype,
     required String ageGroup,
@@ -255,17 +274,27 @@ class AiPromptLibrary {
 
     // Specific instructions for briefing text
     promptBuffer.writeln(); // Add a newline for separation
-    promptBuffer.writeln('Deine Aufgabe ist es, eine kurze, atmosphärische Story-Einleitung für eine Mission zu generieren.');
-    promptBuffer.writeln('Der Text sollte rein deskriptiv sein, keine Fragen oder Rätsel enthalten und nicht länger als 5-7 Sätze sein.');
-    promptBuffer.writeln('Antworte IMMER NUR mit dem generierten Text, ohne jegliche zusätzliche Erklärungen oder JSON-Formatierung.');
+    promptBuffer.writeln(
+        'Deine Aufgabe ist es, eine kurze, atmosphärische Story-Einleitung für eine Mission zu generieren.');
+    promptBuffer.writeln(
+        'Der Text sollte rein deskriptiv sein, keine Fragen oder Rätsel enthalten und nicht länger als 5-7 Sätze sein.');
+    promptBuffer.writeln(
+        'Antworte IMMER NUR mit dem generierten Text, ohne jegliche zusätzliche Erklärungen oder JSON-Formatierung.');
 
     return promptBuffer.toString();
   }
 
-  /// =======================================================================
-  /// 7. GENERATOR-FUNKTION FÜR REINEN TEXT
-  /// Baut den System-Prompt für die Generierung von allgemeinen Textblöcken.
-  /// =======================================================================
+  /// Baut den System-Prompt für die Generierung von allgemeinen, reinen Textblöcken zusammen.
+  ///
+  /// Ähnlich wie [generateBriefingSystemPrompt], aber für allgemeinere Textinhalte,
+  /// die auf Nutzer-Stichworten basieren. Die KI wird angewiesen, reinen Text
+  /// ohne zusätzliche Formatierungen oder Erklärungen zu liefern.
+  ///
+  /// - [archetype]: Der thematische Rahmen.
+  /// - [ageGroup]: Die Zielgruppe.
+  /// - [selectedModifiers]: Optionale Stil-Anpassungen.
+  ///
+  /// Gibt den vollständigen System-Prompt als String zurück.
   static String? generatePlainTextSystemPrompt({
     required String archetype,
     required String ageGroup,
@@ -295,9 +324,11 @@ class AiPromptLibrary {
 
     // Spezifische Anweisungen für reinen Text
     promptBuffer.writeln();
-    promptBuffer.writeln('Deine Aufgabe ist es, einen passenden Text basierend auf dem Thema und den Stichworten des Nutzers zu generieren.');
+    promptBuffer.writeln(
+        'Deine Aufgabe ist es, einen passenden Text basierend auf dem Thema und den Stichworten des Nutzers zu generieren.');
     promptBuffer.writeln('Der Text sollte kreativ und atmosphärisch sein.');
-    promptBuffer.writeln('Antworte IMMER NUR mit dem generierten Text, ohne jegliche zusätzliche Erklärungen, Titel oder JSON-Formatierung.');
+    promptBuffer.writeln(
+        'Antworte IMMER NUR mit dem generierten Text, ohne jegliche zusätzliche Erklärungen, Titel oder JSON-Formatierung.');
 
     return promptBuffer.toString();
   }

@@ -1,6 +1,6 @@
 
 
-// lib/features/admin/admin\_map\_view\.dart
+// lib/features/admin/admin_map_view.dart
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -13,7 +13,13 @@ import 'state/desktop_editor_provider.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/clue.dart';
 
+/// Eine interaktive Kartenansicht für Administratoren zur Verwaltung von GPS-basierten Stationen.
+///
+/// Zeigt alle Stationen mit GPS-Koordinaten als verschiebbare Marker an.
+/// Ermöglicht das Zuweisen von GPS-Koordinaten zu einer ausgewählten Station
+/// durch Tippen auf die Karte oder durch Verschieben eines Markers.
 class AdminMapView extends StatefulWidget {
+  /// Erstellt eine Instanz von [AdminMapView].
   const AdminMapView({super.key});
 
   @override
@@ -23,6 +29,7 @@ class AdminMapView extends StatefulWidget {
 class _AdminMapViewState extends State<AdminMapView> {
   final MapController _mapController = MapController();
 
+  /// Passt den Kartenausschnitt so an, dass alle GPS-Punkte der Jagd sichtbar sind.
   void _fitMapToBounds(Hunt hunt) {
     final points = hunt.clues.values
         .where((c) => c.latitude != null && c.longitude != null)
@@ -59,7 +66,6 @@ class _AdminMapViewState extends State<AdminMapView> {
         )
         .toList();
 
-    // Polyline-Punkte ohne unnötige !-Operatoren bauen
     final orderPoints = hunt.clueOrder
         .map((code) => hunt.clues[code])
         .whereType<Clue>()
@@ -101,8 +107,6 @@ class _AdminMapViewState extends State<AdminMapView> {
             DragMarkers(markers: dragMarkers),
           ],
         ),
-
-        // FABs
         Positioned(
           right: 16,
           bottom: 16,
@@ -146,6 +150,7 @@ class _AdminMapViewState extends State<AdminMapView> {
     );
   }
 
+  /// Erstellt einen einzelnen, verschiebbaren Marker für einen Hinweis.
   DragMarker _buildDragMarker(
     BuildContext context,
     Clue clue,
@@ -175,6 +180,7 @@ class _AdminMapViewState extends State<AdminMapView> {
     );
   }
 
+  /// Baut das visuelle Widget für einen Kartenmarker.
   Widget _buildMarkerWidget(
     BuildContext context,
     Clue clue, {

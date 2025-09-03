@@ -11,11 +11,18 @@ import './state/desktop_editor_provider.dart';
 const double _kNodeWidth = 140.0;
 const double _kNodeHeight = 60.0;
 const double _kGridSpacingX = 180.0;
-const double _kGridSpacingY = 100.0; // Etwas mehr Platz für die Anker
+const double _kGridSpacingY = 100.0;
 const double _kPadding = 40.0;
 const double _kLinkHandleSize = 20.0;
 
+/// Ein Bildschirm, der den Ablauf einer Mission als interaktives Flussdiagramm anzeigt.
+///
+/// Dieser Bildschirm ermöglicht es Administratoren, die Verbindungen zwischen
+/// den Stationen visuell zu erfassen, neue Verbindungen per Drag-and-Drop zu
+/// erstellen und den allgemeinen Zustand des Graphen (z.B. Start- und Endpunkte)
+/// zu analysieren.
 class AdminMissionControlScreen extends StatefulWidget {
+  /// Erstellt eine Instanz von [AdminMissionControlScreen].
   const AdminMissionControlScreen({super.key});
 
   @override
@@ -31,7 +38,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   _GraphAnalysis _analysis = const _GraphAnalysis();
   Hunt? _currentHunt;
 
-  // NEUE STATE-VARIABLEN ZUM VERWALTEN DES VERKNÜPFUNGS-VORGANGS
+  // Zustand für den Verknüpfungsvorgang
   String? _linkingStartNodeCode;
   Offset? _linkingStartOffset;
   Offset? _linkingCurrentDragOffset;
@@ -54,6 +61,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     super.dispose();
   }
 
+  /// Berechnet das Layout des Graphen und aktualisiert den Zustand.
   void _calculateLayout() {
     if (_currentHunt == null) return;
     final calculator = _OptimizedLayoutCalculator(hunt: _currentHunt!);
@@ -74,6 +82,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     });
   }
 
+  /// Berechnet die Gesamtgrenzen des Grapheninhalts.
   Rect _getContentBounds(Map<String, Offset> positions) {
     if (positions.isEmpty) return const Rect.fromLTWH(0, 0, 900, 600);
     double minX = double.infinity, minY = double.infinity;
@@ -88,6 +97,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
         minX - _kPadding, minY - _kPadding, maxX + _kPadding, maxY + _kPadding);
   }
 
+  /// Passt die Ansicht des [InteractiveViewer] an, um den gesamten Graphen anzuzeigen.
   void _fitToContent(Size viewport) {
     if (_nodePositions.isEmpty || viewport.isEmpty) return;
     final contentBounds = _getContentBounds(_nodePositions);
@@ -103,6 +113,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
       ..scale(scale, scale, 1.0);
   }
   
+  /// Zeigt ein Kontextmenü für einen Knoten an.
   void _showContextMenu(BuildContext context, TapDownDetails details, Clue clue) {
     final huntProvider = context.read<HuntProvider>();
     final desktopProvider = context.read<DesktopEditorProvider>();
@@ -145,6 +156,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     });
   }
 
+  /// Zeigt einen Bestätigungsdialog vor dem Löschen einer Station an.
   Future<void> _confirmDelete(BuildContext context, Clue clue, HuntProvider provider) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -200,6 +212,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     );
   }
 
+  /// Baut ein kompaktes Statistik-Widget für die Kopfzeile.
   Widget _buildCompactStat(String label, int value, Color color) {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -210,7 +223,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     );
   }
 
-  // NEU: Logik für das visuelle Verknüpfen
+  /// Behandelt den Start des Ziehens einer neuen Verknüpfung von einem Knoten.
   void _onLinkDragStart(String code, Offset startPosition) {
     final RenderBox box = context.findRenderObject() as RenderBox;
     final localPosition = box.globalToLocal(startPosition);
@@ -224,6 +237,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     });
   }
 
+  /// Aktualisiert die Position der "Live"-Verknüpfungslinie während des Ziehens.
   void _onLinkDragUpdate(Offset newPosition) {
     if (_linkingStartNodeCode == null) return;
     
@@ -247,6 +261,9 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     });
   }
 
+  /// Behandelt das Ende des Ziehens einer Verknüpfung.
+  ///
+  /// Wenn über einem gültigen Zielknoten losgelassen wird, wird die Verknüpfung erstellt.
   void _onLinkDragEnd() {
     if (_linkingStartNodeCode != null && _linkingHoverTargetNodeCode != null) {
       context.read<HuntProvider>().updateNextClueCode(_linkingStartNodeCode!, _linkingHoverTargetNodeCode!);
@@ -259,7 +276,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
     });
   }
 
-
+  /// Baut das Haupt-Widget für das Flussdiagramm.
   Widget _buildOptimizedFlowChart() {
     if (_nodePositions.isEmpty) {
       return const Center(child: Text('Keine Stationen vorhanden.'));
@@ -315,7 +332,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
                         child: _OptimizedFlowNode(
                           clue: clue,
                           isProblematic: _analysis.unreachable.contains(entry.key),
-                          isHoverTarget: _linkingHoverTargetNodeCode == clue.code, // NEU
+                          isHoverTarget: _linkingHoverTargetNodeCode == clue.code,
                           onTap: () => context.read<DesktopEditorProvider>().selectClue(clue),
                           onLinkDragStart: (details) => _onLinkDragStart(clue.code, details.globalPosition),
                           onLinkDragUpdate: (details) => _onLinkDragUpdate(details.globalPosition),
@@ -347,6 +364,7 @@ class _AdminMissionControlScreenState extends State<AdminMissionControlScreen> {
   }
 }
 
+/// Eine Hilfsklasse zur Berechnung des Layouts für das Flussdiagramm.
 class _OptimizedLayoutCalculator {
   final Hunt hunt;
   late final Map<String, Clue> _clues;
@@ -357,6 +375,7 @@ class _OptimizedLayoutCalculator {
     _normalizedNames = {for (var key in _clues.keys) key.toLowerCase(): key};
   }
 
+  /// Berechnet die Positionen der Knoten und analysiert den Graphen.
   _LayoutResult calculate() {
     if (_clues.isEmpty) {
       return const _LayoutResult(positions: {}, analysis: _GraphAnalysis());
@@ -369,6 +388,7 @@ class _OptimizedLayoutCalculator {
     return _LayoutResult(positions: positions, analysis: analysis);
   }
 
+  /// Erstellt eine Adjazenzliste des Graphen.
   Map<String, List<String>> _buildGraph() {
     final outgoing = <String, List<String>>{};
     for (final entry in _clues.entries) {
@@ -385,6 +405,7 @@ class _OptimizedLayoutCalculator {
     return outgoing;
   }
 
+  /// Analysiert den Graphen, um Start-, End- und unerreichbare Knoten zu finden.
   _GraphAnalysis _analyzeGraph(Map<String, List<String>> graph) {
     final allNodes = _clues.keys.toSet();
     final inDegree = <String, int>{for (final node in allNodes) node: 0};
@@ -419,6 +440,7 @@ class _OptimizedLayoutCalculator {
     );
   }
 
+  /// Eine Tiefensuche, um alle erreichbaren Knoten vom Startpunkt aus zu finden.
   void _dfsReachable(String node, Map<String, List<String>> graph, Set<String> visited) {
     if (!visited.add(node)) return;
     for (final neighbor in graph[node] ?? []) {
@@ -426,6 +448,7 @@ class _OptimizedLayoutCalculator {
     }
   }
 
+  /// Berechnet die Positionen der Knoten in einem einfachen Rasterlayout.
   Map<String, Offset> _calculateSimpleGridLayout(
     Map<String, List<String>> graph, 
     _GraphAnalysis analysis
@@ -472,16 +495,17 @@ class _OptimizedLayoutCalculator {
   }
 }
 
+/// Ein Widget, das einen einzelnen Knoten im Flussdiagramm darstellt.
 class _OptimizedFlowNode extends StatelessWidget {
   final Clue clue;
   final bool isProblematic;
-  final bool isHoverTarget; // NEU
+  final bool isHoverTarget;
   final bool isFeedback;
   final VoidCallback? onTap;
-  final Function(TapDownDetails) onSecondaryTapDown; // NEU
-  final Function(DragStartDetails) onLinkDragStart; // NEU
-  final Function(DragUpdateDetails) onLinkDragUpdate; // NEU
-  final Function() onLinkDragEnd; // NEU
+  final Function(TapDownDetails) onSecondaryTapDown;
+  final Function(DragStartDetails) onLinkDragStart;
+  final Function(DragUpdateDetails) onLinkDragUpdate;
+  final Function() onLinkDragEnd;
   
   const _OptimizedFlowNode({
     required this.clue, 
@@ -512,7 +536,6 @@ class _OptimizedFlowNode extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              // Highlight-Rahmen, wenn ein Link darüber schwebt
               if (isHoverTarget)
                 Positioned.fill(
                   child: Container(
@@ -537,7 +560,6 @@ class _OptimizedFlowNode extends StatelessWidget {
               if (isProblematic)
                 const Positioned(top: 2, left: 2, child: Icon(Icons.warning, color: Colors.orange, size: 16)),
               
-              // NEU: Ankerpunkt für ausgehende Verknüpfung
               if (!clue.isFinalClue)
                 Positioned(
                   right: -_kLinkHandleSize / 2,
@@ -567,6 +589,7 @@ class _OptimizedFlowNode extends StatelessWidget {
     );
   }
 
+  /// Bestimmt die Farbe des Knotens basierend auf seinem Status.
   Color _getNodeColor() {
     if (isProblematic) return Colors.red.shade700;
     if (clue.code.toLowerCase().contains('start')) return Colors.green.shade700;
@@ -576,12 +599,12 @@ class _OptimizedFlowNode extends StatelessWidget {
   }
 }
 
+/// Ein [CustomPainter] zum Zeichnen der Verbindungen zwischen den Knoten.
 class _OptimizedConnectionPainter extends CustomPainter {
   final Hunt hunt;
   final Map<String, Offset> nodePositions;
   final Map<String, String> _normalizedNames;
   final Rect contentBounds;
-  // NEU: Parameter für die "Live"-Linie beim Verknüpfen
   final Offset? linkingStartOffset;
   final Offset? linkingEndOffset;
 
@@ -636,12 +659,12 @@ class _OptimizedConnectionPainter extends CustomPainter {
         if (endPos == null) continue;
 
         final startCenter = Offset(
-          startPos.dx - contentBounds.left + _kNodeWidth, // Start von der rechten Kante
+          startPos.dx - contentBounds.left + _kNodeWidth,
           startPos.dy - contentBounds.top + _kNodeHeight / 2,
         );
         
         final endCenter = Offset(
-          endPos.dx - contentBounds.left, // Ende an der linken Kante
+          endPos.dx - contentBounds.left,
           endPos.dy - contentBounds.top + _kNodeHeight / 2,
         );
         
@@ -650,7 +673,6 @@ class _OptimizedConnectionPainter extends CustomPainter {
       }
     }
     
-    // NEU: Logik zum Zeichnen der "Live"-Linie
     if (linkingStartOffset != null && linkingEndOffset != null) {
       final livePaint = Paint()
         ..color = Colors.cyanAccent
@@ -670,6 +692,7 @@ class _OptimizedConnectionPainter extends CustomPainter {
     }
   }
   
+  /// Zeichnet eine Pfeilspitze am Ende einer Verbindungslinie.
   void _drawArrowHead(Canvas canvas, Offset start, Offset end, Paint paint) {
     final direction = (end - start).direction;
     const arrowSize = 8.0;
@@ -687,6 +710,7 @@ class _OptimizedConnectionPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }
 
+/// Eine Datenklasse, die das Ergebnis der Graphenanalyse enthält.
 class _GraphAnalysis {
   final Set<String> allNodes;
   final List<String> startNodes;
@@ -703,6 +727,7 @@ class _GraphAnalysis {
   });
 }
 
+/// Eine Datenklasse, die das Ergebnis der Layout-Berechnung enthält.
 class _LayoutResult {
   final Map<String, Offset> positions;
   final _GraphAnalysis analysis;

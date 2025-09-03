@@ -23,9 +23,15 @@ import 'state/hunt_provider.dart';
 import '../../main.dart';
 import '../../core/theme/theme_provider.dart';
 
+/// Ein Bildschirm, der eine Liste aller verfügbaren Schnitzeljagden anzeigt.
+///
+/// Von hier aus können Administratoren neue Jagden erstellen (manuell oder mit KI),
+/// bestehende Jagden bearbeiten, löschen, importieren und exportieren.
 class AdminHuntListScreen extends StatefulWidget {
+  /// Eine optionale Jagd, die nach dem Laden des Bildschirms automatisch geöffnet wird.
   final Hunt? huntToAutoOpen;
 
+  /// Erstellt eine Instanz von [AdminHuntListScreen].
   const AdminHuntListScreen({super.key, this.huntToAutoOpen});
 
   @override
@@ -44,6 +50,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     super.initState();
     _loadHunts();
     
+    // Wenn eine Jagd zum automatischen Öffnen übergeben wurde, wird diese nach dem ersten Frame geöffnet.
     if (widget.huntToAutoOpen != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -56,6 +63,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Abonniert den RouteObserver, um auf Navigationsereignisse zu reagieren.
     final route = ModalRoute.of(context);
     if (!_routeSubscribed && route is PageRoute) {
       routeObserver.subscribe(this, route);
@@ -71,12 +79,15 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     super.dispose();
   }
 
+  /// Wird aufgerufen, wenn zu diesem Bildschirm zurücknavigiert wird.
+  /// Lädt die Jagden neu, um Änderungen zu reflektieren.
   @override
   void didPopNext() {
     _isNavigating = false;
     _loadHunts();
   }
 
+  /// Lädt die Liste der Jagden aus dem Repository.
   Future<void> _loadHunts() async {
     final loadedHunts = await _huntRepository.loadHunts();
     if (mounted) {
@@ -84,6 +95,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     }
   }
 
+  /// Verhindert doppelte Navigation, indem ein Navigations-Sperrstatus gesetzt wird.
   Future<void> _safeNavigate(Future<void> Function() navAction) async {
     if (_isNavigating) return;
     if (!mounted) return;
@@ -98,7 +110,8 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     }
   }
 
-    Future<void> _navigateToNewHunt() async {
+  /// Öffnet einen Dialog zum Erstellen einer neuen, leeren Jagd.
+  Future<void> _navigateToNewHunt() async {
     _safeNavigate(() async {
       final nameController = TextEditingController();
       final numberOfStationsController = TextEditingController(text: '6');
@@ -253,6 +266,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     });
   }
 
+  /// Navigiert zum [AdminDashboardScreen] für eine bestimmte Jagd.
   void _navigateToDashboard(Hunt hunt) {
     _safeNavigate(() async {
       if (!mounted) return;
@@ -266,6 +280,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     });
   }
 
+  /// Navigiert zum [AdminMissionControlScreen] für eine bestimmte Jagd.
   void _navigateToMissionControl(Hunt hunt) {
     _safeNavigate(() async {
       if (!mounted) return;
@@ -281,6 +296,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     });
   }
 
+  /// Löscht eine Jagd nach Bestätigung durch den Benutzer.
   Future<void> _deleteHunt(Hunt huntToDelete) async {
     final confirm = await showDialog<bool>(
         context: context,
@@ -309,6 +325,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     }
   }
 
+  /// Startet den Prozess zum Importieren einer Jagd aus einer Datei.
   Future<void> _importHunt() async {
     final result = await _importExportService.importHunt();
     if (!mounted) return;
@@ -333,6 +350,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     }
   }
 
+  /// Navigiert zum Bildschirm für die KI-gestützte Missionsgenerierung.
   Future<void> _navigateToAiGenerator() async {
     _safeNavigate(() async {
       if (!mounted) return;
@@ -352,7 +370,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     });
   }
 
-
+  /// Startet den Exportprozess für eine Jagd und zeigt Feedback an.
   Future<void> _exportHuntWithFeedback(Hunt hunt) async {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

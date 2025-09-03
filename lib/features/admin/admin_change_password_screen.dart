@@ -3,7 +3,13 @@
 import 'package:flutter/material.dart';
 import '../../data/repositories/settings_repository.dart';
 
+/// Ein Bildschirm, der es Administratoren ermöglicht, ihr Passwort zu ändern.
+///
+/// Dieser Bildschirm enthält ein Formular zur Eingabe des aktuellen Passworts
+/// und des neuen Passworts (mit Bestätigung). Er validiert die Eingaben und
+/// interagiert mit dem [SettingsRepository], um das Passwort zu aktualisieren.
 class AdminChangePasswordScreen extends StatefulWidget {
+  /// Erstellt eine Instanz von [AdminChangePasswordScreen].
   const AdminChangePasswordScreen({super.key});
 
   @override
@@ -19,6 +25,12 @@ class _AdminChangePasswordScreenState
   final _confirmPasswordController = TextEditingController();
   final _settingsRepository = SettingsRepository();
 
+  /// Versucht, das Admin-Passwort zu ändern.
+  ///
+  /// 1. Validiert die Formularfelder.
+  /// 2. Überprüft, ob das eingegebene aktuelle Passwort mit dem gespeicherten übereinstimmt.
+  /// 3. Speichert das neue Passwort, wenn alle Prüfungen erfolgreich sind.
+  /// 4. Zeigt eine Erfolgs- oder Fehlermeldung an und navigiert zurück.
   Future<void> _changePassword() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -38,7 +50,8 @@ class _AdminChangePasswordScreenState
       return;
     }
 
-    await _settingsRepository.saveAdminPassword(_newPasswordController.text.trim());
+    await _settingsRepository
+        .saveAdminPassword(_newPasswordController.text.trim());
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

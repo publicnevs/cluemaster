@@ -12,12 +12,19 @@ import 'state/hunt_provider.dart';
 import 'package:clue_master/features/admin/items/admin_item_manager_screen.dart';
 import 'stations_tab_view.dart';
 import 'admin_geofence_list_screen.dart';
-import 'package:clue_master/features/home/hunt_selection_screen.dart';
+import 'package.clue_master/features/home/hunt_selection_screen.dart';
 import 'admin_map_view.dart';
 
+/// Der Haupt-Dashboard-Bildschirm für den Admin-Bereich.
+///
+/// Dieser Bildschirm bietet eine Tab-Navigation, um verschiedene Aspekte
+/// einer ausgewählten [Hunt] zu verwalten, wie z.B. Einstellungen, Stationen,
+/// Geofences und Items.
 class AdminDashboardScreen extends StatefulWidget {
+  /// Die [Hunt], die in diesem Dashboard verwaltet wird.
   final Hunt hunt;
 
+  /// Erstellt eine Instanz von [AdminDashboardScreen].
   const AdminDashboardScreen({super.key, required this.hunt});
 
   @override
@@ -31,7 +38,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 7, vsync: this); // ERHÖHT auf 7
+    _tabController = TabController(length: 7, vsync: this);
   }
 
   @override
@@ -42,19 +49,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Stellt einen HuntProvider bereit, der mit der ausgewählten Jagd initialisiert wird.
+    // Dies macht den Zustand der Jagd für alle untergeordneten Widgets verfügbar.
     return ChangeNotifierProvider(
       create: (_) => HuntProvider()..loadHunt(widget.hunt),
       child: Builder(builder: (context) {
         final huntProvider = Provider.of<HuntProvider>(context);
 
+        /// Navigiert aus dem Admin-Bereich zurück zum Hauptbildschirm.
         void exitAdminMode() {
           Navigator.of(context).popUntil((route) => route.isFirst);
         }
 
-        // KORREKTUR: Das WillPopScope wurde entfernt, um das Standard-Zurück-Verhalten zu ermöglichen.
         return Scaffold(
           appBar: AppBar(
-            // Der Standard-Zurück-Pfeil wird jetzt automatisch angezeigt.
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

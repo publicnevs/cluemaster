@@ -10,14 +10,17 @@ import '../../data/models/hunt_progress.dart';
 import '../../data/models/hunt.dart';
 import '../../data/models/item.dart';
 
-/// Repository for handling data persistence of hunts, progress, and items.
+/// Ein Repository zur Verwaltung der Datenpersistenz von Jagden, Fortschritten und Items.
+///
+/// Diese Klasse ist verantwortlich für das Lesen und Schreiben von Daten aus und in
+/// JSON-Dateien im Anwendungsverzeichnis. Sie kapselt die gesamte Logik für den
+/// Dateizugriff und die Serialisierung/Deserialisierung von Datenmodellen.
 class HuntRepository {
   static const String _huntsFileName = 'hunts.json';
   static const String _progressHistoryFileName = 'progress_history.json';
   static const String _ongoingProgressFileName = 'ongoing_progress.json';
   
-
-  // *** ÜBERARBEITET: Standard-Items nach Kategorien sortiert ***
+  /// Eine Liste von global verfügbaren Standard-Items.
   static final List<Item> defaultGlobalItems = [
     // === INTERAKTIVE WERKZEUGE ===
     Item(
@@ -72,6 +75,11 @@ class HuntRepository {
     ),
   ];
 
+  /// Lädt alle verfügbaren Jagden aus dem Speicher.
+  ///
+  /// Wenn die `hunts.json`-Datei nicht existiert, wird sie aus den Assets
+  /// kopiert, um einen anfänglichen Satz von Jagden bereitzustellen.
+  /// Gibt eine Liste von [Hunt]-Objekten zurück.
   Future<List<Hunt>> loadHunts() async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_huntsFileName');
@@ -89,6 +97,9 @@ class HuntRepository {
     }
   }
 
+  /// Speichert eine Liste von [Hunt]-Objekten in der `hunts.json`-Datei.
+  ///
+  /// - [hunts]: Die Liste der zu speichernden Jagden.
   Future<void> saveHunts(List<Hunt> hunts) async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_huntsFileName');
@@ -98,6 +109,12 @@ class HuntRepository {
     debugPrint("💾 Alle Missionen gespeichert.");
   }
 
+  /// Setzt den Fortschritt für eine bestimmte Jagd zurück.
+  ///
+  /// Setzt `solved` und `hasBeenViewed` für alle Hinweise und `hasBeenTriggered`
+  /// für alle Geofence-Auslöser zurück.
+  ///
+  /// - [hunt]: Die Jagd, deren Fortschritt zurückgesetzt werden soll.
   Future<void> resetHuntProgress(Hunt hunt) async {
     final allHunts = await loadHunts();
     final huntIndex = allHunts.indexWhere((h) => h.name == hunt.name);
@@ -116,6 +133,10 @@ class HuntRepository {
     }
   }
   
+  /// Lädt die Fortschrittsdaten aller laufenden Jagden.
+  ///
+  /// Gibt eine Map zurück, bei der der Schlüssel der Jagdname und der Wert
+  /// das [HuntProgress]-Objekt ist.
   Future<Map<String, HuntProgress>> loadOngoingProgress() async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_ongoingProgressFileName');
@@ -134,6 +155,9 @@ class HuntRepository {
     }
   }
 
+  /// Speichert die Fortschrittsdaten aller laufenden Jagden.
+  ///
+  /// - [allProgress]: Eine Map mit den zu speichernden Fortschrittsdaten.
   Future<void> saveOngoingProgress(Map<String, HuntProgress> allProgress) async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_ongoingProgressFileName');
@@ -144,6 +168,9 @@ class HuntRepository {
     debugPrint("💾 Laufende Spielstände gespeichert.");
   }
 
+  /// Speichert den Fortschritt einer abgeschlossenen Jagd in der Historie.
+  ///
+  /// - [progress]: Das [HuntProgress]-Objekt der abgeschlossenen Jagd.
   Future<void> saveHuntProgressToHistory(HuntProgress progress) async {
     final allProgress = await loadHuntProgressHistory();
     allProgress.add(progress);
@@ -155,6 +182,9 @@ class HuntRepository {
     debugPrint("🏆 Neuer Erfolg für '${progress.huntName}' in der Ruhmeshalle gespeichert.");
   }
 
+  /// Lädt die Historie aller abgeschlossenen Jagden.
+  ///
+  /// Gibt eine Liste von [HuntProgress]-Objekten zurück.
   Future<List<HuntProgress>> loadHuntProgressHistory() async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/$_progressHistoryFileName');
@@ -169,10 +199,4 @@ class HuntRepository {
       return [];
     }
   }
-
-  
-
-  
-
-  
 }

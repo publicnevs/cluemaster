@@ -8,7 +8,13 @@ import '../../data/models/hunt.dart';
 import '../../core/services/api_keys.dart';
 import '../../data/repositories/hunt_repository.dart';
 
+/// Ein Bildschirm, der es Administratoren ermöglicht, eine neue Schnitzeljagd
+/// mithilfe einer KI zu generieren.
+///
+/// Der Benutzer gibt verschiedene Parameter wie Thema, Stimmung und Zielgruppe an,
+/// die dann zu einem detaillierten Prompt für das KI-Modell zusammengesetzt werden.
 class AdminAiGeneratorScreen extends StatefulWidget {
+  /// Erstellt eine Instanz von [AdminAiGeneratorScreen].
   const AdminAiGeneratorScreen({super.key});
 
   @override
@@ -20,7 +26,7 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
   final _aiService = AiService();
   final _huntRepository = HuntRepository();
 
-  // Controller für die Felder
+  // Controller für die Formularfelder
   final _themaController = TextEditingController();
   final _zielController = TextEditingController();
   final _elementeController = TextEditingController();
@@ -34,6 +40,10 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
   final List<String> _stimmungen = ['Spannend', 'Humorvoll', 'Mysteriös', 'Action-geladen', 'Märchenhaft', 'Gruselig'];
   final List<String> _ageGroups = ['Kinder (6-9)', 'Jugendliche (10-14)', 'Erwachsene (15+)'];
 
+  /// Startet den Prozess zur Generierung der Mission.
+  ///
+  /// Validiert das Formular, baut den Prompt zusammen, ruft den [AiService] auf,
+  /// verarbeitet die JSON-Antwort und speichert die neue Jagd.
   Future<void> _generateMission() async {
     if (!_formKey.currentState!.validate()) return;
     
@@ -55,7 +65,7 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
         throw Exception('Die KI hat keine gültige Antwort geliefert.');
       }
 
-      // Robuste JSON-Extraktion
+      // Extrahiert das JSON-Objekt robust aus der KI-Antwort.
       final startIndex = responseText.indexOf('{');
       final endIndex = responseText.lastIndexOf('}');
       if (startIndex == -1 || endIndex == -1) {
@@ -68,6 +78,7 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
 
       final allHunts = await _huntRepository.loadHunts();
       
+      // Stellt sicher, dass der Name der neuen Jagd eindeutig ist.
       String finalName = generatedHunt.name;
       int counter = 1;
       while (allHunts.any((h) => h.name.toLowerCase() == finalName.toLowerCase())) {
@@ -103,6 +114,10 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
     }
   }
 
+  /// Baut den vollständigen System- und Benutzer-Prompt für die KI zusammen.
+  ///
+  /// Kombiniert die Benutzereingaben mit festen Anweisungen zur Struktur
+  /// und zum Format der erwarteten JSON-Antwort.
   String _buildFullPrompt() {
     final thema = _themaController.text.trim();
     final ziel = _zielController.text.trim();
@@ -297,6 +312,7 @@ class _AdminAiGeneratorScreenState extends State<AdminAiGeneratorScreen> {
     );
   }
 
+  /// Ein Hilfs-Widget zum Erstellen einer Sektionsüberschrift.
   Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0),

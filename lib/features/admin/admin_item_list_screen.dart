@@ -6,9 +6,15 @@ import '../../data/models/item.dart';
 import '../../data/repositories/hunt_repository.dart';
 import 'admin_item_editor_screen.dart';
 
+/// Ein Bildschirm, der eine Liste aller Items für eine bestimmte Jagd anzeigt.
+///
+/// Ermöglicht das Hinzufügen, Bearbeiten und Löschen von [Item]s, die
+/// spezifisch für die übergebene [Hunt] sind.
 class AdminItemListScreen extends StatefulWidget {
+  /// Die Jagd, deren Items verwaltet werden sollen.
   final Hunt hunt;
 
+  /// Erstellt eine Instanz von [AdminItemListScreen].
   const AdminItemListScreen({super.key, required this.hunt});
 
   @override
@@ -25,6 +31,7 @@ class _AdminItemListScreenState extends State<AdminItemListScreen> {
     _items = Map.from(widget.hunt.items);
   }
 
+  /// Speichert die aktuellen Änderungen an der Item-Liste der Jagd.
   Future<void> _saveChanges() async {
     final allHunts = await _huntRepository.loadHunts();
     final index = allHunts.indexWhere((h) => h.name == widget.hunt.name);
@@ -39,6 +46,7 @@ class _AdminItemListScreenState extends State<AdminItemListScreen> {
     }
   }
 
+  /// Öffnet den [AdminItemEditorScreen] zum Erstellen oder Bearbeiten eines Items.
   Future<void> _openItemEditor({Item? existingItem}) async {
     await Navigator.push(
       context,
@@ -60,6 +68,7 @@ class _AdminItemListScreenState extends State<AdminItemListScreen> {
     );
   }
   
+  /// Löscht ein Item nach Bestätigung durch den Benutzer.
   Future<void> _deleteItem(Item item) async {
      final confirm = await showDialog<bool>(
       context: context,
@@ -82,16 +91,17 @@ class _AdminItemListScreenState extends State<AdminItemListScreen> {
     }
   }
 
+  /// Gibt ein passendes Icon für eine gegebene Item-ID zurück.
   IconData _getIconForItem(String itemId) {
     switch (itemId.toLowerCase()) {
       case 'taschenlampe':
         return Icons.flashlight_on;
-      case 'caesars_chiffre': // Assuming this is the ID for Caesar cipher
+      case 'caesars_chiffre':
         return Icons.vpn_key_outlined;
-      case 'morsealphabet': // Assuming this is the ID for Morse alphabet
+      case 'morsealphabet':
         return Icons.message;
       default:
-        return Icons.inventory_2_outlined; // General item icon
+        return Icons.inventory_2_outlined;
     }
   }
 
@@ -122,16 +132,16 @@ class _AdminItemListScreenState extends State<AdminItemListScreen> {
               itemBuilder: (context, index) {
                 final item = sortedItems[index];
                 return ListTile(
-                  onTap: () => _openItemEditor(existingItem: item), // Add onTap
-                  leading: SizedBox( // Use SizedBox to control size of leading widget
-                    width: 40, // Match current icon size
+                  onTap: () => _openItemEditor(existingItem: item),
+                  leading: SizedBox(
+                    width: 40,
                     height: 40,
-                    child: (item.thumbnailPath != null && item.thumbnailPath.isNotEmpty)
-                        ? Image.asset(item.thumbnailPath, fit: BoxFit.contain) // Display image if path exists
-                        : Icon( // Otherwise, display icon based on item ID or default
+                    child: (item.thumbnailPath.isNotEmpty)
+                        ? Image.asset(item.thumbnailPath, fit: BoxFit.contain)
+                        : Icon(
                               _getIconForItem(item.id),
                               size: 40,
-                              color: Colors.white70, // Adjust color as needed
+                              color: Colors.white70,
                             ),
                   ),
                   title: Text(item.name),

@@ -2,15 +2,27 @@
 
 import 'dart:math';
 
-/// A service to generate unique, random codes for stations.
+/// Ein Service zur Generierung von einzigartigen, zufälligen Codes für Stationen.
+///
+/// Diese Klasse stellt statische Methoden zur Verfügung, um sicherzustellen,
+/// dass jeder generierte Code innerhalb einer gegebenen Menge von Codes
+/// einzigartig ist.
 class CodeGeneratorService {
+  /// Die Zeichen, die für die Code-Generierung verwendet werden (alphanumerisch, Großbuchstaben).
   static const String _chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   static final Random _rnd = Random();
 
-  /// Generates a unique 6-character alphanumeric code.
+  /// Generiert einen einzigartigen 6-stelligen alphanumerischen Code.
   ///
-  /// It checks against a list of existing codes to ensure uniqueness.
-  /// If a collision occurs, it retries until a unique code is found.
+  /// Die Methode erstellt einen zufälligen Code und überprüft ihn gegen eine
+  /// Liste von bereits existierenden Codes, um Duplikate zu vermeiden.
+  /// Sollte eine Kollision auftreten (d.h. der generierte Code existiert bereits),
+  /// wird der Vorgang wiederholt, bis ein einzigartiger Code gefunden wird.
+  ///
+  /// - [existingCodes]: Eine Liste von Strings, die alle bereits vergebenen
+  ///   Codes enthält.
+  ///
+  /// Gibt einen einzigartigen 6-stelligen Code als [String] zurück.
   static String generateUniqueCode(List<String> existingCodes) {
     String code;
     do {

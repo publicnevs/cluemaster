@@ -3,14 +3,21 @@ import 'package:clue_master/features/clue/path_direction_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:clue_master/data/models/clue.dart';
 import 'package:clue_master/data/models/hunt.dart';
-import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:clue_master/features/clue/widgets/riddle_display_widget.dart';
 import 'package:clue_master/features/shared/media_widgets.dart';
 
+/// Ein Bildschirm zum Testen einer einzelnen Station ([Clue]) in Isolation.
+///
+/// Dieser Bildschirm ermöglicht es Administratoren, das Verhalten einer Station
+/// zu überprüfen, einschließlich der Anzeige von Medien, der Interaktion mit
+/// Rätseln und der Navigation zur nächsten Station.
 class ClueTestScreen extends StatefulWidget {
+  /// Die gesamte Jagd, zu der die Station gehört.
   final Hunt hunt;
+  /// Die spezifische Station, die getestet werden soll.
   final Clue clue;
 
+  /// Erstellt eine Instanz von [ClueTestScreen].
   const ClueTestScreen({
     super.key,
     required this.hunt,
@@ -27,18 +34,12 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
   final _answerController = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-    // Der initState-Block ist jetzt sauber und enthält keine Logik,
-    // da _isSolved bereits standardmäßig auf 'false' initialisiert wird.
-  }
-
-  @override
   void dispose() {
     _answerController.dispose();
     super.dispose();
   }
 
+  /// Navigiert zur nächsten Station, falls eine definiert ist.
   void _goToNextClue({String? nextClueCode}) {
     final code = nextClueCode ?? widget.clue.nextClueCode;
     if (code != null && code.isNotEmpty) {
@@ -61,6 +62,7 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
     }
   }
 
+  /// Markiert das Rätsel als gelöst.
   void _solveRiddle() {
     if (!mounted) return;
     setState(() {
@@ -68,6 +70,7 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
     });
   }
 
+  /// Startet den GPS-Navigationsbildschirm.
   void _startGpsNavigation() async {
     final result = await Navigator.push<bool>(
       context,
@@ -76,6 +79,7 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
     if (result == true) _solveRiddle();
   }
 
+  /// Startet den Bildschirm für die Wegbeschreibung.
   void _startPathDirectionNavigation() async {
     final result = await Navigator.push<bool>(
       context,
@@ -84,6 +88,7 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
     if (result == true) _solveRiddle();
   }
 
+  /// Verarbeitet die Entscheidung des Spielers bei einem Entscheidungsrätsel.
   void _makeDecision(int choiceIndex) {
     if (widget.clue.decisionNextClueCodes != null && widget.clue.decisionNextClueCodes!.length > choiceIndex) {
       final nextClueCode = widget.clue.decisionNextClueCodes![choiceIndex];
@@ -112,7 +117,7 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
                 onStartGpsNavigation: _startGpsNavigation,
                 onStartPathDirectionNavigation: _startPathDirectionNavigation,
                 onMakeDecision: _makeDecision,
-                triggeredGeofenceIds: const {}, // For testing, no triggered geofences initially
+                triggeredGeofenceIds: const {},
                 allGeofenceTriggers: widget.hunt.geofenceTriggers,
               ),
             if (_isSolved)
@@ -151,6 +156,7 @@ class _ClueTestScreenState extends State<ClueTestScreen> {
     );
   }
 
+  /// Überprüft die Antwort des Spielers für ein Rätsel.
   void _checkAnswer({String? userAnswer, bool? isPatternCorrect}) {
     bool isCorrect = false;
     if (isPatternCorrect != null) {

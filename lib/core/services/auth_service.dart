@@ -3,28 +3,55 @@
 import 'package:flutter/foundation.dart';
 
 /// Ein einfacher Service, der den Admin-Login-Status verwaltet.
-/// Verwendet das Singleton-Muster, um eine einzige Instanz in der App zu gewährleisten.
+///
+/// Diese Klasse verwendet das Singleton-Muster, um sicherzustellen, dass nur
+/// eine einzige Instanz davon in der gesamten Anwendung existiert. Sie ist
+/// verantwortlich für die Verwaltung einer einfachen, zeitbasierten Admin-Sitzung.
 class AuthService {
-  // Singleton-Implementierung
+  // --- Singleton-Implementierung ---
+
+  /// Die private, statische Instanz der Klasse.
   static final AuthService _instance = AuthService._internal();
+
+  /// Die Factory-Konstruktor, der immer die gleiche [_instance] zurückgibt.
   factory AuthService() => _instance;
+
+  /// Privater interner Konstruktor, der nur einmal aufgerufen wird.
   AuthService._internal();
 
+  // --- Zustandsvariablen ---
+
+  /// Der Zeitstempel des letzten erfolgreichen Admin-Logins.
+  ///
+  /// Ist `null`, wenn kein Login stattgefunden hat oder die Sitzung
+  /// abgelaufen ist.
   DateTime? _lastLoginTime;
 
-  /// Setzt den Zeitstempel des Logins auf die aktuelle Zeit.
+  // --- Methoden ---
+
+  /// Registriert einen erfolgreichen Login.
+  ///
+  /// Setzt den [_lastLoginTime] auf die aktuelle Zeit und markiert damit
+  /// den Beginn einer neuen Admin-Sitzung.
   void login() {
     _lastLoginTime = DateTime.now();
     debugPrint("AuthService: Admin session started at $_lastLoginTime");
   }
 
-  /// Prüft, ob die Admin-Sitzung noch gültig ist (weniger als 60 Minuten alt).
+  /// Prüft, ob die aktuelle Admin-Sitzung noch gültig ist.
+  ///
+  /// Eine Sitzung gilt als gültig, wenn seit dem letzten Login weniger als
+  /// 60 Minuten vergangen sind.
+  ///
+  /// Gibt `true` zurück, wenn die Sitzung gültig ist, andernfalls `false`.
   bool isSessionValid() {
     if (_lastLoginTime == null) {
       return false;
     }
-    // Check if the session is valid for 60 minutes
-    final bool isValid = DateTime.now().difference(_lastLoginTime!).inMinutes < 60;
+    // Prüft, ob die Differenz zwischen jetzt und dem Login-Zeitpunkt
+    // weniger als 60 Minuten beträgt.
+    final bool isValid =
+        DateTime.now().difference(_lastLoginTime!).inMinutes < 60;
     debugPrint("AuthService: Checking session. Valid: $isValid");
     return isValid;
   }

@@ -14,7 +14,16 @@ import 'package:multi_split_view/multi_split_view.dart';
 import 'package:provider/provider.dart';
 import 'state/desktop_editor_provider.dart';
 
+/// Der Hauptbildschirm für den Desktop-Editor.
+///
+/// Diese Ansicht ist für breite Bildschirme optimiert und verwendet ein
+/// [MultiSplitView], um mehrere Panels gleichzeitig anzuzeigen:
+/// - Eine Liste aller Missionen.
+/// - Eine Liste der Elemente der ausgewählten Mission (Stationen, Geofences, Items).
+/// - Ein Haupt-Editor-Panel, das den Inhalt des ausgewählten Elements anzeigt.
+/// - Eine Kartenansicht und eine Flowchart-Ansicht.
 class DesktopEditorScreen extends StatefulWidget {
+  /// Erstellt eine Instanz von [DesktopEditorScreen].
   const DesktopEditorScreen({super.key});
 
   @override
@@ -48,6 +57,10 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     super.dispose();
   }
 
+  /// Holt oder erstellt einen [HuntProvider] für die ausgewählte Jagd.
+  ///
+  /// Stellt sicher, dass für jede ausgewählte Jagd nur eine Instanz des
+  /// Providers existiert, um den Zustand effizient zu verwalten.
   HuntProvider _getOrCreateHuntProvider(hunt) {
     if (_currentHuntProvider == null || _currentHuntProvider!.hunt.name != hunt.name) {
       _currentHuntProvider?.dispose();
@@ -56,6 +69,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     return _currentHuntProvider!;
   }
 
+  /// Holt oder erstellt ein [ClueEditorModel] für den ausgewählten Hinweis.
   ClueEditorModel _getOrCreateClueEditorModel(clue) {
     if (_currentClueEditorModel == null || _currentClueEditorModel!.clue.code != clue.code) {
       _currentClueEditorModel?.dispose();
@@ -64,6 +78,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     return _currentClueEditorModel!;
   }
 
+  /// Öffnet einen Dialog zum Erstellen einer neuen Mission.
   Future<void> _createNewMission(BuildContext context) async {
     final desktopProvider = context.read<DesktopEditorProvider>();
     final nameController = TextEditingController();
@@ -168,6 +183,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 
+  /// Baut das Panel zur Anzeige und Verwaltung der Missionsliste.
   Widget _buildMissionListPanel() {
     final provider = context.watch<DesktopEditorProvider>();
     return Column(
@@ -232,6 +248,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 
+  /// Baut das Panel zur Anzeige der Elemente (Stationen, Geofences, Items) der ausgewählten Mission.
   Widget _buildMissionElementsPanel() {
     return Consumer<DesktopEditorProvider>(
       builder: (context, desktopProvider, child) {
@@ -365,6 +382,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 
+  /// Eine Hilfsmethode zum Erstellen einer Liste von Elementen mit einem Titel und einem "Hinzufügen"-Button.
   Widget _buildElementList<T>({
     required String title,
     required List<T> items,
@@ -398,6 +416,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 
+  /// Baut das Haupt-Editor-Panel, das den Inhalt des aktuell ausgewählten Elements anzeigt.
   Widget _buildMainEditorPanel() {
     final desktopProvider = context.watch<DesktopEditorProvider>();
     final selectedHunt = desktopProvider.selectedHunt;
@@ -460,6 +479,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 
+  /// Baut das Panel, das die Kartenansicht enthält.
   Widget _buildMapPanel() {
     final selectedHunt = context.watch<DesktopEditorProvider>().selectedHunt;
     final huntProvider = selectedHunt != null ? _getOrCreateHuntProvider(selectedHunt) : null;
@@ -490,6 +510,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 
+  /// Baut das Panel, das die Flowchart-Ansicht enthält.
   Widget _buildFlowPanel() {
     final selectedHunt = context.watch<DesktopEditorProvider>().selectedHunt;
     return Column(
@@ -514,6 +535,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 
+  /// Baut ein Platzhalter-Widget, das angezeigt wird, wenn kein Inhalt zum Bearbeiten ausgewählt ist.
   Widget _buildPlaceholderPanel(String title, {required IconData icon, bool isMain = false}) {
     return Container(
       color: isMain ? Colors.transparent : Theme.of(context).colorScheme.surfaceContainer,

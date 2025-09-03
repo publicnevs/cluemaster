@@ -13,11 +13,17 @@ import '../../data/models/hunt.dart';
 import 'admin_hunt_list_screen.dart';
 import 'admin_dashboard_screen.dart';
 
+/// Ein Bildschirm für den Admin-Login.
+///
+/// Bietet die Möglichkeit, sich per Passwort oder, falls verfügbar, per
+/// biometrischer Authentifizierung (z.B. Fingerabdruck) anzumelden.
+/// Unterstützt auch das direkte Öffnen einer bestimmten Jagd nach dem Login.
 class AdminLoginScreen extends StatefulWidget {
-  /// Optional: Wenn gesetzt, wird nach erfolgreichem Login direkt
-  /// das Dashboard dieser Mission geöffnet (Deep-Link).
+  /// Optional: Der Name der Jagd, die nach erfolgreichem Login direkt
+  /// geöffnet werden soll (für Deep-Linking).
   final String? targetHuntName;
 
+  /// Erstellt eine Instanz von [AdminLoginScreen].
   const AdminLoginScreen({super.key, this.targetHuntName});
 
   @override
@@ -47,8 +53,11 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     super.dispose();
   }
 
+  /// Überprüft, ob eine gültige Admin-Sitzung besteht und ob Biometrie verfügbar ist.
+  ///
+  /// Wenn eine Sitzung gültig ist, wird direkt zum Admin-Bereich navigiert.
+  /// Andernfalls wird geprüft, ob das Gerät Biometrie unterstützt.
   Future<void> _checkSessionAndBiometrics() async {
-    // Aktive Session? -> Direkt weiter, aber nach dem ersten Build!
     if (_authService.isSessionValid()) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -70,19 +79,21 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
   }
 
-  /// KORREKTUR: Die Navigationslogik wurde überarbeitet, um robuster zu sein.
+  /// Navigiert zum Admin-Bereich.
+  ///
+  /// Ersetzt den Login-Bildschirm durch den [AdminHuntListScreen]. Wenn eine
+  /// [targetHuntName] angegeben wurde, wird versucht, diese Jagd zu laden und
+  /// direkt zum [AdminDashboardScreen] für diese Jagd zu navigieren.
   Future<void> _navigateToAdminArea() async {
     final String? targetName = widget.targetHuntName?.trim();
-    Hunt? targetHunt; // Kann null sein, wenn die Jagd nicht gefunden wird
+    Hunt? targetHunt;
 
     try {
       if (targetName != null && targetName.isNotEmpty) {
         final List<Hunt> hunts = await _huntRepository.loadHunts();
         if (hunts.isNotEmpty) {
-          // Versucht, die exakte Jagd zu finden, ohne einen Fehler zu werfen.
           targetHunt = hunts.firstWhere(
             (h) => h.name.toLowerCase() == targetName.toLowerCase(),
-            // WICHTIG: Gibt null zurück, anstatt die erste Jagd zu nehmen
             orElse: () => null as Hunt,
           );
         }
@@ -93,14 +104,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
     if (!mounted) return;
 
-    // Ersetzt den Login-Bildschirm immer durch die Liste, um eine saubere Navigation zu gewährleisten.
-    // Übergibt optional die zu öffnende Jagd.
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
           builder: (_) => AdminHuntListScreen(huntToAutoOpen: targetHunt)),
     );
   }
 
+  /// Versucht, den Benutzer per Biometrie zu authentifizieren.
   Future<void> _authenticateWithBiometrics() async {
     if (_isAuthenticating) return;
     setState(() => _isAuthenticating = true);
@@ -132,7 +142,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     } on PlatformException catch (e) {
       debugPrint("Biometrie-Fehler: $e");
       if (mounted) {
-        // Häufige Fälle abfangen (Lockout etc.)
         final msg = switch (e.code) {
           'LockedOut' => 'Zu viele Versuche. Bitte später erneut versuchen.',
           'PermanentlyLockedOut' =>
@@ -148,11 +157,14 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
   }
 
+  /// Überprüft das eingegebene Passwort gegen das gespeicherte Passwort.
+  ///
+  /// Enthält auch ein Fallback-Passwort für Entwicklungszwecke.
   Future<void> _checkPassword() async {
     final enteredPassword = _passwordController.text.trim();
     final storedPassword = await _settingsRepository.loadAdminPassword();
 
-    // Achtung: sehr schwacher Fallback – in Prod deaktivieren!
+    // Fallback-Passwort für den Notfall
     final today = DateTime.now();
     final formattedDate = DateFormat('ddMMyyyy').format(today);
     final backupPassword = 'admin$formattedDate';

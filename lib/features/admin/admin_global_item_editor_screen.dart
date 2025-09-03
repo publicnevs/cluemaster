@@ -3,11 +3,20 @@
 import 'package:flutter/material.dart';
 import '../../data/models/item.dart';
 
+/// Ein Bildschirm zum Erstellen und Bearbeiten von globalen Items.
+///
+/// Globale Items sind Werkzeuge oder Nachschlagewerke, die in jeder Jagd
+/// verfügbar sein können. Dieser Editor ermöglicht die Definition ihrer
+/// Eigenschaften.
 class AdminGlobalItemEditorScreen extends StatefulWidget {
+  /// Das optional zu bearbeitende, bereits existierende Item.
   final Item? existingItem;
+  /// Eine Liste der IDs aller bereits existierenden Items zur Validierung.
   final List<String> existingItemIds;
+  /// Eine Callback-Funktion, die aufgerufen wird, wenn das Item gespeichert wird.
   final Function(Item) onSave;
 
+  /// Erstellt eine Instanz von [AdminGlobalItemEditorScreen].
   const AdminGlobalItemEditorScreen({
     super.key,
     this.existingItem,
@@ -29,8 +38,9 @@ class _AdminGlobalItemEditorScreenState
   late TextEditingController _descriptionController;
   late TextEditingController _contentController;
   late ItemCategory _selectedCategory;
-  late bool _isDefaultStartingItem; // NEU
+  late bool _isDefaultStartingItem;
 
+  /// Gibt `true` zurück, wenn ein bestehendes Item bearbeitet wird.
   bool get _isEditing => widget.existingItem != null;
 
   @override
@@ -43,7 +53,7 @@ class _AdminGlobalItemEditorScreenState
         TextEditingController(text: item?.description ?? '');
     _contentController = TextEditingController(text: item?.content ?? '');
     _selectedCategory = item?.itemCategory ?? ItemCategory.INFO;
-    _isDefaultStartingItem = item?.isDefaultStartingItem ?? false; // NEU
+    _isDefaultStartingItem = item?.isDefaultStartingItem ?? false;
   }
 
   @override
@@ -55,6 +65,10 @@ class _AdminGlobalItemEditorScreenState
     super.dispose();
   }
 
+  /// Validiert das Formular und speichert das Item.
+  ///
+  /// Erstellt ein neues [Item]-Objekt aus den Formulardaten, ruft die
+  /// `onSave`-Callback-Funktion auf und schließt den Bildschirm.
   void _submitForm() {
     if (_formKey.currentState!.validate()) {
       final newItem = Item(
@@ -67,7 +81,7 @@ class _AdminGlobalItemEditorScreenState
         content: _contentController.text.trim(),
         description: _descriptionController.text.trim(),
         itemCategory: _selectedCategory,
-        isDefaultStartingItem: _isDefaultStartingItem, // NEU
+        isDefaultStartingItem: _isDefaultStartingItem,
       );
 
       widget.onSave(newItem);

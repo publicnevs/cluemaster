@@ -1,24 +1,33 @@
 // lib/features/admin/admin_item_editor_screen.dart
 
 import 'dart:io';
-import 'dart:convert'; // Added for JSON parsing
+import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter_sound/flutter_sound.dart'; // NEUER IMPORT
+import 'package:flutter_sound/flutter_sound.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:uuid/uuid.dart';
 import 'package:clue_master/core/services/ai_service.dart';
-import 'package:clue_master/core/services/ai_prompt_library.dart'; // Added for AI prompt library
+import 'package:clue_master/core/services/ai_prompt_library.dart';
 import 'package:clue_master/features/admin/widgets/ai_image_generator_dialog.dart';
 
 import '../../data/models/item.dart';
 
+/// Ein Bildschirm zum Erstellen und Bearbeiten von Items innerhalb einer Jagd.
+///
+/// Dieser Editor ermöglicht die Definition aller Eigenschaften eines Items,
+/// einschließlich Name, Beschreibung, Inhalt (Bild, Audio, Video) und
+/// optionaler KI-gestützter Generierung von Inhalten.
 class AdminItemEditorScreen extends StatefulWidget {
+  /// Das optional zu bearbeitende, bereits existierende Item.
   final Item? existingItem;
+  /// Eine Liste der IDs aller bereits existierenden Items zur Validierung.
   final List<String> existingItemIds;
+  /// Eine Callback-Funktion, die aufgerufen wird, wenn das Item gespeichert wird.
   final Function(Item) onSave;
 
+  /// Erstellt eine Instanz von [AdminItemEditorScreen].
   const AdminItemEditorScreen({
     super.key,
     this.existingItem,
@@ -35,8 +44,6 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   final _imagePicker = ImagePicker();
   final _uuid = const Uuid();
   final _aiService = AiService();
-
-  // --- NEU: flutter_sound Instanz ---
   final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
   bool _isRecorderInitialized = false;
   bool _isRecording = false;
@@ -47,14 +54,15 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   late TextEditingController _examineTextController;
   late TextEditingController _contentController;
   late ItemContentType _selectedContentType;
-  late bool _isDefaultStartingItem; // NEU
+  late bool _isDefaultStartingItem;
 
+  /// Gibt `true` zurück, wenn ein bestehendes Item bearbeitet wird.
   bool get _isEditing => widget.existingItem != null;
 
   @override
   void initState() {
     super.initState();
-    _initializeRecorder(); // Recorder initialisieren
+    _initializeRecorder();
     final item = widget.existingItem;
     _idController = TextEditingController(text: item?.id ?? '');
     _nameController = TextEditingController(text: item?.name ?? '');
@@ -62,12 +70,11 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _examineTextController = TextEditingController(text: item?.examineText ?? '');
     _contentController = TextEditingController(text: item?.content ?? '');
     _selectedContentType = item?.contentType == ItemContentType.text ? ItemContentType.image : item?.contentType ?? ItemContentType.image;
-    _isDefaultStartingItem = item?.isDefaultStartingItem ?? false; // NEU
+    _isDefaultStartingItem = item?.isDefaultStartingItem ?? false;
   }
 
+  /// Initialisiert den Audio-Recorder.
   Future<void> _initializeRecorder() async {
-    // Die Berechtigungsabfrage findet bereits im anderen Editor statt,
-    // aber zur Sicherheit kann sie hier wiederholt werden.
     await _audioRecorder.openRecorder();
     setState(() {
       _isRecorderInitialized = true;
@@ -81,10 +88,11 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _descriptionController.dispose();
     _examineTextController.dispose();
     _contentController.dispose();
-    _audioRecorder.closeRecorder(); // Recorder sauber schließen
+    _audioRecorder.closeRecorder();
     super.dispose();
   }
 
+  /// Wählt eine Mediendatei (Bild oder Video) aus der angegebenen [source].
   Future<void> _pickMedia(ImageSource source) async {
     XFile? mediaFile;
     if (_selectedContentType == ItemContentType.image) {
@@ -97,6 +105,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     }
   }
 
+  /// Startet oder stoppt die Audioaufnahme.
   Future<void> _toggleRecording() async {
     if (!_isRecorderInitialized) return;
 
@@ -114,6 +123,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     }
   }
 
+  /// Speichert eine Mediendatei lokal und aktualisiert den Controller.
   Future<void> _saveMediaFile(String originalPath, String originalName) async {
     final dir = await getApplicationDocumentsDirectory();
     final fileName = '${DateTime.now().millisecondsSinceEpoch}_$originalName';
@@ -126,12 +136,13 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     }
   }
 
+  /// Öffnet den Dialog zur Generierung eines KI-Bildes für das Item.
   Future<void> _handleGenerateAiImageForItem() async {
-    final imagePath = await Navigator.push<String>( // Changed showDialog to Navigator.push
+    final imagePath = await Navigator.push<String>(
       context,
       MaterialPageRoute(
         builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
-        fullscreenDialog: true, // Added fullscreenDialog
+        fullscreenDialog: true,
       ),
     );
     if (imagePath != null && mounted) {
@@ -142,6 +153,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     }
   }
 
+  /// Generiert eine Beschreibung für das Item mithilfe der KI.
   Future<void> _handleGenerateAiDescriptionForItem() async {
     if (!mounted) return;
 
@@ -154,16 +166,15 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
             Text('KI generiert Beschreibung...'),
           ],
         ),
-        duration: Duration(days: 1), // Show indefinitely
+        duration: Duration(days: 1),
       ),
     );
 
     try {
       final currentDescription = _descriptionController.text.trim();
-      // Assuming hunt details are not directly available here, so using defaults
       final effectiveArchetype = AiPromptLibrary.defaultArchetype;
       final effectiveAgeGroup = AiPromptLibrary.defaultAgeGroup;
-      final effectiveModifiers = <String>[]; // No modifiers available here
+      final effectiveModifiers = <String>[];
 
       final systemPrompt = AiPromptLibrary.generatePlainTextSystemPrompt(
         archetype: effectiveArchetype,
@@ -178,7 +189,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
       final generatedRawDescription = await _aiService.generateMissionWithAi(
         currentDescription.isEmpty ? "Generiere eine sehr kurze, ein bis zwei Sätze lange Beschreibung für ein Item." : "Generiere eine sehr kurze, ein bis zwei Sätze lange Beschreibung für ein Item basierend auf: $currentDescription",
         systemPrompt: systemPrompt,
-        aiLanguage: null, // AI language not available here
+        aiLanguage: null,
       );
 
       if (generatedRawDescription != null && generatedRawDescription.isNotEmpty && mounted) {
@@ -192,7 +203,6 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
           }
         } catch (e) {
           debugPrint('Warning: Could not parse AI generated item description as JSON. Using raw text. Error: $e');
-          // Fallback to raw text if JSON parsing fails
         }
         setState(() {
           _descriptionController.text = finalDescription;
@@ -214,6 +224,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     }
   }
 
+  /// Validiert das Formular und speichert das Item.
   void _submitForm() {
     if (_formKey.currentState!.validate()) {
       final newItem = Item(
@@ -221,7 +232,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
         name: _nameController.text.trim(),
         thumbnailPath: _selectedContentType == ItemContentType.image && _contentController.text.isNotEmpty
             ? _contentController.text.trim()
-            : 'assets/items/placeholder.png', // Fallback if not an image or content is empty
+            : 'assets/items/placeholder.png',
         contentType: _selectedContentType,
         content: _contentController.text.trim(),
         description: _descriptionController.text.trim().isEmpty
@@ -230,7 +241,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
         examineText: _examineTextController.text.trim().isEmpty
             ? null
             : _examineTextController.text.trim(),
-        isDefaultStartingItem: _isDefaultStartingItem, // NEU
+        isDefaultStartingItem: _isDefaultStartingItem,
       );
 
       widget.onSave(newItem);
@@ -360,7 +371,8 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     );
   }
 
-    Widget _buildMediaContentField(ItemCategory itemCategory) {
+  /// Baut das UI-Element für die Auswahl des Medieninhalts, abhängig vom Typ.
+  Widget _buildMediaContentField(ItemCategory itemCategory) {
     final bool isInteractive = itemCategory == ItemCategory.INTERACTIVE;
 
     switch (_selectedContentType) {
@@ -369,7 +381,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
           controller: _contentController,
           decoration: const InputDecoration(labelText: 'Inhalt (Text)'),
           maxLines: 4,
-          readOnly: isInteractive, // Disable if interactive
+          readOnly: isInteractive,
           validator: (v) =>
               (v == null || v.trim().isEmpty) ? 'Inhalt erforderlich' : null,
         );
@@ -377,12 +389,11 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
       case ItemContentType.video:
         return Column(
           children: [
-            // Display image preview if path exists
             if (_contentController.text.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: SizedBox(
-                  height: 150, // Fixed height for preview
+                  height: 150,
                   child: _contentController.text.startsWith('file://')
                       ? Image.file(File(_contentController.text.replaceFirst('file://', '')), fit: BoxFit.contain)
                       : Image.asset(_contentController.text, fit: BoxFit.contain),
@@ -390,7 +401,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
               ),
             TextFormField(
               controller: _contentController,
-              readOnly: true, // This is already read-only
+              readOnly: true,
               decoration: InputDecoration(labelText: 'Dateipfad (${_selectedContentType.name})'),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Datei erforderlich' : null,
@@ -436,7 +447,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
             ElevatedButton.icon(
               icon: Icon(_isRecording ? Icons.stop : Icons.mic),
               label: Text(_isRecording ? 'Stopp' : 'Aufnehmen'),
-              onPressed: isInteractive ? null : _toggleRecording, // Disable if interactive
+              onPressed: isInteractive ? null : _toggleRecording,
               style: ElevatedButton.styleFrom(
                   backgroundColor: _isRecording ? Colors.red : null),
             ),
