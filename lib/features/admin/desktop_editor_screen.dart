@@ -29,9 +29,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
   HuntProvider? _currentHuntProvider;
   ClueEditorModel? _currentClueEditorModel;
 
-  // NEU: Der "Dirty State" wird jetzt lokal in diesem Widget verwaltet.
-  bool _isDirty = false;
-
   @override
   void initState() {
     super.initState();
@@ -47,7 +44,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     _splitController.dispose();
     _filterController.dispose();
     _currentHuntProvider?.dispose();
-    _currentClueEditorModel?.removeListener(_onModelChanged); // Wichtig: Listener entfernen
     _currentClueEditorModel?.dispose();
     super.dispose();
   }
@@ -62,22 +58,10 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
 
   ClueEditorModel _getOrCreateClueEditorModel(clue) {
     if (_currentClueEditorModel == null || _currentClueEditorModel!.clue.code != clue.code) {
-      // Alten Listener entfernen, bevor das Model verworfen wird
-      _currentClueEditorModel?.removeListener(_onModelChanged);
       _currentClueEditorModel?.dispose();
       _currentClueEditorModel = ClueEditorModel()..initialize(clue);
-      // Neuen Listener für das neue Model hinzufügen
-      _currentClueEditorModel!.addListener(_onModelChanged);
     }
     return _currentClueEditorModel!;
-  }
-  
-  // Diese Methode wird aufgerufen, wenn sich im Editor-Model etwas ändert.
-  void _onModelChanged() {
-    if (!_isDirty) {
-      // `setState` wird nur einmal aufgerufen, um die UI zu aktualisieren.
-      setState(() => _isDirty = true);
-    }
   }
 
   Future<void> _createNewMission(BuildContext context) async {
@@ -143,7 +127,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       await desktopProvider.loadHunts();
       desktopProvider.selectHuntByName(result['name']!);
       
-      setState(() => _isDirty = false); // Dirty-Status zurücksetzen
       _currentHuntProvider?.dispose();
       _currentHuntProvider = null;
       _currentClueEditorModel?.dispose();
@@ -236,10 +219,8 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                             if (provider.selectedHunt?.name != hunt.name) {
                               _currentHuntProvider?.dispose();
                               _currentHuntProvider = null;
-                              _currentClueEditorModel?.removeListener(_onModelChanged);
                               _currentClueEditorModel?.dispose();
                               _currentClueEditorModel = null;
-                              setState(() => _isDirty = false);
                             }
                             provider.selectHunt(hunt);
                           },
@@ -320,17 +301,15 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                       final isSelected = desktopProvider.selectedClue?.code == clue.code;
                       
                       return ListTile(
-                        title: Text("${clue.name ?? clue.code}${isSelected && _isDirty ? ' *' : ''}"),
+                        title: Text(clue.name ?? clue.code),
                         subtitle: Text(clue.code),
                         dense: true,
                         selected: isSelected,
                         selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
                         onTap: () {
                            if (desktopProvider.selectedClue?.code != clue.code) {
-                             _currentClueEditorModel?.removeListener(_onModelChanged);
                              _currentClueEditorModel?.dispose();
                              _currentClueEditorModel = null;
-                             setState(() => _isDirty = false);
                            }
                           desktopProvider.selectClue(clue);
                         },
@@ -441,8 +420,6 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
           key: ValueKey('${selectedHunt.name}-${desktopProvider.selectedClue!.code}'),
           clue: desktopProvider.selectedClue!,
           hunt: selectedHunt,
-          onChanged: _onModelChanged,
-          onSave: () => setState(() => _isDirty = false),
         ),
       );
     }
@@ -553,4 +530,3 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 }
-

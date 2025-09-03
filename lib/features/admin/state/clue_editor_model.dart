@@ -8,16 +8,15 @@ class ClueEditorModel extends ChangeNotifier {
   late Clue _clue;
   Clue get clue => _clue;
 
-  // HINWEIS: Der 'isDirty' Status wurde von hier entfernt, um die Performance zu verbessern.
-  // Er wird jetzt direkt im Desktop-Editor verwaltet.
-
   ClueEditorModel initialize(Clue initialClue) {
-    _clue = Clue.fromJson(initialClue.code, initialClue.toJson());
-    // Der Dirty-Status wird hier nicht mehr zurückgesetzt.
+    // Erstellt eine tiefe Kopie, um das Original nicht zu verändern.
+    _clue = Clue.fromJson(initialClue.code, initialClue.toJson());;
     return this;
   }
 
   // --- Spezifische Update-Methoden ---
+  // Diese Methoden bleiben bestehen, um das Model programmatisch
+  // (z.B. durch KI-Buttons) aktualisieren zu können.
 
   void updateName(String name) {
     _clue = _clue.copyWith(name: name);

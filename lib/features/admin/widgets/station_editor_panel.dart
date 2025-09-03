@@ -22,16 +22,14 @@ import 'ai_text_generator_dialog.dart';
 class StationEditorPanel extends StatefulWidget {
   final Clue clue;
   final Hunt hunt;
-  // NEU: Callbacks für die Kommunikation mit dem Parent-Widget
-  final VoidCallback onChanged;
-  final VoidCallback onSave;
 
   const StationEditorPanel({
     super.key,
     required this.clue,
     required this.hunt,
-    required this.onChanged,
-    required this.onSave,
+    // Leere Funktionen als Standard für Abwärtskompatibilität, falls noch woanders verwendet
+    VoidCallback? onChanged,
+    VoidCallback? onSave,
   });
 
   @override
@@ -43,6 +41,9 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
   final _mediaService = EditorMediaService();
   final _aiService = AiService();
   
+  // NEU: Wir speichern eine tiefe Kopie des Original-Clues, um Änderungen zu vergleichen.
+  late Clue _originalClue;
+
   bool _isRecording = false;
   bool _isFetchingLocation = false;
 
@@ -51,19 +52,14 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _mediaService.initializeRecorder();
-    // Melde die onChanged-Methode als Listener beim Model an
-    context.read<ClueEditorModel>().addListener(widget.onChanged);
+    // Speichert den Zustand der Station, wie sie beim ersten Laden war.
+    _originalClue = Clue.fromJson(widget.clue.code, widget.clue.toJson());
   }
 
   @override
   void dispose() {
     _tabController.dispose();
     _mediaService.dispose();
-    // Wichtig: Listener wieder entfernen, um Speicherlecks zu vermeiden
-    // Sicherstellen, dass das context.read im dispose sicher ist
-    if (mounted) {
-      context.read<ClueEditorModel>().removeListener(widget.onChanged);
-    }
     super.dispose();
   }
   
@@ -72,17 +68,19 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     final huntProvider = context.read<HuntProvider>();
     final desktopProvider = context.read<DesktopEditorProvider>();
 
-    final oldCode = widget.clue.code;
+    final oldCode = _originalClue.code;
     final updatedClue = model.clue;
     
-    // Wir nutzen jetzt die neue, performantere Update-Methode
     huntProvider.updateClue(oldCode, updatedClue); 
     await huntProvider.saveChanges();
 
+    // Aktualisiert die Auswahl im DesktopProvider mit der neuen Version der Station
     desktopProvider.selectClue(updatedClue);
     
-    // NEU: Signalisiert dem Parent, dass gespeichert wurde
-    widget.onSave();
+    // Setzt den Originalzustand auf den neu gespeicherten Zustand zurück
+    setState(() {
+      _originalClue = Clue.fromJson(updatedClue.code, updatedClue.toJson());
+    });
     
     if (mounted) {
        ScaffoldMessenger.of(context).showSnackBar(
@@ -93,8 +91,13 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
 
   void _discardEdits() {
     final model = context.read<ClueEditorModel>();
-    model.initialize(widget.hunt.clues[widget.clue.code] ?? widget.clue);
-    widget.onSave(); // Setzt den Dirty-State zurück
+    // Setzt das Editor-Model auf den gespeicherten Originalzustand zurück
+    model.initialize(_originalClue); 
+    if(mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Änderungen verworfen.')),
+      );
+    }
   }
   
   Future<void> _pickMedia(String type, {ImageSource? source}) async {
@@ -254,4 +257,3 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     );
   }
 }
-
