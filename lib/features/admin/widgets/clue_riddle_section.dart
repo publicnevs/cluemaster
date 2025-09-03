@@ -9,6 +9,7 @@ import '../../../data/models/clue.dart';
 import '../../../data/models/item.dart';
 import '../state/clue_editor_model.dart';
 import 'map_picker_screen.dart'; 
+import 'package:clue_master/utils/uri_path_helper.dart';
 
 class _PathStepData {
   bool isActive;
@@ -645,7 +646,7 @@ class ClueRiddleSectionState extends State<ClueRiddleSection> {
                   ClipRRect(
                       borderRadius: BorderRadius.circular(8.0),
                       child: Image.file(
-                          File(Uri.parse(widget.model.clue.backgroundImagePath!).toFilePath()),
+                          File(uriToCorrectFilePath(widget.model.clue.backgroundImagePath!)),
                           height: 150,
                           width: double.infinity,
                           fit: BoxFit.cover)),

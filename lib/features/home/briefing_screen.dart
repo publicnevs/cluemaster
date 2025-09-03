@@ -9,6 +9,7 @@ import 'package:vibration/vibration.dart';
 import '../../core/services/sound_service.dart';
 import '../../data/models/hunt.dart';
 import 'home_screen.dart';
+import 'package:clue_master/utils/uri_path_helper.dart';
 
 class BriefingScreen extends StatefulWidget {
   final Hunt hunt;
@@ -36,7 +37,7 @@ class _BriefingScreenState extends State<BriefingScreen> {
         final audioPath = widget.hunt.briefingAudioContentPath!;
         if (audioPath.startsWith('file://')) {
           // KORREKTUR: Richtige URI-Umwandlung
-          await _audioPlayer.setFilePath(Uri.parse(audioPath).toFilePath());
+          await _audioPlayer.setFilePath(uriToCorrectFilePath(audioPath));
         } else {
           await _audioPlayer.setAsset(audioPath);
         }
@@ -105,8 +106,7 @@ class _BriefingScreenState extends State<BriefingScreen> {
         children: [
           if (widget.hunt.briefingImageUrl != null)
             Image.file(
-              // KORREKTUR: Richtige URI-Umwandlung
-              File(Uri.parse(widget.hunt.briefingImageUrl!).toFilePath()),
+              File(uriToCorrectFilePath(widget.hunt.briefingImageUrl!)),
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) {
                 return Container(

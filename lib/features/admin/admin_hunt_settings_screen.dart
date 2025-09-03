@@ -14,6 +14,7 @@ import 'state/hunt_provider.dart';
 import 'services/editor_media_service.dart';
 import 'package:clue_master/features/shared/widgets/app_button.dart';
 import 'widgets/ai_image_generator_dialog.dart';
+import 'package:clue_master/utils/uri_path_helper.dart';
 
 class AdminHuntSettingsScreen extends StatefulWidget {
   const AdminHuntSettingsScreen({super.key});
@@ -367,12 +368,11 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                     border: Border.all(color: Colors.grey.shade700),
                     borderRadius: BorderRadius.circular(8),
                     image: briefingImagePath != null
-                        ? DecorationImage(
-                            // KORREKTUR HIER:
-                            image: FileImage(File(Uri.parse(briefingImagePath).toFilePath())),
-                            fit: BoxFit.cover,
-                          )
-                        : null,
+                    ? DecorationImage(
+                        image: FileImage(File(uriToCorrectFilePath(briefingImagePath))),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
                   ),
                   child: briefingImagePath == null
                       ? const Center(child: Text('Kein Briefing-Bild'))

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
+import 'package:clue_master/utils/uri_path_helper.dart';
 
 // NEU: Ein interaktives Widget für Bilder mit schaltbaren Effekten
 class InteractiveImageWrapper extends StatefulWidget {
@@ -42,7 +43,7 @@ class _InteractiveImageWrapperState extends State<InteractiveImageWrapper> {
 
     Widget image = widget.clue.content.startsWith('file://')
         // KORREKTUR: Richtige URI-Umwandlung
-        ? Image.file(File(Uri.parse(widget.clue.content).toFilePath()))
+        ? Image.file(File(uriToCorrectFilePath(widget.clue.content)))
         : Image.asset(widget.clue.content);
 
     // Wende den ausgewählten Filter an
@@ -307,7 +308,7 @@ class _ImagePuzzleWidgetState extends State<ImagePuzzleWidget> {
     Uint8List imageBytes;
     if (widget.imagePath.startsWith('file://')) {
       // KORREKTUR: Richtige URI-Umwandlung
-      imageBytes = await File(Uri.parse(widget.imagePath).toFilePath()).readAsBytes();
+      imageBytes = await File(uriToCorrectFilePath(widget.imagePath)).readAsBytes();
     } else {
       final byteData = await rootBundle.load(widget.imagePath);
       imageBytes = byteData.buffer.asUint8List();
@@ -412,8 +413,8 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     try {
       if (widget.path.startsWith('file://')) {
         // KORREKTUR: Richtige URI-Umwandlung
-        final filePath = Uri.parse(widget.path).toFilePath();
-        await _player.setFilePath(filePath);
+        final filePath = uriToCorrectFilePath(widget.path);
+await _player.setFilePath(filePath);
       } else {
         await _player.setAsset(widget.path);
       }
@@ -545,7 +546,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     super.initState();
     if (widget.path.startsWith('file://')) {
       // KORREKTUR: Richtige URI-Umwandlung
-      final videoFile = File(Uri.parse(widget.path).toFilePath());
+      final videoFile = File(uriToCorrectFilePath(widget.path));
       _controller = VideoPlayerController.file(videoFile);
     } else {
       _controller = VideoPlayerController.asset(widget.path);
