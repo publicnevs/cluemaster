@@ -29,9 +29,19 @@ class DesktopEditorProvider with ChangeNotifier {
   
   bool _isLoading = false;
   bool get isLoading => _isLoading;
+  
+  // HINZUGEFÜGT: Zustand für den Suchfilter
+  String _filterText = '';
+  String get filterText => _filterText;
 
   DesktopEditorProvider() {
     loadHunts();
+  }
+  
+  // HINZUGEFÜGT: Methode zum Aktualisieren des Filters
+  void setFilterText(String text) {
+    _filterText = text.toLowerCase();
+    notifyListeners();
   }
 
   Future<void> loadHunts() async {
@@ -150,4 +160,3 @@ class DesktopEditorProvider with ChangeNotifier {
     }
   }
 }
-

@@ -11,9 +11,9 @@ import 'package:clue_master/features/admin/widgets/map_view_panel.dart';
 import 'package:clue_master/features/admin/widgets/station_editor_panel.dart';
 import 'package:clue_master/features/admin/widgets/hunt_settings_panel.dart';
 import 'package:flutter/material.dart';
+import 'package:multi_split_view/multi_split_view.dart';
 import 'package:provider/provider.dart';
 import 'state/desktop_editor_provider.dart';
-import 'package:multi_split_view/multi_split_view.dart'; 
 
 class DesktopEditorScreen extends StatefulWidget {
   const DesktopEditorScreen({super.key});
@@ -24,6 +24,9 @@ class DesktopEditorScreen extends StatefulWidget {
 
 class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  
+  // Controller für die größenveränderbaren Bereiche
+  final MultiSplitViewController _splitController = MultiSplitViewController();
   
   HuntProvider? _currentHuntProvider;
   ClueEditorModel? _currentClueEditorModel;
@@ -37,21 +40,24 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
   @override
   void dispose() {
     _tabController.dispose();
+    _splitController.dispose();
     _currentHuntProvider?.dispose();
     _currentClueEditorModel?.dispose();
     super.dispose();
   }
 
   HuntProvider _getOrCreateHuntProvider(hunt) {
-    if (_currentHuntProvider == null) {
-      _currentHuntProvider = HuntProvider();
-      _currentHuntProvider!.loadHunt(hunt);
+    if (_currentHuntProvider == null || _currentHuntProvider!.hunt.name != hunt.name) {
+       _currentHuntProvider?.dispose(); // Altes entsorgen
+       _currentHuntProvider = HuntProvider();
+       _currentHuntProvider!.loadHunt(hunt);
     }
     return _currentHuntProvider!;
   }
 
   ClueEditorModel _getOrCreateClueEditorModel(clue) {
-    if (_currentClueEditorModel == null) {
+     if (_currentClueEditorModel == null || _currentClueEditorModel!.clue.code != clue.code) {
+      _currentClueEditorModel?.dispose(); // Altes entsorgen
       _currentClueEditorModel = ClueEditorModel();
       _currentClueEditorModel!.initialize(clue);
     }
@@ -140,30 +146,31 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       appBar: AppBar(
         title: const Text('ClueMaster - Mission Editor (Desktop)'),
       ),
-      body: Row(
+      body: MultiSplitView(
+        controller: _splitController,
+        initialAreas: [
+          Area(weight: 0.20, minimalSize: 280),
+          Area(weight: 0.45, minimalSize: 400),
+          Area(weight: 0.35, minimalSize: 300)
+        ],
         children: [
-          SizedBox(
-            width: 280,
-            child: Column(
-              children: [
-                Expanded(flex: 1, child: _buildMissionListPanel()),
-                const Divider(height: 1),
-                Expanded(flex: 2, child: _buildMissionElementsPanel()),
-              ],
-            ),
+          // Linkes Panel (Missionen & Elemente)
+          Column(
+            children: [
+              Expanded(flex: 1, child: _buildMissionListPanel()),
+              const Divider(height: 1),
+              Expanded(flex: 2, child: _buildMissionElementsPanel()),
+            ],
           ),
-          const VerticalDivider(width: 1),
-          Expanded(flex: 5, child: _buildMainEditorPanel()),
-          const VerticalDivider(width: 1),
-          Expanded(
-            flex: 3,
-            child: Column(
-              children: [
-                Expanded(child: _buildMapPanel()),
-                const Divider(height: 1),
-                Expanded(child: _buildFlowPanel()),
-              ],
-            ),
+          // Mittleres Panel (Haupt-Editor)
+          _buildMainEditorPanel(),
+          // Rechtes Panel (Karte & Flowchart)
+          Column(
+            children: [
+              Expanded(child: _buildMapPanel()),
+              const Divider(height: 1),
+              Expanded(child: _buildFlowPanel()),
+            ],
           ),
         ],
       ),
@@ -219,6 +226,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                           selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
                           onTap: () {
                             if (provider.selectedHunt?.name != hunt.name) {
+                              // Reset providers when switching hunts
                               _currentHuntProvider?.dispose();
                               _currentHuntProvider = null;
                               _currentClueEditorModel?.dispose();
@@ -243,13 +251,35 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     }
     
     final huntProvider = _getOrCreateHuntProvider(selectedHunt);
+    final filter = desktopProvider.filterText;
 
-    final clues = selectedHunt.clues.values.toList()..sort((a, b) => a.code.compareTo(b.code));
-    final geofences = [...selectedHunt.geofenceTriggers]..sort((a, b) => a.id.compareTo(b.id));
-    final items = selectedHunt.items.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+    final clues = selectedHunt.clues.values
+        .where((c) => (c.name ?? c.code).toLowerCase().contains(filter) || c.code.toLowerCase().contains(filter))
+        .toList()..sort((a, b) => a.code.compareTo(b.code));
+    
+    final geofences = selectedHunt.geofenceTriggers
+        .where((g) => g.id.toLowerCase().contains(filter) || g.message.toLowerCase().contains(filter))
+        .toList()..sort((a, b) => a.id.compareTo(b.id));
+
+    final items = selectedHunt.items.values
+        .where((i) => i.name.toLowerCase().contains(filter) || i.id.toLowerCase().contains(filter))
+        .toList()..sort((a, b) => a.name.compareTo(b.name));
 
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: TextField(
+            onChanged: (value) => desktopProvider.setFilterText(value),
+            decoration: InputDecoration(
+              hintText: 'Elemente filtern...',
+              prefixIcon: const Icon(Icons.search),
+              isDense: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+        ),
+        const Divider(height: 1),
         TabBar(
           controller: _tabController,
           tabs: [
@@ -271,14 +301,26 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                 itemBuilder: (context, index) {
                   final clue = clues[index];
                   final isSelected = desktopProvider.selectedClue?.code == clue.code;
+                  
+                  Widget titleWidget;
+                  if (isSelected && _currentClueEditorModel != null) {
+                    titleWidget = Consumer<ClueEditorModel>(
+                      builder: (context, model, child) {
+                        return Text("${clue.name ?? clue.code}${model.isDirty ? ' *' : ''}");
+                      }
+                    );
+                  } else {
+                    titleWidget = Text(clue.name ?? clue.code);
+                  }
+
                   return ListTile(
-                    title: Text(clue.name ?? clue.code),
+                    title: titleWidget,
                     subtitle: Text(clue.code),
                     dense: true,
                     selected: isSelected,
                     selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
                     onTap: () {
-                      if (desktopProvider.selectedClue?.code != clue.code) {
+                       if (desktopProvider.selectedClue?.code != clue.code) {
                         _currentClueEditorModel?.dispose();
                         _currentClueEditorModel = null;
                       }
@@ -493,4 +535,5 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 }
+
 
