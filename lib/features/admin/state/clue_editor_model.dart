@@ -7,91 +7,71 @@ import '../../../data/models/item.dart';
 class ClueEditorModel extends ChangeNotifier {
   late Clue _clue;
   Clue get clue => _clue;
-  
-  // HINZUGEFÜGT: Flag für ungespeicherte Änderungen
-  bool _isDirty = false;
-  bool get isDirty => _isDirty;
+
+  // HINWEIS: Der 'isDirty' Status wurde von hier entfernt, um die Performance zu verbessern.
+  // Er wird jetzt direkt im Desktop-Editor verwaltet.
 
   ClueEditorModel initialize(Clue initialClue) {
     _clue = Clue.fromJson(initialClue.code, initialClue.toJson());
-    _isDirty = false; // Zurücksetzen bei Initialisierung
-    notifyListeners();
+    // Der Dirty-Status wird hier nicht mehr zurückgesetzt.
     return this;
-  }
-  
-  // HINZUGEFÜGT: Methode, um den Status nach dem Speichern zurückzusetzen
-  void markAsClean() {
-    _isDirty = false;
-    notifyListeners();
   }
 
   // --- Spezifische Update-Methoden ---
-  // Jede Methode, die Daten ändert, setzt jetzt das _isDirty-Flag.
 
   void updateName(String name) {
     _clue = _clue.copyWith(name: name);
-    _isDirty = true;
     notifyListeners();
   }
 
   void updateCode(String code) {
     final oldJson = _clue.toJson();
     _clue = Clue.fromJson(code, oldJson);
-    _isDirty = true;
     notifyListeners();
   }
 
   void updateNextClueCode(String? nextClueCode) {
     _clue = _clue.copyWith(nextClueCode: nextClueCode);
-    _isDirty = true;
     notifyListeners();
   }
   
   void updateLocation({double? latitude, double? longitude}) {
     _clue = _clue.copyWith(latitude: latitude, longitude: longitude);
-    _isDirty = true;
     notifyListeners();
   }
 
   void updateRequiredItemId(String? itemId) {
     _clue = _clue.copyWith(requiredItemId: itemId);
-    _isDirty = true;
     notifyListeners();
   }
 
   void updateItemInteractions(List<ItemInteraction> interactions) {
     _clue = _clue.copyWith(itemInteractions: interactions);
-    _isDirty = true;
     notifyListeners();
   }
   
   void updateRewards(List<Reward> rewards) {
     _clue = _clue.copyWith(rewards: rewards);
-    _isDirty = true;
     notifyListeners();
   }
 
   void updateItemsToRemove(List<String> itemsToRemove) {
     _clue = _clue.copyWith(itemsToRemove: itemsToRemove);
-    _isDirty = true;
     notifyListeners();
   }
   
   void updateNotebookEntry(String? entry) {
     _clue = _clue.copyWith(notebookEntry: entry);
-    _isDirty = true;
     notifyListeners();
   }
   
   void updateNotebookTrigger(NotebookTrigger trigger) {
     _clue = _clue.copyWith(notebookTrigger: trigger);
-    _isDirty = true;
     notifyListeners();
   }
   
   void updateIsFinalClue(bool isFinal) {
     _clue = _clue.copyWith(isFinalClue: isFinal);
-    _isDirty = true;
     notifyListeners();
   }
 
@@ -127,7 +107,6 @@ class ClueEditorModel extends ChangeNotifier {
       audioVolume: audioVolume,
       disableAppSounds: disableAppSounds,
     );
-    _isDirty = true;
     notifyListeners();
   }
   
@@ -153,7 +132,6 @@ class ClueEditorModel extends ChangeNotifier {
         decisionTransitions: List.filled(4, TransitionType.animatedInput),
       );
     }
-    _isDirty = true;
     notifyListeners();
   }
 
@@ -165,7 +143,7 @@ class ClueEditorModel extends ChangeNotifier {
         solution: solution,
       ),
     );
-    _isDirty = true;
     notifyListeners();
   }
 }
+

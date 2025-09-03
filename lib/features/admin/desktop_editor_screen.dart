@@ -1,6 +1,5 @@
 // lib/features/admin/desktop_editor_screen.dart
 
-import 'package:clue_master/data/models/item.dart';
 import 'package:clue_master/features/admin/state/clue_editor_model.dart';
 import 'package:clue_master/features/admin/state/hunt_provider.dart';
 import 'package:clue_master/core/services/ai_prompt_library.dart';
@@ -24,25 +23,21 @@ class DesktopEditorScreen extends StatefulWidget {
 
 class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabController;
-  
-  // Controller for the resizable panes
   final MultiSplitViewController _splitController = MultiSplitViewController();
-  
-  // NEU: Controller für das Suchfeld
   final TextEditingController _filterController = TextEditingController();
 
   HuntProvider? _currentHuntProvider;
   ClueEditorModel? _currentClueEditorModel;
 
+  // NEU: Der "Dirty State" wird jetzt lokal in diesem Widget verwaltet.
+  bool _isDirty = false;
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
-    // NEU: Listener, um auf Änderungen im Suchfeld zu reagieren
     _filterController.addListener(() {
-      // Aktualisiert den Provider und baut die UI neu auf, um das Löschen-Icon ein-/auszublenden
       context.read<DesktopEditorProvider>().setFilterText(_filterController.text);
-      setState(() {}); 
     });
   }
 
@@ -50,28 +45,39 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
   void dispose() {
     _tabController.dispose();
     _splitController.dispose();
-    _filterController.dispose(); // NEU: Controller aufräumen
+    _filterController.dispose();
     _currentHuntProvider?.dispose();
+    _currentClueEditorModel?.removeListener(_onModelChanged); // Wichtig: Listener entfernen
     _currentClueEditorModel?.dispose();
     super.dispose();
   }
 
   HuntProvider _getOrCreateHuntProvider(hunt) {
     if (_currentHuntProvider == null || _currentHuntProvider!.hunt.name != hunt.name) {
-       _currentHuntProvider?.dispose(); // Altes entsorgen
-       _currentHuntProvider = HuntProvider();
-       _currentHuntProvider!.loadHunt(hunt);
+      _currentHuntProvider?.dispose();
+      _currentHuntProvider = HuntProvider()..loadHunt(hunt);
     }
     return _currentHuntProvider!;
   }
 
   ClueEditorModel _getOrCreateClueEditorModel(clue) {
-     if (_currentClueEditorModel == null || _currentClueEditorModel!.clue.code != clue.code) {
-      _currentClueEditorModel?.dispose(); // Altes entsorgen
-      _currentClueEditorModel = ClueEditorModel();
-      _currentClueEditorModel!.initialize(clue);
+    if (_currentClueEditorModel == null || _currentClueEditorModel!.clue.code != clue.code) {
+      // Alten Listener entfernen, bevor das Model verworfen wird
+      _currentClueEditorModel?.removeListener(_onModelChanged);
+      _currentClueEditorModel?.dispose();
+      _currentClueEditorModel = ClueEditorModel()..initialize(clue);
+      // Neuen Listener für das neue Model hinzufügen
+      _currentClueEditorModel!.addListener(_onModelChanged);
     }
     return _currentClueEditorModel!;
+  }
+  
+  // Diese Methode wird aufgerufen, wenn sich im Editor-Model etwas ändert.
+  void _onModelChanged() {
+    if (!_isDirty) {
+      // `setState` wird nur einmal aufgerufen, um die UI zu aktualisieren.
+      setState(() => _isDirty = true);
+    }
   }
 
   Future<void> _createNewMission(BuildContext context) async {
@@ -97,16 +103,10 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   decoration: const InputDecoration(labelText: 'Wähle einen Archetyp'),
-                  dropdownColor: Theme.of(context).colorScheme.primary,
                   value: selectedArchetype,
                   items: archetypes.map((archetype) => DropdownMenuItem(
                     value: archetype,
-                    child: Text(
-                      archetype,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onPrimary,
-                      ),
-                    ),
+                    child: Text(archetype),
                   )).toList(),
                   onChanged: (newValue) => setDialogState(() => selectedArchetype = newValue),
                 ),
@@ -143,6 +143,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       await desktopProvider.loadHunts();
       desktopProvider.selectHuntByName(result['name']!);
       
+      setState(() => _isDirty = false); // Dirty-Status zurücksetzen
       _currentHuntProvider?.dispose();
       _currentHuntProvider = null;
       _currentClueEditorModel?.dispose();
@@ -159,12 +160,11 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       body: MultiSplitView(
         controller: _splitController,
         initialAreas: [
-          Area(weight: 0.20, minimalSize: 280),
-          Area(weight: 0.45, minimalSize: 400),
-          Area(weight: 0.35, minimalSize: 300)
+          Area(weight: 0.2, minimalSize: 250),
+          Area(weight: 0.5, minimalSize: 400),
+          Area(weight: 0.3, minimalSize: 300),
         ],
         children: [
-          // Linkes Panel (Missionen & Elemente)
           Column(
             children: [
               Expanded(flex: 1, child: _buildMissionListPanel()),
@@ -172,9 +172,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
               Expanded(flex: 2, child: _buildMissionElementsPanel()),
             ],
           ),
-          // Mittleres Panel (Haupt-Editor)
           _buildMainEditorPanel(),
-          // Rechtes Panel (Karte & Flowchart)
           Column(
             children: [
               Expanded(child: _buildMapPanel()),
@@ -236,11 +234,12 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
                           selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
                           onTap: () {
                             if (provider.selectedHunt?.name != hunt.name) {
-                              // Reset providers when switching hunts
                               _currentHuntProvider?.dispose();
                               _currentHuntProvider = null;
+                              _currentClueEditorModel?.removeListener(_onModelChanged);
                               _currentClueEditorModel?.dispose();
                               _currentClueEditorModel = null;
+                              setState(() => _isDirty = false);
                             }
                             provider.selectHunt(hunt);
                           },
@@ -253,148 +252,137 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
   }
 
   Widget _buildMissionElementsPanel() {
-    final desktopProvider = context.watch<DesktopEditorProvider>();
-    final selectedHunt = desktopProvider.selectedHunt;
+    return Consumer<DesktopEditorProvider>(
+      builder: (context, desktopProvider, child) {
+        final selectedHunt = desktopProvider.selectedHunt;
 
-    if (selectedHunt == null) {
-      return _buildPlaceholderPanel('Elemente der Mission', icon: Icons.account_tree_outlined);
-    }
-    
-    final huntProvider = _getOrCreateHuntProvider(selectedHunt);
-    final filter = desktopProvider.filterText;
+        if (selectedHunt == null) {
+          return _buildPlaceholderPanel('Elemente der Mission', icon: Icons.account_tree_outlined);
+        }
+        
+        final huntProvider = _getOrCreateHuntProvider(selectedHunt);
+        final filter = desktopProvider.filterText;
 
-    // KORREKTUR: Die Filterlogik wird an den Anfang der Methode verschoben,
-    // damit die Variablen 'clues', 'geofences' und 'items' im gesamten Widget-Baum bekannt sind.
-    final clues = selectedHunt.clues.values
-        .where((c) => (c.name ?? c.code).toLowerCase().contains(filter) || c.code.toLowerCase().contains(filter))
-        .toList()..sort((a, b) => a.code.compareTo(b.code));
-    
-    final geofences = selectedHunt.geofenceTriggers
-        .where((g) => g.id.toLowerCase().contains(filter) || g.message.toLowerCase().contains(filter))
-        .toList()..sort((a, b) => a.id.compareTo(b.id));
+        final clues = selectedHunt.clues.values
+            .where((c) => (c.name ?? c.code).toLowerCase().contains(filter) || c.code.toLowerCase().contains(filter))
+            .toList()..sort((a, b) => a.code.compareTo(b.code));
+        
+        final geofences = selectedHunt.geofenceTriggers
+            .where((g) => g.id.toLowerCase().contains(filter) || g.message.toLowerCase().contains(filter))
+            .toList()..sort((a, b) => a.id.compareTo(b.id));
 
-    final items = selectedHunt.items.values
-        .where((i) => i.name.toLowerCase().contains(filter) || i.id.toLowerCase().contains(filter))
-        .toList()..sort((a, b) => a.name.compareTo(b.name));
+        final items = selectedHunt.items.values
+            .where((i) => i.name.toLowerCase().contains(filter) || i.id.toLowerCase().contains(filter))
+            .toList()..sort((a, b) => a.name.compareTo(b.name));
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(8.0),
-          // GEÄNDERT: TextField verwendet jetzt den Controller und hat ein Suffix-Icon
-          child: TextField(
-            controller: _filterController,
-            decoration: InputDecoration(
-              hintText: 'Elemente filtern...',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _filterController.text.isNotEmpty
-                  ? IconButton(
-                      tooltip: 'Filter löschen',
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        _filterController.clear();
-                      },
-                    )
-                  : null,
-              isDense: true,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: TextField(
+                controller: _filterController,
+                decoration: InputDecoration(
+                  hintText: 'Elemente filtern...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _filterController.text.isNotEmpty
+                      ? IconButton(
+                          tooltip: 'Filter löschen',
+                          icon: const Icon(Icons.clear),
+                          onPressed: () => _filterController.clear(),
+                        )
+                      : null,
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
             ),
-          ),
-        ),
-        const Divider(height: 1),
-        TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(child: Text('Stationen (${clues.length})')),
-            Tab(child: Text('Geofences (${geofences.length})')),
-            Tab(child: Text('Items (${items.length})')),
-          ],
-        ),
-        Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [
-              _buildElementList(
-                title: 'Stationen',
-                items: clues,
-                onAdd: () {
-                  huntProvider.addNewStationToEnd();
-                },
-                itemBuilder: (context, index) {
-                  final clue = clues[index];
-                  final isSelected = desktopProvider.selectedClue?.code == clue.code;
-                  
-                  Widget titleWidget;
-                  if (isSelected && _currentClueEditorModel != null) {
-                    titleWidget = Consumer<ClueEditorModel>(
-                      builder: (context, model, child) {
-                        return Text("${clue.name ?? clue.code}${model.isDirty ? ' *' : ''}");
-                      }
-                    );
-                  } else {
-                    titleWidget = Text(clue.name ?? clue.code);
-                  }
-
-                  return ListTile(
-                    title: titleWidget,
-                    subtitle: Text(clue.code),
-                    dense: true,
-                    selected: isSelected,
-                    selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
-                    onTap: () {
-                       if (desktopProvider.selectedClue?.code != clue.code) {
-                        _currentClueEditorModel?.dispose();
-                        _currentClueEditorModel = null;
-                      }
-                      desktopProvider.selectClue(clue);
+            const Divider(height: 1),
+            TabBar(
+              controller: _tabController,
+              tabs: [
+                Tab(child: Text('Stationen (${clues.length})')),
+                Tab(child: Text('Geofences (${geofences.length})')),
+                Tab(child: Text('Items (${items.length})')),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildElementList(
+                    title: 'Stationen',
+                    items: clues,
+                    onAdd: () {
+                      huntProvider.addNewStationToEnd();
                     },
-                  );
-                },
+                    itemBuilder: (context, index) {
+                      final clue = clues[index];
+                      final isSelected = desktopProvider.selectedClue?.code == clue.code;
+                      
+                      return ListTile(
+                        title: Text("${clue.name ?? clue.code}${isSelected && _isDirty ? ' *' : ''}"),
+                        subtitle: Text(clue.code),
+                        dense: true,
+                        selected: isSelected,
+                        selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
+                        onTap: () {
+                           if (desktopProvider.selectedClue?.code != clue.code) {
+                             _currentClueEditorModel?.removeListener(_onModelChanged);
+                             _currentClueEditorModel?.dispose();
+                             _currentClueEditorModel = null;
+                             setState(() => _isDirty = false);
+                           }
+                          desktopProvider.selectClue(clue);
+                        },
+                      );
+                    },
+                  ),
+                  _buildElementList(
+                    title: 'Geofences',
+                    items: geofences,
+                    onAdd: () {
+                      final newGeofence = huntProvider.addNewGeofence();
+                      desktopProvider.selectGeofence(newGeofence);
+                    },
+                    itemBuilder: (context, index) {
+                      final geofence = geofences[index];
+                      final isSelected = desktopProvider.selectedGeofence?.id == geofence.id;
+                      return ListTile(
+                        title: Text(geofence.id),
+                        subtitle: Text(geofence.message, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        dense: true,
+                        selected: isSelected,
+                        selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
+                        onTap: () => desktopProvider.selectGeofence(geofence),
+                      );
+                    },
+                  ),
+                  _buildElementList(
+                    title: 'Items',
+                    items: items,
+                    onAdd: () {
+                      final newItem = huntProvider.addNewItem();
+                      desktopProvider.selectItem(newItem);
+                    },
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      final isSelected = desktopProvider.selectedItem?.id == item.id;
+                      return ListTile(
+                        title: Text(item.name),
+                        subtitle: Text(item.id),
+                        dense: true,
+                        selected: isSelected,
+                        selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
+                        onTap: () => desktopProvider.selectItem(item),
+                      );
+                    },
+                  ),
+                ],
               ),
-              _buildElementList(
-                title: 'Geofences',
-                items: geofences,
-                onAdd: () {
-                  final newGeofence = huntProvider.addNewGeofence();
-                  desktopProvider.selectGeofence(newGeofence);
-                },
-                itemBuilder: (context, index) {
-                  final geofence = geofences[index];
-                  final isSelected = desktopProvider.selectedGeofence?.id == geofence.id;
-                  return ListTile(
-                    title: Text(geofence.id),
-                    subtitle: Text(geofence.message, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    dense: true,
-                    selected: isSelected,
-                    selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
-                    onTap: () => desktopProvider.selectGeofence(geofence),
-                  );
-                },
-              ),
-              _buildElementList(
-                title: 'Items',
-                items: items,
-                onAdd: () {
-                  final newItem = huntProvider.addNewItem();
-                  desktopProvider.selectItem(newItem);
-                },
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  final isSelected = desktopProvider.selectedItem?.id == item.id;
-                  return ListTile(
-                    title: Text(item.name),
-                    subtitle: Text(item.id),
-                    dense: true,
-                    selected: isSelected,
-                    selectedTileColor: Theme.of(context).colorScheme.primary.withAlpha(51),
-                    onTap: () => desktopProvider.selectItem(item),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ],
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -453,6 +441,8 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
           key: ValueKey('${selectedHunt.name}-${desktopProvider.selectedClue!.code}'),
           clue: desktopProvider.selectedClue!,
           hunt: selectedHunt,
+          onChanged: _onModelChanged,
+          onSave: () => setState(() => _isDirty = false),
         ),
       );
     }
@@ -495,6 +485,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
 
   Widget _buildMapPanel() {
     final selectedHunt = context.watch<DesktopEditorProvider>().selectedHunt;
+    final huntProvider = selectedHunt != null ? _getOrCreateHuntProvider(selectedHunt) : null;
     return Column(
        crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -508,10 +499,15 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
         ),
         const Divider(height: 1),
         Expanded(
-          child: MapViewPanel(
-            key: ValueKey(selectedHunt?.name ?? 'no-hunt'),
-            hunt: selectedHunt
-          ),
+          child: huntProvider == null 
+            ? const Center(child: Text("Keine Mission ausgewählt"))
+            : ChangeNotifierProvider.value(
+                value: huntProvider,
+                child: MapViewPanel(
+                  key: ValueKey(selectedHunt?.name ?? 'no-hunt'),
+                  hunt: selectedHunt
+                ),
+              ),
         ),
       ],
     );
@@ -557,7 +553,4 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 }
-
-
-
 

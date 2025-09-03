@@ -69,6 +69,10 @@ class StationsTabView extends StatelessWidget {
                         child: StationEditorPanel(
                           clue: clue,
                           hunt: hunt,
+                          // KORREKTUR: Fehlende Parameter hinzugefügt, um den Fehler zu beheben.
+                          // Da diese Ansicht den Dirty-State nicht anzeigt, sind leere Funktionen ausreichend.
+                          onChanged: () {},
+                          onSave: () {},
                         ),
                       ),
                     ),
@@ -103,8 +107,9 @@ class StationsTabView extends StatelessWidget {
               child: const Text('Abbrechen')),
           TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Löschen'),
-              style: TextButton.styleFrom(foregroundColor: Colors.redAccent)),
+              // KORREKTUR: LINT-Warnung behoben (child sollte letztes Argument sein)
+              style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+              child: const Text('Löschen')),
         ],
       ),
     );
@@ -138,4 +143,3 @@ class StationsTabView extends StatelessWidget {
     );
   }
 }
-

@@ -245,41 +245,63 @@ class HuntProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Updates only the name of a specific clue.
   void updateClueName(String clueCode, String newName) {
     if (_hunt.clues.containsKey(clueCode)) {
-      final clue = _hunt.clues[clueCode]!;
-      final clueJson = clue.toJson();
-      clueJson['name'] = newName;
-      final updatedClue = Clue.fromJson(clue.code, clueJson);
-      _hunt.clues[clue.code] = updatedClue;
+      _hunt.clues[clueCode] = _hunt.clues[clueCode]!.copyWith(name: newName);
       saveChanges();
+      // No notifyListeners needed if only name changes and UI reacts via controller.
     }
   }
 
+  /// **NEU:** Updates only the next clue code for a specific clue.
+  /// This is more performant than updating the entire clue object.
   void updateNextClueCode(String clueCode, String? nextClueCode) {
     if (_hunt.clues.containsKey(clueCode)) {
-      final clue = _hunt.clues[clueCode]!;
-      final clueJson = clue.toJson();
-      clueJson['nextClueCode'] = nextClueCode;
-      final updatedClue = Clue.fromJson(clue.code, clueJson);
-      _hunt.clues[clue.code] = updatedClue;
+      _hunt.clues[clueCode] = _hunt.clues[clueCode]!.copyWith(nextClueCode: nextClueCode);
       saveChanges();
+      notifyListeners(); // Notify to rebuild the flowchart painter
     }
   }
 
-  void updateClue(String oldCode, Map<String, Clue> updatedClueMap) {
-    final newCode = updatedClueMap.keys.first;
-    final updatedClue = updatedClueMap.values.first;
-
+  /// Updates a full clue, handling potential code changes.
+  void updateClue(String oldCode, Clue updatedClue) {
+    final newCode = updatedClue.code;
+    
+    // If the code has changed, we need to update references
     if (newCode != oldCode) {
+      // 1. Remove the old clue
       _hunt.clues.remove(oldCode);
+
+      // 2. Update the order list
       final index = _hunt.clueOrder.indexOf(oldCode);
       if (index != -1) {
         _hunt.clueOrder[index] = newCode;
       }
+
+      // 3. Update any other clues that pointed to the old code
+      final pointingClues = _hunt.clues.values.where(
+        (c) => c.nextClueCode == oldCode || (c.decisionNextClueCodes?.contains(oldCode) ?? false)
+      ).toList();
+
+      for (var pointingClue in pointingClues) {
+         if (pointingClue.nextClueCode == oldCode) {
+           _hunt.clues[pointingClue.code] = pointingClue.copyWith(nextClueCode: newCode);
+         }
+         // Handle decisionNextClueCodes update
+         if (pointingClue.decisionNextClueCodes?.contains(oldCode) ?? false) {
+            final newDecisionCodes = pointingClue.decisionNextClueCodes!
+                .map((code) => code == oldCode ? newCode : code)
+                .toList();
+            _hunt.clues[pointingClue.code] = pointingClue.copyWith(decisionNextClueCodes: newDecisionCodes);
+         }
+      }
     }
+
+    // 4. Add/update the clue with the new data
     _hunt.clues[newCode] = updatedClue;
     saveChanges();
+    notifyListeners();
   }
 
   /// Assigns real-world GPS coordinates to a station.
@@ -584,3 +606,4 @@ class HuntProvider with ChangeNotifier {
     validateStations();
   }
 }
+

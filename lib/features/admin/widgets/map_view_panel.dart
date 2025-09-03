@@ -46,8 +46,10 @@ class _MapViewPanelState extends State<MapViewPanel> {
       return const Center(child: Text("Keine Mission ausgewählt"));
     }
 
+    // WICHTIG: Verwende listen: false in Build-Methoden für Aktionen,
+    // aber listen: true für UI-Updates.
     final huntProvider = context.read<HuntProvider>();
-    final selected = context.watch<DesktopEditorProvider>().selectedClue;
+    final selectedClue = context.watch<DesktopEditorProvider>().selectedClue;
 
     final dragMarkers = widget.hunt!.clues.values
         .where((c) => c.latitude != null && c.longitude != null)
@@ -56,7 +58,7 @@ class _MapViewPanelState extends State<MapViewPanel> {
             context,
             c,
             huntProvider,
-            isSelected: selected != null && selected.code == c.code,
+            isSelected: selectedClue != null && selectedClue.code == c.code,
           ),
         )
         .toList();
@@ -69,7 +71,6 @@ class _MapViewPanelState extends State<MapViewPanel> {
             initialCenter: const LatLng(52.26, 10.52),
             initialZoom: 13,
             onTap: (tapPos, latLng) {
-              // Tap-to-Set: setzt Position der selektierten Station
               final sel = context.read<DesktopEditorProvider>().selectedClue;
               if (sel != null) {
                 huntProvider.assignGpsToStation(
@@ -88,44 +89,49 @@ class _MapViewPanelState extends State<MapViewPanel> {
           ],
         ),
 
-        // FABs (rechts unten)
+        // FABs
         Positioned(
           right: 16,
           bottom: 16,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FloatingActionButton.extended(
-                heroTag: "centerToSelected",
-                onPressed: () {
-                  final sel =
-                      context.read<DesktopEditorProvider>().selectedClue;
-                  if (sel == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Bitte zuerst eine Station auswählen.'),
-                      ),
+          // KORREKTUR: ListView statt Column, um Overflows zu verhindern
+          child: SizedBox(
+            // Beschränke die Höhe, damit die ListView nicht unendlich wächst
+            height: 150, 
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                FloatingActionButton.extended(
+                  heroTag: "centerToSelectedAdminMap",
+                  onPressed: () {
+                    final sel =
+                        context.read<DesktopEditorProvider>().selectedClue;
+                    if (sel == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Bitte zuerst eine Station auswählen.'),
+                        ),
+                      );
+                      return;
+                    }
+                    final center = _mapController.camera.center;
+                    huntProvider.assignGpsToStation(
+                      sel.code,
+                      center.latitude,
+                      center.longitude,
                     );
-                    return;
-                  }
-                  final center = _mapController.camera.center;
-                  huntProvider.assignGpsToStation(
-                    sel.code,
-                    center.latitude,
-                    center.longitude,
-                  );
-                },
-                label: const Text('Position = Kartenmitte'),
-                icon: const Icon(Icons.my_location),
-              ),
-              const SizedBox(height: 12),
-              FloatingActionButton(
-                heroTag: "fitBounds",
-                onPressed: _fitMapToBounds,
-                tooltip: 'Ansicht zentrieren',
-                child: const Icon(Icons.center_focus_strong),
-              ),
-            ],
+                  },
+                  label: const Text('Position = Kartenmitte'),
+                  icon: const Icon(Icons.my_location),
+                ),
+                const SizedBox(height: 12),
+                FloatingActionButton(
+                  heroTag: "fitBoundsAdminMap",
+                  onPressed: _fitMapToBounds,
+                  tooltip: 'Ansicht zentrieren',
+                  child: const Icon(Icons.center_focus_strong),
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -143,7 +149,6 @@ class _MapViewPanelState extends State<MapViewPanel> {
       point: LatLng(clue.latitude!, clue.longitude!),
       size: const Size(60, 60),
       offset: const Offset(0, -20),
-      // v8: builder(BuildContext, LatLng currentPos, bool isDragging)
       builder: (ctx, pos, isDragging) => _buildMarkerWidget(
         ctx,
         clue,
@@ -171,7 +176,7 @@ class _MapViewPanelState extends State<MapViewPanel> {
       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
     );
     final bgBase = Theme.of(context).colorScheme.surface;
-    final bg = bgBase.withValues(alpha: 0.85); // statt withOpacity
+    final bg = bgBase.withAlpha((255 * 0.85).toInt());
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -197,3 +202,4 @@ class _MapViewPanelState extends State<MapViewPanel> {
     );
   }
 }
+

@@ -15,35 +15,34 @@ import 'clue_basic_info_section.dart';
 import 'clue_content_section.dart';
 import 'clue_logic_section.dart';
 import 'clue_riddle_section.dart';
-// Note: Some of the following dialogs/services might need to be created/refactored later
-// For now, we stub them to get the panel working.
 import 'ai_image_generator_dialog.dart';
 import '../../../core/services/ai_service.dart';
 import 'ai_text_generator_dialog.dart';
-import '../../../core/services/ai_prompt_library.dart';
-
 
 class StationEditorPanel extends StatefulWidget {
   final Clue clue;
   final Hunt hunt;
+  // NEU: Callbacks für die Kommunikation mit dem Parent-Widget
+  final VoidCallback onChanged;
+  final VoidCallback onSave;
 
   const StationEditorPanel({
     super.key,
     required this.clue,
     required this.hunt,
+    required this.onChanged,
+    required this.onSave,
   });
 
   @override
   State<StationEditorPanel> createState() => _StationEditorPanelState();
 }
 
-// NEU: mit SingleTickerProviderStateMixin für den TabController auf Mobilgeräten
 class _StationEditorPanelState extends State<StationEditorPanel> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final _mediaService = EditorMediaService();
   final _aiService = AiService();
   
-  // Wir verwalten hier den Zustand für Audio-Aufnahmen etc.
   bool _isRecording = false;
   bool _isFetchingLocation = false;
 
@@ -52,12 +51,19 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _mediaService.initializeRecorder();
+    // Melde die onChanged-Methode als Listener beim Model an
+    context.read<ClueEditorModel>().addListener(widget.onChanged);
   }
 
   @override
   void dispose() {
     _tabController.dispose();
     _mediaService.dispose();
+    // Wichtig: Listener wieder entfernen, um Speicherlecks zu vermeiden
+    // Sicherstellen, dass das context.read im dispose sicher ist
+    if (mounted) {
+      context.read<ClueEditorModel>().removeListener(widget.onChanged);
+    }
     super.dispose();
   }
   
@@ -69,23 +75,29 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     final oldCode = widget.clue.code;
     final updatedClue = model.clue;
     
-    huntProvider.updateClue(oldCode, {updatedClue.code: updatedClue});
+    // Wir nutzen jetzt die neue, performantere Update-Methode
+    huntProvider.updateClue(oldCode, updatedClue); 
     await huntProvider.saveChanges();
 
-    // Wichtig: Auswahl auf die aktualisierte Station setzen,
-    // falls sich der Code geändert hat.
     desktopProvider.selectClue(updatedClue);
+    
+    // NEU: Signalisiert dem Parent, dass gespeichert wurde
+    widget.onSave();
+    
+    if (mounted) {
+       ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Änderungen gespeichert.'), backgroundColor: Colors.green),
+      );
+    }
   }
 
   void _discardEdits() {
     final model = context.read<ClueEditorModel>();
     model.initialize(widget.hunt.clues[widget.clue.code] ?? widget.clue);
+    widget.onSave(); // Setzt den Dirty-State zurück
   }
   
-  // --- Callback-Methoden für die Sektions-Widgets ---
-
   Future<void> _pickMedia(String type, {ImageSource? source}) async {
-    // Für Desktop verwenden wir immer den File Picker, daher ist die source irrelevant
     final newPath = await _mediaService.pickMedia(source ?? ImageSource.gallery, type);
     if (newPath != null) {
       context.read<ClueEditorModel>().updateContent(content: newPath);
@@ -110,16 +122,13 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
 
   @override
   Widget build(BuildContext context) {
-    // Wir holen uns die Bildschirmbreite, um die Ansicht zu bestimmen
     final screenWidth = MediaQuery.of(context).size.width;
-    const desktopBreakpoint = 720; // Ab dieser Breite gilt die Ansicht als "Desktop"
+    const desktopBreakpoint = 720;
 
-    // Wir holen uns die Provider, die von den Sektions-Widgets benötigt werden
     final clueEditorModel = context.watch<ClueEditorModel>();
     final huntProvider = context.watch<HuntProvider>();
     final allItems = HuntRepository.defaultGlobalItems + huntProvider.hunt.items.values.toList();
     
-    // Für die Basic Info Section
     final codeController = TextEditingController(text: clueEditorModel.clue.code);
     codeController.addListener(() {
       clueEditorModel.updateCode(codeController.text);
@@ -147,7 +156,6 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
       ),
       body: Builder(
         builder: (context) {
-          // Die drei Sektionen als wiederverwendbare Widgets
           final contentSection = ClueContentSection(
             model: clueEditorModel,
             isRecording: _isRecording,
@@ -178,11 +186,9 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
             isFetchingLocation: _isFetchingLocation,
           );
           if (screenWidth > desktopBreakpoint) {
-            // --- NEUE DESKTOP-ANSICHT MIT ZWEI SPALTEN ---
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // --- SPALTE 1 (Stammdaten & Inhalt) ---
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.all(16),
@@ -196,7 +202,6 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
                   ),
                 ),
                 const VerticalDivider(width: 1),
-                // --- SPALTE 2 (Rätsel & Logik) ---
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.all(16),
@@ -212,7 +217,6 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
               ],
             );
           }
-      // --- MOBILE-ANSICHT (bleibt unverändert) ---
       return Column(
         children: [
           TabBar(
@@ -227,8 +231,6 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
             child: TabBarView(
               controller: _tabController,
               children: [
-                // Für Mobile-Ansicht packen wir jede Sektion in einen eigenen ListView,
-                // damit sie unabhängig scrollbar sind.
                 ListView(padding: const EdgeInsets.all(16), children: [basicInfoSection, const SizedBox(height: 24), contentSection]),
                 ListView(padding: const EdgeInsets.all(16), children: [riddleSection]),
                 ListView(padding: const EdgeInsets.all(16), children: [logicSection]),
@@ -252,3 +254,4 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     );
   }
 }
+
