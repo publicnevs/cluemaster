@@ -43,12 +43,12 @@ class EditorMediaService {
 
   /// Öffnet die Kamera oder Galerie, um ein Bild oder Video auszuwählen.
   /// Gibt den neuen Dateipfad als String zurück oder null bei Abbruch.
-  Future<String?> pickMedia(ImageSource source, String type) async {
+  Future<String?> pickMedia(ImageSource source, String type, {required String huntName}) async {
     // Audio is handled by file_picker on all platforms
     if (type == 'audio') {
       final result = await FilePicker.platform.pickFiles(type: FileType.audio);
       if (result != null && result.files.single.path != null) {
-        return _saveMediaFile(result.files.single.path!, result.files.single.name);
+        return _saveMediaFile(result.files.single.path!, result.files.single.name, huntName: huntName);
       }
       return null;
     }
@@ -58,7 +58,7 @@ class EditorMediaService {
       FileType fileType = type == 'image' ? FileType.image : FileType.video;
       final result = await FilePicker.platform.pickFiles(type: fileType);
       if (result != null && result.files.single.path != null) {
-        return _saveMediaFile(result.files.single.path!, result.files.single.name);
+        return _saveMediaFile(result.files.single.path!, result.files.single.name, huntName: huntName);
       }
       return null;
     }
@@ -72,7 +72,7 @@ class EditorMediaService {
     }
 
     if (mediaFile != null) {
-      return _saveMediaFile(mediaFile.path, mediaFile.name);
+      return _saveMediaFile(mediaFile.path, mediaFile.name, huntName: huntName);
     }
 
     return null;
@@ -80,13 +80,13 @@ class EditorMediaService {
 
   /// Startet oder stoppt eine Audio-Aufnahme.
   /// Gibt den Dateipfad als String zurück, wenn die Aufnahme beendet wird.
-  Future<String?> toggleRecording() async {
+  Future<String?> toggleRecording({required String huntName}) async {
     if (!_isRecorderInitialized) return null;
 
     if (_audioRecorder.isRecording) {
       final pathValue = await _audioRecorder.stopRecorder();
       if (pathValue != null) {
-        return _saveMediaFile(pathValue, 'audio_aufnahme.m4a');
+        return _saveMediaFile(pathValue, 'audio_aufnahme.m4a', huntName: huntName);
       }
     } else {
       final dir = await getApplicationDocumentsDirectory();
@@ -98,17 +98,17 @@ class EditorMediaService {
 
   /// Wählt ein Hintergrundbild für GPS-Rätsel aus.
   /// Gibt den neuen Dateipfad als String zurück oder null bei Abbruch.
-  Future<String?> pickGpsBackgroundImage() async {
+  Future<String?> pickGpsBackgroundImage({required String huntName}) async {
     if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       final result = await FilePicker.platform.pickFiles(type: FileType.image);
       if (result != null && result.files.single.path != null) {
-        return _saveMediaFile(result.files.single.path!, result.files.single.name);
+        return _saveMediaFile(result.files.single.path!, result.files.single.name, huntName: huntName);
       }
     } else {
       final XFile? image =
           await _imagePicker.pickImage(source: ImageSource.gallery, imageQuality: 80);
       if (image != null) {
-        return _saveMediaFile(image.path, image.name);
+        return _saveMediaFile(image.path, image.name, huntName: huntName);
       }
     }
     return null;
@@ -127,10 +127,13 @@ class EditorMediaService {
   }
 
   /// Interne Methode, um eine ausgewählte Mediendatei in den App-Ordner zu kopieren.
-  Future<String> _saveMediaFile(String originalPath, String originalName) async {
+  Future<String> _saveMediaFile(String originalPath, String originalName, {required String huntName}) async {
     final dir = await getApplicationDocumentsDirectory();
+    // NEU: Erstellt einen Unterordner für die Mission
+    final huntMediaDir = Directory(path.join(dir.path, huntName, 'media'));
+    await huntMediaDir.create(recursive: true);
     final fileName = '${DateTime.now().millisecondsSinceEpoch}_${path.basename(originalName)}';
-    final newPath = path.join(dir.path, fileName);
+    final newPath = path.join(huntMediaDir.path, fileName);
     await File(originalPath).copy(newPath);
     // Use Uri.file to correctly create a platform-agnostic file URI
     return Uri.file(newPath).toString();

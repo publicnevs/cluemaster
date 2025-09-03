@@ -183,7 +183,9 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
             isRecording: _isRecording,
             onPickMedia: _pickMedia,
             onToggleRecording: () {}, // TODO
-            onGenerateAiImage: _generateAiImage,
+            onGenerateAiImage: () {
+              // TODO: AI Image generation needs to be made hunt-aware as well
+            },
             onGenerateAiText: () {}, // TODO
             onGenerateAiDescription: () {}, // TODO
             allItems: allItems,
@@ -192,8 +194,15 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
           final riddleSection = ClueRiddleSection(
             model: clueEditorModel,
             availableItems: allItems,
-            onPickGpsBackgroundImage: () {}, // TODO
-            onGenerateAiImage: _generateAiImage,
+            onPickGpsBackgroundImage: () async {
+              final newPath = await _mediaService.pickGpsBackgroundImage(huntName: widget.hunt.name);
+              if (newPath != null) {
+                clueEditorModel.updateRiddleData({'backgroundImagePath': newPath});
+              }
+            },
+            onGenerateAiImage: () {
+              // TODO: AI Image generation needs to be made hunt-aware as well
+            },
             allowRiddleSkips: clueEditorModel.clue.allowRiddleSkip,
             onAllowRiddleSkipsChanged: (value) {
               clueEditorModel.updateRiddleData({'allowRiddleSkip': value ?? false});
