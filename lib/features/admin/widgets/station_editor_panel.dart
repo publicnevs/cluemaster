@@ -13,6 +13,7 @@ import '../services/editor_media_service.dart';
 import '../state/desktop_editor_provider.dart';
 import 'clue_basic_info_section.dart';
 import 'clue_content_section.dart';
+import '../clue_test_screen.dart';
 import 'clue_logic_section.dart';
 import 'clue_riddle_section.dart';
 import 'ai_image_generator_dialog.dart';
@@ -151,6 +152,24 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
         title: Text('Station: ${clueEditorModel.clue.name ?? clueEditorModel.clue.code}'),
         backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
         actions: [
+          // NEU: Vorschau-Button
+          IconButton(
+            icon: const Icon(Icons.play_circle_outline),
+            tooltip: 'Vorschau',
+            onPressed: () {
+              final model = context.read<ClueEditorModel>();
+              final huntProvider = context.read<HuntProvider>();
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ClueTestScreen(
+                    hunt: huntProvider.hunt,
+                    clue: model.clue, // Übergibt den aktuellen, ungespeicherten Zustand
+                  ),
+                ),
+              );
+            },
+          ),
           TextButton.icon(onPressed: _discardEdits, icon: const Icon(Icons.undo), label: const Text('Verwerfen')),
           const SizedBox(width: 8),
           FilledButton.icon(onPressed: _commitEdits, icon: const Icon(Icons.save), label: const Text('Speichern')),
