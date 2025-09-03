@@ -13,6 +13,7 @@ import 'package:clue_master/features/admin/widgets/hunt_settings_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'state/desktop_editor_provider.dart';
+import 'package:multi_split_view/multi_split_view.dart'; 
 
 class DesktopEditorScreen extends StatefulWidget {
   const DesktopEditorScreen({super.key});
