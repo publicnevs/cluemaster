@@ -154,7 +154,21 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
         title: Text('Station: ${clueEditorModel.clue.name ?? clueEditorModel.clue.code}'),
         backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
         actions: [
-          // NEU: Vorschau-Button
+          // NEU: Undo/Redo Buttons
+          IconButton(
+            icon: const Icon(Icons.undo),
+            tooltip: 'Rückgängig',
+            // Der Button ist nur aktiv, wenn es etwas zum Rückgängigmachen gibt
+            onPressed: canUndo ? huntProvider.undo : null,
+          ),
+          IconButton(
+            icon: const Icon(Icons.redo),
+            tooltip: 'Wiederholen',
+            // Der Button ist nur aktiv, wenn es etwas zum Wiederholen gibt
+            onPressed: canRedo ? huntProvider.redo : null,
+          ),
+          const VerticalDivider(width: 8, indent: 12, endIndent: 12),
+          // HINZUGEFÜGT: Der neue Vorschau-Button
           IconButton(
             icon: const Icon(Icons.play_circle_outline),
             tooltip: 'Vorschau',
