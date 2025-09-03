@@ -25,9 +25,12 @@ class DesktopEditorScreen extends StatefulWidget {
 class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   
-  // Controller für die größenveränderbaren Bereiche
+  // Controller for the resizable panes
   final MultiSplitViewController _splitController = MultiSplitViewController();
   
+  // NEU: Controller für das Suchfeld
+  final TextEditingController _filterController = TextEditingController();
+
   HuntProvider? _currentHuntProvider;
   ClueEditorModel? _currentClueEditorModel;
 
@@ -35,12 +38,19 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    // NEU: Listener, um auf Änderungen im Suchfeld zu reagieren
+    _filterController.addListener(() {
+      // Aktualisiert den Provider und baut die UI neu auf, um das Löschen-Icon ein-/auszublenden
+      context.read<DesktopEditorProvider>().setFilterText(_filterController.text);
+      setState(() {}); 
+    });
   }
 
   @override
   void dispose() {
     _tabController.dispose();
     _splitController.dispose();
+    _filterController.dispose(); // NEU: Controller aufräumen
     _currentHuntProvider?.dispose();
     _currentClueEditorModel?.dispose();
     super.dispose();
@@ -253,6 +263,8 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     final huntProvider = _getOrCreateHuntProvider(selectedHunt);
     final filter = desktopProvider.filterText;
 
+    // KORREKTUR: Die Filterlogik wird an den Anfang der Methode verschoben,
+    // damit die Variablen 'clues', 'geofences' und 'items' im gesamten Widget-Baum bekannt sind.
     final clues = selectedHunt.clues.values
         .where((c) => (c.name ?? c.code).toLowerCase().contains(filter) || c.code.toLowerCase().contains(filter))
         .toList()..sort((a, b) => a.code.compareTo(b.code));
@@ -269,11 +281,21 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
       children: [
         Padding(
           padding: const EdgeInsets.all(8.0),
+          // GEÄNDERT: TextField verwendet jetzt den Controller und hat ein Suffix-Icon
           child: TextField(
-            onChanged: (value) => desktopProvider.setFilterText(value),
+            controller: _filterController,
             decoration: InputDecoration(
               hintText: 'Elemente filtern...',
               prefixIcon: const Icon(Icons.search),
+              suffixIcon: _filterController.text.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'Filter löschen',
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _filterController.clear();
+                      },
+                    )
+                  : null,
               isDense: true,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -535,5 +557,7 @@ class _DesktopEditorScreenState extends State<DesktopEditorScreen> with SingleTi
     );
   }
 }
+
+
 
 
