@@ -50,6 +50,12 @@ class DesktopEditorProvider with ChangeNotifier {
     
     _hunts = await _huntRepository.loadHunts();
     
+    // NEU: Wenn Missionen geladen wurden und noch keine ausgewählt ist,
+    // wähle automatisch die erste in der Liste aus.
+    if (_hunts.isNotEmpty && _selectedHunt == null) {
+      selectHunt(_hunts.first);
+    }
+    
     _isLoading = false;
     notifyListeners();
   }

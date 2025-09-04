@@ -18,19 +18,19 @@ import 'clue_logic_section.dart';
 import 'clue_riddle_section.dart';
 import 'ai_image_generator_dialog.dart';
 import '../../../core/services/ai_service.dart';
-import 'ai_text_generator_dialog.dart';
 
 class StationEditorPanel extends StatefulWidget {
   final Clue clue;
   final Hunt hunt;
+  final VoidCallback? onChanged;
+  final VoidCallback? onSave;
 
   const StationEditorPanel({
     super.key,
     required this.clue,
     required this.hunt,
-    // Leere Funktionen als Standard für Abwärtskompatibilität, falls noch woanders verwendet
-    VoidCallback? onChanged,
-    VoidCallback? onSave,
+    this.onChanged,
+    this.onSave,
   });
 
   @override
@@ -42,7 +42,6 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
   final _mediaService = EditorMediaService();
   final _aiService = AiService();
   
-  // NEU: Wir speichern eine tiefe Kopie des Original-Clues, um Änderungen zu vergleichen.
   late Clue _originalClue;
 
   bool _isRecording = false;
@@ -53,7 +52,6 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _mediaService.initializeRecorder();
-    // Speichert den Zustand der Station, wie sie beim ersten Laden war.
     _originalClue = Clue.fromJson(widget.clue.code, widget.clue.toJson());
   }
 
@@ -75,10 +73,8 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     huntProvider.updateClue(oldCode, updatedClue); 
     await huntProvider.saveChanges();
 
-    // Aktualisiert die Auswahl im DesktopProvider mit der neuen Version der Station
     desktopProvider.selectClue(updatedClue);
     
-    // Setzt den Originalzustand auf den neu gespeicherten Zustand zurück
     setState(() {
       _originalClue = Clue.fromJson(updatedClue.code, updatedClue.toJson());
     });
@@ -92,7 +88,6 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
 
   void _discardEdits() {
     final model = context.read<ClueEditorModel>();
-    // Setzt das Editor-Model auf den gespeicherten Originalzustand zurück
     model.initialize(_originalClue); 
     if(mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -124,8 +119,6 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     }
   }
   
-  // ... weitere Callbacks für Logik und Rätsel ...
-
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
@@ -135,6 +128,9 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
     final huntProvider = context.watch<HuntProvider>();
     final allItems = HuntRepository.defaultGlobalItems + huntProvider.hunt.items.values.toList();
     
+    final canUndo = huntProvider.commandHistory.canUndo;
+    final canRedo = huntProvider.commandHistory.canRedo;
+
     final codeController = TextEditingController(text: clueEditorModel.clue.code);
     codeController.addListener(() {
       clueEditorModel.updateCode(codeController.text);
@@ -154,21 +150,17 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
         title: Text('Station: ${clueEditorModel.clue.name ?? clueEditorModel.clue.code}'),
         backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
         actions: [
-          // NEU: Undo/Redo Buttons
           IconButton(
             icon: const Icon(Icons.undo),
             tooltip: 'Rückgängig',
-            // Der Button ist nur aktiv, wenn es etwas zum Rückgängigmachen gibt
             onPressed: canUndo ? huntProvider.undo : null,
           ),
           IconButton(
             icon: const Icon(Icons.redo),
             tooltip: 'Wiederholen',
-            // Der Button ist nur aktiv, wenn es etwas zum Wiederholen gibt
             onPressed: canRedo ? huntProvider.redo : null,
           ),
           const VerticalDivider(width: 8, indent: 12, endIndent: 12),
-          // HINZUGEFÜGT: Der neue Vorschau-Button
           IconButton(
             icon: const Icon(Icons.play_circle_outline),
             tooltip: 'Vorschau',
@@ -180,7 +172,7 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
                 MaterialPageRoute(
                   builder: (_) => ClueTestScreen(
                     hunt: huntProvider.hunt,
-                    clue: model.clue, // Übergibt den aktuellen, ungespeicherten Zustand
+                    clue: model.clue,
                   ),
                 ),
               );
@@ -199,9 +191,7 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
             isRecording: _isRecording,
             onPickMedia: _pickMedia,
             onToggleRecording: () {}, // TODO
-            onGenerateAiImage: () {
-              // TODO: AI Image generation needs to be made hunt-aware as well
-            },
+            onGenerateAiImage: _generateAiImage,
             onGenerateAiText: () {}, // TODO
             onGenerateAiDescription: () {}, // TODO
             allItems: allItems,
@@ -216,9 +206,7 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
                 clueEditorModel.updateRiddleData({'backgroundImagePath': newPath});
               }
             },
-            onGenerateAiImage: () {
-              // TODO: AI Image generation needs to be made hunt-aware as well
-            },
+            onGenerateAiImage: _generateAiImage,
             allowRiddleSkips: clueEditorModel.clue.allowRiddleSkip,
             onAllowRiddleSkipsChanged: (value) {
               clueEditorModel.updateRiddleData({'allowRiddleSkip': value ?? false});

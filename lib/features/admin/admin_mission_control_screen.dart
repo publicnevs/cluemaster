@@ -618,21 +618,9 @@ class _OptimizedConnectionPainter extends CustomPainter {
       final startPos = nodePositions[clue.code];
       if (startPos == null) continue;
 
-      final isDecision = clue.isDecisionRiddle;
-      final paint = isDecision ? decisionPaint : defaultPaint;
-      final arrowPaint = isDecision ? decisionArrowPaint : defaultArrowPaint;
-
-      final rawTargets = isDecision 
-          ? clue.decisionNextClueCodes ?? [] 
-          : (clue.nextClueCode != null ? [clue.nextClueCode!] : []);
-      
-      final targets = rawTargets
-          .map((t) => _normalizedNames[t.toLowerCase()])
-          .whereType<String>()
-          .toList();
-
-      for (final target in targets) {
-        final endPos = nodePositions[target];
+      // Zuerst die normale "nextClueCode"-Verbindung zeichnen (falls vorhanden)
+      if (clue.nextClueCode != null && clue.nextClueCode!.isNotEmpty) {
+        final endPos = nodePositions[_normalizedNames[clue.nextClueCode!.toLowerCase()]];
         if (endPos == null) continue;
 
         final startCenter = Offset(
@@ -645,8 +633,30 @@ class _OptimizedConnectionPainter extends CustomPainter {
           endPos.dy - contentBounds.top + _kNodeHeight / 2,
         );
         
-        canvas.drawLine(startCenter, endCenter, paint);
-        _drawArrowHead(canvas, startCenter, endCenter, arrowPaint);
+        canvas.drawLine(startCenter, endCenter, defaultPaint);
+        _drawArrowHead(canvas, startCenter, endCenter, defaultArrowPaint);
+      }
+
+      // Danach die optionalen Entscheidungs-Verbindungen zeichnen
+      if (clue.isDecisionRiddle && clue.decisionNextClueCodes != null) {
+        for (final targetCode in clue.decisionNextClueCodes!) {
+          if (targetCode.isEmpty) continue;
+          final endPos = nodePositions[_normalizedNames[targetCode.toLowerCase()]];
+          if (endPos == null) continue;
+
+          final startCenter = Offset(
+            startPos.dx - contentBounds.left + _kNodeWidth,
+            startPos.dy - contentBounds.top + _kNodeHeight / 2,
+          );
+          final endCenter = Offset(
+            endPos.dx - contentBounds.left,
+            endPos.dy - contentBounds.top + _kNodeHeight / 2,
+          );
+          
+          // Nutzt die lila Farbe für Entscheidungs-Pfade
+          canvas.drawLine(startCenter, endCenter, decisionPaint);
+          _drawArrowHead(canvas, startCenter, endCenter, decisionArrowPaint);
+        }
       }
     }
     

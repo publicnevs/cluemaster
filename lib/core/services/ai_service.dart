@@ -49,6 +49,46 @@ class AiService {
     }
   }
 
+  /// **TEXT-ANALYST (OpenAI):** Generiert Text (z.B. eine Analyse) basierend auf einem System- und User-Prompt.
+  Future<String?> generateTextWithOpenAi(String userPrompt, {required String systemPrompt}) async {
+    if (openAiApiKey.isEmpty) {
+      throw Exception('OpenAI API Key ist nicht in der .env-Datei konfiguriert.');
+    }
+
+    final url = Uri.parse('https://api.openai.com/v1/chat/completions');
+
+    final requestBody = jsonEncode({
+      "model": "gpt-4-turbo", // Ein starkes Modell für Analyse-Aufgaben
+      "messages": [
+        {"role": "system", "content": systemPrompt},
+        {"role": "user", "content": userPrompt}
+      ],
+      "temperature": 0.7, // Etwas kreativ, aber nicht zu zufällig
+      "max_tokens": 500,  // Genug Platz für eine ausführliche Antwort
+    });
+
+    try {
+      final response = await http.post(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $openAiApiKey',
+        },
+        body: requestBody,
+      );
+
+      if (response.statusCode == 200) {
+        final responseBody = jsonDecode(utf8.decode(response.bodyBytes)); // Korrektes UTF-8 Decoding
+        return responseBody['choices'][0]['message']['content'];
+      } else {
+        throw Exception('OpenAI API-Fehler (${response.statusCode}): ${response.body}');
+      }
+    } catch (e) {
+      debugPrint("❌ Fehler bei der OpenAI-Textgenerierung: $e");
+      rethrow;
+    }
+  }
+
   /// **BILD-KÜNSTLER (DALL-E):** Generiert ein Bild, speichert es und gibt die Datei zurück.
   Future<File?> generateAndSaveImage(String prompt, {String? systemPrompt}) async {
     final fullPrompt = systemPrompt != null ? '$systemPrompt\n$prompt' : prompt;

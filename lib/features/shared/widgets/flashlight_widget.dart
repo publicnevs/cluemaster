@@ -1,5 +1,3 @@
-// lib/features/shared/widgets/flashlight_widget.dart
-
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:torch_light/torch_light.dart';
@@ -15,34 +13,16 @@ class _FlashlightWidgetState extends State<FlashlightWidget> {
   bool _isFlashOn = false;
   double _batteryLevel = 1.0; // 1.0 = 100%
   Timer? _batteryDrainTimer;
-  bool _isTorchAvailable = false;
+  late Future<bool> _isTorchAvailableFuture;
 
   @override
   void initState() {
     super.initState();
-    _checkTorchAvailability();
+    _isTorchAvailableFuture = TorchLight.isTorchAvailable();
     _batteryLevel = 1.0; 
   }
 
-  Future<void> _checkTorchAvailability() async {
-    try {
-      final isAvailable = await TorchLight.isTorchAvailable();
-      if (mounted) {
-        setState(() {
-          _isTorchAvailable = isAvailable;
-        });
-      }
-    } on Exception catch (_) {
-      _showErrorDialog('Taschenlampe konnte nicht initialisiert werden.');
-    }
-  }
-
   void _toggleFlashlight() {
-    if (!_isTorchAvailable) {
-      _showErrorDialog('Auf diesem Gerät ist keine Taschenlampe verfügbar.');
-      return;
-    }
-
     if (_batteryLevel <= 0 && !_isFlashOn) {
       _showErrorDialog('Die Batterie der Taschenlampe ist leer!');
       return;
@@ -50,128 +30,148 @@ class _FlashlightWidgetState extends State<FlashlightWidget> {
 
     setState(() {
       _isFlashOn = !_isFlashOn;
-      if (_isFlashOn) {
-        _turnFlashOn();
-        _startBatteryDrain();
-      } else {
-        _turnFlashOff();
-        _stopBatteryDrain();
-      }
     });
-  }
 
-  void _turnFlashOn() {
-    try {
-      TorchLight.enableTorch();
-    } on Exception catch (_) {
-      _showErrorDialog('Taschenlampe konnte nicht aktiviert werden.');
-      setState(() => _isFlashOn = false);
+    if (_isFlashOn) {
+      _turnOnFlashlight();
+      _startBatteryDrain();
+    } else {
+      _turnOffFlashlight();
+      _stopBatteryDrain();
     }
   }
 
-  void _turnFlashOff() {
+  Future<void> _turnOnFlashlight() async {
     try {
-      TorchLight.disableTorch();
+      await TorchLight.enableTorch();
     } on Exception catch (_) {
-      // Fehler beim Ausschalten ist weniger kritisch
+      _showErrorDialog('Taschenlampe konnte nicht eingeschaltet werden.');
+    }
+  }
+
+  Future<void> _turnOffFlashlight() async {
+    try {
+      await TorchLight.disableTorch();
+    } on Exception catch (_) {
+      _showErrorDialog('Taschenlampe konnte nicht ausgeschaltet werden.');
     }
   }
 
   void _startBatteryDrain() {
-    _batteryDrainTimer?.cancel();
-    // Batterie hält ca. 5 Minuten (300 Sekunden)
-    _batteryDrainTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
-      if (mounted) {
-        setState(() {
-          _batteryLevel -= 0.01; // 1% pro 3 Sekunden
-          if (_batteryLevel <= 0) {
-            _batteryLevel = 0;
-            _isFlashOn = false;
-            _turnFlashOff();
-            timer.cancel();
-          }
-        });
-      }
+    _batteryDrainTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() {
+        _batteryLevel -= 0.01; // Drain 1% every second
+        if (_batteryLevel <= 0) {
+          _batteryLevel = 0;
+          _turnOffFlashlight();
+          _stopBatteryDrain();
+          _showErrorDialog('Die Batterie der Taschenlampe ist leer!');
+        }
+      });
     });
   }
 
   void _stopBatteryDrain() {
     _batteryDrainTimer?.cancel();
+    _batteryDrainTimer = null;
   }
 
   void _showErrorDialog(String message) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: Colors.red),
-      );
-    }
-  }
-
-  @override
- void dispose() {
-    // KORRIGIERT: Stellt sicher, dass die Lampe beim Verlassen WIRKLICH aus ist.
-    TorchLight.disableTorch();
-    _batteryDrainTimer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.grey[900],
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            _isFlashOn ? Icons.flashlight_on_rounded : Icons.flashlight_off_rounded,
-            size: 100,
-            color: _isFlashOn ? Colors.yellow[400] : Colors.grey[600],
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Fehler'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+            },
+            child: const Text('OK'),
           ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: _toggleFlashlight,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _isFlashOn ? Colors.grey[800] : Colors.amber,
-              foregroundColor: _isFlashOn ? Colors.white : Colors.black,
-              minimumSize: const Size(200, 60),
-              shape: const StadiumBorder(),
-            ),
-            child: Text(
-              _isFlashOn ? 'AUSSCHALTEN' : 'EINSCHALTEN',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-          ),
-          const SizedBox(height: 32),
-          _buildBatteryIndicator(),
         ],
       ),
     );
   }
 
   Widget _buildBatteryIndicator() {
-    return Column(
+    IconData icon;
+    Color color;
+
+    if (_batteryLevel > 0.75) {
+      icon = Icons.battery_full;
+      color = Colors.green;
+    } else if (_batteryLevel > 0.5) {
+      icon = Icons.battery_3_bar;
+      color = Colors.lightGreen;
+    } else if (_batteryLevel > 0.25) {
+      icon = Icons.battery_alert;
+      color = Colors.orange;
+    } else {
+      icon = Icons.battery_alert;
+      color = Colors.red;
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
+        Icon(icon, color: color, size: 32),
+        const SizedBox(width: 8),
         Text(
-          'Batterie: ${(_batteryLevel * 100).toStringAsFixed(0)}%',
-          style: const TextStyle(color: Colors.white70),
-        ),
-        const SizedBox(height: 8),
-        LinearProgressIndicator(
-          value: _batteryLevel,
-          backgroundColor: Colors.grey[800],
-          valueColor: AlwaysStoppedAnimation<Color>(
-            _batteryLevel > 0.5
-                ? Colors.greenAccent
-                : _batteryLevel > 0.2
-                    ? Colors.orangeAccent
-                    : Colors.redAccent,
-          ),
-          minHeight: 10,
+          '${(_batteryLevel * 100).toInt()}%',
+          style: TextStyle(fontSize: 20, color: color, fontWeight: FontWeight.bold),
         ),
       ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: _isTorchAvailableFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        
+        final isAvailable = snapshot.data ?? false;
+
+        return Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.grey[900],
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                _isFlashOn ? Icons.flashlight_on_rounded : Icons.flashlight_off_rounded,
+                size: 100,
+                color: _isFlashOn ? Colors.yellow[400] : Colors.grey[600],
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: isAvailable ? _toggleFlashlight : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _isFlashOn ? Colors.grey[800] : Colors.amber,
+                  foregroundColor: _isFlashOn ? Colors.white : Colors.black,
+                  minimumSize: const Size(200, 60),
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(
+                  isAvailable 
+                      ? (_isFlashOn ? 'AUSSCHALTEN' : 'EINSCHALTEN')
+                      : 'NICHT VERFÜGBAR',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(height: 32),
+              _buildBatteryIndicator(),
+            ],
+          ),
+        );
+      },
     );
   }
 }
