@@ -34,7 +34,7 @@ class HuntSelectionScreen extends StatefulWidget {
 class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
   final _importExportService = ImportExportService();
   final _apiService = ApiService();
-  late Future<List<String>> _missionListFuture;
+  late Future<List<Map<String, dynamic>>> _missionListFuture;
   bool _isNavigating = false;
 
   @override
@@ -74,9 +74,11 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         SnackBar(content: Text('Fehler beim Laden der Mission: $e'), backgroundColor: Colors.red),
       );
     } finally {
-      setState(() {
-        _isNavigating = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isNavigating = false;
+        });
+      }
     }
   }
 
@@ -104,9 +106,11 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     );
     
     Provider.of<ThemeProvider>(context, listen: false).clearMissionTheme();
-    setState(() {
-       _missionListFuture = _apiService.getMissionList();
-    });
+    if (mounted) {
+      setState(() {
+         _missionListFuture = _apiService.getMissionList();
+      });
+    }
   }
 
   Future<void> _importHunt() async {
@@ -114,9 +118,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     if (!mounted) return;
 
     if (result == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Import abgebrochen.')),
-      );
+      // User canceled the picker
     } else if (result == "ERROR") {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -151,9 +153,11 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         context,
         MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
       );
-      setState(() {
-        _missionListFuture = _apiService.getMissionList();
-      });
+      if (mounted) {
+        setState(() {
+          _missionListFuture = _apiService.getMissionList();
+        });
+      }
     }
   }
 
@@ -220,7 +224,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<List<String>>(
+      body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _missionListFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -264,7 +268,9 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
               padding: const EdgeInsets.all(8.0),
               itemCount: missionFiles.length,
               itemBuilder: (context, index) {
-                final missionFileName = missionFiles[index];
+                final missionData = missionFiles[index];
+                final missionFileName = missionData['filename'] as String;
+                final isLocked = missionData['locked'] as bool;
                 final missionDisplayName = missionFileName.replaceAll('.cluemaster', '');
 
                 return Card(
@@ -282,8 +288,19 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                       ),
                     ),
                     title: Text(missionDisplayName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    trailing: const Icon(Icons.chevron_right, color: Colors.white54),
-                    onTap: () => _selectAndStartHunt(missionFileName),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isLocked)
+                          const Tooltip(
+                            message: 'Mission wird gerade von einem Admin bearbeitet',
+                            child: Icon(Icons.lock_outline, color: Colors.orangeAccent),
+                          ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.chevron_right, color: Colors.white54),
+                      ],
+                    ),
+                    onTap: isLocked ? null : () => _selectAndStartHunt(missionFileName),
                   ),
                 );
               },
