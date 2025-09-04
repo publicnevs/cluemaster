@@ -2,8 +2,8 @@
 
 // ignore_for_file: use_build_context_synchronously
 
-import 'dart:io' show Platform; // Für die Abfrage des Betriebssystems (Windows, etc.)
-import 'package:flutter/foundation.dart' show kIsWeb; // Für die generelle Web-Abfrage
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:clue_master/core/theme/app_theme.dart';
@@ -15,8 +15,8 @@ import '../admin/state/desktop_editor_provider.dart';
 import '../admin/desktop_editor_screen.dart';
 
 import '../../core/services/import_export_service.dart';
+import '../../core/services/api_service.dart';
 import '../../data/models/hunt.dart';
-import '../../data/repositories/hunt_repository.dart';
 import 'home_screen.dart';
 import '../admin/admin_login_screen.dart';
 import 'briefing_screen.dart';
@@ -32,28 +32,50 @@ class HuntSelectionScreen extends StatefulWidget {
 }
 
 class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
-  final _huntRepository = HuntRepository();
   final _importExportService = ImportExportService();
-  List<Hunt> _hunts = [];
-  Map<String, HuntProgress> _ongoingProgress = {};
-  bool _isLoading = true;
+  final _apiService = ApiService();
+  late Future<List<String>> _missionListFuture;
+  bool _isNavigating = false;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _missionListFuture = _apiService.getMissionList();
   }
 
-  Future<void> _loadData() async {
-    if (!mounted) return;
-    setState(() => _isLoading = true);
-    final loadedHunts = await _huntRepository.loadHunts();
-    final loadedProgress = await _huntRepository.loadOngoingProgress();
-    if (mounted) {
+  Future<void> _selectAndStartHunt(String missionFileName) async {
+    if (_isNavigating) return;
+
+    setState(() {
+      _isNavigating = true;
+    });
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      final hunt = await _apiService.getMissionDetails(missionFileName);
+      
+      Navigator.pop(context); 
+
+      final newProgress = HuntProgress(
+        huntName: hunt.name,
+        collectedItemIds: Set<String>.from(hunt.startingItemIds),
+      );
+
+      _navigateToGame(hunt, newProgress);
+
+    } catch (e) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Fehler beim Laden der Mission: $e'), backgroundColor: Colors.red),
+      );
+    } finally {
       setState(() {
-        _hunts = loadedHunts;
-        _ongoingProgress = loadedProgress;
-        _isLoading = false;
+        _isNavigating = false;
       });
     }
   }
@@ -80,72 +102,11 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         },
       ),
     );
-    // WICHTIG: NACH RÜCKKEHR DAS MISSION-THEME LÖSCHEN
+    
     Provider.of<ThemeProvider>(context, listen: false).clearMissionTheme();
-    _loadData();
-  }
-
-  void _selectHunt(Hunt hunt) async {
-    final savedProgress = _ongoingProgress[hunt.name];
-
-    if (savedProgress != null) {
-      final choice = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Mission fortsetzen?'),
-          content: const Text(
-              'Du hast bei dieser Mission bereits Fortschritt erzielt. Möchtest du weiterspielen oder von vorne beginnen?'),
-          actions: [
-            AppButton(
-              onPressed: () => Navigator.pop(context, 'continue'),
-              variant: AppButtonVariant.tertiary,
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.restart_alt),
-                  SizedBox(width: 8),
-                  Text('Fortsetzen'),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8), // Add spacing
-            AppButton(
-              onPressed: () => Navigator.pop(context, 'reset'),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.flight_takeoff),
-                  SizedBox(width: 8),
-                  Text('Neu starten'),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-
-      if (choice == 'reset') {
-        _ongoingProgress.remove(hunt.name);
-        await _huntRepository.saveOngoingProgress(_ongoingProgress);
-        await _huntRepository.resetHuntProgress(hunt);
-        final allHunts = await _huntRepository.loadHunts();
-        final freshHunt = allHunts.firstWhere((h) => h.name == hunt.name);
-        final newProgress = HuntProgress(
-          huntName: freshHunt.name,
-          collectedItemIds: Set<String>.from(freshHunt.startingItemIds),
-        );
-        _navigateToGame(freshHunt, newProgress);
-
-      } else if (choice == 'continue') {
-        _navigateToGame(hunt, savedProgress);
-      }
-    } else {
-      final newProgress = HuntProgress(
-        huntName: hunt.name,
-        collectedItemIds: Set<String>.from(hunt.startingItemIds),
-      );
-      _navigateToGame(hunt, newProgress);
-    }
+    setState(() {
+       _missionListFuture = _apiService.getMissionList();
+    });
   }
 
   Future<void> _importHunt() async {
@@ -168,35 +129,33 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
             content: Text('Die Mission "$result" wurde erfolgreich importiert.'),
             backgroundColor: Colors.green),
       );
-      _loadData();
+      setState(() {
+        _missionListFuture = _apiService.getMissionList();
+      });
     }
   }
 
-    void _navigateToAdmin() async {
-  // Plattform-Prüfung
-  if (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
-    // Auf Desktop: Navigiere zum neuen Desktop-Editor mit seinem Provider
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ChangeNotifierProvider(
-          create: (context) => DesktopEditorProvider(),
-          child: const DesktopEditorScreen(),
+  void _navigateToAdmin() async {
+    if (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider(
+            create: (context) => DesktopEditorProvider(),
+            child: const DesktopEditorScreen(),
+          ),
         ),
-      ),
-    );
-  } else {
-    // Auf Mobile: Navigiere zum Admin-Login-Screen
-    final refreshIsNeeded = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
-    );
-
-    if (refreshIsNeeded == true && mounted) {
-      _loadData();
+      );
+    } else {
+      await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
+      );
+      setState(() {
+        _missionListFuture = _apiService.getMissionList();
+      });
     }
   }
-}
 
   @override
   Widget build(BuildContext context) {
@@ -223,13 +182,15 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
             icon: const Icon(Icons.refresh),
             tooltip: 'Liste neu laden',
             onPressed: () {
-              _loadData();
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Liste wurde aktualisiert.'),
+                  content: Text('Liste wird aktualisiert...'),
                   duration: Duration(seconds: 1),
                 ),
               );
+              setState(() {
+                _missionListFuture = _apiService.getMissionList();
+              });
             },
           ),
           IconButton(
@@ -257,67 +218,81 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
             tooltip: 'Admin-Bereich',
             onPressed: _navigateToAdmin,
           ),
-          
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _hunts.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Text(
-                      'Keine Missionen verfügbar. Bitte importiere eine .cluemaster Datei.',
-                      textAlign: TextAlign.center,
+      body: FutureBuilder<List<String>>(
+        future: _missionListFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.wifi_off, size: 60, color: Colors.redAccent),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Verbindung zum Server fehlgeschlagen',
                       style: Theme.of(context).textTheme.headlineSmall,
+                      textAlign: TextAlign.center,
                     ),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(8.0),
-                  itemCount: _hunts.length,
-                  itemBuilder: (context, index) {
-                    final hunt = _hunts[index];
-                    
-                    return Card(
-                      clipBehavior: Clip.antiAlias,
-                      margin: const EdgeInsets.symmetric(vertical: 6.0),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.primary.withAlpha(51),
-                          child: Text(
-                            '${index + 1}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                        title: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(hunt.displayName ?? hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                            // KORREKTUR: Wir verwenden eine explizite Farbe mit leichter Transparenz
-                            // statt der Standard-Textfarbe für 'bodySmall', um die Lesbarkeit
-                            // in hellen und dunklen Themes zu gewährleisten.
-                            Text(
-                              '${hunt.clues.length} Stationen',
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurface.withAlpha(178),
-                              ),
-                            ),
-                          ],
-                        ),
-                        subtitle: null, // Remove the default subtitle
-                        trailing: const Icon(
-                          Icons.chevron_right,
-                          color: Colors.white54,
-                        ),
-                        onTap: () => _selectHunt(hunt),
-                      ),
-                    );
-                  },
+                    const SizedBox(height: 8),
+                    Text(
+                      '${snapshot.error}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                  ],
                 ),
+              ),
+            );
+          }
+
+          if (snapshot.hasData) {
+            final missionFiles = snapshot.data!;
+
+            if (missionFiles.isEmpty) {
+              return const Center(child: Text('Keine Missionen auf dem Server gefunden.'));
+            }
+
+            return ListView.builder(
+              padding: const EdgeInsets.all(8.0),
+              itemCount: missionFiles.length,
+              itemBuilder: (context, index) {
+                final missionFileName = missionFiles[index];
+                final missionDisplayName = missionFileName.replaceAll('.cluemaster', '');
+
+                return Card(
+                  clipBehavior: Clip.antiAlias,
+                  margin: const EdgeInsets.symmetric(vertical: 6.0),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: Theme.of(context).colorScheme.primary.withAlpha(51),
+                      child: Text(
+                        '${index + 1}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                    title: Text(missionDisplayName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    trailing: const Icon(Icons.chevron_right, color: Colors.white54),
+                    onTap: () => _selectAndStartHunt(missionFileName),
+                  ),
+                );
+              },
+            );
+          }
+
+          return const Center(child: Text('Etwas ist schiefgelaufen.'));
+        },
+      ),
       floatingActionButton: AppButton(
         onPressed: _importHunt,
         child: const Row(
@@ -332,4 +307,3 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     );
   }
 }
-
