@@ -26,15 +26,13 @@ class ApiService {
   /// Ruft die Liste der verfügbaren Missions-Dateinamen vom Server ab.
   Future<List<Map<String, dynamic>>> getMissionList() async {
     final baseUrl = await _getBaseUrl();
-    // Dies ist die korrekte, öffentliche API-Route
     final Uri url = Uri.parse('$baseUrl/api/missions');
 
     try {
       final response = await http.get(url).timeout(const Duration(seconds: 15));
-
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
-        return data.whereType<Map<String, dynamic>>().toList();
+        return data.cast<Map<String, dynamic>>();
       } else {
         throw Exception('Server-Status ${response.statusCode}');
       }
