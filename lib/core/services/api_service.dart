@@ -1,15 +1,46 @@
 // lib/core/services/api_service.dart
 
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:clue_master/data/models/server_mission_info.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:archive/archive.dart';
 
 class ApiService {
   static const String _baseUrl = 'https://datenbutler2.synology.me:5002';
+
+  // --- Helper-Funktion ---
+  /// Ermittelt einen lesbaren Gerätenamen.
+  Future<String> _getDeviceIdentifier() async {
+    final deviceInfo = DeviceInfoPlugin();
+    String deviceIdentifier = 'Unbekanntes Gerät';
+    try {
+      if (kIsWeb) {
+        deviceIdentifier = 'Web Browser';
+      } else {
+        if (Platform.isAndroid) {
+          final androidInfo = await deviceInfo.androidInfo;
+          deviceIdentifier = '${androidInfo.manufacturer} ${androidInfo.model}';
+        } else if (Platform.isIOS) {
+          final iosInfo = await deviceInfo.iosInfo;
+          deviceIdentifier = iosInfo.name; // z.B. "Svens iPhone"
+        } else if (Platform.isWindows) {
+          final windowsInfo = await deviceInfo.windowsInfo;
+          deviceIdentifier = windowsInfo.computerName;
+        }
+      }
+    } catch (e) {
+      debugPrint("Fehler beim Abrufen der Geräteinformationen: $e");
+    }
+    return deviceIdentifier;
+  }
+
+
+  // --- Spieler-Endpunkte ---
 
   Future<List<dynamic>> getMissionList() async {
     final Uri url = Uri.parse('$_baseUrl/api/missions');
@@ -62,7 +93,7 @@ class ApiService {
       return Hunt.fromJson(jsonDecode(huntJsonString));
   }
 
-  // --- Admin Endpoints ---
+  // --- Admin-Endpunkte ---
 
   Future<List<ServerMissionInfo>> getMissionStatusList() async {
     final Uri url = Uri.parse('$_baseUrl/api/admin/missions');
@@ -70,14 +101,13 @@ class ApiService {
     try {
       final response = await http.get(url).timeout(const Duration(seconds: 15));
       debugPrint('[SERVER RESPONSE for ${url.path}]: ${response.body}');
+
       if (response.statusCode == 200) {
         final decodedBody = utf8.decode(response.bodyBytes);
         final List<dynamic> data = json.decode(decodedBody);
-        return data.map((json) => ServerMissionInfo.fromJson(json)).toList();
+        return data.map((item) => ServerMissionInfo.fromJson(item)).toList();
       } else {
-        final responseBody = utf8.decode(response.bodyBytes);
-        throw Exception(
-            'Server-Status ${response.statusCode}: ${responseBody.isNotEmpty ? responseBody : response.reasonPhrase}');
+        throw Exception('Server-Status ${response.statusCode}: ${response.reasonPhrase}');
       }
     } catch (e) {
       debugPrint('[SERVER ERROR for ${url.path}]: $e');
@@ -85,19 +115,27 @@ class ApiService {
     }
   }
 
-  Future<Uint8List> checkoutMission(String fileName) async {
-    final Uri url = Uri.parse('$_baseUrl/api/admin/checkout/${Uri.encodeComponent(fileName)}');
+  Future<Uint8List> checkoutMission(String missionFileName) async {
+    final Uri url = Uri.parse('$_baseUrl/api/admin/checkout/${Uri.encodeComponent(missionFileName)}');
     debugPrint('[ApiService] Checking out mission from: $url');
+
     try {
-      final response = await http.get(url).timeout(const Duration(seconds: 30));
+      // NEU: Sendet den Gerätenamen im Header mit
+      final deviceIdentifier = await _getDeviceIdentifier();
+      final response = await http.get(
+        url,
+        headers: {
+          'X-Admin-Device': deviceIdentifier,
+        },
+      ).timeout(const Duration(seconds: 20));
+      
       debugPrint('[SERVER RESPONSE for ${url.path}]: ${response.statusCode}');
+
       if (response.statusCode == 200) {
         return response.bodyBytes;
       } else {
-        // KORREKTUR: Antwort korrekt auslesen
-        final responseBody = utf8.decode(response.bodyBytes);
-        throw Exception(
-            'Server-Status ${response.statusCode}: ${responseBody.isNotEmpty ? responseBody : response.reasonPhrase}');
+        final errorBody = jsonDecode(utf8.decode(response.bodyBytes));
+        throw Exception('Server-Status ${response.statusCode}: ${errorBody['error']}');
       }
     } catch (e) {
       debugPrint('[SERVER ERROR for ${url.path}]: $e');
@@ -105,30 +143,21 @@ class ApiService {
     }
   }
 
-  // KORREKTUR: Rückgabetyp von Future<void> zu Future<bool> geändert
-  Future<bool> checkinMission(String fileName, Uint8List huntPackage) async {
-    final Uri url = Uri.parse('$_baseUrl/api/admin/checkin/$fileName');
+  Future<bool> checkinMission(String fileName, Uint8List missionData) async {
+    final url = Uri.parse('$_baseUrl/api/admin/checkin/${Uri.encodeComponent(fileName)}');
     debugPrint('[ApiService] Checking in mission to: $url');
-
     try {
       final response = await http.post(
         url,
-        headers: {'Content-Type': 'application/zip'},
-        body: huntPackage,
-      ).timeout(const Duration(seconds: 60));
+        headers: {'Content-Type': 'application/octet-stream'},
+        body: missionData,
+      ).timeout(const Duration(seconds: 30));
 
       debugPrint('[SERVER RESPONSE for ${url.path}]: ${response.statusCode}');
-
-      if (response.statusCode == 200) {
-        return true; // KORREKTUR: Bei Erfolg true zurückgeben
-      } else {
-        final responseBody = utf8.decode(response.bodyBytes);
-        throw Exception(
-            'Server-Status ${response.statusCode}: ${responseBody.isNotEmpty ? responseBody : response.reasonPhrase}');
-      }
+      return response.statusCode == 200;
     } catch (e) {
       debugPrint('[SERVER ERROR for ${url.path}]: $e');
-      rethrow;
+      return false;
     }
   }
 }
