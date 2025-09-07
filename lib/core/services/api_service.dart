@@ -11,7 +11,7 @@ class ApiService {
   static const String _publicBaseUrl = 'https://datenbutler2.synology.me:5002';
   
   // Die private, lokale Adresse für den Zugriff im Heimnetzwerk mit dem internen Host-Port
-  static const String _localBaseUrl = 'https://datenbutler2.synology.me:5002';
+  static const String _localBaseUrl = 'http://192.168.178.21:5003';
 
   /// Wählt automatisch die richtige URL, je nachdem, ob das Gerät im WLAN ist oder nicht.
   Future<String> _getBaseUrl() async {
