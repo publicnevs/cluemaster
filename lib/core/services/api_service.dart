@@ -4,32 +4,15 @@ import 'dart:convert';
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:connectivity_plus/connectivity_plus.dart';
+// HINWEIS: connectivity_plus wird nicht mehr benötigt und wurde entfernt.
 
 class ApiService {
-  // Die öffentliche, funktionierende DDNS-Adresse mit dem externen Port
-  static const String _publicBaseUrl = 'https://datenbutler2.synology.me:5002';
-  
-  // Die private, lokale Adresse für den Zugriff im Heimnetzwerk mit dem internen Host-Port
-  static const String _localBaseUrl = 'http://192.168.178.21:5003';
-
-  /// Wählt automatisch die richtige URL, je nachdem, ob das Gerät im WLAN ist oder nicht.
-  Future<String> _getBaseUrl() async {
-    final connectivityResult = await (Connectivity().checkConnectivity());
-    if (connectivityResult.contains(ConnectivityResult.wifi)) {
-      // Im WLAN: Direkter, schneller Zugriff über die lokale IP und den internen Host-Port
-      debugPrint('[ApiService] Using local base URL: $_localBaseUrl');
-      return _localBaseUrl;
-    }
-    // Außerhalb (z.B. Mobilfunknetz): Zugriff über die öffentliche Internet-Adresse und den externen Router-Port
-    debugPrint('[ApiService] Using public base URL: $_publicBaseUrl');
-    return _publicBaseUrl;
-  }
+  // Die App verwendet jetzt immer diese eine Adresse.
+  static const String _baseUrl = 'https://datenbutler2.synology.me:5002';
 
   /// Ruft die Liste der verfügbaren Missions-Dateinamen vom Server ab.
   Future<List<dynamic>> getMissionList() async {
-    final baseUrl = await _getBaseUrl();
-    final Uri url = Uri.parse('$baseUrl/api/missions');
+    final Uri url = Uri.parse('$_baseUrl/api/missions');
     debugPrint('[ApiService] Fetching mission list from: $url');
 
     try {
@@ -56,8 +39,7 @@ class ApiService {
 
   /// Lädt die Detaildaten einer einzelnen Mission vom Server.
   Future<Hunt> getMissionDetails(String missionFileName) async {
-    final baseUrl = await _getBaseUrl();
-    final Uri url = Uri.parse('$baseUrl/api/missions/${Uri.encodeComponent(missionFileName)}');
+    final Uri url = Uri.parse('$_baseUrl/api/missions/${Uri.encodeComponent(missionFileName)}');
     debugPrint('[ApiService] Fetching mission details from: $url');
 
     try {
