@@ -2,9 +2,9 @@
 
 // ignore_for_file: use_build_context_synchronously
 
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
-
+import 'dart:convert';
+import 'dart:typed_data'; // Wichtig für die Verarbeitung von Bytes
+import 'package:archive/archive.dart'; // Wichtig für ZIP-Dateien
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:clue_master/core/theme/app_theme.dart';
 import 'package:clue_master/core/theme/theme_provider.dart';
@@ -13,17 +13,19 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../admin/state/desktop_editor_provider.dart';
 import '../admin/desktop_editor_screen.dart';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../core/services/import_export_service.dart';
 import '../../core/services/api_service.dart';
 import '../../data/models/hunt.dart';
-import '../../data/repositories/hunt_repository.dart';
 import 'home_screen.dart';
 import '../admin/admin_login_screen.dart';
 import 'briefing_screen.dart';
 import '../clue/statistics_screen.dart';
 import '../shared/about_screen.dart';
 import 'package:clue_master/features/shared/widgets/app_button.dart';
+import 'package:clue_master/data/repositories/hunt_repository.dart';
 
 class HuntSelectionScreen extends StatefulWidget {
   const HuntSelectionScreen({super.key});
@@ -36,49 +38,60 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
   final _importExportService = ImportExportService();
   final _apiService = ApiService();
   final _huntRepository = HuntRepository();
-  
-  late Future<Map<String, List<dynamic>>> _missionListFuture;
-  Map<String, HuntProgress> _ongoingProgress = {};
-  bool _isNavigating = false;
+
+  List<dynamic>? _serverMissions;
+  List<Hunt>? _localMissions;
+  String? _errorMessage;
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _loadAllMissions();
   }
-  
-  void _loadData() {
+
+  Future<void> _loadAllMissions() async {
     setState(() {
-      _missionListFuture = _fetchMissions();
-      _loadProgress();
+      _isLoading = true;
+      _errorMessage = null;
+      _serverMissions = null;
+      _localMissions = null;
+    });
+
+    try {
+      final serverMissions = await _apiService.getMissionList();
+      if (mounted) {
+        setState(() {
+          _serverMissions = serverMissions;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.toString();
+        });
+      }
+    }
+
+    try {
+      final localMissions = await _huntRepository.loadHunts();
+      if (mounted) {
+        setState(() {
+          _localMissions = localMissions;
+        });
+      }
+    } catch (e) {
+      // Fehler beim Laden lokaler Missionen ist weniger kritisch
+      debugPrint("Fehler beim Laden lokaler Missionen: $e");
+    }
+
+    setState(() {
+      _isLoading = false;
     });
   }
 
-  Future<void> _loadProgress() async {
-    _ongoingProgress = await _huntRepository.loadOngoingProgress();
-  }
-
-  // Methode, die sowohl Server- als auch lokale Missionen lädt
-  Future<Map<String, List<dynamic>>> _fetchMissions() async {
-    Map<String, List<dynamic>> missions = {'server': [], 'local': []};
-    try {
-      // Versuche, Server-Missionen zu laden
-      final serverMissions = await _apiService.getMissionList();
-      missions['server'] = serverMissions;
-    } catch (e) {
-      debugPrint("Server-Fehler, wird ignoriert, da lokale Missionen als Fallback dienen: $e");
-      // Fehler wird hier bewusst ignoriert, damit die App nicht abstürzt
-    }
-    // Lade immer die lokalen Missionen
-    final localHunts = await _huntRepository.loadHunts();
-    missions['local'] = localHunts.map((hunt) => hunt.name).toList();
-    return missions;
-  }
-
-  Future<void> _selectAndStartHunt(String missionName, {required bool isLocal}) async {
-    if (_isNavigating) return;
-    setState(() => _isNavigating = true);
-
+  // --- START: KOMPLETT NEUE LOGIK ZUM STARTEN EINER SERVER-MISSION ---
+  Future<void> _selectAndStartServerHunt(String missionFileName) async {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -86,68 +99,44 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     );
 
     try {
-      Hunt hunt;
-      if (isLocal) {
-        // Lade die komplette Mission aus dem lokalen Speicher
-        final allLocalHunts = await _huntRepository.loadHunts();
-        hunt = allLocalHunts.firstWhere((h) => h.name == missionName);
-      } else {
-        // Lade die Mission vom Server
-        hunt = await _apiService.getMissionDetails(missionName);
-      }
-      
-      Navigator.pop(context); 
+      // Wir holen die rohen ZIP-Daten vom Server
+      final huntData = await _apiService.getMissionDetailsAsBytes(missionFileName);
+      Navigator.pop(context); // Lade-Dialog schließen
 
-      final savedProgress = _ongoingProgress[hunt.name];
-      if (savedProgress != null) {
-        _showContinueOrResetDialog(hunt, savedProgress);
-      } else {
-        final newProgress = HuntProgress(
-          huntName: hunt.name,
-          collectedItemIds: Set<String>.from(hunt.startingItemIds),
-        );
-        _navigateToGame(hunt, newProgress);
+      // Entpacke die ZIP-Daten
+      final archive = ZipDecoder().decodeBytes(huntData);
+      final huntJsonFile = archive.findFile('hunt.json');
+      if (huntJsonFile == null) {
+        throw Exception("Die Missionsdatei ist beschädigt (hunt.json fehlt).");
       }
+
+      // Lies und verarbeite die hunt.json
+      final huntJsonString = utf8.decode(huntJsonFile.content as List<int>);
+      final hunt = Hunt.fromJson(jsonDecode(huntJsonString));
+
+      // Erstelle einen neuen Spielstand
+      final newProgress = HuntProgress(
+        huntName: hunt.name,
+        collectedItemIds: Set<String>.from(hunt.startingItemIds),
+      );
+
+      _navigateToGame(hunt, newProgress);
 
     } catch (e) {
-      Navigator.pop(context);
+      Navigator.pop(context); // Lade-Dialog schließen
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Fehler beim Laden der Mission: $e'), backgroundColor: Colors.red),
+        SnackBar(content: Text('Fehler beim Laden der Server-Mission: $e'), backgroundColor: Colors.red),
       );
-    } finally {
-      if (mounted) setState(() => _isNavigating = false);
     }
   }
+  // --- ENDE: NEUE LOGIK ---
   
-  Future<void> _showContinueOrResetDialog(Hunt hunt, HuntProgress progress) async {
-     final choice = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Mission fortsetzen?'),
-          content: const Text(
-              'Du hast bei dieser Mission bereits Fortschritt erzielt. Möchtest du weiterspielen oder von vorne beginnen?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, 'reset'),
-              child: const Text('Neu starten'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, 'continue'),
-              child: const Text('Fortsetzen'),
-            ),
-          ],
-        ),
-      );
-
-      if (choice == 'reset') {
-        final newProgress = HuntProgress(
-          huntName: hunt.name,
-          collectedItemIds: Set<String>.from(hunt.startingItemIds),
-        );
-        _navigateToGame(hunt, newProgress);
-      } else if (choice == 'continue') {
-        _navigateToGame(hunt, progress);
-      }
+  void _selectAndStartLocalHunt(Hunt hunt) async {
+    final newProgress = HuntProgress(
+      huntName: hunt.name,
+      collectedItemIds: Set<String>.from(hunt.startingItemIds),
+    );
+    _navigateToGame(hunt, newProgress);
   }
 
   void _navigateToGame(Hunt hunt, HuntProgress progress) async {
@@ -175,10 +164,10 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     
     Provider.of<ThemeProvider>(context, listen: false).clearMissionTheme();
     if (mounted) {
-      _loadData();
+      _loadAllMissions();
     }
   }
-
+  
   Future<void> _importHunt() async {
     final result = await _importExportService.importHunt();
     if (!mounted) return;
@@ -189,12 +178,12 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
             content: Text('Die Mission "$result" wurde erfolgreich importiert.'),
             backgroundColor: Colors.green),
       );
-      _loadData();
+      _loadAllMissions();
     }
   }
 
   void _navigateToAdmin() async {
-    if (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
+     if (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -210,7 +199,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
       );
       if (mounted) {
-        _loadData();
+       _loadAllMissions();
       }
     }
   }
@@ -220,54 +209,15 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const AutoSizeText(
-          'MISSIONS',
+          'MISSIONS-AUSWAHL',
           maxLines: 1,
           style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 2),
         ),
         actions: [
           IconButton(
-            icon: Icon(
-              Provider.of<ThemeProvider>(context).currentGlobalThemeMode == GlobalThemeMode.light
-                  ? Icons.dark_mode_outlined
-                  : Icons.light_mode_outlined,
-            ),
-            tooltip: 'Helles/Dunkles Design wechseln',
-            onPressed: () {
-              Provider.of<ThemeProvider>(context, listen: false).toggleGlobalTheme();
-            },
-          ),
-          IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Liste neu laden',
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Liste wird aktualisiert...'),
-                  duration: Duration(seconds: 1),
-                ),
-              );
-              _loadData();
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.emoji_events_outlined),
-            tooltip: 'Meine Erfolge',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const StatisticsScreen()),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.info_outline),
-            tooltip: 'Über diese App',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AboutScreen()),
-              );
-            },
+            onPressed: _loadAllMissions,
           ),
           IconButton(
             icon: const Icon(Icons.admin_panel_settings),
@@ -276,65 +226,38 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<Map<String, List<dynamic>>>(
-        future: _missionListFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.wifi_off, size: 60, color: Colors.redAccent),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Verbindungsproblem',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                      textAlign: TextAlign.center,
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _loadAllMissions,
+              child: ListView(
+                padding: const EdgeInsets.all(8.0),
+                children: [
+                  if (_serverMissions != null && _serverMissions!.isNotEmpty)
+                    _buildMissionSection(
+                      context,
+                      title: 'Verfügbare Server-Missionen',
+                      missions: _serverMissions!,
+                      isLocal: false,
                     ),
-                  ],
-                ),
+                  
+                  if (_localMissions != null && _localMissions!.isNotEmpty)
+                    _buildMissionSection(
+                      context,
+                      title: 'Lokale & Importierte Missionen',
+                      missions: _localMissions!,
+                      isLocal: true,
+                    ),
+
+                  if (_errorMessage != null)
+                    _buildErrorState(context, _errorMessage!),
+                    
+                  if ((_serverMissions == null || _serverMissions!.isEmpty) && 
+                      (_localMissions == null || _localMissions!.isEmpty))
+                    _buildEmptyState(context),
+                ],
               ),
-            );
-          }
-
-          if (snapshot.hasData) {
-            final serverMissions = snapshot.data?['server'] ?? [];
-            final localMissions = snapshot.data?['local'] ?? [];
-
-            if (serverMissions.isEmpty && localMissions.isEmpty) {
-              return const Center(child: Text('Keine Missionen gefunden.'));
-            }
-
-            return ListView(
-              padding: const EdgeInsets.all(8.0),
-              children: [
-                if (serverMissions.isNotEmpty)
-                  _buildMissionList(
-                    context,
-                    title: 'Server Missionen',
-                    missionFiles: serverMissions,
-                    isLocal: false,
-                  ),
-                if (localMissions.isNotEmpty)
-                  _buildMissionList(
-                    context,
-                    title: 'Auf diesem Gerät',
-                    missionFiles: localMissions,
-                    isLocal: true,
-                  ),
-              ],
-            );
-          }
-
-          return const Center(child: Text('Etwas ist schiefgelaufen.'));
-        },
-      ),
+            ),
       floatingActionButton: AppButton(
         onPressed: _importHunt,
         child: const Row(
@@ -349,32 +272,87 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     );
   }
 
-  Widget _buildMissionList(BuildContext context, {
-    required String title,
-    required List<dynamic> missionFiles,
-    required bool isLocal,
-  }) {
-    return ExpansionTile(
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-      initiallyExpanded: true,
-      children: List.generate(missionFiles.length, (index) {
-        final missionFileName = missionFiles[index] as String;
-        final missionDisplayName = missionFileName.replaceAll('.cluemaster', '').trim();
+  Widget _buildMissionSection(BuildContext context, {required String title, required List<dynamic> missions, required bool isLocal}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 12.0),
+          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+        ),
+        ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: missions.length,
+          itemBuilder: (context, index) {
+            final mission = missions[index];
+            String displayName;
+            VoidCallback onTap;
 
-        return Card(
-          clipBehavior: Clip.antiAlias,
-          margin: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 8.0),
-          child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: Theme.of(context).colorScheme.primary.withAlpha(51),
-              child: Icon(isLocal ? Icons.phone_android : Icons.cloud_outlined, color: Theme.of(context).colorScheme.primary),
+            if (isLocal) {
+              final localHunt = mission as Hunt;
+              displayName = localHunt.name;
+              onTap = () => _selectAndStartLocalHunt(localHunt);
+            } else {
+              displayName = (mission as String).replaceAll('.cluemaster', '');
+              onTap = () => _selectAndStartServerHunt(mission);
+            }
+
+            return Card(
+              clipBehavior: Clip.antiAlias,
+              margin: const EdgeInsets.symmetric(vertical: 6.0),
+              child: ListTile(
+                leading: CircleAvatar(
+                  child: Icon(isLocal ? Icons.phone_android : Icons.dns),
+                ),
+                title: Text(displayName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onTap,
+              ),
+            );
+          },
+        ),
+        const Divider(height: 32),
+      ],
+    );
+  }
+  
+  Widget _buildErrorState(BuildContext context, String error) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.wifi_off, size: 60, color: Colors.redAccent),
+            const SizedBox(height: 16),
+            Text(
+              'Verbindung zum Server fehlgeschlagen',
+              style: Theme.of(context).textTheme.headlineSmall,
+              textAlign: TextAlign.center,
             ),
-            title: Text(missionDisplayName, style: const TextStyle(fontWeight: FontWeight.bold)),
-            trailing: const Icon(Icons.chevron_right, color: Colors.white54),
-            onTap: () => _selectAndStartHunt(missionFileName, isLocal: isLocal),
-          ),
-        );
-      }),
+            const SizedBox(height: 8),
+            Text(
+              error,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Text(
+          'Keine Missionen verfügbar. Importiere eine .cluemaster Datei oder verbinde dich mit einem Server.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+      ),
     );
   }
 }
