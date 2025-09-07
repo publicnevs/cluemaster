@@ -3,6 +3,7 @@
 // ignore_for_file: use_build_context_synchronously
 
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data'; // Wichtig für die Verarbeitung von Bytes
 import 'package:archive/archive.dart'; // Wichtig für ZIP-Dateien
 import 'package:auto_size_text/auto_size_text.dart';
@@ -10,11 +11,12 @@ import 'package:clue_master/core/theme/app_theme.dart';
 import 'package:clue_master/core/theme/theme_provider.dart';
 import 'package:clue_master/data/models/hunt_progress.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import '../admin/state/desktop_editor_provider.dart';
 import '../admin/desktop_editor_screen.dart';
-import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:path/path.dart' as p;
 
 import '../../core/services/import_export_service.dart';
 import '../../core/services/api_service.dart';
@@ -68,7 +70,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString();
+          _errorMessage = "Server nicht erreichbar: ${e.toString()}";
         });
       }
     }
@@ -90,7 +92,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     });
   }
 
-  // --- START: KOMPLETT NEUE LOGIK ZUM STARTEN EINER SERVER-MISSION ---
+  // --- START: ANGEPASSTE LOGIK ZUM STARTEN EINER SERVER-MISSION ---
   Future<void> _selectAndStartServerHunt(String missionFileName) async {
     showDialog(
       context: context,
@@ -99,22 +101,66 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
     );
 
     try {
-      // Wir holen die rohen ZIP-Daten vom Server
-      final huntData = await _apiService.getMissionDetailsAsBytes(missionFileName);
-      Navigator.pop(context); // Lade-Dialog schließen
+      // 1. Lade die rohen ZIP-Daten vom Server
+      final Uint8List zipBytes = await _apiService.getMissionDetailsAsBytes(missionFileName);
+      
+      // 2. Entpacke das Archiv im Speicher
+      final archive = ZipDecoder().decodeBytes(zipBytes);
 
-      // Entpacke die ZIP-Daten
-      final archive = ZipDecoder().decodeBytes(huntData);
+      // 3. Finde die hunt.json und dekodiere sie
       final huntJsonFile = archive.findFile('hunt.json');
       if (huntJsonFile == null) {
         throw Exception("Die Missionsdatei ist beschädigt (hunt.json fehlt).");
       }
-
-      // Lies und verarbeite die hunt.json
       final huntJsonString = utf8.decode(huntJsonFile.content as List<int>);
-      final hunt = Hunt.fromJson(jsonDecode(huntJsonString));
+      final Map<String, dynamic> huntData = jsonDecode(huntJsonString);
 
-      // Erstelle einen neuen Spielstand
+      // 4. Erstelle ein temporäres Verzeichnis für diese Mission
+      final tempDir = await getTemporaryDirectory();
+      final missionTempDir = Directory(p.join(tempDir.path, missionFileName));
+      if (await missionTempDir.exists()) {
+        await missionTempDir.delete(recursive: true);
+      }
+      await missionTempDir.create(recursive: true);
+
+      // 5. Entpacke alle Mediendateien und schreibe Pfade um
+      for (var file in archive.files) {
+        if (file.isFile && file.name.startsWith('media/')) {
+          final mediaFile = File(p.join(missionTempDir.path, file.name));
+          await mediaFile.create(recursive: true);
+          await mediaFile.writeAsBytes(file.content as List<int>);
+        }
+      }
+
+      // Helferfunktion, um Pfade umzuschreiben
+      String? convertToLocalPath(String? mediaPath) {
+        if (mediaPath != null && mediaPath.startsWith('media/')) {
+          return Uri.file(p.join(missionTempDir.path, mediaPath)).toString();
+        }
+        return mediaPath;
+      }
+
+      huntData['briefingImageUrl'] = convertToLocalPath(huntData['briefingImageUrl']);
+
+      (huntData['clues'] as Map<String, dynamic>).forEach((code, clueJson) {
+        clueJson['content'] = convertToLocalPath(clueJson['content']);
+        clueJson['backgroundImagePath'] = convertToLocalPath(clueJson['backgroundImagePath']);
+        
+        if (clueJson['itemInteractions'] != null) {
+          for (var interactionJson in (clueJson['itemInteractions'] as List)) {
+            if (interactionJson['successContentType'] == 'image') {
+              interactionJson['successContent'] = convertToLocalPath(interactionJson['successContent']);
+            }
+          }
+        }
+      });
+      
+      // 6. Erstelle das Hunt-Objekt mit den korrigierten Pfaden
+      final hunt = Hunt.fromJson(huntData);
+      
+      Navigator.pop(context); // Lade-Dialog schließen
+
+      // 7. Erstelle einen neuen Spielstand und starte das Spiel
       final newProgress = HuntProgress(
         huntName: hunt.name,
         collectedItemIds: Set<String>.from(hunt.startingItemIds),
@@ -129,7 +175,7 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
       );
     }
   }
-  // --- ENDE: NEUE LOGIK ---
+  // --- ENDE: ANGEPASSTE LOGIK ---
   
   void _selectAndStartLocalHunt(Hunt hunt) async {
     final newProgress = HuntProgress(
@@ -253,7 +299,8 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
                     _buildErrorState(context, _errorMessage!),
                     
                   if ((_serverMissions == null || _serverMissions!.isEmpty) && 
-                      (_localMissions == null || _localMissions!.isEmpty))
+                      (_localMissions == null || _localMissions!.isEmpty) &&
+                      _errorMessage == null)
                     _buildEmptyState(context),
                 ],
               ),
@@ -294,8 +341,10 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
               displayName = localHunt.name;
               onTap = () => _selectAndStartLocalHunt(localHunt);
             } else {
-              displayName = (mission as String).replaceAll('.cluemaster', '');
-              onTap = () => _selectAndStartServerHunt(mission);
+              // Server-Missionen sind nur Dateinamen (Strings)
+              final String missionFileName = mission as String;
+              displayName = missionFileName.replaceAll('.cluemaster', '');
+              onTap = () => _selectAndStartServerHunt(missionFileName);
             }
 
             return Card(
@@ -350,10 +399,9 @@ class _HuntSelectionScreenState extends State<HuntSelectionScreen> {
         child: Text(
           'Keine Missionen verfügbar. Importiere eine .cluemaster Datei oder verbinde dich mit einem Server.',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineSmall,
+          style: Theme.of(context).textTheme.titleLarge,
         ),
       ),
     );
   }
 }
-
