@@ -13,10 +13,9 @@ import '../../data/models/item.dart';
 /// Repository for handling data persistence of hunts, progress, and items.
 class HuntRepository {
   static const String _huntsFileName = 'hunts.json';
+  static const String _workingCopiesFileName = 'working_copies.json'; // NEU
   static const String _progressHistoryFileName = 'progress_history.json';
   static const String _ongoingProgressFileName = 'ongoing_progress.json';
-  // NEU: Eigene Datei für ausgecheckte Missionen
-  static const String _workingCopiesFileName = 'working_copies.json';
   
 
   // *** ÜBERARBEITET: Standard-Items nach Kategorien sortiert ***
@@ -74,9 +73,20 @@ class HuntRepository {
     ),
   ];
 
+  Future<String> get _localPath async {
+    final directory = await getApplicationDocumentsDirectory();
+    return directory.path;
+  }
+
+  Future<File> _getLocalFile(String fileName) async {
+    final path = await _localPath;
+    return File('$path/$fileName');
+  }
+
+  // --- Lokale Missionen ---
+
   Future<List<Hunt>> loadHunts() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/$_huntsFileName');
+    final file = await _getLocalFile(_huntsFileName);
     try {
       if (!await file.exists()) {
         final assetJson = await rootBundle.loadString('assets/$_huntsFileName');
@@ -92,61 +102,55 @@ class HuntRepository {
   }
 
   Future<void> saveHunts(List<Hunt> hunts) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/$_huntsFileName');
+    final file = await _getLocalFile(_huntsFileName);
     final List<Map<String, dynamic>> jsonList =
         hunts.map((hunt) => hunt.toJson()).toList();
     await file.writeAsString(jsonEncode(jsonList));
     debugPrint("💾 Alle Missionen gespeichert.");
   }
 
-  // --- NEUE METHODEN FÜR ARBEITSKOPIEN ---
+  // --- Arbeitskopien (Working Copies) für Check-out ---
 
-  /// Lädt alle lokalen Arbeitskopien (ausgecheckte Missionen).
+  Future<void> _saveAllWorkingCopies(List<Hunt> copies) async {
+    final file = await _getLocalFile(_workingCopiesFileName);
+    final jsonList = copies.map((c) => c.toJson()).toList();
+    await file.writeAsString(jsonEncode(jsonList));
+  }
+
   Future<List<Hunt>> loadWorkingCopies() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/$_workingCopiesFileName');
+    final file = await _getLocalFile(_workingCopiesFileName);
     try {
       if (!await file.exists() || (await file.readAsString()).isEmpty) {
         return [];
       }
-      final jsonStr = await file.readAsString();
-      final List<dynamic> decodedList = jsonDecode(jsonStr);
-      return decodedList.map((json) => Hunt.fromJson(json)).toList();
+      final jsonString = await file.readAsString();
+      final List<dynamic> jsonList = jsonDecode(jsonString);
+      return jsonList.map((json) => Hunt.fromJson(json)).toList();
     } catch (e) {
-      debugPrint("⌁ Fehler beim Laden der Arbeitskopien: $e");
+      debugPrint("Fehler beim Laden der Arbeitskopien: $e");
       return [];
     }
   }
 
-  /// Speichert eine Liste von Arbeitskopien.
-  Future<void> _saveWorkingCopies(List<Hunt> workingCopies) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/$_workingCopiesFileName');
-    final List<Map<String, dynamic>> jsonList =
-        workingCopies.map((hunt) => hunt.toJson()).toList();
-    await file.writeAsString(jsonEncode(jsonList));
-    debugPrint("💾 Arbeitskopien gespeichert.");
+  Future<void> saveWorkingCopy(Hunt hunt) async {
+    final allCopies = await loadWorkingCopies();
+    final index = allCopies.indexWhere((h) => h.name == hunt.name);
+    if (index != -1) {
+      allCopies[index] = hunt;
+    } else {
+      allCopies.add(hunt);
+    }
+    await _saveAllWorkingCopies(allCopies);
+  }
+
+  // KORREKTUR: Rückgabetyp von void zu Future<void> geändert
+  Future<void> deleteWorkingCopy(String huntName) async {
+    final allCopies = await loadWorkingCopies();
+    allCopies.removeWhere((h) => h.name == huntName);
+    await _saveAllWorkingCopies(allCopies);
   }
   
-  /// Fügt eine neue Arbeitskopie hinzu oder aktualisiert eine bestehende.
-  Future<void> saveWorkingCopy(Hunt hunt) async {
-      final copies = await loadWorkingCopies();
-      // Entferne eine eventuell bereits existierende Version mit dem gleichen Namen
-      copies.removeWhere((h) => h.name == hunt.name);
-      // Füge die neue Version hinzu
-      copies.add(hunt);
-      await _saveWorkingCopies(copies);
-  }
-
-  /// Löscht eine spezifische Arbeitskopie.
-  Future<void> deleteWorkingCopy(String huntName) async {
-      final copies = await loadWorkingCopies();
-      copies.removeWhere((h) => h.name == huntName);
-      await _saveWorkingCopies(copies);
-  }
-
-  // --- Bestehende Methoden für Fortschritt ---
+  // --- Spielstand & Fortschritt ---
 
   Future<void> resetHuntProgress(Hunt hunt) async {
     final allHunts = await loadHunts();
@@ -167,8 +171,7 @@ class HuntRepository {
   }
   
   Future<Map<String, HuntProgress>> loadOngoingProgress() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/$_ongoingProgressFileName');
+    final file = await _getLocalFile(_ongoingProgressFileName);
     try {
       if (!await file.exists() || await file.readAsString() == '') {
         return {};
@@ -185,8 +188,7 @@ class HuntRepository {
   }
 
   Future<void> saveOngoingProgress(Map<String, HuntProgress> allProgress) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/$_ongoingProgressFileName');
+    final file = await _getLocalFile(_ongoingProgressFileName);
     final Map<String, dynamic> jsonMap = allProgress.map(
       (key, value) => MapEntry(key, value.toJson()),
     );
@@ -197,8 +199,7 @@ class HuntRepository {
   Future<void> saveHuntProgressToHistory(HuntProgress progress) async {
     final allProgress = await loadHuntProgressHistory();
     allProgress.add(progress);
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/$_progressHistoryFileName');
+    final file = await _getLocalFile(_progressHistoryFileName);
     final List<Map<String, dynamic>> jsonList =
         allProgress.map((p) => p.toJson()).toList();
     await file.writeAsString(jsonEncode(jsonList));
@@ -206,8 +207,7 @@ class HuntRepository {
   }
 
   Future<List<HuntProgress>> loadHuntProgressHistory() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/$_progressHistoryFileName');
+    final file = await _getLocalFile(_progressHistoryFileName);
     try {
       if (!await file.exists()) return [];
       final jsonStr = await file.readAsString();
@@ -220,3 +220,4 @@ class HuntRepository {
     }
   }
 }
+

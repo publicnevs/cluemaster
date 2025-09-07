@@ -1,11 +1,9 @@
 // lib/data/models/server_mission_info.dart
 
-/// Ein Datenmodell, das die Statusinformationen einer einzelnen Mission
-/// vom Server repräsentiert.
 class ServerMissionInfo {
   final String fileName;
   final bool isLocked;
-  final String? lockedBy; // Optional: Information, wer/was die Mission gesperrt hat
+  final String? lockedBy;
 
   ServerMissionInfo({
     required this.fileName,
@@ -13,12 +11,15 @@ class ServerMissionInfo {
     this.lockedBy,
   });
 
-  /// Erstellt eine Instanz aus einer JSON-Map, die vom Server kommt.
   factory ServerMissionInfo.fromJson(Map<String, dynamic> json) {
     return ServerMissionInfo(
-      fileName: json['filename'] ?? 'unbekannt.cluemaster',
-      isLocked: json['locked'] ?? false,
-      lockedBy: json['locked_by'],
+      // KORREKTUR: Stellt sicher, dass der Schlüssel 'fileName' exakt mit dem JSON
+      // vom Server übereinstimmt, um den "unbekannt"-Fehler zu beheben.
+      // Ein Fallback wird hinzugefügt, um Abstürze bei unerwarteten Daten zu vermeiden.
+      fileName: json['fileName'] ?? 'unbekannt.cluemaster',
+      isLocked: json['isLocked'] ?? false,
+      lockedBy: json['lockedBy'],
     );
   }
 }
+

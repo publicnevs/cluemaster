@@ -521,7 +521,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen>
     return AnimatedBuilder(
       animation: _tabController.animation!,
       builder: (context, child) {
-        // Hide FAB on server tab (index 0)
+        // Show FAB only on local tab (index 1)
         final showFab = _tabController.index == 1;
         return showFab ? child! : const SizedBox.shrink();
       },
