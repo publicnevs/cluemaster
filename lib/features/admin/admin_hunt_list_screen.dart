@@ -407,6 +407,47 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen>
   }
 
   // --- SERVER TAB LOGIC ---
+  Future<void> _handleLockedMissionTap(ServerMissionInfo missionInfo) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Mission gesperrt'),
+        content: Text(
+            'Diese Mission wird gerade von "${missionInfo.lockedBy}" bearbeitet.\n\nMöchtest du die Sperre aufheben? Dies kann zu Konflikten führen, wenn die andere Person noch arbeitet.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sperre aufheben'),
+            style: TextButton.styleFrom(foregroundColor: Colors.orangeAccent),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Entsperre "${missionInfo.fileName}"...')),
+      );
+      final success = await _apiService.forceUnlockMission(missionInfo.fileName);
+      if (mounted) {
+        if (success) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Mission entsperrt!'), backgroundColor: Colors.green),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Entsperren fehlgeschlagen.'), backgroundColor: Colors.red),
+          );
+        }
+        _loadAllData(); // Refresh the list
+      }
+    }
+  }
+
   Future<void> _checkoutAndEditMission(ServerMissionInfo missionInfo) async {
     if (_isNavigating) return;
     setState(() => _isNavigating = true);
@@ -602,7 +643,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen>
               IconData statusIcon;
               Color statusColor;
               String statusText;
-              VoidCallback? onTap;
+              VoidCallback onTap;
 
               if (isBeingEditedLocally) {
                 statusIcon = Icons.edit_note;
@@ -616,7 +657,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen>
                 statusIcon = Icons.lock;
                 statusColor = Colors.redAccent;
                 statusText = 'Gesperrt von: ${missionInfo.lockedBy ?? 'Unbekannt'}';
-                onTap = null;
+                onTap = () => _handleLockedMissionTap(missionInfo);
               } else {
                 statusIcon = Icons.lock_open;
                 statusColor = Colors.greenAccent;
@@ -630,7 +671,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen>
                   leading: Icon(statusIcon, color: statusColor),
                   title: Text(localName, style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text(statusText),
-                  trailing: onTap != null ? const Icon(Icons.chevron_right) : null,
+                  trailing: const Icon(Icons.chevron_right),
                   onTap: onTap,
                 ),
               );

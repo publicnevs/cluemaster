@@ -2,7 +2,7 @@
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:archive/archive.dart';
 import 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -11,7 +11,6 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../data/models/clue.dart';
 import '../../data/models/hunt.dart';
 import '../../data/repositories/hunt_repository.dart';
 import '../../utils/uri_path_helper.dart';
@@ -20,43 +19,66 @@ import '../../utils/uri_path_helper.dart';
 class ImportExportService {
   final HuntRepository _huntRepository = HuntRepository();
 
-  /// KORREKTUR: Methode umbenannt von createHuntPackageInMemory zu createHuntPackage
-  /// Erstellt ein .cluemaster-Paket (ZIP-Archiv) im Speicher und gibt es als Bytes zurück.
-  /// Diese Methode ist für den Upload zum Server gedacht.
+  /// Erstellt ein .cluemaster ZIP-Paket im Speicher und gibt die Bytes zurück.
+  /// Wird für den Server-Check-in verwendet.
   Future<Uint8List?> createHuntPackage(Hunt hunt) async {
     try {
       final archive = Archive();
       final mediaFilesToPack = <File>{};
       final huntJson = hunt.toJson();
 
-      // Diese Helfer-Funktion ist identisch zu der in `exportHunt`
       Future<String?> processPath(String? originalPath) async {
-        if (originalPath != null && originalPath.startsWith('file://')) {
-          try {
-            String filePath = uriToCorrectFilePath(originalPath);
-            final file = File(filePath);
-            if (await file.exists()) {
-              mediaFilesToPack.add(file);
-              return 'media/${path.basename(file.path)}';
-            }
-          } catch (e) {
-            debugPrint("❌ Fehler beim Verarbeiten des Pfades für In-Memory-Paket: $e");
-          }
+        if (originalPath == null || !originalPath.startsWith('file://')) {
+          return originalPath;
         }
-        return originalPath; // Gibt Pfade zurück, die keine lokalen Dateien sind (z.B. Assets)
+        
+        try {
+          final filePath = uriToCorrectFilePath(originalPath);
+          final file = File(filePath);
+
+          if (await file.exists()) {
+            mediaFilesToPack.add(file);
+            // Erstellt den relativen Pfad für die ZIP-Datei
+            return 'media/${path.basename(file.path)}';
+          } else {
+            return null; // Datei existiert nicht, Pfad entfernen
+          }
+        } catch (e) {
+          debugPrint("  - ❌ Error processing path '$originalPath' for packaging: $e");
+          return originalPath; // Behält den Pfad bei, wenn ein Fehler auftritt
+        }
       }
 
-      // Die Logik zum Konvertieren der Pfade ist identisch zu `exportHunt`
+      // 1. Briefing-Bild verarbeiten
       huntJson['briefingImageUrl'] = await processPath(hunt.briefingImageUrl);
 
-      // Asynchrone Verarbeitung der Clues mit `Future.forEach`
-      await Future.forEach(hunt.clues.entries, (MapEntry<String, Clue> entry) async {
+      // 2. Alle Stations-Inhalte verarbeiten
+      for (var entry in hunt.clues.entries) {
+        final clue = entry.value;
         final clueJson = huntJson['clues'][entry.key];
-        clueJson['content'] = await processPath(entry.value.content);
-        clueJson['backgroundImagePath'] = await processPath(entry.value.backgroundImagePath);
-      });
 
-      // Fortschritt für den Upload zurücksetzen
+        clueJson['content'] = await processPath(clue.content);
+        clueJson['backgroundImagePath'] = await processPath(clue.backgroundImagePath);
+        
+        if (clue.itemInteractions.isNotEmpty) {
+          for (int i = 0; i < clue.itemInteractions.length; i++) {
+            final interaction = clue.itemInteractions[i];
+            if (interaction.successContentType == 'image') {
+              clueJson['itemInteractions'][i]['successContent'] = await processPath(interaction.successContent);
+            }
+          }
+        }
+      }
+      
+      // 3. Alle Geofence-Inhalte verarbeiten
+      if (hunt.geofenceTriggers.isNotEmpty) {
+        for (int i = 0; i < hunt.geofenceTriggers.length; i++) {
+          final trigger = hunt.geofenceTriggers[i];
+          huntJson['geofenceTriggers'][i]['mediaContentPath'] = await processPath(trigger.mediaContentPath);
+        }
+      }
+
+      // Fortschritt für das Paket zurücksetzen
       huntJson['clues'].forEach((code, clueJson) {
         clueJson['solved'] = false;
         clueJson['hasBeenViewed'] = false;
@@ -78,14 +100,13 @@ class ImportExportService {
       // ZIP-Datei im Speicher erstellen
       final zipEncoder = ZipEncoder();
       final zipData = zipEncoder.encode(archive);
-      if (zipData == null) {
-        throw Exception("Fehler beim Erstellen des In-Memory-ZIP-Archivs.");
-      }
 
-      return Uint8List.fromList(zipData);
+      // KORREKTUR: Konvertiert List<int>? zu Uint8List?
+      return zipData == null ? null : Uint8List.fromList(zipData);
+
     } catch (e) {
-      debugPrint("❌ Fehler beim Erstellen des In-Memory-Pakets: $e");
-      rethrow;
+      debugPrint("❌ Fehler beim Erstellen des Hunt-Pakets: $e");
+      return null;
     }
   }
 
@@ -99,9 +120,7 @@ class ImportExportService {
 
       final sanitizedHuntName = hunt.name.replaceAll(RegExp(r'[\/*?:"<>|]'), '_');
       
-      // Platform-specific export logic
       if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-        // Desktop: Save file dialog
         final String? outputFile = await FilePicker.platform.saveFile(
           dialogTitle: 'Bitte wählen Sie einen Speicherort:',
           fileName: '$sanitizedHuntName.cluemaster',
@@ -112,25 +131,19 @@ class ImportExportService {
           await file.writeAsBytes(zipData);
         }
       } else {
-        // Mobile: Share sheet
         final tempDir = await getTemporaryDirectory();
         final exportFile = File('${tempDir.path}/$sanitizedHuntName.cluemaster');
         await exportFile.writeAsBytes(zipData);
 
         if (!context.mounted) return;
         final box = context.findRenderObject() as RenderBox?;
-        if (box != null) {
-          await Share.shareXFiles(
-            [XFile(exportFile.path)],
-            text: 'Hier ist die Mission "${hunt.name}"!',
-            sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
-          );
-        } else {
-          await Share.shareXFiles(
-            [XFile(exportFile.path)],
-            text: 'Hier ist die Mission "${hunt.name}"!',
-          );
-        }
+        final sharePosition = box != null ? box.localToGlobal(Offset.zero) & box.size : null;
+
+        await Share.shareXFiles(
+          [XFile(exportFile.path)],
+          text: 'Hier ist die Mission "${hunt.name}"!',
+          sharePositionOrigin: sharePosition,
+        );
       }
     } catch (e) {
       debugPrint("❌ Fehler beim Exportieren der Jagd: $e");
@@ -165,26 +178,22 @@ class ImportExportService {
       
       final appDir = await getApplicationDocumentsDirectory();
 
-      // Helper to convert relative media paths back to absolute file paths
       String? convertToLocalPath(String? mediaPath) {
         if (mediaPath != null && mediaPath.startsWith('media/')) {
-          // KORRIGIERT: Erstellt eine gültige file URI
           return Uri.file(path.join(appDir.path, mediaPath)).toString();
         }
         return mediaPath;
       }
 
-      // Extract media files and update paths in the JSON
       for (var file in archive.files) {
         if (file.name.startsWith('media/')) {
-          final mediaFile = File('${appDir.path}/${file.name}');
+          final mediaFile = File(path.join(appDir.path, file.name));
           await mediaFile.create(recursive: true);
           await mediaFile.writeAsBytes(file.content as List<int>);
         }
       }
       
       importedHuntData['briefingImageUrl'] = convertToLocalPath(importedHuntData['briefingImageUrl']);
-
       (importedHuntData['clues'] as Map<String, dynamic>).forEach((code, clueJson) {
         clueJson['content'] = convertToLocalPath(clueJson['content']);
         clueJson['backgroundImagePath'] = convertToLocalPath(clueJson['backgroundImagePath']);
@@ -197,7 +206,6 @@ class ImportExportService {
           }
         }
       });
-
       if (importedHuntData['geofenceTriggers'] != null) {
         for (var triggerJson in (importedHuntData['geofenceTriggers'] as List)) {
           triggerJson['mediaContentPath'] = convertToLocalPath(triggerJson['mediaContentPath']);

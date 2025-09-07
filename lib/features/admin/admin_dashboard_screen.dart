@@ -39,6 +39,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 6, vsync: this);
+    // KORREKTUR: Wir nutzen den globalen Provider und laden die Mission in ihn hinein.
+    Provider.of<HuntProvider>(context, listen: false).loadHunt(widget.hunt);
     _checkIfWorkingCopy();
   }
   
@@ -61,7 +63,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     if (_isCheckingIn) return;
     setState(() { _isCheckingIn = true; });
 
-    final huntProvider = Provider.of<HuntProvider>(context, listen: false);
+    // KORREKTUR: Wir holen uns den Provider direkt, er ist garantiert initialisiert.
+    final huntProvider = context.read<HuntProvider>();
     final messenger = ScaffoldMessenger.of(context);
 
     try {
@@ -87,7 +90,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       );
 
       if (success) {
-        // On success, delete the local working copy
         await _huntRepository.deleteWorkingCopy(huntProvider.hunt.name);
         
         if (mounted) {
@@ -114,90 +116,86 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => HuntProvider()..loadHunt(widget.hunt),
-      child: Builder(builder: (context) {
-        final huntProvider = Provider.of<HuntProvider>(context);
+    // KORREKTUR: Wir brauchen keinen neuen Provider mehr, wir nutzen den globalen.
+    final huntProvider = context.watch<HuntProvider>();
 
-        void exitAdminMode() {
-          Navigator.of(context).popUntil((route) => route.isFirst);
-        }
+    void exitAdminMode() {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
 
-        return Scaffold(
-          appBar: AppBar(
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text("Admin Dashboard", style: TextStyle(fontSize: 18)),
-                Text(
-                  huntProvider.hunt.name,
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withAlpha((255 * 0.7).round())),
-                ),
-              ],
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text("Admin Dashboard", style: TextStyle(fontSize: 18)),
+            Text(
+              huntProvider.hunt.name,
+              style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withAlpha((255 * 0.7).round())),
             ),
-            actions: [
-              if (_isWorkingCopy)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
-                  child: ElevatedButton.icon(
-                    onPressed: _isCheckingIn ? null : _checkinAndClose,
-                    icon: _isCheckingIn 
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white,)) 
-                        : const Icon(Icons.cloud_upload_outlined),
-                    label: const Text('Check-in & Schließen'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
+          ],
+        ),
+        actions: [
+          if (_isWorkingCopy)
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0),
+              child: ElevatedButton.icon(
+                onPressed: _isCheckingIn ? null : _checkinAndClose,
+                icon: _isCheckingIn 
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white,)) 
+                    : const Icon(Icons.cloud_upload_outlined),
+                label: const Text('Check-in & Schließen'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green,
+                  foregroundColor: Colors.white,
                 ),
-              IconButton(
-                icon: const Icon(Icons.checklist_rtl),
-                tooltip: 'Entwickler-Checkliste',
-                onPressed: () {
-                  Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const DevChecklistScreen()));
-                },
               ),
-              IconButton(
-                icon: const Icon(Icons.exit_to_app),
-                tooltip: 'Admin-Bereich verlassen',
-                onPressed: exitAdminMode,
-              ),
-            ],
-            bottom: TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabs: const [
-                Tab(icon: Icon(Icons.settings_outlined), child: Text('Mis.', style: TextStyle(fontSize: 10))),
-                Tab(icon: Icon(Icons.list_alt_outlined), child: Text('Station', style: TextStyle(fontSize: 10))),
-                Tab(icon: Icon(Icons.location_on), child: Text('Geo', style: TextStyle(fontSize: 10))),
-                Tab(icon: Icon(Icons.inventory_2_outlined), child: Text('Items', style: TextStyle(fontSize: 10))),
-                Tab(icon: Icon(Icons.hub_outlined), child: Text('Flow', style: TextStyle(fontSize: 10))),
-                Tab(icon: Icon(Icons.map_outlined), child: Text('Karte', style: TextStyle(fontSize: 10))),
-              ],
             ),
+          IconButton(
+            icon: const Icon(Icons.checklist_rtl),
+            tooltip: 'Entwickler-Checkliste',
+            onPressed: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const DevChecklistScreen()));
+            },
           ),
-          body: TabBarView(
-            controller: _tabController,
-            children: [
-              const AdminHuntSettingsScreen(),
-              const StationsTabView(),
-              const AdminGeofenceListScreen(),
-              AdminItemManagerScreen(hunt: huntProvider.hunt),
-              const AdminMissionControlScreen(),
-              const AdminMapView(),
-            ],
+          IconButton(
+            icon: const Icon(Icons.exit_to_app),
+            tooltip: 'Admin-Bereich verlassen',
+            onPressed: exitAdminMode,
           ),
-        );
-      }),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          isScrollable: true,
+          tabs: const [
+            Tab(icon: Icon(Icons.settings_outlined), child: Text('Mis.', style: TextStyle(fontSize: 10))),
+            Tab(icon: Icon(Icons.list_alt_outlined), child: Text('Station', style: TextStyle(fontSize: 10))),
+            Tab(icon: Icon(Icons.location_on), child: Text('Geo', style: TextStyle(fontSize: 10))),
+            Tab(icon: Icon(Icons.inventory_2_outlined), child: Text('Items', style: TextStyle(fontSize: 10))),
+            Tab(icon: Icon(Icons.hub_outlined), child: Text('Flow', style: TextStyle(fontSize: 10))),
+            Tab(icon: Icon(Icons.map_outlined), child: Text('Karte', style: TextStyle(fontSize: 10))),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          const AdminHuntSettingsScreen(),
+          const StationsTabView(),
+          const AdminGeofenceListScreen(),
+          AdminItemManagerScreen(hunt: huntProvider.hunt),
+          const AdminMissionControlScreen(),
+          const AdminMapView(),
+        ],
+      ),
     );
   }
 }
