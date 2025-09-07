@@ -1,27 +1,31 @@
+// lib/features/admin/admin_hunt_list_screen.dart
+
+import 'dart:convert';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'dart:typed_data';
+import 'package:archive/archive_io.dart';
 import 'package:auto_size_text/auto_size_text.dart';
-import 'package:path/path.dart' as path;
-import 'package:clue_master/features/admin/desktop_editor_screen.dart';
+import 'package:clue_master/data/models/server_mission_info.dart';
+import 'package:clue_master/features/admin/admin_ai_generator_screen.dart';
+import 'package:clue_master/features/admin/admin_mission_control_screen.dart';
+import 'package:clue_master/features/admin/state/hunt_provider.dart';
+import 'package:clue_master/features/dashboard/dashboard_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-
+import '../../core/services/ai_prompt_library.dart';
+import '../../core/services/api_service.dart';
 import '../../core/services/import_export_service.dart';
+import '../../core/theme/theme_provider.dart';
 import '../../data/models/hunt.dart';
 import '../../data/repositories/hunt_repository.dart';
-import 'admin_dashboard_screen.dart';
-import 'admin_change_password_screen.dart';
-import 'admin_mission_control_screen.dart';
-import 'package:clue_master/features/dashboard/dashboard_screen.dart';
-
-import '../../core/services/ai_prompt_library.dart';
-import 'admin_ai_generator_screen.dart';
-import 'package:clue_master/features/shared/widgets/app_button.dart';
-import 'state/desktop_editor_provider.dart';
-import 'state/hunt_provider.dart';
 import '../../main.dart';
-import '../../core/theme/theme_provider.dart';
+import '../../utils/uri_path_helper.dart';
+import 'admin_change_password_screen.dart';
+import 'admin_dashboard_screen.dart';
+import 'package:clue_master/features/shared/widgets/app_button.dart';
 
 class AdminHuntListScreen extends StatefulWidget {
   final Hunt? huntToAutoOpen;
@@ -32,18 +36,32 @@ class AdminHuntListScreen extends StatefulWidget {
   State<AdminHuntListScreen> createState() => _AdminHuntListScreenState();
 }
 
-class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAware {
+class _AdminHuntListScreenState extends State<AdminHuntListScreen>
+    with SingleTickerProviderStateMixin, RouteAware {
+  late TabController _tabController;
+
+  // Repositories and Services
   final _huntRepository = HuntRepository();
   final _importExportService = ImportExportService();
-  List<Hunt> _hunts = [];
+  final _apiService = ApiService();
+
+  // State for Local Tab
+  List<Hunt> _localHunts = [];
+
+  // State for Server Tab
+  Future<List<ServerMissionInfo>>? _serverMissionsFuture;
+  List<Hunt> _localWorkingCopies = [];
+
+  // General State
   bool _isNavigating = false;
   bool _routeSubscribed = false;
 
   @override
   void initState() {
     super.initState();
-    _loadHunts();
-    
+    _tabController = TabController(length: 2, vsync: this);
+    _loadAllData();
+
     if (widget.huntToAutoOpen != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -68,19 +86,41 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     if (_routeSubscribed) {
       routeObserver.unsubscribe(this);
     }
+    _tabController.dispose();
     super.dispose();
   }
 
   @override
   void didPopNext() {
     _isNavigating = false;
-    _loadHunts();
+    _loadAllData();
   }
 
-  Future<void> _loadHunts() async {
+  Future<void> _loadAllData() async {
+    if (!mounted) return;
+    // Load data for both tabs simultaneously
+    setState(() {
+      // Server Tab
+      _serverMissionsFuture = _apiService.getMissionStatusList();
+      // Local Tab
+      _loadLocalHunts();
+      _loadLocalWorkingCopies();
+    });
+  }
+
+  Future<void> _loadLocalHunts() async {
     final loadedHunts = await _huntRepository.loadHunts();
     if (mounted) {
-      setState(() => _hunts = loadedHunts);
+      setState(() => _localHunts = loadedHunts);
+    }
+  }
+  
+  Future<void> _loadLocalWorkingCopies() async {
+    final copies = await _huntRepository.loadWorkingCopies();
+    if (mounted) {
+      setState(() {
+        _localWorkingCopies = copies;
+      });
     }
   }
 
@@ -98,7 +138,9 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     }
   }
 
-    Future<void> _navigateToNewHunt() async {
+  // --- LOCAL TAB LOGIC ---
+  
+  Future<void> _navigateToNewHunt() async {
     _safeNavigate(() async {
       final nameController = TextEditingController();
       final numberOfStationsController = TextEditingController(text: '6');
@@ -233,7 +275,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
           ageGroup: result['ageGroup']!,
           numberOfStations: result['numberOfStations']!,
           selectedModifiers: List<String>.from(result['selectedModifiers']),
-          existingCodes: _hunts.expand((hunt) => hunt.clues.keys).toList(),
+          existingCodes: _localHunts.expand((hunt) => hunt.clues.keys).toList(),
         );
         newHuntProvider.loadHunt(newHunt);
         if (mounted) {
@@ -247,7 +289,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
               ),
             ),
           );
-          _loadHunts();
+          _loadAllData();
         }
       }
     });
@@ -262,7 +304,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
           builder: (_) => AdminDashboardScreen(hunt: hunt),
         ),
       );
-      _loadHunts();
+      _loadAllData();
     });
   }
 
@@ -303,9 +345,9 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
             ));
 
     if (confirm == true) {
-      _hunts.removeWhere((hunt) => hunt.name == huntToDelete.name);
-      await _huntRepository.saveHunts(_hunts);
-      _loadHunts();
+      _localHunts.removeWhere((hunt) => hunt.name == huntToDelete.name);
+      await _huntRepository.saveHunts(_localHunts);
+      _loadAllData();
     }
   }
 
@@ -313,23 +355,13 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     final result = await _importExportService.importHunt();
     if (!mounted) return;
 
-    if (result == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Import abgebrochen.')),
-      );
-    } else if (result == "ERROR") {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Fehler: Die Datei konnte nicht importiert werden.'),
-            backgroundColor: Colors.red),
-      );
-    } else {
+    if (result != null && result != "ERROR") {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content: Text('Die Mission "$result" wurde erfolgreich importiert.'),
             backgroundColor: Colors.green),
       );
-      _loadHunts();
+      _loadAllData();
     }
   }
 
@@ -347,11 +379,10 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
             backgroundColor: Colors.green,
           ),
         );
-        _loadHunts();
+        _loadAllData();
       }
     });
   }
-
 
   Future<void> _exportHuntWithFeedback(Hunt hunt) async {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -375,51 +406,86 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
     }
   }
 
+  // --- SERVER TAB LOGIC ---
+  Future<void> _checkoutAndEditMission(ServerMissionInfo missionInfo) async {
+    if (_isNavigating) return;
+    setState(() => _isNavigating = true);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('"${missionInfo.fileName}" wird ausgecheckt...')),
+    );
+
+    try {
+      final Uint8List zipData = await _apiService.checkoutMission(missionInfo.fileName);
+      final archive = ZipDecoder().decodeBytes(zipData);
+      final huntJsonFile = archive.findFile('hunt.json');
+      if (huntJsonFile == null) throw Exception("hunt.json nicht im Archiv gefunden.");
+      
+      final huntJsonString = utf8.decode(huntJsonFile.content as List<int>);
+      final huntData = jsonDecode(huntJsonString);
+
+      final appDir = await getApplicationDocumentsDirectory();
+      final workingDir = Directory(path.join(appDir.path, 'working_copies', missionInfo.fileName.replaceAll('.cluemaster', '')));
+      if (await workingDir.exists()) {
+        await workingDir.delete(recursive: true);
+      }
+      await workingDir.create(recursive: true);
+
+      for (var file in archive.files) {
+        if (file.name.startsWith('media/')) {
+          final mediaFile = File(path.join(workingDir.path, file.name));
+          await mediaFile.create(recursive: true);
+          await mediaFile.writeAsBytes(file.content as List<int>);
+        }
+      }
+
+      String? convertToLocalPath(String? mediaPath) {
+        if (mediaPath != null && mediaPath.startsWith('media/')) {
+          return Uri.file(path.join(workingDir.path, mediaPath)).toString();
+        }
+        return mediaPath;
+      }
+      
+      huntData['briefingImageUrl'] = convertToLocalPath(huntData['briefingImageUrl']);
+      (huntData['clues'] as Map<String, dynamic>).forEach((code, clueJson) {
+         clueJson['content'] = convertToLocalPath(clueJson['content']);
+         clueJson['backgroundImagePath'] = convertToLocalPath(clueJson['backgroundImagePath']);
+      });
+
+      final workingCopyHunt = Hunt.fromJson(huntData);
+      await _huntRepository.saveWorkingCopy(workingCopyHunt);
+
+      if (mounted) {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => AdminDashboardScreen(hunt: workingCopyHunt)),
+        );
+      }
+
+    } catch (e) {
+      if(mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Fehler beim Auschecken: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isNavigating = false);
+        _loadAllData();
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const AutoSizeText(
-          'Mission Room',
-          maxLines: 1,
-        ),
+        title: const AutoSizeText('Admin-Zentrale', maxLines: 1),
         actions: [
           IconButton(
-            icon: Icon(
-              Provider.of<ThemeProvider>(context).currentGlobalThemeMode == GlobalThemeMode.light
-                  ? Icons.dark_mode_outlined
-                  : Icons.light_mode_outlined,
-            ),
-            tooltip: 'Helles/Dunkles Design wechseln',
             onPressed: () {
-              Provider.of<ThemeProvider>(context, listen: false).toggleGlobalTheme();
-            },
-          ),
-          
-                    IconButton(
-            onPressed: () {
-              _safeNavigate(() async {
-                if (!mounted) return;
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const DashboardScreen()),
-                );
-              });
-            },
-            tooltip: 'Dashboard',
-            icon: const Icon(Icons.dashboard),
-          ),
-          IconButton(
-            onPressed: () {
-              _safeNavigate(() async {
-                if (!mounted) return;
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const AdminChangePasswordScreen()),
-                );
-              });
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminChangePasswordScreen()));
             },
             tooltip: 'Passwort ändern',
             icon: const Icon(Icons.lock_outline),
@@ -431,79 +497,35 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
             tooltip: 'Admin-Bereich verlassen',
             icon: const Icon(Icons.exit_to_app),
           ),
-
-           
         ],
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(icon: Icon(Icons.dns), text: 'Server'),
+            Tab(icon: Icon(Icons.phone_android), text: 'Lokal'),
+          ],
+        ),
       ),
-      body: Column(
+      body: TabBarView(
+        controller: _tabController,
         children: [
-          Expanded(
-            child: _hunts.isEmpty
-                ? const Center(
-                    child: Text('Keine Missionen gefunden. Erstelle eine neue!'),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 80, top: 8),
-                    itemCount: _hunts.length,
-                    itemBuilder: (context, index) {
-                      final hunt = _hunts[index];
-                      return Card(
-                        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        child: Column(
-                          children: [
-                            ListTile(
-                              title: Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                              subtitle: Text('${hunt.clues.length} Stationen'),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () {
-                                _navigateToDashboard(hunt);
-                              },
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  IconButton(
-                                    onPressed: () => _navigateToMissionControl(hunt),
-                                    tooltip: 'Kapitelübersicht',
-                                    icon: const Icon(Icons.alt_route_outlined),
-                                    iconSize: 20,
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  IconButton(
-                                    onPressed: () => _navigateToDashboard(hunt),
-                                    tooltip: 'Stationen bearbeiten',
-                                    icon: const Icon(Icons.settings),
-                                    iconSize: 20,
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  IconButton(
-                                    onPressed: () => _exportHuntWithFeedback(hunt),
-                                    tooltip: 'Mission teilen/exportieren',
-                                    icon: const Icon(Icons.share, color: Colors.blue),
-                                    iconSize: 20,
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  IconButton(
-                                    onPressed: () => _deleteHunt(hunt),
-                                    tooltip: 'Mission löschen',
-                                    icon: const Icon(Icons.delete, color: Colors.red),
-                                    iconSize: 20,
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-          ),
+          _buildServerMissionsTab(),
+          _buildLocalMissionsTab(),
         ],
       ),
-      floatingActionButton: PopupMenuButton<String>(
+      floatingActionButton: _buildFloatingActionButton(),
+    );
+  }
+
+  Widget _buildFloatingActionButton() {
+    return AnimatedBuilder(
+      animation: _tabController.animation!,
+      builder: (context, child) {
+        // Hide FAB on server tab (index 0)
+        final showFab = _tabController.index == 1;
+        return showFab ? child! : const SizedBox.shrink();
+      },
+      child: PopupMenuButton<String>(
         onSelected: (value) {
           if (value == 'new') {
             _navigateToNewHunt();
@@ -549,6 +571,130 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen> with RouteAwa
         ],
       ),
     );
+  }
+
+  Widget _buildServerMissionsTab() {
+    return RefreshIndicator(
+      onRefresh: _loadAllData,
+      child: FutureBuilder<List<ServerMissionInfo>>(
+        future: _serverMissionsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(child: Text("Fehler: ${snapshot.error}"));
+          }
+          if (!snapshot.hasData || snapshot.data!.isEmpty) {
+            return const Center(child: Text("Keine Missionen auf dem Server gefunden."));
+          }
+
+          final serverMissions = snapshot.data!;
+          
+          return ListView.builder(
+            padding: const EdgeInsets.only(bottom: 80, top: 8),
+            itemCount: serverMissions.length,
+            itemBuilder: (context, index) {
+              final missionInfo = serverMissions[index];
+              final localName = missionInfo.fileName.replaceAll('.cluemaster', '');
+              final isBeingEditedLocally = _localWorkingCopies.any((h) => h.name == localName);
+
+              IconData statusIcon;
+              Color statusColor;
+              String statusText;
+              VoidCallback? onTap;
+
+              if (isBeingEditedLocally) {
+                statusIcon = Icons.edit_note;
+                statusColor = Colors.orangeAccent;
+                statusText = 'Wird von DIR bearbeitet';
+                final localCopy = _localWorkingCopies.firstWhere((h) => h.name == localName);
+                onTap = () {
+                   Navigator.push(context, MaterialPageRoute(builder: (_) => AdminDashboardScreen(hunt: localCopy)));
+                };
+              } else if (missionInfo.isLocked) {
+                statusIcon = Icons.lock;
+                statusColor = Colors.redAccent;
+                statusText = 'Gesperrt von: ${missionInfo.lockedBy ?? 'Unbekannt'}';
+                onTap = null;
+              } else {
+                statusIcon = Icons.lock_open;
+                statusColor = Colors.greenAccent;
+                statusText = 'Bereit zum Bearbeiten';
+                onTap = () => _checkoutAndEditMission(missionInfo);
+              }
+
+              return Card(
+                margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: ListTile(
+                  leading: Icon(statusIcon, color: statusColor),
+                  title: Text(localName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(statusText),
+                  trailing: onTap != null ? const Icon(Icons.chevron_right) : null,
+                  onTap: onTap,
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildLocalMissionsTab() {
+    return _localHunts.isEmpty
+        ? const Center(
+            child: Text('Keine lokalen Missionen gefunden.'),
+          )
+        : ListView.builder(
+            padding: const EdgeInsets.only(bottom: 80, top: 8),
+            itemCount: _localHunts.length,
+            itemBuilder: (context, index) {
+              final hunt = _localHunts[index];
+              return Card(
+                margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Column(
+                  children: [
+                    ListTile(
+                      title: Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text('${hunt.clues.length} Stationen'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _navigateToDashboard(hunt),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          IconButton(
+                            onPressed: () => _navigateToMissionControl(hunt),
+                            tooltip: 'Kapitelübersicht',
+                            icon: const Icon(Icons.alt_route_outlined),
+                            iconSize: 20,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          IconButton(
+                            onPressed: () => _exportHuntWithFeedback(hunt),
+                            tooltip: 'Mission teilen/exportieren',
+                            icon: const Icon(Icons.share, color: Colors.blue),
+                            iconSize: 20,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          IconButton(
+                            onPressed: () => _deleteHunt(hunt),
+                            tooltip: 'Mission löschen',
+                            icon: const Icon(Icons.delete, color: Colors.red),
+                            iconSize: 20,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
   }
 }
 

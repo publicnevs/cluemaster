@@ -15,6 +15,8 @@ class HuntRepository {
   static const String _huntsFileName = 'hunts.json';
   static const String _progressHistoryFileName = 'progress_history.json';
   static const String _ongoingProgressFileName = 'ongoing_progress.json';
+  // NEU: Eigene Datei für ausgecheckte Missionen
+  static const String _workingCopiesFileName = 'working_copies.json';
   
 
   // *** ÜBERARBEITET: Standard-Items nach Kategorien sortiert ***
@@ -98,6 +100,54 @@ class HuntRepository {
     debugPrint("💾 Alle Missionen gespeichert.");
   }
 
+  // --- NEUE METHODEN FÜR ARBEITSKOPIEN ---
+
+  /// Lädt alle lokalen Arbeitskopien (ausgecheckte Missionen).
+  Future<List<Hunt>> loadWorkingCopies() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/$_workingCopiesFileName');
+    try {
+      if (!await file.exists() || (await file.readAsString()).isEmpty) {
+        return [];
+      }
+      final jsonStr = await file.readAsString();
+      final List<dynamic> decodedList = jsonDecode(jsonStr);
+      return decodedList.map((json) => Hunt.fromJson(json)).toList();
+    } catch (e) {
+      debugPrint("⌁ Fehler beim Laden der Arbeitskopien: $e");
+      return [];
+    }
+  }
+
+  /// Speichert eine Liste von Arbeitskopien.
+  Future<void> _saveWorkingCopies(List<Hunt> workingCopies) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/$_workingCopiesFileName');
+    final List<Map<String, dynamic>> jsonList =
+        workingCopies.map((hunt) => hunt.toJson()).toList();
+    await file.writeAsString(jsonEncode(jsonList));
+    debugPrint("💾 Arbeitskopien gespeichert.");
+  }
+  
+  /// Fügt eine neue Arbeitskopie hinzu oder aktualisiert eine bestehende.
+  Future<void> saveWorkingCopy(Hunt hunt) async {
+      final copies = await loadWorkingCopies();
+      // Entferne eine eventuell bereits existierende Version mit dem gleichen Namen
+      copies.removeWhere((h) => h.name == hunt.name);
+      // Füge die neue Version hinzu
+      copies.add(hunt);
+      await _saveWorkingCopies(copies);
+  }
+
+  /// Löscht eine spezifische Arbeitskopie.
+  Future<void> deleteWorkingCopy(String huntName) async {
+      final copies = await loadWorkingCopies();
+      copies.removeWhere((h) => h.name == huntName);
+      await _saveWorkingCopies(copies);
+  }
+
+  // --- Bestehende Methoden für Fortschritt ---
+
   Future<void> resetHuntProgress(Hunt hunt) async {
     final allHunts = await loadHunts();
     final huntIndex = allHunts.indexWhere((h) => h.name == hunt.name);
@@ -169,10 +219,4 @@ class HuntRepository {
       return [];
     }
   }
-
-  
-
-  
-
-  
 }
