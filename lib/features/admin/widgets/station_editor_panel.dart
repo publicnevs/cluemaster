@@ -1,5 +1,7 @@
 // lib/features/admin/widgets/station_editor_panel.dart
 
+import 'package:clue_master/data/models/library_component.dart';
+import 'package:clue_master/features/admin/widgets/add_to_library_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
@@ -118,6 +120,25 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
       context.read<ClueEditorModel>().updateContent(content: 'file://$imagePath');
     }
   }
+
+  // NEUE METHODE
+  Future<void> _addToLibrary() async {
+    final model = context.read<ClueEditorModel>();
+    final success = await showDialog<bool>(
+      context: context,
+      builder: (_) => AddToLibraryDialog(
+        type: LibraryComponentType.station,
+        componentData: model.clue.toJson(),
+        initialDisplayName: model.clue.name ?? model.clue.code,
+      ),
+    );
+
+    if (success == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Station erfolgreich zur Bibliothek hinzugefügt!'), backgroundColor: Colors.green),
+      );
+    }
+  }
   
   @override
   Widget build(BuildContext context) {
@@ -150,6 +171,12 @@ class _StationEditorPanelState extends State<StationEditorPanel> with SingleTick
         title: Text('Station: ${clueEditorModel.clue.name ?? clueEditorModel.clue.code}'),
         backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.library_add_outlined),
+            tooltip: 'Zur Bibliothek hinzufügen',
+            onPressed: _addToLibrary,
+          ),
+          const VerticalDivider(width: 8, indent: 12, endIndent: 12),
           IconButton(
             icon: const Icon(Icons.undo),
             tooltip: 'Rückgängig',

@@ -1,4 +1,8 @@
+// lib/features/admin/widgets/item_editor_panel.dart
+
 import 'dart:io';
+import 'package:clue_master/data/models/library_component.dart';
+import 'package:clue_master/features/admin/widgets/add_to_library_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -66,17 +70,8 @@ class _ItemEditorPanelState extends State<ItemEditorPanel> {
     super.dispose();
   }
 
-  void _saveChanges() {
-    if (_formKey.currentState!.validate()) {
-      final huntProvider = context.read<HuntProvider>();
-      final currentItems = Map<String, Item>.from(huntProvider.hunt.items);
-
-      // If the ID was changed, remove the old entry
-      if (widget.item.id != _idController.text.trim()) {
-        currentItems.remove(widget.item.id);
-      }
-
-      final newItem = Item(
+  Item _buildItemFromState() {
+     return Item(
         id: _idController.text.trim(),
         name: _nameController.text.trim(),
         thumbnailPath: _selectedContentType == ItemContentType.image && _contentController.text.isNotEmpty
@@ -87,6 +82,18 @@ class _ItemEditorPanelState extends State<ItemEditorPanel> {
         description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
         examineText: _examineTextController.text.trim().isEmpty ? null : _examineTextController.text.trim(),
       );
+  }
+
+  void _saveChanges() {
+    if (_formKey.currentState!.validate()) {
+      final huntProvider = context.read<HuntProvider>();
+      final currentItems = Map<String, Item>.from(huntProvider.hunt.items);
+
+      if (widget.item.id != _idController.text.trim()) {
+        currentItems.remove(widget.item.id);
+      }
+
+      final newItem = _buildItemFromState();
 
       currentItems[newItem.id] = newItem;
       huntProvider.updateHuntItems(currentItems, huntProvider.hunt.startingItemIds);
@@ -121,6 +128,28 @@ class _ItemEditorPanelState extends State<ItemEditorPanel> {
     }
   }
 
+  Future<void> _addToLibrary() async {
+    if (!_formKey.currentState!.validate()) {
+       ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bitte fülle alle Pflichtfelder aus, bevor du speicherst.'), backgroundColor: Colors.orange),
+      );
+      return;
+    }
+    final success = await showDialog<bool>(
+      context: context,
+      builder: (_) => AddToLibraryDialog(
+        type: LibraryComponentType.item,
+        componentData: _buildItemFromState().toJson(),
+        initialDisplayName: _nameController.text,
+      ),
+    );
+
+    if (success == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Item erfolgreich zur Bibliothek hinzugefügt!'), backgroundColor: Colors.green),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +158,12 @@ class _ItemEditorPanelState extends State<ItemEditorPanel> {
         title: Text('Item: ${_nameController.text}'),
         backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.library_add_outlined),
+            tooltip: 'Zur Bibliothek hinzufügen',
+            onPressed: _addToLibrary,
+          ),
+          const VerticalDivider(width: 8, indent: 12, endIndent: 12),
           IconButton(
             icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
             tooltip: 'Löschen',
@@ -148,11 +183,18 @@ class _ItemEditorPanelState extends State<ItemEditorPanel> {
             TextFormField(
               controller: _idController,
               decoration: const InputDecoration(labelText: 'Eindeutige ID'),
+               validator: (value) {
+                final id = value?.trim() ?? '';
+                if (id.isEmpty) return 'Die ID darf nicht leer sein.';
+                if (id.contains(' ')) return 'Die ID darf keine Leerzeichen enthalten.';
+                return null;
+              },
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(labelText: 'Anzeigename'),
+               validator: (value) => (value?.trim().isEmpty ?? true) ? 'Der Anzeigename darf nicht leer sein.' : null,
             ),
             const Divider(height: 40),
             Text('Inhalt & Aussehen', style: Theme.of(context).textTheme.titleLarge),
