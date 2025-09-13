@@ -1,23 +1,18 @@
 // lib/features/admin/admin_geofence_list_screen.dart
 
+import 'package:clue_master/data/models/library_component.dart';
+import 'package:clue_master/features/admin/library/library_browser_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/models/hunt.dart';
 import 'admin_geofence_editor_screen.dart';
 import 'state/hunt_provider.dart';
 
-// KORREKTUR: Das Widget wurde zu einem StatelessWidget umgebaut,
-// da der Zustand jetzt zentral vom HuntProvider verwaltet wird.
 class AdminGeofenceListScreen extends StatelessWidget {
-  // KORREKTUR: Wir übergeben nicht mehr das Hunt-Objekt, da wir den Provider nutzen.
-  // Das 'hunt' property wird direkt vom Provider im build geholt.
   const AdminGeofenceListScreen({super.key});
 
-  // KORREKTUR: Die Logik zum Öffnen des Editors wurde angepasst.
-  // Sie nimmt jetzt den HuntProvider entgegen, um Änderungen korrekt zu speichern.
   Future<void> _openEditor(BuildContext context, HuntProvider huntProvider, {GeofenceTrigger? existingTrigger}) async {
     final hunt = huntProvider.hunt;
-    // Wir erstellen eine bearbeitbare Kopie der aktuellen Trigger-Liste.
     List<GeofenceTrigger> editableTriggers = List.from(hunt.geofenceTriggers);
 
     await Navigator.push(
@@ -28,17 +23,14 @@ class AdminGeofenceListScreen extends StatelessWidget {
           hunt: hunt,
           existingTriggerIds: editableTriggers.map((t) => t.id).toList(),
           onSave: (newTrigger) {
-            // Die lokale, bearbeitbare Liste wird aktualisiert.
             final index = editableTriggers.indexWhere((t) => t.id == newTrigger.id);
             if (index != -1) {
               editableTriggers[index] = newTrigger;
             } else {
               editableTriggers.add(newTrigger);
             }
-            // Die komplette, modifizierte Liste wird an den Provider übergeben, der speichert.
             huntProvider.updateGeofences(editableTriggers);
             
-            // Zeige eine Bestätigung direkt nach dem Speichern im Provider.
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
@@ -52,7 +44,6 @@ class AdminGeofenceListScreen extends StatelessWidget {
     );
   }
 
-  // KORREKTUR: Die Logik zum Löschen wurde ebenfalls angepasst.
   Future<void> _deleteTrigger(BuildContext context, HuntProvider huntProvider, GeofenceTrigger triggerToDelete) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -71,27 +62,18 @@ class AdminGeofenceListScreen extends StatelessWidget {
     );
 
     if (confirm == true) {
-      List<GeofenceTrigger> updatedTriggers = List.from(huntProvider.hunt.geofenceTriggers);
-      updatedTriggers.removeWhere((t) => t.id == triggerToDelete.id);
-      // Speichert die neue Liste nach dem Löschen über den Provider.
-      await huntProvider.updateGeofences(updatedTriggers);
+      huntProvider.deleteGeofence(triggerToDelete.id);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // KORREKTUR: Wir verwenden einen Consumer, um immer die aktuellsten Daten
-    // direkt vom HuntProvider zu erhalten.
     return Consumer<HuntProvider>(
       builder: (context, huntProvider, child) {
         final triggers = huntProvider.hunt.geofenceTriggers;
 
         return Scaffold(
-          floatingActionButton: FloatingActionButton.extended(
-            icon: const Icon(Icons.add),
-            label: const Text('Neuer Trigger'),
-            onPressed: () => _openEditor(context, huntProvider),
-          ),
+          floatingActionButton: _buildFloatingActionButton(context, huntProvider),
           body: triggers.isEmpty
               ? const Center(
                   child: Padding(
@@ -104,7 +86,7 @@ class AdminGeofenceListScreen extends StatelessWidget {
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 80), // Platz für den FAB
+                  padding: const EdgeInsets.only(bottom: 80),
                   itemCount: triggers.length,
                   itemBuilder: (context, index) {
                     final trigger = triggers[index];
@@ -156,6 +138,58 @@ class AdminGeofenceListScreen extends StatelessWidget {
                 ),
         );
       },
+    );
+  }
+
+  Widget _buildFloatingActionButton(BuildContext context, HuntProvider huntProvider) {
+    return PopupMenuButton<String>(
+      onSelected: (value) async {
+        if (value == 'new') {
+          _openEditor(context, huntProvider);
+        } else if (value == 'import') {
+          // KORRIGIERTER BEREICH
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => LibraryBrowserScreen(
+                onImportSelected: (component) {
+                  if (component.type == LibraryComponentType.geofence) {
+                    huntProvider.importComponent(component);
+                     ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('${component.displayName} importiert!'), backgroundColor: Colors.green),
+                    );
+                  } else {
+                     ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Fehler: Kann nur Geofences hier importieren.'), backgroundColor: Colors.orange),
+                    );
+                  }
+                },
+              ),
+            ),
+          );
+        }
+      },
+      itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+        const PopupMenuItem<String>(
+          value: 'new',
+          child: ListTile(
+            leading: Icon(Icons.add),
+            title: Text('Neuen Geofence erstellen'),
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'import',
+          child: ListTile(
+            leading: Icon(Icons.download_for_offline_outlined),
+            title: Text('Aus Bibliothek importieren'),
+          ),
+        ),
+      ],
+      child: const FloatingActionButton.extended(
+        onPressed: null,
+        label: Text('Hinzufügen'),
+        icon: Icon(Icons.add),
+      ),
     );
   }
 

@@ -7,7 +7,14 @@ import 'package:flutter/material.dart';
 import 'library_component_card.dart';
 
 class LibraryBrowserScreen extends StatefulWidget {
-  const LibraryBrowserScreen({super.key});
+  // HINZUGEFÜGT: Eine Variable für die Callback-Funktion
+  final Function(LibraryComponent) onImportSelected;
+
+  // HINZUGEFÜGT: Der Konstruktor erwartet jetzt den Callback
+  const LibraryBrowserScreen({
+    super.key,
+    required this.onImportSelected,
+  });
 
   @override
   State<LibraryBrowserScreen> createState() => _LibraryBrowserScreenState();
@@ -122,11 +129,10 @@ class _LibraryBrowserScreenState extends State<LibraryBrowserScreen> {
                       onTap: () {
                         // TODO: Detailansicht implementieren
                       },
+                      // KORRIGIERT: Ruft die Callback-Funktion auf und schließt den Screen
                       onImport: () {
-                        // TODO: Import-Logik implementieren
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('${component.displayName} wird importiert... (TODO)')),
-                        );
+                        widget.onImportSelected(component);
+                        Navigator.of(context).pop();
                       },
                     );
                   },

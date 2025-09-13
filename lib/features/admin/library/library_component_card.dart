@@ -1,7 +1,7 @@
 // lib/features/admin/library/library_component_card.dart
 
 import 'package:clue_master/data/models/library_component.dart';
-import 'packagepackage:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class LibraryComponentCard extends StatelessWidget {
   final LibraryComponent component;

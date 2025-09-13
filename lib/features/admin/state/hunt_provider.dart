@@ -1,5 +1,6 @@
 // lib/features/admin/state/hunt_provider.dart
 
+import 'package:clue_master/data/models/library_component.dart';
 import 'package:flutter/foundation.dart';
 import 'command_history.dart';
 import 'commands.dart';
@@ -345,10 +346,9 @@ class HuntProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  // KORRIGIERTE METHODE mit dem neuen 'displayName' Parameter
   Future<void> updateHuntSettings(
-    String name, // Feste ID
-    String? displayName, // Neuer, editierbarer Anzeigename
+    String name,
+    String? displayName,
     String? briefingText,
     String? briefingImagePath,
     int? newTargetTimeInMinutes,
@@ -369,8 +369,8 @@ class HuntProvider with ChangeNotifier {
     double? newBriefingAudioVolume,
   ) async {
         _hunt = Hunt(
-      name: name, // Behält die feste ID
-      displayName: displayName, // Setzt den neuen Anzeigenamen
+      name: name,
+      displayName: displayName,
       briefingText: briefingText,
       briefingImageUrl: briefingImagePath,
       briefingAudioContentPath: newBriefingAudioContentPath ?? _hunt.briefingAudioContentPath,
@@ -469,7 +469,6 @@ class HuntProvider with ChangeNotifier {
     await saveChanges();
   }
   
-  // KORRIGIERTE METHODE: Sanitisiert den Namen für die interne ID
   Future<Hunt> createNewHunt(
     String displayNameInput, {
     required String archetype,
@@ -479,23 +478,20 @@ class HuntProvider with ChangeNotifier {
     String? aiLanguage,
     List<String>? existingCodes,
   }) async {
-    // 1. Bereinige den eingegebenen Namen, um eine saubere interne ID zu erstellen.
     String internalName = displayNameInput
         .toLowerCase()
         .replaceAll('ä', 'ae')
         .replaceAll('ö', 'oe')
         .replaceAll('ü', 'ue')
         .replaceAll('ß', 'ss')
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_') // Ersetzt alles, was kein Buchstabe/Zahl ist, durch '_'
-        .replaceAll(RegExp(r'_+'), '_')           // Ersetzt mehrere '_' durch einen einzigen
-        .replaceAll(RegExp(r'^_|_$'), '');       // Entfernt '_' am Anfang oder Ende
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^_|_$'), '');
 
-    // Fallback, falls der Name nach der Bereinigung leer ist
     if (internalName.isEmpty) {
       internalName = 'mission_${DateTime.now().millisecondsSinceEpoch}';
     }
 
-    // 2. Stelle sicher, dass die ID einzigartig ist
     final allHunts = await _huntRepository.loadHunts();
     String finalInternalName = internalName;
     int counter = 1;
@@ -552,8 +548,8 @@ class HuntProvider with ChangeNotifier {
     clueOrder.add('FINALE');
 
     final newHunt = Hunt(
-      name: finalInternalName, // Die bereinigte, einzigartige ID
-      displayName: displayNameInput, // Der originale, "schöne" Name für die Anzeige
+      name: finalInternalName,
+      displayName: displayNameInput,
       archetype: archetype,
       ageGroup: ageGroup,
       aiSystemPrompt: aiSystemPrompt,
@@ -569,7 +565,6 @@ class HuntProvider with ChangeNotifier {
     return newHunt;
   }
 
-  /// Updates the hunt's items and starting item IDs and saves changes.
   Future<void> updateHuntItems(Map<String, Item> newItems, List<String> newStartingItemIds) async {
     _hunt = Hunt(
       name: _hunt.name,
@@ -615,6 +610,40 @@ class HuntProvider with ChangeNotifier {
       _hunt.items[newItem.id] = newItem;
     }
     saveChanges();
+    notifyListeners();
+  }
+
+  // NEUE FUNKTION ZUM IMPORTIEREN VON KOMPONENTEN
+  Future<void> importComponent(LibraryComponent component) async {
+    switch (component.type) {
+      case LibraryComponentType.station:
+        final newCode = CodeGeneratorService.generateUniqueCode(_hunt.clues.keys.toList());
+        final clue = Clue.fromJson(newCode, component.data);
+        _hunt.clues[newCode] = clue;
+        _hunt.clueOrder.add(newCode);
+        debugPrint("Station ${component.displayName} als $newCode importiert.");
+        break;
+      case LibraryComponentType.geofence:
+        final newId = CodeGeneratorService.generateUniqueCode(_hunt.geofenceTriggers.map((t) => t.id).toList());
+        final triggerData = Map<String, dynamic>.from(component.data);
+        triggerData['id'] = newId;
+        final trigger = GeofenceTrigger.fromJson(triggerData);
+        _hunt.geofenceTriggers.add(trigger);
+        debugPrint("Geofence ${component.displayName} als $newId importiert.");
+        break;
+      case LibraryComponentType.item:
+        final newId = CodeGeneratorService.generateUniqueCode(_hunt.items.keys.toList());
+        final itemData = Map<String, dynamic>.from(component.data);
+        itemData['id'] = newId;
+        final item = Item.fromJson(itemData);
+        _hunt.items[newId] = item;
+        debugPrint("Item ${component.displayName} als $newId importiert.");
+        break;
+      default:
+        debugPrint("Unbekannter Komponententyp kann nicht importiert werden.");
+        return;
+    }
+    await saveChanges();
     notifyListeners();
   }
 

@@ -1,5 +1,7 @@
 // lib/features/admin/stations_tab_view.dart
 
+import 'package:clue_master/data/models/library_component.dart';
+import 'package:clue_master/features/admin/library/library_browser_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -20,7 +22,7 @@ class StationsTabView extends StatelessWidget {
 
     return Scaffold(
       body: ReorderableListView.builder(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 80),
         itemCount: hunt.clueOrder.length,
         onReorder: huntProvider.onReorder,
         itemBuilder: (context, index) {
@@ -53,7 +55,6 @@ class StationsTabView extends StatelessWidget {
                 onNextClueChanged: (nextCode) =>
                     huntProvider.updateNextClueCode(clue.code, nextCode),
                 onEdit: () {
-                  // KORREKTUR: Navigation zum mobilen Editor wiederhergestellt
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -63,14 +64,10 @@ class StationsTabView extends StatelessWidget {
                           ChangeNotifierProvider(
                             create: (_) => ClueEditorModel()..initialize(clue),
                           ),
-                          // Der DesktopProvider wird hier nicht benötigt
                         ],
-                        // Der StationEditorPanel hat einen eigenen Scaffold und funktioniert als Bildschirm
                         child: StationEditorPanel(
                           clue: clue,
                           hunt: hunt,
-                          // KORREKTUR: Fehlende Parameter hinzugefügt, um den Fehler zu beheben.
-                          // Da diese Ansicht den Dirty-State nicht anzeigt, sind leere Funktionen ausreichend.
                           onChanged: () {},
                           onSave: () {},
                         ),
@@ -86,10 +83,58 @@ class StationsTabView extends StatelessWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: huntProvider.addNewStationToEnd,
-        icon: const Icon(Icons.add),
-        label: const Text('Station hinzufügen'),
+      floatingActionButton: _buildFloatingActionButton(context, huntProvider),
+    );
+  }
+
+  Widget _buildFloatingActionButton(BuildContext context, HuntProvider huntProvider) {
+    return PopupMenuButton<String>(
+      onSelected: (value) async {
+        if (value == 'new') {
+          huntProvider.addNewStationToEnd();
+        } else if (value == 'import') {
+          // KORRIGIERTER BEREICH
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => LibraryBrowserScreen(
+                onImportSelected: (component) {
+                  if (component.type == LibraryComponentType.station) {
+                    huntProvider.importComponent(component);
+                     ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('${component.displayName} importiert!'), backgroundColor: Colors.green),
+                    );
+                  } else {
+                     ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Fehler: Kann nur Stationen hier importieren.'), backgroundColor: Colors.orange),
+                    );
+                  }
+                },
+              ),
+            ),
+          );
+        }
+      },
+      itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+        const PopupMenuItem<String>(
+          value: 'new',
+          child: ListTile(
+            leading: Icon(Icons.add),
+            title: Text('Neue Station erstellen'),
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'import',
+          child: ListTile(
+            leading: Icon(Icons.download_for_offline_outlined),
+            title: Text('Aus Bibliothek importieren'),
+          ),
+        ),
+      ],
+      child: const FloatingActionButton.extended(
+        onPressed: null, // onPressed is handled by PopupMenuButton
+        label: Text('Hinzufügen'),
+        icon: Icon(Icons.add),
       ),
     );
   }
@@ -107,7 +152,6 @@ class StationsTabView extends StatelessWidget {
               child: const Text('Abbrechen')),
           TextButton(
               onPressed: () => Navigator.pop(context, true),
-              // KORREKTUR: LINT-Warnung behoben (child sollte letztes Argument sein)
               style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
               child: const Text('Löschen')),
         ],

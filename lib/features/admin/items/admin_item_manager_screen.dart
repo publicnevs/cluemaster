@@ -1,3 +1,7 @@
+// lib/features/admin/items/admin_item_manager_screen.dart
+
+import 'package:clue_master/data/models/library_component.dart';
+import 'package:clue_master/features/admin/library/library_browser_screen.dart';
 import 'package:flutter/material.dart';
 import 'dart:io';
 import '../../../data/models/hunt.dart';
@@ -7,8 +11,8 @@ import '../admin_item_editor_screen.dart';
 import 'package:clue_master/features/admin/items/import_item_dialog.dart';
 import 'package:clue_master/features/shared/widgets/flashlight_widget.dart';
 import 'package:clue_master/features/shared/widgets/caesar_cipher_widget.dart';
-import 'package:provider/provider.dart'; // Added this import
-import '../state/hunt_provider.dart'; // Added this import
+import 'package:provider/provider.dart';
+import '../state/hunt_provider.dart';
 
 class AdminItemManagerScreen extends StatefulWidget {
   final Hunt hunt;
@@ -23,7 +27,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
   late Map<String, Item> _huntItems;
   
   late Set<String> _selectedStartingItemIds;
-  late HuntProvider _huntProvider; // New: HuntProvider instance
+  late HuntProvider _huntProvider;
 
   @override
   void initState() {
@@ -31,7 +35,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
     _huntItems = Map.from(widget.hunt.items);
     _selectedStartingItemIds = Set<String>.from(widget.hunt.startingItemIds);
     
-    // If no start items are configured, set defaults
+    // Fügt Standard-Werkzeuge hinzu, wenn die Liste leer ist
     if (_selectedStartingItemIds.isEmpty) {
       _selectedStartingItemIds.add('tool_flashlight');
       _selectedStartingItemIds.add('tool_caesar_cipher');
@@ -41,7 +45,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _huntProvider = Provider.of<HuntProvider>(context, listen: false); // Initialize HuntProvider
+    _huntProvider = Provider.of<HuntProvider>(context, listen: false);
   }
 
   Future<void> _openItemEditor({Item? existingItem}) async {
@@ -58,7 +62,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
               }
               _huntItems[newItem.id] = newItem;
             });
-            _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList()); // Use HuntProvider
+            _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList());
           },
         ),
       ),
@@ -74,7 +78,6 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 80.0),
         children: [
-          // Sektion 1: Standard-Ausrüstung
           _buildSectionHeader(context, 'Standard-Ausrüstung'),
           ...HuntRepository.defaultGlobalItems.map((item) {
             return ListTile(
@@ -114,14 +117,13 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                       _selectedStartingItemIds.remove(item.id);
                     }
                   });
-                  _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList()); // Use HuntProvider
+                  _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList());
                 },
               ),
             );
           }),
           const Divider(height: 40, thickness: 1),
 
-          // Sektion 2: Missions-Inventar
           _buildSectionHeader(context, 'Missions-Inventar'),
           if (sortedHuntItems.isEmpty)
             const Padding(
@@ -129,7 +131,6 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
               child: Center(child: Text('Noch keine Items in dieser Mission.')),
             ),
           ...sortedHuntItems.map((item) {
-            // KORREKTUR: Logik, um zu prüfen, ob ein Item als Belohnung verwendet wird.
             final bool isUsedAsReward = widget.hunt.clues.values.any((clue) =>
                 clue.rewards.any((reward) => reward.itemId == item.id));
 
@@ -137,7 +138,6 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
             if (isUsedAsReward) {
               statusTags.add('BELOHNUNG');
             }
-            // Add more status tags as needed (e.g., UNBENUTZT)
 
             return ListTile(
               leading: _buildItemThumbnailWidget(item, size: 40),
@@ -187,7 +187,6 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                     },
                   );
                 } else {
-                  // For non-interactive items, open the editor
                   _openItemEditor(existingItem: item);
                 }
               },
@@ -204,7 +203,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                           _selectedStartingItemIds.remove(item.id);
                         }
                       });
-                      _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList()); // Use HuntProvider
+                      _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList());
                     },
                   ),
                   IconButton(
@@ -238,9 +237,9 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                       if (confirm == true) {
                         setState(() {
                           _huntItems.remove(item.id);
-                          _selectedStartingItemIds.remove(item.id); // Ensure it's removed from starting items too
+                          _selectedStartingItemIds.remove(item.id);
                         });
-                        _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList()); // Use HuntProvider
+                        _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList());
                       }
                     },
                   ),
@@ -249,8 +248,6 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
             );
           }).toList(),
           const Divider(height: 40, thickness: 1),
-
-          // Sektion 3: Aktionen
           _buildSectionHeader(context, 'Aktionen'),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -263,8 +260,29 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                 ),
                 const SizedBox(height: 8),
                 ElevatedButton.icon(
-                  icon: const Icon(Icons.download),
+                  icon: const Icon(Icons.download_for_offline_outlined),
                   label: const Text('Item aus Bibliothek importieren'),
+                  // KORRIGIERTER BEREICH
+                  onPressed: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => LibraryBrowserScreen(
+                          onImportSelected: (component) {
+                            _huntProvider.importComponent(component);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('${component.displayName} importiert!'), backgroundColor: Colors.green),
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.download),
+                  label: const Text('Item aus anderer Mission importieren'),
                   onPressed: () async {
                     final importedItems = await showDialog<List<Item>>(
                       context: context,
@@ -284,7 +302,7 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                           _huntItems[item.id] = item;
                         }
                       });
-                      _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList()); // Use HuntProvider
+                      _huntProvider.updateHuntItems(_huntItems, _selectedStartingItemIds.toList());
                     }
                   },
                 ),
@@ -323,7 +341,6 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
         return Image.asset(item.thumbnailPath, width: size, height: size, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => Icon(Icons.image_not_supported, size: size, color: Colors.white38));
       }
     } else {
-      // Dezenter Platzhalter für Items ohne Bild
       return Icon(Icons.category_outlined, size: size, color: Colors.white38);
     }
   }
