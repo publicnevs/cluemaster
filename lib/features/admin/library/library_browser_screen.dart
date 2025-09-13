@@ -2,15 +2,18 @@
 
 import 'package:clue_master/core/services/api_service.dart';
 import 'package:clue_master/data/models/library_component.dart';
+import 'package:clue_master/features/admin/library/dependency_resolution_dialog.dart';
+import 'package:clue_master/features/admin/state/hunt_provider.dart';
+import 'package:clue_master/features/admin/widgets/map_picker_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
 
 import 'library_component_card.dart';
 
 class LibraryBrowserScreen extends StatefulWidget {
-  // HINZUGEFÜGT: Eine Variable für die Callback-Funktion
   final Function(LibraryComponent) onImportSelected;
 
-  // HINZUGEFÜGT: Der Konstruktor erwartet jetzt den Callback
   const LibraryBrowserScreen({
     super.key,
     required this.onImportSelected,
@@ -71,7 +74,7 @@ class _LibraryBrowserScreenState extends State<LibraryBrowserScreen> {
   void _toggleTypeFilter(LibraryComponentType type) {
     setState(() {
       if (_selectedTypes.contains(type)) {
-        if (_selectedTypes.length > 1) { // Prevent unselecting the last one
+        if (_selectedTypes.length > 1) {
           _selectedTypes.remove(type);
         }
       } else {
@@ -79,6 +82,64 @@ class _LibraryBrowserScreenState extends State<LibraryBrowserScreen> {
       }
       _filterComponents();
     });
+  }
+
+  /// Startet den mehrstufigen Import-Prozess.
+  Future<void> _handleImport(LibraryComponent component) async {
+    final huntProvider = context.read<HuntProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    // Schritt 1: Auf Item-Konflikte prüfen
+    final missingItems = huntProvider.checkForDependencies(component);
+
+    Map<String, String?>? resolutions;
+    if (missingItems.isNotEmpty) {
+      final result = await showDialog<DependencyResolutionResult>(
+        context: context,
+        builder: (_) => DependencyResolutionDialog(
+          missingItemIds: missingItems,
+          existingItems: huntProvider.hunt.items.values.toList(),
+        ),
+      );
+
+      if (result == null) {
+        messenger.showSnackBar(const SnackBar(content: Text('Import abgebrochen.')));
+        return; // User hat abgebrochen
+      }
+      resolutions = result.resolutions;
+    }
+
+    // Schritt 2: Geofence neu platzieren, falls nötig
+    if (component.type == LibraryComponentType.geofence) {
+      final newPosition = await Navigator.push<MapPickerResult>(
+        context,
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => const MapPickerScreen(
+            initialPoint: LatLng(52.26, 10.52), // Standard-Startpunkt (Braunschweig)
+            initialRadius: 20.0,
+          ),
+        ),
+      );
+
+      if (newPosition == null) {
+        messenger.showSnackBar(const SnackBar(content: Text('Import abgebrochen.')));
+        return; // User hat Karten-Auswahl abgebrochen
+      }
+      
+      // Aktualisiere die Koordinaten im Datenobjekt des Bausteins
+      component.data['latitude'] = newPosition.point.latitude;
+      component.data['longitude'] = newPosition.point.longitude;
+      component.data['radius'] = newPosition.radius ?? 20.0;
+    }
+
+    // Schritt 3: Finalen Import mit allen gelösten Konflikten und Anpassungen durchführen
+    await huntProvider.importComponent(component, resolutions: resolutions);
+    widget.onImportSelected(component);
+    
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -114,9 +175,10 @@ class _LibraryBrowserScreenState extends State<LibraryBrowserScreen> {
                 }
 
                 _allComponents = snapshot.data!;
-                // Apply initial filter
                 if (_filteredComponents.isEmpty && _searchController.text.isEmpty) {
-                  _filteredComponents = _allComponents;
+                  _filteredComponents = List.from(_allComponents);
+                  // Initial sortieren
+                  _filteredComponents.sort((a,b) => a.displayName.compareTo(b.displayName));
                 }
 
                 return ListView.builder(
@@ -127,13 +189,9 @@ class _LibraryBrowserScreenState extends State<LibraryBrowserScreen> {
                     return LibraryComponentCard(
                       component: component,
                       onTap: () {
-                        // TODO: Detailansicht implementieren
+                        // TODO: Implement detail view later
                       },
-                      // KORRIGIERT: Ruft die Callback-Funktion auf und schließt den Screen
-                      onImport: () {
-                        widget.onImportSelected(component);
-                        Navigator.of(context).pop();
-                      },
+                      onImport: () => _handleImport(component),
                     );
                   },
                 );

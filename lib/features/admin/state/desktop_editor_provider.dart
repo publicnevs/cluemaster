@@ -30,17 +30,25 @@ class DesktopEditorProvider with ChangeNotifier {
   bool _isLoading = false;
   bool get isLoading => _isLoading;
   
-  // HINZUGEFÜGT: Zustand für den Suchfilter
   String _filterText = '';
   String get filterText => _filterText;
+
+  // NEU: Zustand für die Sichtbarkeit des Bibliotheks-Browsers
+  bool _isLibraryBrowserVisible = false;
+  bool get isLibraryBrowserVisible => _isLibraryBrowserVisible;
 
   DesktopEditorProvider() {
     loadHunts();
   }
   
-  // HINZUGEFÜGT: Methode zum Aktualisieren des Filters
   void setFilterText(String text) {
     _filterText = text.toLowerCase();
+    notifyListeners();
+  }
+
+  // NEU: Methode zum Umschalten der Sichtbarkeit
+  void toggleLibraryBrowser() {
+    _isLibraryBrowserVisible = !_isLibraryBrowserVisible;
     notifyListeners();
   }
 
@@ -50,8 +58,6 @@ class DesktopEditorProvider with ChangeNotifier {
     
     _hunts = await _huntRepository.loadHunts();
     
-    // NEU: Wenn Missionen geladen wurden und noch keine ausgewählt ist,
-    // wähle automatisch die erste in der Liste aus.
     if (_hunts.isNotEmpty && _selectedHunt == null) {
       selectHunt(_hunts.first);
     }
@@ -66,6 +72,7 @@ class DesktopEditorProvider with ChangeNotifier {
       _selectedClue = null; 
       _selectedGeofence = null;
       _selectedItem = null;
+      _isLibraryBrowserVisible = false; // Browser bei Missionswechsel ausblenden
       notifyListeners();
     }
   }
@@ -83,6 +90,7 @@ class DesktopEditorProvider with ChangeNotifier {
     _selectedClue = clue;
     _selectedGeofence = null;
     _selectedItem = null;
+    _isLibraryBrowserVisible = false; // Browser bei Elementwechsel ausblenden
     notifyListeners();
   }
 
@@ -90,6 +98,7 @@ class DesktopEditorProvider with ChangeNotifier {
     _selectedGeofence = geofence;
     _selectedClue = null;
     _selectedItem = null;
+    _isLibraryBrowserVisible = false;
     notifyListeners();
   }
 
@@ -97,26 +106,23 @@ class DesktopEditorProvider with ChangeNotifier {
     _selectedItem = item;
     _selectedClue = null;
     _selectedGeofence = null;
+    _isLibraryBrowserVisible = false;
     notifyListeners();
   }
 
-  /// Orchestrates the deletion of the currently selected item.
   void deleteSelectedItem(HuntProvider huntProvider) {
     if (_selectedItem != null) {
       huntProvider.deleteItem(_selectedItem!.id);
-      selectItem(null); // Deselect after deletion
+      selectItem(null);
     }
   }
 
-  /// Orchestrates the deletion of the currently selected geofence.
   void deleteSelectedGeofence(HuntProvider huntProvider) {
     if (_selectedGeofence != null) {
       huntProvider.deleteGeofence(_selectedGeofence!.id);
-      selectGeofence(null); // Deselect after deletion
+      selectGeofence(null);
     }
   }
-
-  // --- NEUE METHODEN FÜR IMPORT/EXPORT ---
 
   Future<void> importHunt(BuildContext context) async {
     final result = await _importExportService.importHunt();
@@ -137,7 +143,6 @@ class DesktopEditorProvider with ChangeNotifier {
               content: Text('Mission "$result" erfolgreich importiert.'),
               backgroundColor: Colors.green),
         );
-        // Nach erfolgreichem Import die Liste neu laden
         await loadHunts();
       }
     }
