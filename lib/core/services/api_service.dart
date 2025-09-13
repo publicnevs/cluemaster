@@ -1,14 +1,15 @@
 // lib/core/services/api_service.dart
 
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
+import 'package:clue_master/data/models/library_component.dart';
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:clue_master/data/models/server_mission_info.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:archive/archive.dart';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'dart:io' show Platform;
 
 class ApiService {
   // Statische Instanz für den Gerätenamen, um ihn nur einmal abzufragen
@@ -178,5 +179,81 @@ class ApiService {
       }
       final huntJsonString = utf8.decode(huntJsonFile.content as List<int>);
       return Hunt.fromJson(jsonDecode(huntJsonString));
+  }
+  
+  // --- NEUE METHODEN FÜR DIE BAUSTEIN-BIBLIOTHEK ---
+
+  /// Ruft eine Liste aller Bausteine (Metadaten) aus der Bibliothek ab.
+  Future<List<LibraryComponent>> getLibraryComponents() async {
+    final Uri url = Uri.https(_authority, '/api/library/components');
+    debugPrint('[ApiService] Fetching library components from: $url');
+
+    try {
+      final response = await http.get(url).timeout(const Duration(seconds: 20));
+      debugPrint('[SERVER RESPONSE for ${url.path}]: ${response.statusCode}');
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
+        return data.map((json) => LibraryComponent.fromJson(json)).toList();
+      } else {
+        throw Exception('Server-Status ${response.statusCode}: ${response.reasonPhrase}');
+      }
+    } catch (e) {
+      debugPrint('[SERVER ERROR for ${url.path}]: $e');
+      // Im Fehlerfall oder für die Entwicklung eine leere Liste zurückgeben, um die App nicht abstürzen zu lassen.
+      return [];
+    }
+  }
+
+  /// Lädt einen neuen Baustein in die Bibliothek hoch.
+  Future<bool> uploadLibraryComponent(LibraryComponent component) async {
+    final Uri url = Uri.https(_authority, '/api/library/component');
+    debugPrint('[ApiService] Uploading library component to: $url');
+
+    final deviceName = await _getDeviceName();
+
+    try {
+      final response = await http.post(
+        url,
+        headers: {
+          'Content-Type': 'application/json; charset=UTF-8',
+          'X-Admin-Device': deviceName,
+        },
+        body: jsonEncode(component.toJson()),
+      ).timeout(const Duration(seconds: 45));
+
+      debugPrint('[SERVER RESPONSE for ${url.path}]: ${response.statusCode}');
+      return response.statusCode == 201; // 201 Created
+    } catch (e) {
+      debugPrint('[SERVER ERROR for ${url.path}]: $e');
+      return false;
+    }
+  }
+
+  /// Lädt eine Mediendatei hoch und gibt den serverseitigen Pfad/Hash zurück.
+  Future<String?> uploadMediaForLibrary(File mediaFile) async {
+    final Uri url = Uri.https(_authority, '/api/library/media');
+    debugPrint('[ApiService] Uploading media for library to: $url');
+    
+    try {
+      var request = http.MultipartRequest('POST', url);
+      request.files.add(await http.MultipartFile.fromPath(
+        'media', // Feldname, den der Server erwartet
+        mediaFile.path,
+      ));
+
+      final response = await request.send().timeout(const Duration(seconds: 90));
+
+      if (response.statusCode == 201) {
+        final responseBody = await response.stream.bytesToString();
+        final jsonResponse = jsonDecode(responseBody);
+        return jsonResponse['mediaPath']; // Der Server gibt den neuen Pfad/Hash zurück
+      } else {
+         throw Exception('Server-Status ${response.statusCode}');
+      }
+    } catch (e) {
+      debugPrint('[SERVER ERROR for ${url.path}]: $e');
+      return null;
+    }
   }
 }
