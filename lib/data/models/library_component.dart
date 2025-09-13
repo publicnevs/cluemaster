@@ -1,5 +1,3 @@
-// lib/data/models/library_component.dart
-
 import 'package:clue_master/data/models/clue.dart';
 import 'package:clue_master/data/models/hunt.dart';
 import 'package:clue_master/data/models/item.dart';
@@ -17,7 +15,7 @@ class LibraryComponent {
   final String author;
   final DateTime createdAt;
   final int version;
-  final Map<String, dynamic> data; // Die eigentlichen JSON-Daten der Station, des Items etc.
+  final Map<String, dynamic>? data; // Die eigentlichen JSON-Daten (optional)
 
   LibraryComponent({
     required this.uuid,
@@ -28,7 +26,7 @@ class LibraryComponent {
     required this.author,
     required this.createdAt,
     this.version = 1,
-    required this.data,
+    this.data,
   });
 
   /// Factory, um einen neuen Bibliotheks-Baustein aus einem existierenden App-Objekt zu erstellen.
@@ -54,16 +52,27 @@ class LibraryComponent {
 
   /// Erstellt ein LibraryComponent-Objekt aus einer JSON-Map vom Server.
   factory LibraryComponent.fromJson(Map<String, dynamic> json) {
+    // *** KORREKTUR & VERBESSERUNG ***
+    // Verwendet `tryParse`, um einen Absturz bei ungültigem Datumsformat zu verhindern.
+    // Falls das Datum ungültig ist oder fehlt, wird die aktuelle Zeit als Fallback verwendet.
+    final createdAtDate = DateTime.tryParse(json['createdAt'] ?? '') ?? DateTime.now();
+
     return LibraryComponent(
-      uuid: json['uuid'],
-      type: LibraryComponentType.values.firstWhere((e) => e.toString() == json['type']),
-      displayName: json['displayName'],
-      description: json['description'],
-      tags: List<String>.from(json['tags']),
-      author: json['author'],
-      createdAt: DateTime.parse(json['createdAt']),
+      uuid: json['uuid'] ?? '',
+      // Vergleicht mit dem .name Property des Enums für mehr Sicherheit.
+      // Falls der Typ unbekannt ist, wird "station" als sicherer Standardwert angenommen.
+      type: LibraryComponentType.values.firstWhere(
+        (e) => e.name == json['type'],
+        orElse: () => LibraryComponentType.station,
+      ),
+      displayName: json['displayName'] ?? 'Unbekannter Baustein',
+      description: json['description'] ?? '',
+      tags: json['tags'] != null ? List<String>.from(json['tags']) : [],
+      author: json['author'] ?? 'Unbekannt',
+      createdAt: createdAtDate, // Verwendet das sicher geparste Datum.
       version: json['version'] ?? 1,
-      data: Map<String, dynamic>.from(json['data']),
+      // Das 'data'-Feld ist optional, da es in der Listenansicht fehlt.
+      data: json.containsKey('data') ? Map<String, dynamic>.from(json['data']) : null,
     );
   }
 
@@ -71,38 +80,43 @@ class LibraryComponent {
   Map<String, dynamic> toJson() {
     return {
       'uuid': uuid,
-      'type': type.toString(),
+      // *** VERBESSERUNG ***
+      // Sendet den reinen Enum-Namen (z.B. "station") anstatt der vollen String-Repräsentation.
+      // Das ist sauberer und passt besser zur Server-Logik.
+      'type': type.name,
       'displayName': displayName,
       'description': description,
       'tags': tags,
       'author': author,
       'createdAt': createdAt.toIso8601String(),
       'version': version,
-      'data': data,
+      if (data != null) 'data': data,
     };
   }
 
-  // Helfer-Getter, um einfach auf die typisierten Daten zuzugreifen
+  // Helfer-Getter, um einfach auf die typisierten Daten zuzugreifen.
   Clue? get stationData {
-    if (type == LibraryComponentType.station) {
-      // Der Code ist nicht Teil der Daten, daher wird ein Dummy-Code verwendet,
-      // da er beim Import sowieso neu generiert wird.
-      return Clue.fromJson('DUMMY_CODE', data);
+    if (type == LibraryComponentType.station && data != null) {
+      // Erstellt ein Clue-Objekt aus den Daten des Bausteins.
+      return Clue.fromJson('DUMMY_CODE_FROM_LIBRARY', data!);
     }
     return null;
   }
 
   GeofenceTrigger? get geofenceData {
-     if (type == LibraryComponentType.geofence) {
-      return GeofenceTrigger.fromJson(data);
+     if (type == LibraryComponentType.geofence && data != null) {
+      // Erstellt ein GeofenceTrigger-Objekt aus den Daten des Bausteins.
+      return GeofenceTrigger.fromJson(data!);
     }
     return null;
   }
 
   Item? get itemData {
-     if (type == LibraryComponentType.item) {
-      return Item.fromJson(data);
+     if (type == LibraryComponentType.item && data != null) {
+      // Erstellt ein Item-Objekt aus den Daten des Bausteins.
+      return Item.fromJson(data!);
     }
     return null;
   }
 }
+

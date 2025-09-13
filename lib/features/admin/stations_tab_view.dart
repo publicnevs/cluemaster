@@ -93,22 +93,26 @@ class StationsTabView extends StatelessWidget {
         if (value == 'new') {
           huntProvider.addNewStationToEnd();
         } else if (value == 'import') {
-          // KORRIGIERTER BEREICH
           await Navigator.push(
             context,
             MaterialPageRoute(
               builder: (_) => LibraryBrowserScreen(
+                // *** HIER IST DIE ANPASSUNG FÜR DEN FILTER ***
+                requiredComponentType: LibraryComponentType.station,
                 onImportSelected: (component) {
-                  if (component.type == LibraryComponentType.station) {
-                    huntProvider.importComponent(component);
-                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('${component.displayName} importiert!'), backgroundColor: Colors.green),
-                    );
-                  } else {
-                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Fehler: Kann nur Stationen hier importieren.'), backgroundColor: Colors.orange),
-                    );
-                  }
+                  // *** HIER IST DIE KORREKTUR FÜR DEN BUILD-FEHLER ***
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (component.type == LibraryComponentType.station) {
+                      huntProvider.importComponent(component);
+                       ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('${component.displayName} importiert!'), backgroundColor: Colors.green),
+                      );
+                    } else {
+                       ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Fehler: Kann nur Stationen hier importieren.'), backgroundColor: Colors.orange),
+                      );
+                    }
+                  });
                 },
               ),
             ),
@@ -132,7 +136,7 @@ class StationsTabView extends StatelessWidget {
         ),
       ],
       child: const FloatingActionButton.extended(
-        onPressed: null, // onPressed is handled by PopupMenuButton
+        onPressed: null,
         label: Text('Hinzufügen'),
         icon: Icon(Icons.add),
       ),
@@ -187,3 +191,4 @@ class StationsTabView extends StatelessWidget {
     );
   }
 }
+

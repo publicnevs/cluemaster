@@ -147,22 +147,26 @@ class AdminGeofenceListScreen extends StatelessWidget {
         if (value == 'new') {
           _openEditor(context, huntProvider);
         } else if (value == 'import') {
-          // KORRIGIERTER BEREICH
           await Navigator.push(
             context,
             MaterialPageRoute(
               builder: (_) => LibraryBrowserScreen(
+                // *** HIER IST DIE ANPASSUNG FÜR DEN FILTER ***
+                requiredComponentType: LibraryComponentType.geofence,
                 onImportSelected: (component) {
-                  if (component.type == LibraryComponentType.geofence) {
-                    huntProvider.importComponent(component);
-                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('${component.displayName} importiert!'), backgroundColor: Colors.green),
-                    );
-                  } else {
-                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Fehler: Kann nur Geofences hier importieren.'), backgroundColor: Colors.orange),
-                    );
-                  }
+                  // *** HIER IST DIE KORREKTUR FÜR DEN BUILD-FEHLER ***
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (component.type == LibraryComponentType.geofence) {
+                      huntProvider.importComponent(component);
+                       ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('${component.displayName} importiert!'), backgroundColor: Colors.green),
+                      );
+                    } else {
+                       ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Fehler: Kann nur Geofences hier importieren.'), backgroundColor: Colors.orange),
+                      );
+                    }
+                  });
                 },
               ),
             ),

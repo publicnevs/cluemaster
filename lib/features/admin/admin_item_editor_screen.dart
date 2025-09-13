@@ -1,15 +1,15 @@
-// lib/features/admin/admin_item_editor_screen.dart
-
 import 'dart:io';
-import 'dart:convert'; // Added for JSON parsing
+import 'dart:convert';
+import 'package:clue_master/data/models/library_component.dart';
+import 'package:clue_master/features/admin/widgets/add_to_library_dialog.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_sound/flutter_sound.dart'; // NEUER IMPORT
+import 'package:flutter_sound/flutter_sound.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:uuid/uuid.dart';
 import 'package:clue_master/core/services/ai_service.dart';
-import 'package:clue_master/core/services/ai_prompt_library.dart'; // Added for AI prompt library
+import 'package:clue_master/core/services/ai_prompt_library.dart';
 import 'package:clue_master/features/admin/widgets/ai_image_generator_dialog.dart';
 
 import '../../data/models/item.dart';
@@ -36,7 +36,6 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   final _uuid = const Uuid();
   final _aiService = AiService();
 
-  // --- NEU: flutter_sound Instanz ---
   final FlutterSoundRecorder _audioRecorder = FlutterSoundRecorder();
   bool _isRecorderInitialized = false;
   bool _isRecording = false;
@@ -47,14 +46,14 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   late TextEditingController _examineTextController;
   late TextEditingController _contentController;
   late ItemContentType _selectedContentType;
-  late bool _isDefaultStartingItem; // NEU
+  late bool _isDefaultStartingItem;
 
   bool get _isEditing => widget.existingItem != null;
 
   @override
   void initState() {
     super.initState();
-    _initializeRecorder(); // Recorder initialisieren
+    _initializeRecorder();
     final item = widget.existingItem;
     _idController = TextEditingController(text: item?.id ?? '');
     _nameController = TextEditingController(text: item?.name ?? '');
@@ -62,12 +61,10 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _examineTextController = TextEditingController(text: item?.examineText ?? '');
     _contentController = TextEditingController(text: item?.content ?? '');
     _selectedContentType = item?.contentType == ItemContentType.text ? ItemContentType.image : item?.contentType ?? ItemContentType.image;
-    _isDefaultStartingItem = item?.isDefaultStartingItem ?? false; // NEU
+    _isDefaultStartingItem = item?.isDefaultStartingItem ?? false;
   }
 
   Future<void> _initializeRecorder() async {
-    // Die Berechtigungsabfrage findet bereits im anderen Editor statt,
-    // aber zur Sicherheit kann sie hier wiederholt werden.
     await _audioRecorder.openRecorder();
     setState(() {
       _isRecorderInitialized = true;
@@ -81,7 +78,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     _descriptionController.dispose();
     _examineTextController.dispose();
     _contentController.dispose();
-    _audioRecorder.closeRecorder(); // Recorder sauber schließen
+    _audioRecorder.closeRecorder();
     super.dispose();
   }
 
@@ -127,11 +124,11 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
   }
 
   Future<void> _handleGenerateAiImageForItem() async {
-    final imagePath = await Navigator.push<String>( // Changed showDialog to Navigator.push
+    final imagePath = await Navigator.push<String>(
       context,
       MaterialPageRoute(
         builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
-        fullscreenDialog: true, // Added fullscreenDialog
+        fullscreenDialog: true,
       ),
     );
     if (imagePath != null && mounted) {
@@ -154,16 +151,15 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
             Text('KI generiert Beschreibung...'),
           ],
         ),
-        duration: Duration(days: 1), // Show indefinitely
+        duration: Duration(days: 1),
       ),
     );
 
     try {
       final currentDescription = _descriptionController.text.trim();
-      // Assuming hunt details are not directly available here, so using defaults
       final effectiveArchetype = AiPromptLibrary.defaultArchetype;
       final effectiveAgeGroup = AiPromptLibrary.defaultAgeGroup;
-      final effectiveModifiers = <String>[]; // No modifiers available here
+      final effectiveModifiers = <String>[];
 
       final systemPrompt = AiPromptLibrary.generatePlainTextSystemPrompt(
         archetype: effectiveArchetype,
@@ -178,7 +174,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
       final generatedRawDescription = await _aiService.generateMissionWithAi(
         currentDescription.isEmpty ? "Generiere eine sehr kurze, ein bis zwei Sätze lange Beschreibung für ein Item." : "Generiere eine sehr kurze, ein bis zwei Sätze lange Beschreibung für ein Item basierend auf: $currentDescription",
         systemPrompt: systemPrompt,
-        aiLanguage: null, // AI language not available here
+        aiLanguage: null,
       );
 
       if (generatedRawDescription != null && generatedRawDescription.isNotEmpty && mounted) {
@@ -192,7 +188,6 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
           }
         } catch (e) {
           debugPrint('Warning: Could not parse AI generated item description as JSON. Using raw text. Error: $e');
-          // Fallback to raw text if JSON parsing fails
         }
         setState(() {
           _descriptionController.text = finalDescription;
@@ -221,7 +216,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
         name: _nameController.text.trim(),
         thumbnailPath: _selectedContentType == ItemContentType.image && _contentController.text.isNotEmpty
             ? _contentController.text.trim()
-            : 'assets/items/placeholder.png', // Fallback if not an image or content is empty
+            : 'assets/items/placeholder.png',
         contentType: _selectedContentType,
         content: _contentController.text.trim(),
         description: _descriptionController.text.trim().isEmpty
@@ -230,7 +225,7 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
         examineText: _examineTextController.text.trim().isEmpty
             ? null
             : _examineTextController.text.trim(),
-        isDefaultStartingItem: _isDefaultStartingItem, // NEU
+        isDefaultStartingItem: _isDefaultStartingItem,
       );
 
       widget.onSave(newItem);
@@ -238,12 +233,53 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     }
   }
 
+  Future<void> _addToLibrary() async {
+    if (!_formKey.currentState!.validate()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bitte fülle alle Pflichtfelder aus.'), backgroundColor: Colors.orange),
+      );
+      return;
+    }
+    final currentItem = Item(
+      id: _idController.text.trim(),
+      name: _nameController.text.trim(),
+      thumbnailPath: 'assets/items/placeholder.png',
+      contentType: _selectedContentType,
+      content: _contentController.text.trim(),
+      description: _descriptionController.text.trim(),
+      examineText: _examineTextController.text.trim(),
+      isDefaultStartingItem: _isDefaultStartingItem,
+    );
+
+    final success = await showDialog<bool>(
+      context: context,
+      builder: (_) => AddToLibraryDialog(
+        type: LibraryComponentType.item,
+        componentData: currentItem.toJson(),
+        initialDisplayName: currentItem.name,
+      ),
+    );
+
+    if (success == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Item erfolgreich zur Bibliothek hinzugefügt!'), backgroundColor: Colors.green),
+      );
+    }
+  }
+
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'Item bearbeiten' : 'Neues Item'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.library_add_outlined),
+            tooltip: 'Zur Bibliothek hinzufügen',
+            onPressed: _addToLibrary,
+          ),
+          const SizedBox(width: 8),
           IconButton(
             icon: const Icon(Icons.save),
             tooltip: 'Speichern',
@@ -447,3 +483,4 @@ class _AdminItemEditorScreenState extends State<AdminItemEditorScreen> {
     }
   }
 }
+

@@ -262,17 +262,21 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
                 ElevatedButton.icon(
                   icon: const Icon(Icons.download_for_offline_outlined),
                   label: const Text('Item aus Bibliothek importieren'),
-                  // KORRIGIERTER BEREICH
                   onPressed: () async {
                     await Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) => LibraryBrowserScreen(
+                          // *** HIER IST DIE ANPASSUNG FÜR DEN FILTER ***
+                          requiredComponentType: LibraryComponentType.item,
                           onImportSelected: (component) {
-                            _huntProvider.importComponent(component);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('${component.displayName} importiert!'), backgroundColor: Colors.green),
-                            );
+                            // *** HIER IST DIE KORREKTUR FÜR DEN BUILD-FEHLER ***
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              _huntProvider.importComponent(component);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('${component.displayName} importiert!'), backgroundColor: Colors.green),
+                              );
+                            });
                           },
                         ),
                       ),
@@ -345,3 +349,4 @@ class _AdminItemManagerScreenState extends State<AdminItemManagerScreen> {
     }
   }
 }
+

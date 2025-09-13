@@ -345,7 +345,7 @@ class HuntProvider with ChangeNotifier {
     saveChanges();
     notifyListeners();
   }
-
+  
   Future<void> updateHuntSettings(
     String name,
     String? displayName,
@@ -613,84 +613,77 @@ class HuntProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  // --- NEUE METHODEN FÜR DIE BAUSTEIN-BIBLIOTHEK ---
-
-  /// Überprüft, ob ein importierter Baustein Abhängigkeiten hat, die in der aktuellen Mission fehlen.
+  /// Checks for item dependencies required by a library component.
+  /// Returns a list of missing item IDs.
   List<String> checkForDependencies(LibraryComponent component) {
-    final Set<String> requiredItemIds = {};
-    final existingItemIds = _hunt.items.keys.toSet();
+    if (component.data == null) return [];
 
-    // Extrahiert alle Item-IDs aus den Daten des Bausteins
-    if (component.type == LibraryComponentType.station) {
-      final clueData = Clue.fromJson('DUMMY', component.data);
-      if (clueData.requiredItemId != null) {
-        requiredItemIds.add(clueData.requiredItemId!);
+    final requiredItemIds = <String>{};
+    final Map<String, dynamic> data = component.data!;
+
+    // Extract item IDs from various possible fields
+    if (data['requiredItemId'] is String) {
+      requiredItemIds.add(data['requiredItemId']);
+    }
+    if (data['rewards'] is List) {
+      for (var reward in data['rewards']) {
+        if (reward is Map && reward['itemId'] is String) {
+          requiredItemIds.add(reward['itemId']);
+        }
       }
-      for (var reward in clueData.rewards) {
-        requiredItemIds.add(reward.itemId);
-      }
-      for (var interaction in clueData.itemInteractions) {
-        requiredItemIds.add(interaction.itemId);
-      }
-    } else if (component.type == LibraryComponentType.geofence) {
-      final geofenceData = GeofenceTrigger.fromJson(component.data);
-      if (geofenceData.rewardItemId != null) {
-        requiredItemIds.add(geofenceData.rewardItemId!);
+    }
+    if (data['itemInteractions'] is List) {
+      for (var interaction in data['itemInteractions']) {
+        if (interaction is Map && interaction['itemId'] is String) {
+          requiredItemIds.add(interaction['itemId']);
+        }
       }
     }
 
-    // Gibt eine Liste der IDs zurück, die benötigt werden, aber nicht existieren.
-    return requiredItemIds.where((id) => !existingItemIds.contains(id)).toList();
+    final existingItemIds = _hunt.items.keys.toSet();
+    return requiredItemIds.difference(existingItemIds).toList();
   }
 
-  /// Importiert einen Baustein, nachdem alle Konflikte gelöst wurden.
-  Future<void> importComponent(LibraryComponent component, {Map<String, String?>? resolutions}) async {
-    Map<String, dynamic> finalData = Map.from(component.data);
-
-    // 1. Wende die Konfliktlösungen an
-    if (resolutions != null && resolutions.isNotEmpty) {
-      // Ersetzt die fehlenden IDs durch die vom User gewählten existierenden IDs
-      String dataAsString = finalData.toString(); // Simple String-Ersetzung
-      resolutions.forEach((missingId, resolvedId) {
-        if (resolvedId != null) { // resolvedId ist eine existierende ID
-          dataAsString = dataAsString.replaceAll(missingId, resolvedId);
-        } else { // resolvedId ist null, also neues Item erstellen
-          final newItem = Item(id: missingId, name: 'Importiert: $missingId', thumbnailPath: 'assets/items/placeholder.png', contentType: ItemContentType.text, content: 'Platzhalter-Item');
-          _hunt.items[missingId] = newItem;
-        }
-      });
-      // Dies ist eine Vereinfachung. Eine robuste Lösung würde das JSON-Objekt durchlaufen.
-      // Für dieses Projekt ist die String-Ersetzung aber ausreichend.
+  // NEUE FUNKTION ZUM IMPORTIEREN VON KOMPONENTEN
+  Future<void> importComponent(LibraryComponent component) async {
+    // KORREKTUR: Null-Check für component.data hinzufügen
+    if (component.data == null) {
+      debugPrint("Import abgebrochen: Komponente hat keine Daten.");
+      return;
     }
 
-    // 2. Importiere den Baustein je nach Typ
     switch (component.type) {
       case LibraryComponentType.station:
         final newCode = CodeGeneratorService.generateUniqueCode(_hunt.clues.keys.toList());
-        final clue = Clue.fromJson(newCode, finalData);
+        // KORREKTUR: Non-null assertion (!) verwenden, da wir oben geprüft haben.
+        final clue = Clue.fromJson(newCode, component.data!);
         _hunt.clues[newCode] = clue;
         _hunt.clueOrder.add(newCode);
         debugPrint("Station ${component.displayName} als $newCode importiert.");
         break;
       case LibraryComponentType.geofence:
         final newId = CodeGeneratorService.generateUniqueCode(_hunt.geofenceTriggers.map((t) => t.id).toList());
-        finalData['id'] = newId;
-        final trigger = GeofenceTrigger.fromJson(finalData);
+        final triggerData = Map<String, dynamic>.from(component.data!);
+        triggerData['id'] = newId;
+        final trigger = GeofenceTrigger.fromJson(triggerData);
         _hunt.geofenceTriggers.add(trigger);
         debugPrint("Geofence ${component.displayName} als $newId importiert.");
         break;
       case LibraryComponentType.item:
         final newId = CodeGeneratorService.generateUniqueCode(_hunt.items.keys.toList());
-        finalData['id'] = newId;
-        final item = Item.fromJson(finalData);
+        final itemData = Map<String, dynamic>.from(component.data!);
+        itemData['id'] = newId;
+        final item = Item.fromJson(itemData);
         _hunt.items[newId] = item;
         debugPrint("Item ${component.displayName} als $newId importiert.");
         break;
+      default:
+        debugPrint("Unbekannter Komponententyp kann nicht importiert werden.");
+        return;
     }
     await saveChanges();
     notifyListeners();
   }
-
 
   /// Saves all changes made to the hunt.
   Future<void> saveChanges() async {
@@ -704,3 +697,4 @@ class HuntProvider with ChangeNotifier {
     validateStations();
   }
 }
+

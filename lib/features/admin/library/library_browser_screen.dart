@@ -1,22 +1,23 @@
-// lib/features/admin/library/library_browser_screen.dart
-
-import 'package:clue_master/core/services/api_service.dart';
-import 'package:clue_master/data/models/library_component.dart';
+import 'dart:convert';
 import 'package:clue_master/features/admin/library/dependency_resolution_dialog.dart';
 import 'package:clue_master/features/admin/state/hunt_provider.dart';
 import 'package:clue_master/features/admin/widgets/map_picker_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
-
+import 'package:clue_master/core/services/api_service.dart';
+import 'package:clue_master/data/models/library_component.dart';
+import '../../../data/models/item.dart';
 import 'library_component_card.dart';
 
 class LibraryBrowserScreen extends StatefulWidget {
   final Function(LibraryComponent) onImportSelected;
+  // NEU: Optionaler Parameter, um die Ansicht auf einen Typ zu beschränken.
+  final LibraryComponentType? requiredComponentType;
 
   const LibraryBrowserScreen({
     super.key,
     required this.onImportSelected,
+    this.requiredComponentType,
   });
 
   @override
@@ -30,11 +31,16 @@ class _LibraryBrowserScreenState extends State<LibraryBrowserScreen> {
   List<LibraryComponent> _filteredComponents = [];
 
   final TextEditingController _searchController = TextEditingController();
+  // Behält den alten State für den Fall, dass kein Typ vorgegeben ist.
   final Set<LibraryComponentType> _selectedTypes = {
     LibraryComponentType.station,
     LibraryComponentType.geofence,
     LibraryComponentType.item,
   };
+  
+  // NEU: Gibt an, ob die Typ-Filter (ToggleButtons) aktiv sind.
+  bool get _isTypeFilterActive => widget.requiredComponentType == null;
+
 
   @override
   void initState() {
@@ -59,7 +65,13 @@ class _LibraryBrowserScreenState extends State<LibraryBrowserScreen> {
     final query = _searchController.text.toLowerCase();
     setState(() {
       _filteredComponents = _allComponents.where((component) {
-        final typeMatch = _selectedTypes.contains(component.type);
+        // *** HIER IST DIE KORREKTUR ***
+        // Wenn ein Typ erforderlich ist, wird nur dieser Typ gematcht.
+        // Ansonsten wird der State der ToggleButtons verwendet.
+        final typeMatch = widget.requiredComponentType != null
+            ? component.type == widget.requiredComponentType
+            : _selectedTypes.contains(component.type);
+
         if (!typeMatch) return false;
 
         final queryMatch = query.isEmpty ||
@@ -72,9 +84,10 @@ class _LibraryBrowserScreenState extends State<LibraryBrowserScreen> {
   }
 
   void _toggleTypeFilter(LibraryComponentType type) {
+    // Diese Funktion wird nur aufgerufen, wenn _isTypeFilterActive true ist.
     setState(() {
       if (_selectedTypes.contains(type)) {
-        if (_selectedTypes.length > 1) {
+        if (_selectedTypes.length > 1) { // Verhindert das Deaktivieren des letzten Filters
           _selectedTypes.remove(type);
         }
       } else {
@@ -83,60 +96,102 @@ class _LibraryBrowserScreenState extends State<LibraryBrowserScreen> {
       _filterComponents();
     });
   }
-
-  /// Startet den mehrstufigen Import-Prozess.
+  
   Future<void> _handleImport(LibraryComponent component) async {
-    final huntProvider = context.read<HuntProvider>();
-    final messenger = ScaffoldMessenger.of(context);
+    final huntProvider = Provider.of<HuntProvider>(context, listen: false);
+    LibraryComponent componentToImport = component;
 
-    // Schritt 1: Auf Item-Konflikte prüfen
-    final missingItems = huntProvider.checkForDependencies(component);
-
-    Map<String, String?>? resolutions;
-    if (missingItems.isNotEmpty) {
+    final missingItemIds = huntProvider.checkForDependencies(component);
+    if (missingItemIds.isNotEmpty) {
       final result = await showDialog<DependencyResolutionResult>(
         context: context,
         builder: (_) => DependencyResolutionDialog(
-          missingItemIds: missingItems,
+          missingItemIds: missingItemIds,
           existingItems: huntProvider.hunt.items.values.toList(),
         ),
       );
 
       if (result == null) {
-        messenger.showSnackBar(const SnackBar(content: Text('Import abgebrochen.')));
-        return; // User hat abgebrochen
-      }
-      resolutions = result.resolutions;
-    }
-
-    // Schritt 2: Geofence neu platzieren, falls nötig
-    if (component.type == LibraryComponentType.geofence) {
-      final newPosition = await Navigator.push<MapPickerResult>(
-        context,
-        MaterialPageRoute(
-          fullscreenDialog: true,
-          builder: (_) => const MapPickerScreen(
-            initialPoint: LatLng(52.26, 10.52), // Standard-Startpunkt (Braunschweig)
-            initialRadius: 20.0,
-          ),
-        ),
-      );
-
-      if (newPosition == null) {
-        messenger.showSnackBar(const SnackBar(content: Text('Import abgebrochen.')));
-        return; // User hat Karten-Auswahl abgebrochen
+        debugPrint("Import abgebrochen, da Abhängigkeiten nicht aufgelöst wurden.");
+        return;
       }
       
-      // Aktualisiere die Koordinaten im Datenobjekt des Bausteins
-      component.data['latitude'] = newPosition.point.latitude;
-      component.data['longitude'] = newPosition.point.longitude;
-      component.data['radius'] = newPosition.radius ?? 20.0;
+      if (!mounted) return;
+
+      final Map<String, String> mappings = {};
+      
+      for (var entry in result.resolutions.entries) {
+          final missingId = entry.key;
+          final resolutionId = entry.value;
+
+          if (resolutionId == null) { // "Neu erstellen" wurde gewählt
+              final newItem = huntProvider.addNewItem(); 
+              final updatedItem = Item(
+                  id: newItem.id,
+                  name: 'IMPORT: $missingId',
+                  thumbnailPath: 'assets/items/placeholder.png',
+                  contentType: ItemContentType.text,
+                  content: 'Platzhalter-Item, importiert aus Bibliothek.',
+              );
+              huntProvider.hunt.items[newItem.id] = updatedItem;
+              mappings[missingId] = newItem.id;
+          } else { // Ein existierendes Item wurde gewählt
+              mappings[missingId] = resolutionId;
+          }
+      }
+
+
+      if (component.data != null) {
+        String componentJson = json.encode(component.data);
+        mappings.forEach((oldId, newId) {
+          componentJson = componentJson.replaceAll('"$oldId"', '"$newId"');
+        });
+        final updatedData = json.decode(componentJson);
+
+        componentToImport = LibraryComponent(
+          uuid: component.uuid,
+          type: component.type,
+          displayName: component.displayName,
+          description: component.description,
+          tags: component.tags,
+          author: component.author,
+          createdAt: component.createdAt,
+          version: component.version,
+          data: updatedData,
+        );
+      }
+    }
+    
+    if (componentToImport.type == LibraryComponentType.geofence) {
+      final result = await Navigator.push<MapPickerResult>(
+        context,
+        MaterialPageRoute(builder: (_) => const MapPickerScreen()),
+      );
+
+      if (result != null && componentToImport.data != null) {
+        final updatedData = Map<String, dynamic>.from(componentToImport.data!);
+        updatedData['latitude'] = result.point.latitude;
+        updatedData['longitude'] = result.point.longitude;
+        updatedData['radius'] = result.radius ?? 20.0;
+        
+        componentToImport = LibraryComponent(
+          uuid: componentToImport.uuid,
+          type: componentToImport.type,
+          displayName: componentToImport.displayName,
+          description: componentToImport.description,
+          tags: componentToImport.tags,
+          author: componentToImport.author,
+          createdAt: componentToImport.createdAt,
+          version: componentToImport.version,
+          data: updatedData,
+        );
+      } else {
+        debugPrint("Import abgebrochen, da Geofence nicht platziert wurde.");
+        return;
+      }
     }
 
-    // Schritt 3: Finalen Import mit allen gelösten Konflikten und Anpassungen durchführen
-    await huntProvider.importComponent(component, resolutions: resolutions);
-    widget.onImportSelected(component);
-    
+    widget.onImportSelected(componentToImport);
     if (mounted) {
       Navigator.of(context).pop();
     }
@@ -146,7 +201,9 @@ class _LibraryBrowserScreenState extends State<LibraryBrowserScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Baustein-Bibliothek'),
+        title: Text(widget.requiredComponentType != null
+            ? 'Importiere: ${widget.requiredComponentType!.name.toUpperCase()}'
+            : 'Baustein-Bibliothek'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -175,10 +232,9 @@ class _LibraryBrowserScreenState extends State<LibraryBrowserScreen> {
                 }
 
                 _allComponents = snapshot.data!;
+                // KORREKTUR: Filterung beim ersten Laden sicherstellen
                 if (_filteredComponents.isEmpty && _searchController.text.isEmpty) {
-                  _filteredComponents = List.from(_allComponents);
-                  // Initial sortieren
-                  _filteredComponents.sort((a,b) => a.displayName.compareTo(b.displayName));
+                  _filterComponents();
                 }
 
                 return ListView.builder(
@@ -220,13 +276,15 @@ class _LibraryBrowserScreenState extends State<LibraryBrowserScreen> {
           const SizedBox(height: 8),
           ToggleButtons(
             isSelected: [
-              _selectedTypes.contains(LibraryComponentType.station),
-              _selectedTypes.contains(LibraryComponentType.geofence),
-              _selectedTypes.contains(LibraryComponentType.item),
+              _isTypeFilterActive ? _selectedTypes.contains(LibraryComponentType.station) : widget.requiredComponentType == LibraryComponentType.station,
+              _isTypeFilterActive ? _selectedTypes.contains(LibraryComponentType.geofence) : widget.requiredComponentType == LibraryComponentType.geofence,
+              _isTypeFilterActive ? _selectedTypes.contains(LibraryComponentType.item) : widget.requiredComponentType == LibraryComponentType.item,
             ],
-            onPressed: (index) {
-              _toggleTypeFilter(LibraryComponentType.values[index]);
-            },
+            // *** HIER IST DIE KORREKTUR ***
+            // Die Buttons werden deaktiviert, wenn ein Typ vorgegeben ist.
+            onPressed: _isTypeFilterActive
+                ? (index) => _toggleTypeFilter(LibraryComponentType.values[index])
+                : null,
             borderRadius: BorderRadius.circular(8),
             children: const [
               Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('Stationen')),

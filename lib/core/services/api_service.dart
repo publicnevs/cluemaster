@@ -194,16 +194,26 @@ class ApiService {
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
-        return data.map((json) => LibraryComponent.fromJson(json)).toList();
+        
+        // KORREKTUR: Robusteres Parsen, um fehlerhafte Einträge zu überspringen.
+        final List<LibraryComponent> components = [];
+        for (final item in data) {
+          try {
+            components.add(LibraryComponent.fromJson(item));
+          } catch (e) {
+            debugPrint('Fehler beim Parsen eines Bibliotheks-Bausteins: $e. Item wird übersprungen: $item');
+          }
+        }
+        return components;
       } else {
         throw Exception('Server-Status ${response.statusCode}: ${response.reasonPhrase}');
       }
     } catch (e) {
       debugPrint('[SERVER ERROR for ${url.path}]: $e');
-      // Im Fehlerfall oder für die Entwicklung eine leere Liste zurückgeben, um die App nicht abstürzen zu lassen.
-      return [];
+      rethrow;
     }
   }
+
 
   /// Lädt einen neuen Baustein in die Bibliothek hoch.
   Future<bool> uploadLibraryComponent(LibraryComponent component) async {

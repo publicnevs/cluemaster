@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'dart:convert'; // Added for JSON parsing
+import 'package:clue_master/data/models/library_component.dart';
+import 'package:clue_master/features/admin/widgets/add_to_library_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -76,7 +78,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
         TextEditingController(text: trigger?.radius.toString() ?? '20');
     _selectedRewardItemId = trigger?.rewardItemId;
     _mediaContentPathController = TextEditingController(text: trigger?.mediaContentPath ?? '');
-    _selectedMediaType = _getMediaTypeFromString(trigger?.mediaType); 
+    _selectedMediaType = _getMediaTypeFromString(trigger?.mediaType);
     _autoPlayMedia = trigger?.autoPlayMedia ?? false;
     _notebookEntryController = TextEditingController(text: trigger?.notebookEntry ?? '');
   }
@@ -119,11 +121,11 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
   }
 
   Future<void> _handleGenerateAiImage() async {
-    final imagePath = await Navigator.push<String>( 
+    final imagePath = await Navigator.push<String>(
       context,
       MaterialPageRoute(
         builder: (_) => AiImageGeneratorDialog(aiService: _aiService),
-        fullscreenDialog: true, 
+        fullscreenDialog: true,
       ),
     );
     if (imagePath != null && mounted) {
@@ -146,7 +148,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
             Text('KI generiert Nachricht...'),
           ],
         ),
-        duration: Duration(days: 1), 
+        duration: Duration(days: 1),
       ),
     );
 
@@ -310,13 +312,62 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
       widget.onSave(trigger);
     }
   }
+  
+  // NEUE METHODE: Stellt die Daten zusammen und öffnet den Dialog
+  Future<void> _addToLibrary() async {
+    if (!_formKey.currentState!.validate()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bitte fülle alle Pflichtfelder aus.'), backgroundColor: Colors.orange),
+      );
+      return;
+    }
+    // Erstellt ein temporäres Geofence-Objekt mit den aktuellen Formulardaten
+    final currentTrigger = GeofenceTrigger(
+      id: _idController.text.trim(),
+      message: _messageController.text.trim(),
+      latitude: double.parse(_latitudeController.text.trim()),
+      longitude: double.parse(_longitudeController.text.trim()),
+      radius: double.parse(_radiusController.text.trim()),
+      rewardItemId: _selectedRewardItemId,
+      hasBeenTriggered: false, // Wird für die Bibliothek zurückgesetzt
+      mediaType: _selectedMediaType == GeofenceMediaType.none ? null : _selectedMediaType.toString().split('.').last,
+      mediaContentPath: _mediaContentPathController.text.trim().isEmpty ? null : _mediaContentPathController.text.trim(),
+      autoPlayMedia: _autoPlayMedia,
+      notebookEntry: _notebookEntryController.text.trim().isEmpty ? null : _notebookEntryController.text.trim(),
+    );
+
+    final success = await showDialog<bool>(
+      context: context,
+      builder: (_) => AddToLibraryDialog(
+        type: LibraryComponentType.geofence,
+        componentData: currentTrigger.toJson(),
+        initialDisplayName: 'Geofence: ${_idController.text.trim()}',
+      ),
+    );
+
+    if (success == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Geofence erfolgreich zur Bibliothek hinzugefügt!'), backgroundColor: Colors.green),
+      );
+    }
+  }
+
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'Trigger bearbeiten' : 'Neuer Trigger'),
-        actions: [IconButton(onPressed: _save, icon: const Icon(Icons.save))],
+        actions: [
+          // HINZUGEFÜGT: Der Button zum Hinzufügen zur Bibliothek
+          IconButton(
+            icon: const Icon(Icons.library_add_outlined),
+            tooltip: 'Zur Bibliothek hinzufügen',
+            onPressed: _addToLibrary,
+          ),
+          const SizedBox(width: 8),
+          IconButton(onPressed: _save, icon: const Icon(Icons.save))
+        ],
       ),
       body: Form(
         key: _formKey,
@@ -578,7 +629,7 @@ class _AdminGeofenceEditorScreenState extends State<AdminGeofenceEditorScreen> {
     ];
 
     return DropdownButtonFormField<String>(
-      initialValue: _selectedRewardItemId,
+      value: _selectedRewardItemId,
       items: dropdownItems,
       onChanged: (itemId) {
         setState(() {
