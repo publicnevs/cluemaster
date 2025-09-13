@@ -18,13 +18,19 @@ import 'widgets/ai_image_generator_dialog.dart';
 import 'package:clue_master/utils/uri_path_helper.dart';
 
 class AdminHuntSettingsScreen extends StatefulWidget {
-  const AdminHuntSettingsScreen({super.key});
+  final bool isWorkingCopy;
+
+  const AdminHuntSettingsScreen({
+    super.key,
+    this.isWorkingCopy = false,
+  });
 
   @override
   State<AdminHuntSettingsScreen> createState() => _AdminHuntSettingsScreenState();
 }
 
 class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
+  late TextEditingController _displayNameController;
   late TextEditingController _aiSystemPromptController;
   late TextEditingController _selectedModifiersController;
   String? _selectedArchetype;
@@ -38,7 +44,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   late TextEditingController _hintPointDeductionController;
 
   late GlobalKey<FormState> _formKey;
-  late TextEditingController _nameController;
   late TextEditingController _briefingTextController;
   late TextEditingController _targetTimeController;
   late ValueNotifier<String?> _briefingImagePathNotifier;
@@ -63,6 +68,9 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     super.initState();
     final hunt = Provider.of<HuntProvider>(context, listen: false).hunt;
     debugPrint('AdminHuntSettingsScreen initState: Hunt Name: ${hunt.name}, HashCode: ${hunt.hashCode}');
+    
+    _displayNameController = TextEditingController(text: hunt.displayName ?? hunt.name);
+
     _aiSystemPromptController = TextEditingController(text: hunt.aiSystemPrompt ?? '');
     _selectedModifiersController = TextEditingController(text: hunt.selectedModifiers?.join(', ') ?? '');
     _selectedArchetype = hunt.archetype;
@@ -76,7 +84,6 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
     _hintPointDeductionController = TextEditingController(text: hunt.hintPointDeduction.toString());
 
     _formKey = GlobalKey<FormState>();
-    _nameController = TextEditingController(text: hunt.name);
     _briefingTextController = TextEditingController(text: hunt.briefingText ?? '');
     _targetTimeController = TextEditingController(text: hunt.targetTimeInMinutes?.toString() ?? '');
     _briefingImagePathNotifier = ValueNotifier<String?>(hunt.briefingImageUrl);
@@ -91,9 +98,9 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   @override
   void dispose() {
     debugPrint('AdminHuntSettingsScreen dispose');
+    _displayNameController.dispose();
     _aiSystemPromptController.dispose();
     _selectedModifiersController.dispose();
-    _nameController.dispose();
     _briefingTextController.dispose();
     _targetTimeController.dispose();
     _briefingImagePathNotifier.dispose();
@@ -110,7 +117,8 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
   Future<void> _saveHunt(HuntProvider huntProvider) async {
     if (_formKey.currentState!.validate()) {
             await huntProvider.updateHuntSettings(
-        _nameController.text,
+        huntProvider.hunt.name, // Feste ID
+        _displayNameController.text, // Editierbarer Anzeigename
         _briefingTextController.text,
         _briefingImagePathNotifier.value,
         int.tryParse(_targetTimeController.text) ?? 0,
@@ -133,7 +141,7 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Mission "${_nameController.text}" gespeichert.'),
+            content: Text('Mission "${_displayNameController.text}" gespeichert.'),
             backgroundColor: Colors.green,
           ),
         );
@@ -241,15 +249,26 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             TextFormField(
-              controller: _nameController,
+              initialValue: hunt.name,
+              readOnly: true,
               decoration: const InputDecoration(
-                labelText: 'Name der Mission *',
+                labelText: 'Interne ID (nicht änderbar)',
+                filled: false,
+                border: InputBorder.none,
+                helperText: 'Wird für Dateinamen und Server-Kommunikation verwendet.',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _displayNameController,
+              decoration: const InputDecoration(
+                labelText: 'Anzeigename der Mission *',
                 hintText: 'z.B. Schatzsuche im Park',
               ),
               validator: (value) {
                 final name = value?.trim() ?? '';
                 if (name.isEmpty) {
-                  return 'Der Name darf nicht leer sein.';
+                  return 'Der Anzeigename darf nicht leer sein.';
                 }
                 return null;
               },
@@ -314,7 +333,8 @@ class _AdminHuntSettingsScreenState extends State<AdminHuntSettingsScreen> {
                           if (generatedText != null && generatedText.isNotEmpty) {
                             _briefingTextController.text = generatedText;
                             await huntProvider.updateHuntSettings(
-                              _nameController.text,
+                              hunt.name,
+                              _displayNameController.text,
                               _briefingTextController.text,
                               _briefingImagePathNotifier.value,
                               int.tryParse(_targetTimeController.text) ?? 0,

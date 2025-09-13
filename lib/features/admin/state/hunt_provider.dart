@@ -345,9 +345,10 @@ class HuntProvider with ChangeNotifier {
     notifyListeners();
   }
 
-
+  // KORRIGIERTE METHODE mit dem neuen 'displayName' Parameter
   Future<void> updateHuntSettings(
-    String newName,
+    String name, // Feste ID
+    String? displayName, // Neuer, editierbarer Anzeigename
     String? briefingText,
     String? briefingImagePath,
     int? newTargetTimeInMinutes,
@@ -368,7 +369,8 @@ class HuntProvider with ChangeNotifier {
     double? newBriefingAudioVolume,
   ) async {
         _hunt = Hunt(
-      name: newName,
+      name: name, // Behält die feste ID
+      displayName: displayName, // Setzt den neuen Anzeigenamen
       briefingText: briefingText,
       briefingImageUrl: briefingImagePath,
       briefingAudioContentPath: newBriefingAudioContentPath ?? _hunt.briefingAudioContentPath,
@@ -401,6 +403,7 @@ class HuntProvider with ChangeNotifier {
   Future<void> updateShowDashboard(bool showDashboard) async {
     await updateHuntSettings(
       _hunt.name,
+      _hunt.displayName,
       _hunt.briefingText,
       _hunt.briefingImageUrl,
       _hunt.targetTimeInMinutes,
@@ -425,6 +428,7 @@ class HuntProvider with ChangeNotifier {
   Future<void> updateAllowRiddleSkips(bool allowSkips) async {
     await updateHuntSettings(
       _hunt.name,
+      _hunt.displayName,
       _hunt.briefingText,
       _hunt.briefingImageUrl,
       _hunt.targetTimeInMinutes,
@@ -449,6 +453,7 @@ class HuntProvider with ChangeNotifier {
   Future<void> updateGeofences(List<GeofenceTrigger> newTriggers) async {
     _hunt = Hunt(
       name: _hunt.name,
+      displayName: _hunt.displayName,
       clues: _hunt.clues,
       briefingText: _hunt.briefingText,
       briefingImageUrl: _hunt.briefingImageUrl,
@@ -464,8 +469,9 @@ class HuntProvider with ChangeNotifier {
     await saveChanges();
   }
   
+  // KORRIGIERTE METHODE: Sanitisiert den Namen für die interne ID
   Future<Hunt> createNewHunt(
-    String name, {
+    String displayNameInput, {
     required String archetype,
     required String ageGroup,
     required int numberOfStations,
@@ -473,6 +479,30 @@ class HuntProvider with ChangeNotifier {
     String? aiLanguage,
     List<String>? existingCodes,
   }) async {
+    // 1. Bereinige den eingegebenen Namen, um eine saubere interne ID zu erstellen.
+    String internalName = displayNameInput
+        .toLowerCase()
+        .replaceAll('ä', 'ae')
+        .replaceAll('ö', 'oe')
+        .replaceAll('ü', 'ue')
+        .replaceAll('ß', 'ss')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_') // Ersetzt alles, was kein Buchstabe/Zahl ist, durch '_'
+        .replaceAll(RegExp(r'_+'), '_')           // Ersetzt mehrere '_' durch einen einzigen
+        .replaceAll(RegExp(r'^_|_$'), '');       // Entfernt '_' am Anfang oder Ende
+
+    // Fallback, falls der Name nach der Bereinigung leer ist
+    if (internalName.isEmpty) {
+      internalName = 'mission_${DateTime.now().millisecondsSinceEpoch}';
+    }
+
+    // 2. Stelle sicher, dass die ID einzigartig ist
+    final allHunts = await _huntRepository.loadHunts();
+    String finalInternalName = internalName;
+    int counter = 1;
+    while(allHunts.any((hunt) => hunt.name == finalInternalName)) {
+      finalInternalName = '${internalName}_${counter++}';
+    }
+
     final aiSystemPrompt = AiPromptLibrary.generateSystemPrompt(
       archetype: archetype,
       ageGroup: ageGroup,
@@ -522,7 +552,8 @@ class HuntProvider with ChangeNotifier {
     clueOrder.add('FINALE');
 
     final newHunt = Hunt(
-      name: name,
+      name: finalInternalName, // Die bereinigte, einzigartige ID
+      displayName: displayNameInput, // Der originale, "schöne" Name für die Anzeige
       archetype: archetype,
       ageGroup: ageGroup,
       aiSystemPrompt: aiSystemPrompt,
@@ -532,7 +563,7 @@ class HuntProvider with ChangeNotifier {
       clues: clues,
       clueOrder: clueOrder,
     );
-    final allHunts = await _huntRepository.loadHunts();
+    
     allHunts.add(newHunt);
     await _huntRepository.saveHunts(allHunts);
     return newHunt;
@@ -542,6 +573,7 @@ class HuntProvider with ChangeNotifier {
   Future<void> updateHuntItems(Map<String, Item> newItems, List<String> newStartingItemIds) async {
     _hunt = Hunt(
       name: _hunt.name,
+      displayName: _hunt.displayName,
       clues: _hunt.clues,
       briefingText: _hunt.briefingText,
       briefingImageUrl: _hunt.briefingImageUrl,
@@ -598,3 +630,4 @@ class HuntProvider with ChangeNotifier {
     validateStations();
   }
 }
+

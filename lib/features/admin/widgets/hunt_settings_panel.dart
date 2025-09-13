@@ -6,8 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../../../core/services/ai_service.dart';
 import '../../../core/services/ai_prompt_library.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../data/models/clue.dart';
 import '../state/hunt_provider.dart';
 import '../services/editor_media_service.dart';
 import '../../shared/widgets/app_button.dart';
@@ -22,7 +20,7 @@ class HuntSettingsPanel extends StatefulWidget {
 
 class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
   // Controller und Notifier für die Formularfelder
-  late TextEditingController _nameController;
+  late TextEditingController _displayNameController;
   late TextEditingController _briefingTextController;
   late TextEditingController _targetTimeController;
   late ValueNotifier<String?> _briefingImagePathNotifier;
@@ -68,7 +66,7 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
   void _initializeControllers() {
     final hunt = Provider.of<HuntProvider>(context, listen: false).hunt;
 
-    _nameController = TextEditingController(text: hunt.name);
+    _displayNameController = TextEditingController(text: hunt.displayName ?? hunt.name);
     _briefingTextController = TextEditingController(text: hunt.briefingText ?? '');
     _targetTimeController = TextEditingController(text: hunt.targetTimeInMinutes?.toString() ?? '');
     _briefingImagePathNotifier = ValueNotifier<String?>(hunt.briefingImageUrl);
@@ -91,7 +89,7 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
   @override
   void dispose() {
     // Räumt alle Controller und Notifier sauber auf
-    _nameController.dispose();
+    _displayNameController.dispose();
     _briefingTextController.dispose();
     _targetTimeController.dispose();
     _briefingImagePathNotifier.dispose();
@@ -111,7 +109,8 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
     if (_formKey.currentState!.validate()) {
       final huntProvider = context.read<HuntProvider>();
       await huntProvider.updateHuntSettings(
-        _nameController.text,
+        huntProvider.hunt.name, // Feste ID
+        _displayNameController.text, // Editierbarer Anzeigename
         _briefingTextController.text,
         _briefingImagePathNotifier.value,
         int.tryParse(_targetTimeController.text),
@@ -131,10 +130,10 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
         _briefingAudioLoopNotifier.value,
         _briefingAudioVolumeNotifier.value,
       );
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Mission "${_nameController.text}" gespeichert.'),
+            content: Text('Mission "${_displayNameController.text}" gespeichert.'),
             backgroundColor: Colors.green,
           ),
         );
@@ -142,7 +141,6 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
     }
   }
 
-  // ... (Alle Helfer-Methoden wie _handleImageSelection, _generateAiImage etc. bleiben hier)
   Future<void> _handleImageSelection(Future<String?> Function() getImage) async {
     final newPath = await getImage();
     if (newPath != null) {
@@ -151,7 +149,7 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
   }
 
   Future<String?> _generateAiImage() async {
-    if (!context.mounted) return null;
+    if (!mounted) return null;
     final imagePath = await Navigator.push<String>(
       context,
       MaterialPageRoute(
@@ -176,10 +174,21 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
         children: [ // Start der Widgets in der ListView
           Text('Name der Mission', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 16),
+           TextFormField(
+              initialValue: hunt.name,
+              readOnly: true,
+              decoration: const InputDecoration(
+                labelText: 'Interne ID (nicht änderbar)',
+                filled: false,
+                border: InputBorder.none,
+                helperText: 'Wird für Dateinamen und Server-Kommunikation verwendet.',
+              ),
+            ),
+            const SizedBox(height: 8),
           TextFormField(
-            controller: _nameController,
-            decoration: const InputDecoration(labelText: 'Name der Mission *'),
-            validator: (value) => (value?.trim().isEmpty ?? true) ? 'Der Name darf nicht leer sein.' : null,
+            controller: _displayNameController,
+            decoration: const InputDecoration(labelText: 'Anzeigename der Mission *'),
+            validator: (value) => (value?.trim().isEmpty ?? true) ? 'Der Anzeigename darf nicht leer sein.' : null,
           ),
           const Divider(height: 40),
 
@@ -236,7 +245,7 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
           _buildSectionHeader(context, 'KI-Einstellungen'),
           const SizedBox(height: 16),
            DropdownButtonFormField<String>(
-            initialValue: _selectedArchetype,
+            value: _selectedArchetype,
             decoration: const InputDecoration(labelText: 'Archetyp'),
             items: AiPromptLibrary.archetypePrompts.keys.map((String value) {
               return DropdownMenuItem<String>(
@@ -248,7 +257,7 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
           ),
           const SizedBox(height: 16),
            DropdownButtonFormField<String>(
-            initialValue: _selectedAgeGroup,
+            value: _selectedAgeGroup,
             decoration: const InputDecoration(labelText: 'Altersgruppe'),
             items: AiPromptLibrary.ageGroupPrompts.keys.map((String value) {
               return DropdownMenuItem<String>(
@@ -260,7 +269,7 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
-            initialValue: _selectedAiLanguage,
+            value: _selectedAiLanguage,
             decoration: const InputDecoration(labelText: 'KI-Sprache'),
             items: _languageOptions.map((String value) {
               return DropdownMenuItem<String>(
@@ -305,7 +314,7 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
             }),
           // ... (Rest der Widgets bleiben gleich)
           AppButton(
-            onPressed: _saveHunt,
+            onPressed: () => _saveHunt(),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [Icon(Icons.save), SizedBox(width: 8), Text('Mission speichern')],
@@ -324,3 +333,4 @@ class _HuntSettingsPanelState extends State<HuntSettingsPanel> {
     );
   }
 }
+

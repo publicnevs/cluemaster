@@ -464,9 +464,18 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen>
       
       final huntJsonString = utf8.decode(huntJsonFile.content as List<int>);
       final huntData = jsonDecode(huntJsonString);
+      final originalNameFromJson = huntData['name'];
 
+      final cleanInternalId = Uri.decodeComponent(missionInfo.fileName.replaceAll('.cluemaster', ''));
+      huntData['name'] = cleanInternalId;
+      
+      if (huntData['displayName'] == null || (huntData['displayName'] as String).trim().isEmpty) {
+        huntData['displayName'] = originalNameFromJson;
+      }
+      
       final appDir = await getApplicationDocumentsDirectory();
-      final workingDir = Directory(path.join(appDir.path, 'working_copies', missionInfo.fileName.replaceAll('.cluemaster', '')));
+      final workingDir = Directory(path.join(appDir.path, 'working_copies', cleanInternalId));
+      
       if (await workingDir.exists()) {
         await workingDir.delete(recursive: true);
       }
@@ -697,7 +706,7 @@ class _AdminHuntListScreenState extends State<AdminHuntListScreen>
                 child: Column(
                   children: [
                     ListTile(
-                      title: Text(hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      title: Text(hunt.displayName ?? hunt.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                       subtitle: Text('${hunt.clues.length} Stationen'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _navigateToDashboard(hunt),

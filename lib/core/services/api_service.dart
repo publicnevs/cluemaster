@@ -13,7 +13,10 @@ import 'dart:io' show Platform;
 class ApiService {
   // Statische Instanz für den Gerätenamen, um ihn nur einmal abzufragen
   static String? _deviceName;
-  static const String _baseUrl = 'https://datenbutler2.synology.me:5002';
+  
+  // KORREKTUR: Authority und Base-URL für robustere URL-Erstellung getrennt
+  static const String _authority = 'datenbutler2.synology.me:5002';
+  static const String _baseUrl = 'https://$_authority';
 
   // Holt den Gerätenamen und speichert ihn für die Sitzung
   Future<String> _getDeviceName() async {
@@ -81,7 +84,8 @@ class ApiService {
   }
 
   Future<Uint8List> checkoutMission(String missionFileName) async {
-    final Uri url = Uri.parse('$_baseUrl/api/admin/checkout/${Uri.encodeComponent(missionFileName)}');
+    // KORREKTUR: Robuste URL-Erstellung
+    final Uri url = Uri.https(_authority, '/api/admin/checkout/$missionFileName');
     debugPrint('[ApiService] Checking out mission from: $url');
 
     final deviceName = await _getDeviceName();
@@ -106,13 +110,19 @@ class ApiService {
   }
 
   Future<bool> checkinMission(String fileName, Uint8List huntPackage) async {
-    final Uri url = Uri.parse('$_baseUrl/api/admin/checkin/${Uri.encodeComponent(fileName)}');
+    // KORREKTUR: Robuste URL-Erstellung
+    final Uri url = Uri.https(_authority, '/api/admin/checkin/$fileName');
     debugPrint('[ApiService] Checking in mission to: $url');
+    
+    final deviceName = await _getDeviceName();
 
     try {
       final response = await http.post(
         url,
-        headers: {'Content-Type': 'application/octet-stream'},
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'X-Admin-Device': deviceName,
+        },
         body: huntPackage,
       ).timeout(const Duration(seconds: 60));
       
@@ -126,7 +136,8 @@ class ApiService {
   }
 
   Future<bool> forceUnlockMission(String missionFileName) async {
-    final Uri url = Uri.parse('$_baseUrl/api/admin/force-unlock/${Uri.encodeComponent(missionFileName)}');
+    // KORREKTUR: Robuste URL-Erstellung
+    final Uri url = Uri.https(_authority, '/api/admin/force-unlock/$missionFileName');
     debugPrint('[ApiService] Forcing unlock for: $url');
     try {
       final response = await http.post(url).timeout(const Duration(seconds: 15));
@@ -139,7 +150,8 @@ class ApiService {
   }
 
   Future<Uint8List> getMissionDetailsAsBytes(String missionFileName) async {
-    final Uri url = Uri.parse('$_baseUrl/api/missions/${Uri.encodeComponent(missionFileName)}');
+    // KORREKTUR: Robuste URL-Erstellung
+    final Uri url = Uri.https(_authority, '/api/missions/$missionFileName');
     debugPrint('[ApiService] Fetching mission details as BYTES from: $url');
 
     try {
@@ -168,4 +180,3 @@ class ApiService {
       return Hunt.fromJson(jsonDecode(huntJsonString));
   }
 }
-
