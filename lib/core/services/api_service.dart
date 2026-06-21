@@ -15,7 +15,7 @@ class ApiService {
   // Statische Instanz für den Gerätenamen, um ihn nur einmal abzufragen
   static String? _deviceName;
   
-  // KORREKTUR: Authority und Base-URL für robustere URL-Erstellung getrennt
+  // Authority und Base-URL für robustere URL-Erstellung getrennt
   static const String _authority = 'datenbutler2.synology.me:5002';
   static const String _baseUrl = 'https://$_authority';
 
@@ -85,7 +85,6 @@ class ApiService {
   }
 
   Future<Uint8List> checkoutMission(String missionFileName) async {
-    // KORREKTUR: Robuste URL-Erstellung
     final Uri url = Uri.https(_authority, '/api/admin/checkout/$missionFileName');
     debugPrint('[ApiService] Checking out mission from: $url');
 
@@ -111,7 +110,6 @@ class ApiService {
   }
 
   Future<bool> checkinMission(String fileName, Uint8List huntPackage) async {
-    // KORREKTUR: Robuste URL-Erstellung
     final Uri url = Uri.https(_authority, '/api/admin/checkin/$fileName');
     debugPrint('[ApiService] Checking in mission to: $url');
     
@@ -137,7 +135,6 @@ class ApiService {
   }
 
   Future<bool> forceUnlockMission(String missionFileName) async {
-    // KORREKTUR: Robuste URL-Erstellung
     final Uri url = Uri.https(_authority, '/api/admin/force-unlock/$missionFileName');
     debugPrint('[ApiService] Forcing unlock for: $url');
     try {
@@ -151,7 +148,6 @@ class ApiService {
   }
 
   Future<Uint8List> getMissionDetailsAsBytes(String missionFileName) async {
-    // KORREKTUR: Robuste URL-Erstellung
     final Uri url = Uri.https(_authority, '/api/missions/$missionFileName');
     debugPrint('[ApiService] Fetching mission details as BYTES from: $url');
 
@@ -181,9 +177,9 @@ class ApiService {
       return Hunt.fromJson(jsonDecode(huntJsonString));
   }
   
-  // --- NEUE METHODEN FÜR DIE BAUSTEIN-BIBLIOTHEK ---
+  // --- BIBLIOTHEKS-METHODEN ---
 
-  /// Ruft eine Liste aller Bausteine (Metadaten) aus der Bibliothek ab.
+  /// Ruft eine Liste aller Bausteine (nur Metadaten) aus der Bibliothek ab.
   Future<List<LibraryComponent>> getLibraryComponents() async {
     final Uri url = Uri.https(_authority, '/api/library/components');
     debugPrint('[ApiService] Fetching library components from: $url');
@@ -195,7 +191,6 @@ class ApiService {
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
         
-        // KORREKTUR: Robusteres Parsen, um fehlerhafte Einträge zu überspringen.
         final List<LibraryComponent> components = [];
         for (final item in data) {
           try {
@@ -214,6 +209,24 @@ class ApiService {
     }
   }
 
+  // *** NEUE METHODE LAUT ANALYSE ***
+  /// Ruft die vollständigen Daten für einen einzelnen Baustein ab.
+  Future<LibraryComponent> getLibraryComponentDetails(String uuid) async {
+    final Uri url = Uri.https(_authority, '/api/library/component/$uuid');
+    debugPrint('[ApiService] Fetching component details: $url');
+    try {
+      final response = await http.get(url).timeout(const Duration(seconds: 20));
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> jsonMap = json.decode(utf8.decode(response.bodyBytes));
+        return LibraryComponent.fromJson(jsonMap);
+      } else {
+        throw Exception('Server-Status ${response.statusCode}: ${response.reasonPhrase}');
+      }
+    } catch (e) {
+      debugPrint('[SERVER ERROR for ${url.path}]: $e');
+      rethrow;
+    }
+  }
 
   /// Lädt einen neuen Baustein in die Bibliothek hoch.
   Future<bool> uploadLibraryComponent(LibraryComponent component) async {
@@ -267,3 +280,4 @@ class ApiService {
     }
   }
 }
+

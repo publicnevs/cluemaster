@@ -88,6 +88,98 @@ class HuntProvider with ChangeNotifier {
     return newItem;
   }
 
+  // --- KORREKTUR: Fehlende Logik zum Hinzufügen/Aktualisieren von Items ---
+
+  /// Fügt ein neues Item zur Mission hinzu.
+  void addItem(Item newItem) {
+    _hunt.items[newItem.id] = newItem;
+    saveChanges();
+    notifyListeners(); // Benachrichtigt die UI, damit die Liste aktualisiert wird.
+  }
+
+  /// Aktualisiert ein bestehendes Item. Wenn die ID geändert wurde, werden
+  /// alle Referenzen in der Mission (Belohnungen, Bedingungen etc.) ebenfalls aktualisiert.
+  void updateItem(String oldId, Item newItem) {
+    // Entferne das alte Item aus der Map
+    _hunt.items.remove(oldId);
+    
+    // Wenn sich die ID geändert hat, müssen alle Referenzen darauf aktualisiert werden.
+    if (oldId != newItem.id) {
+      _updateItemReferences(oldId: oldId, newId: newItem.id);
+    }
+    
+    // Füge das neue oder aktualisierte Item zur Map hinzu.
+    _hunt.items[newItem.id] = newItem;
+    saveChanges(); // Speichert die Änderungen und benachrichtigt die UI.
+  }
+
+  /// Kombinierte Methode, die vom ItemEditor aufgerufen wird.
+  /// Sie entscheidet, ob ein Item neu hinzugefügt oder ein bestehendes aktualisiert werden soll.
+  void updateOrAddItem(Item? existingItem, Item newItem) {
+    if (existingItem != null) {
+      updateItem(existingItem.id, newItem);
+    } else {
+      addItem(newItem);
+    }
+  }
+
+  /// Eine private Hilfsfunktion, um alle Vorkommen einer alten Item-ID
+  /// durch eine neue zu ersetzen. Das ist entscheidend für die Datenkonsistenz.
+  void _updateItemReferences({required String oldId, required String newId}) {
+    // Start-Items aktualisieren
+    if (_hunt.startingItemIds.contains(oldId)) {
+      final index = _hunt.startingItemIds.indexOf(oldId);
+      _hunt.startingItemIds[index] = newId;
+    }
+
+    // Alle Stationen durchgehen und Referenzen aktualisieren
+    _hunt.clues.forEach((code, clue) {
+      bool hasChanged = false;
+      var newClue = clue;
+
+      // Benötigtes Item
+      if (newClue.requiredItemId == oldId) {
+        newClue = newClue.copyWith(requiredItemId: newId);
+        hasChanged = true;
+      }
+      // Belohnungen
+      final newRewards = newClue.rewards.map((r) {
+        if (r.itemId == oldId) {
+          hasChanged = true;
+          return Reward(itemId: newId, quantity: r.quantity, rewardType: r.rewardType);
+        }
+        return r;
+      }).toList();
+      // Zu entfernende Items
+      final newItemsToRemove = newClue.itemsToRemove.map((id) => id == oldId ? newId : id).toList();
+      if(newItemsToRemove.length != newClue.itemsToRemove.length) hasChanged = true;
+
+      // Item-Interaktionen
+      final newInteractions = newClue.itemInteractions.map((i) {
+        if (i.itemId == oldId) {
+          hasChanged = true;
+          return ItemInteraction(
+            itemId: newId,
+            successContent: i.successContent,
+            successContentType: i.successContentType,
+            successDescription: i.successDescription,
+            failureMessage: i.failureMessage,
+            hasBeenUsed: i.hasBeenUsed,
+          );
+        }
+        return i;
+      }).toList();
+
+      if (hasChanged) {
+        _hunt.clues[code] = newClue.copyWith(
+          rewards: newRewards,
+          itemsToRemove: newItemsToRemove,
+          itemInteractions: newInteractions,
+        );
+      }
+    });
+  }
+
   // --- Station & Clue Logic ---
 
   /// Ensures the clue order is consistent with the clues in the hunt.
